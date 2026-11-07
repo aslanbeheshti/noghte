@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>مدیریت کاربران | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<script>if(!localStorage.getItem('token')||!localStorage.getItem('module'))location.replace('/');</script>
+<style>
+  /* صفحه‌ی مشترک کاربران — فقط قواعد خاص همین صفحه، با توکن‌های Davur */
+  .u-cell b{display:block;font-weight:700}
+  .u-cell span{display:block;font-size:11.5px;color:var(--ink-3)}
+  .acc{display:flex;gap:6px;flex-wrap:wrap}
+  .tag.off{background:var(--surface-3);color:var(--ink-3)}
+  .tag.ok{background:var(--ok-tint);color:var(--ok)}
+  .tag.sa{background:var(--grad-deco);color:var(--white)}
+  td.act{white-space:nowrap}
+  td.act .btn + .btn{margin-right:6px}
+  .ed-sec{border:1px solid var(--line);border-radius:var(--r-md);padding:16px 18px;margin-bottom:16px}
+  .ed-sec h2{margin-bottom:10px}
+  .ed-sec.locked{background:var(--surface-2)}
+  .ed-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px 14px}
+  .ed-grid .field input,.ed-grid .field select{width:100%}
+  .ed-sec .btn-row{margin-top:14px}
+  .lock-hint{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--warn-ink);background:var(--warn-tint);border-radius:var(--r-sm);padding:8px 12px;margin-bottom:12px}
+  .fac-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:4px 14px;margin-top:8px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 12px}
+  .fac-checks label{display:flex;gap:8px;align-items:center;font-size:13px;min-height:34px;cursor:pointer}
+  .d-head .btn.icon{flex:none}
+  @media (max-width:860px){
+    td.act .btn{padding:3px 8px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-users">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-users"></i></span>
+            <div>
+              <h1>مدیریت کاربران</h1>
+              <p class="sub">یک حساب برای هر دو ماژول: دسترسی پنل مرکزی (مدیر، مالی، انبار، مشاهده‌گر) و پروفایل شعبه (شعبه، نقش، اکانت ERP، دسترسی شعب). هر ادمین فقط بخش ماژول خودش را تغییر می‌دهد.</p>
+            </div>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn primary" id="u-new" disabled><i class="ti ti-user-plus" aria-hidden="true"></i>کاربر جدید</button>
+          </div>
+        </div>
+
+        <div class="kpis" id="u-kpis"></div>
+
+        <div class="card">
+          <div class="tbl-tools">
+            <div class="left">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="u-q" class="sr-only">جستجوی کاربر</label><input id="u-q" type="search" placeholder="جستجوی نام کاربری، نام یا شعبه" data-filter="u-body"></div>
+              <label for="u-filter" class="sr-only">فیلتر دسترسی</label>
+              <select id="u-filter" class="chip-src" data-chips="فیلتر دسترسی">
+                <option value="all">همه</option>
+                <option value="pricing">پنل مرکزی</option>
+                <option value="branch">شعبه</option>
+                <option value="inactive">غیرفعال</option>
+              </select>
+            </div>
+          </div>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>کاربر</th><th>پنل مرکزی</th><th>شعبه</th><th>وضعیت</th><th></th></tr></thead>
+            <tbody id="u-body"></tbody>
+          </table></div>
+          <p class="hint" id="u-rules"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="drawer" id="drawer"><div class="in" id="drawer-in" role="dialog" aria-modal="true" aria-labelledby="ed-title"></div></div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script>
+(function () {
+  'use strict';
+  if (!Session.token() || !Session.module()) { Session.toLogin(); return; }
+  var MOD = Session.module();
+  Shell.mount({ module: MOD, active: 'users', title: 'مدیریت کاربران', group: Session.TITLES[MOD] });
+
+  var esc = Shell.esc, ic = Shell.icon;
+  var ROLE_FA = { Admin: 'مدیر', Finance: 'مالی', Warehouse: 'انبار', Viewer: 'مشاهده‌گر' };
+  var BR_FA = { Branch: 'کاربر شعبه', SuperAdmin: 'ادمین کل' };
+  var STATE = { me: null, users: [], facilities: [], roles: [], editId: null };
+  function $(id) { return document.getElementById(id); }
+
+  /** درخواست JSON؛ هرگز استثنا نمی‌دهد. خروجی {ok, status, data} — بدنه‌ی متنی (مثلاً 500) هم امن خوانده می‌شود. */
+  async function api(method, path, body) {
+    var res;
+    try {
+      res = await fetch(path, {
+        method: method,
+        headers: { 'Authorization': 'Bearer ' + Session.token(), 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+    } catch (e) { return { ok: false, status: 0, data: { message: 'ارتباط با سرور برقرار نشد.' } }; }
+    if (res.status === 401) { Session.toLogin(); return { ok: false, status: 401, data: null }; }
+    var text = '', data = null;
+    try { text = await res.text(); } catch (e) { }
+    if (text) { try { data = JSON.parse(text); } catch (e) { data = null; } }
+    if (!res.ok && !(data && data.message)) data = { message: res.status === 403 ? 'به این بخش دسترسی ندارید.' : 'خطای سرور (' + res.status + ').' };
+    return { ok: res.ok, status: res.status, data: data };
+  }
+  function errMsg(r, fb) { return (r.data && r.data.message) || fb; }
+
+  function facName(id) {
+    if (id === 0) return 'ادمین کل (بدون شعبه)';
+    var f = STATE.facilities.filter(function (x) { return x.id === id; })[0];
+    return f ? f.name : 'شعبه ' + id;
+  }
+  function branchActive(u) { return !!(u.branch && u.branch.isActive); }
+  function covers(u) {
+    var m = STATE.me; if (!m) return false;
+    return (!u.pricingRole || m.canManagePricing) && (!branchActive(u) || m.canManageBranch);
+  }
+
+  // ------------------------------------------------------------------ فهرست
+  function renderKpis() {
+    var u = STATE.users;
+    UI.kpis($('u-kpis'), [
+      { label: 'کل کاربران', value: u.length.toLocaleString('fa-IR'), icon: 'users', accent: true },
+      { label: 'فعال', value: u.filter(function (x) { return x.isActive; }).length.toLocaleString('fa-IR'), icon: 'circle-check' },
+      { label: 'دسترسی پنل مرکزی', value: u.filter(function (x) { return x.isActive && x.pricingRole; }).length.toLocaleString('fa-IR'), icon: 'calculator' },
+      { label: 'دسترسی شعبه', value: u.filter(function (x) { return x.isActive && branchActive(x); }).length.toLocaleString('fa-IR'), icon: 'building-store' }
+    ]);
+  }
+
+  function rowHtml(u) {
+    var pr = u.pricingRole ? '<span class="tag final">' + esc(ROLE_FA[u.pricingRole] || u.pricingRole) + '</span>' : '<span class="tag off">بدون دسترسی</span>';
+    var br;
+    if (branchActive(u)) {
+      br = '<div class="acc"><span class="tag ' + (u.branch.role === 'SuperAdmin' ? 'sa' : 'semi') + '">' + esc(BR_FA[u.branch.role] || u.branch.role) + '</span>' +
+        '<span class="muted">' + esc(u.branch.role === 'SuperAdmin' && u.branch.facilityId === 0 ? (u.branch.hasAllFacilityAccess ? 'همه‌ی شعب' : u.branch.allowedFacilityIds.length.toLocaleString('fa-IR') + ' شعبه') : u.branch.facilityName) + '</span></div>';
+    } else br = '<span class="tag off">' + (u.branch ? 'بسته' : 'بدون دسترسی') + '</span>';
+    var st = u.isActive ? '<span class="st Active">فعال</span>' : '<span class="st Cancelled">غیرفعال</span>';
+    var me = STATE.me && u.id === STATE.me.userId;
+    var imp = STATE.me && STATE.me.canImpersonate && u.isActive && branchActive(u) && !me
+      ? '<button type="button" class="btn sm soft" data-imp="' + u.id + '" title="ورود به‌جای ' + esc(u.username) + '">' + ic('login-2') + 'ورود به‌جای کاربر</button>' : '';
+    return '<tr data-uid="' + u.id + '" data-kind="' + (u.pricingRole ? 'p ' : '') + (branchActive(u) ? 'b ' : '') + (u.isActive ? '' : 'x') + '">' +
+      '<td><div class="u-cell"><b dir="auto">' + esc(u.username) + (me ? ' <span class="badge">شما</span>' : '') + '</b><span>' + esc(u.displayName || '—') + '</span></div></td>' +
+      '<td>' + pr + '</td><td>' + br + '</td><td>' + st + '</td>' +
+      '<td class="act"><button type="button" class="btn sm" data-edit="' + u.id + '">' + ic('edit') + 'ویرایش</button>' + imp + '</td></tr>';
+  }
+
+  function applyFilter() {
+    var f = $('u-filter').value;
+    Array.prototype.forEach.call($('u-body').rows, function (tr) {
+      var k = tr.getAttribute('data-kind'); if (k == null) return;
+      var show = f === 'all' || (f === 'pricing' && k.indexOf('p') >= 0) || (f === 'branch' && k.indexOf('b') >= 0) || (f === 'inactive' && k.indexOf('x') >= 0);
+      tr.style.display = show ? '' : 'none';
+    });
+  }
+
+  function render() {
+    renderKpis();
+    $('u-body').removeAttribute('aria-busy');
+    $('u-body').innerHTML = STATE.users.map(rowHtml).join('') || UI.emptyRow(5, { icon: 'users', title: 'کاربری نیست', hint: 'از «کاربر جدید» کاربر اضافه کنید.' });
+    applyFilter();
+    var m = STATE.me;
+    $('u-new').disabled = !m;
+    $('u-rules').textContent = m ? ('شما می‌توانید ' + [m.canManagePricing ? 'دسترسی پنل مرکزی' : '', m.canManageBranch ? 'دسترسی شعبه' : ''].filter(Boolean).join(' و ') +
+      ' را تغییر دهید. حساب (رمز، فعال بودن) کاربری را می‌توانید تغییر دهید که همه‌ی ماژول‌هایش در اختیار شما باشد.' +
+      (m.canImpersonate ? '' : ' «ورود به‌جای کاربر» فقط از ماژول شعبه در دسترس است.')) : '';
+  }
+
+  async function load() {
+    if (!STATE.users.length) UI.skeleton($('u-body'), 5, 5);
+    var r = await api('GET', '/api/admin/users');
+    if (!r.ok) {
+      $('u-body').removeAttribute('aria-busy');
+      $('u-body').innerHTML = UI.emptyRow(5, { icon: r.status === 403 ? 'lock' : 'alert-circle', title: r.status === 403 ? 'به مدیریت کاربران دسترسی ندارید' : 'دریافت کاربران ناموفق بود', hint: errMsg(r, '') });
+      UI.kpis($('u-kpis'), []);
+      $('u-new').disabled = true;
+      return;
+    }
+    STATE.me = r.data.me; STATE.users = r.data.users || []; STATE.facilities = r.data.facilities || []; STATE.roles = r.data.pricingRoles || [];
+    render();
+  }
+
+  // ------------------------------------------------------------------ ویرایشگر (کشوی کناری)
+  var drawer = $('drawer'), din = $('drawer-in'), lastFocus = null;
+  function openDrawer(html) {
+    lastFocus = document.activeElement;
+    din.innerHTML = html;
+    drawer.classList.add('open');
+    var f = din.querySelector('input:not([readonly]):not([disabled]),select:not([disabled]),button'); if (f) f.focus();
+  }
+  function closeDrawer() {
+    drawer.classList.remove('open'); din.innerHTML = ''; STATE.editId = null;
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+  }
+  drawer.addEventListener('click', function (e) { if (e.target === drawer) closeDrawer(); });
+  document.addEventListener('keydown', function (e) {
+    if (!drawer.classList.contains('open') || UI.dialogOpen()) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); return; }
+    UI.trapTab(din, e);
+  });
+
+  function lockHint(text) { return '<div class="lock-hint">' + ic('lock') + '<span>' + esc(text) + '</span></div>'; }
+  function opt(v, t, sel) { return '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + esc(t) + '</option>'; }
+
+  function pricingSection(u, create) {
+    var can = STATE.me.canManagePricing, cur = u ? u.pricingRole || '' : '';
+    return '<div class="ed-sec' + (can ? '' : ' locked') + '"><h2>' + ic('calculator') + 'دسترسی پنل مرکزی</h2>' +
+      (can ? '' : lockHint('فقط مدیر پنل مرکزی این بخش را تغییر می‌دهد.')) +
+      '<div class="ed-grid"><div class="field"><label for="ed-prole">نقش پنل مرکزی</label><select id="ed-prole"' + (can ? '' : ' disabled') + '>' +
+      opt('', 'بدون دسترسی', cur) + STATE.roles.map(function (r) { return opt(r, ROLE_FA[r] || r, cur); }).join('') + '</select></div></div>' +
+      (can ? '<p class="hint">نقش Admin پنل مرکزی، خودکار «ادمین کل» شعبه هم می‌شود (اگر کاربر پروفایل شعبه نداشته باشد).</p>' : '') +
+      (create || !can ? '' : '<div class="btn-row"><button type="button" class="btn soft" id="ed-psave">' + ic('device-floppy') + 'ذخیره‌ی دسترسی پنل مرکزی</button></div>') + '</div>';
+  }
+
+  function branchSection(u, create) {
+    var can = STATE.me.canManageBranch, b = u && u.branch, on = !!(b && b.isActive);
+    var role = b ? b.role : 'Branch', fac = b ? b.facilityId : '', all = b ? b.hasAllFacilityAccess : false, allowed = b ? b.allowedFacilityIds : [];
+    var dis = can ? '' : ' disabled';
+    return '<div class="ed-sec' + (can ? '' : ' locked') + '"><h2>' + ic('building-store') + 'دسترسی شعبه</h2>' +
+      (can ? '' : lockHint('فقط ادمین کل با دسترسی همه‌ی شعب این بخش را تغییر می‌دهد.')) +
+      '<label class="chk"><input type="checkbox" id="ed-bon"' + (on ? ' checked' : '') + dis + '> دسترسی به ماژول شعبه</label>' +
+      '<div id="ed-bbox"' + (on ? '' : ' hidden') + '><div class="ed-grid">' +
+      '<div class="field"><label for="ed-brole">نقش شعبه</label><select id="ed-brole"' + dis + '>' + opt('Branch', 'کاربر شعبه', role) + opt('SuperAdmin', 'ادمین کل', role) + '</select></div>' +
+      '<div class="field"><label for="ed-bfac">شعبه</label><select id="ed-bfac"' + dis + '></select></div>' +
+      '<div class="field"><label for="ed-erpu">یوزرنیم ERP</label><input id="ed-erpu" dir="ltr" autocomplete="off" value="' + esc(b ? b.erpUsername : '') + '"' + dis + '></div>' +
+      '<div class="field"><label for="ed-erpp">رمز ERP</label><input id="ed-erpp" type="password" dir="ltr" autocomplete="new-password" placeholder="' +
+      (b && b.hasErpPassword ? 'ثبت شده — خالی بماند تا تغییر نکند' : 'ثبت نشده') + '"' + dis + '></div>' +
+      '</div><div id="ed-sabox"' + (role === 'SuperAdmin' ? '' : ' hidden') + '>' +
+      '<label class="chk"><input type="checkbox" id="ed-ball"' + (all ? ' checked' : '') + dis + '> دسترسی به همه‌ی شعب (ورود به‌جای کاربر و داده‌ی همه‌ی شعب)</label>' +
+      '<div class="fac-checks" id="ed-bfacs"' + (all ? ' hidden' : '') + '>' + STATE.facilities.map(function (f) {
+        return '<label><input type="checkbox" value="' + f.id + '"' + (allowed.indexOf(f.id) >= 0 ? ' checked' : '') + dis + '>' + esc(f.name) + '</label>';
+      }).join('') + '</div></div>' +
+      '<p class="hint">رمز ERP فقط نوشتنی است و هرگز به مرورگر برنمی‌گردد.</p></div>' +
+      (create || !can ? '' : '<div class="btn-row"><button type="button" class="btn soft" id="ed-bsave">' + ic('device-floppy') + 'ذخیره‌ی دسترسی شعبه</button></div>') + '</div>';
+  }
+
+  function accountSection(u, create) {
+    var can = create || covers(u);
+    var dis = can ? '' : ' disabled';
+    return '<div class="ed-sec' + (can ? '' : ' locked') + '"><h2>' + ic('user') + 'حساب</h2>' +
+      (can ? '' : lockHint('این کاربر به ماژولی دسترسی دارد که مدیریتش با شما نیست؛ رمز و وضعیت حسابش را نمی‌توانید تغییر دهید.')) +
+      '<div class="ed-grid">' +
+      '<div class="field"><label for="ed-user">نام کاربری</label><input id="ed-user" dir="ltr" autocomplete="off"' + (create ? '' : ' readonly value="' + esc(u.username) + '"') + '></div>' +
+      '<div class="field"><label for="ed-disp">نام نمایشی</label><input id="ed-disp" value="' + esc(u ? u.displayName : '') + '"' + dis + '></div>' +
+      '<div class="field"><label for="ed-pass">' + (create ? 'رمز عبور (حداقل ۸ کاراکتر)' : 'رمز جدید (خالی = بدون تغییر)') + '</label><input id="ed-pass" type="password" dir="ltr" autocomplete="new-password"' + dis + '></div>' +
+      '</div>' + (create ? '' : '<label class="chk"><input type="checkbox" id="ed-active"' + (u.isActive ? ' checked' : '') + dis + '> حساب فعال است (غیرفعال = بدون ورود به هیچ ماژولی)</label>') +
+      (create || !can ? '' : '<div class="btn-row"><button type="button" class="btn soft" id="ed-asave">' + ic('device-floppy') + 'ذخیره‌ی حساب</button></div>') + '</div>';
+  }
+
+  function fillFacilities() {
+    var sel = $('ed-bfac'); if (!sel) return;
+    var role = $('ed-brole').value, cur = sel.value !== '' ? Number(sel.value) : (sel.dataset.init != null ? Number(sel.dataset.init) : null);
+    var h = (role === 'SuperAdmin' ? opt(0, 'ادمین کل (بدون شعبه)', cur) : opt('', 'انتخاب شعبه…', cur == null ? '' : cur)) +
+      STATE.facilities.map(function (f) { return opt(f.id, f.name, cur); }).join('');
+    sel.innerHTML = h;
+    $('ed-sabox').hidden = role !== 'SuperAdmin';
+  }
+  function wireBranch(u) {
+    var on = $('ed-bon'); if (!on) return;
+    $('ed-bfac').dataset.init = u && u.branch ? u.branch.facilityId : '';
+    if (u && u.branch) $('ed-bfac').innerHTML = opt(u.branch.facilityId, facName(u.branch.facilityId), u.branch.facilityId);
+    fillFacilities();
+    on.onchange = function () { $('ed-bbox').hidden = !on.checked; };
+    $('ed-brole').onchange = fillFacilities;
+    $('ed-ball').onchange = function () { $('ed-bfacs').hidden = $('ed-ball').checked; };
+  }
+  function branchBody() {
+    if (!$('ed-bon').checked) return { enabled: false };
+    var role = $('ed-brole').value, fac = $('ed-bfac').value;
+    return {
+      enabled: true, role: role, facilityId: fac === '' ? -1 : Number(fac),
+      erpUsername: $('ed-erpu').value.trim(), erpPassword: $('ed-erpp').value || null,
+      hasAllFacilityAccess: role === 'SuperAdmin' && $('ed-ball').checked,
+      allowedFacilityIds: role === 'SuperAdmin' && !$('ed-ball').checked
+        ? Array.prototype.map.call(document.querySelectorAll('#ed-bfacs input:checked'), function (c) { return Number(c.value); }) : []
+    };
+  }
+
+  function editorHead(title, sub) {
+    return '<div class="d-head"><div><h1 id="ed-title">' + esc(title) + '</h1><p class="sub">' + esc(sub) + '</p></div>' +
+      '<button type="button" class="btn icon ghost" id="ed-close" aria-label="بستن">' + ic('x') + '<span class="ifb">×</span></button></div>';
+  }
+
+  function openEdit(id) {
+    var u = STATE.users.filter(function (x) { return x.id === id; })[0]; if (!u) return;
+    STATE.editId = id;
+    openDrawer(editorHead('ویرایش ' + u.username, 'هر بخش جدا ذخیره می‌شود؛ تغییر دسترسی هر ماژول، نشست‌های همان ماژول کاربر را می‌بندد.') +
+      accountSection(u, false) + pricingSection(u, false) + branchSection(u, false));
+    wireBranch(u);
+    $('ed-close').onclick = closeDrawer;
+    var b;
+    if ((b = $('ed-asave'))) b.onclick = function () { saveAccount(u); };
+    if ((b = $('ed-psave'))) b.onclick = function () { savePricing(u); };
+    if ((b = $('ed-bsave'))) b.onclick = function () { saveBranch(u); };
+  }
+
+  function openCreate() {
+    STATE.editId = null;
+    openDrawer(editorHead('کاربر جدید', 'نام کاربری در کل اپ یکتاست. حداقل دسترسی به یکی از ماژول‌ها لازم است.') +
+      accountSection(null, true) + pricingSection(null, true) + branchSection(null, true) +
+      '<div class="btn-row"><button type="button" class="btn ghost" id="ed-cancel">انصراف</button><button type="button" class="btn primary" id="ed-create">' + ic('user-plus') + 'ساخت کاربر</button></div>');
+    wireBranch(null);
+    $('ed-close').onclick = closeDrawer;
+    $('ed-cancel').onclick = closeDrawer;
+    $('ed-create').onclick = createUser;
+  }
+
+  async function busy(btn, work) {
+    if (btn) btn.disabled = true;
+    try { await work(); } finally { if (btn && document.contains(btn)) btn.disabled = false; }
+  }
+  async function afterSave(r, fb) {
+    if (!r.ok) { UI.toast(errMsg(r, fb), true); return false; }
+    UI.toast(r.data.message || 'ذخیره شد.');
+    await load();
+    return true;
+  }
+
+  function saveAccount(u) {
+    return busy($('ed-asave'), async function () {
+      var active = $('ed-active').checked;
+      if (u.isActive && !active && !(await UI.confirm({ title: 'غیرفعال کردن حساب', message: 'ورود ' + u.username + ' به هر دو ماژول بسته و همه‌ی نشست‌هایش باطل می‌شود.', confirmText: 'غیرفعال شود', danger: true }))) return;
+      var r = await api('PUT', '/api/admin/users/' + u.id + '/account', { displayName: $('ed-disp').value.trim(), isActive: active, newPassword: $('ed-pass').value || null });
+      if (await afterSave(r, 'ذخیره‌ی حساب ناموفق بود.')) openEdit(u.id);
+    });
+  }
+  function savePricing(u) {
+    return busy($('ed-psave'), async function () {
+      var role = $('ed-prole').value;
+      if (u.pricingRole && !role && !(await UI.confirm({ title: 'بستن دسترسی پنل مرکزی', message: u.username + ' دیگر به پنل مرکزی دسترسی ندارد و نشست‌های قیمت‌گذاری‌اش بسته می‌شود.', confirmText: 'بسته شود', danger: true }))) return;
+      var r = await api('PUT', '/api/admin/users/' + u.id + '/pricing', { role: role || null });
+      if (await afterSave(r, 'ذخیره‌ی دسترسی پنل مرکزی ناموفق بود.')) openEdit(u.id);
+    });
+  }
+  function saveBranch(u) {
+    return busy($('ed-bsave'), async function () {
+      var body = branchBody();
+      if (branchActive(u) && !body.enabled && !(await UI.confirm({ title: 'بستن دسترسی شعبه', message: u.username + ' دیگر به ماژول شعبه دسترسی ندارد و نشست‌های شعبه‌اش بسته می‌شود. تنظیمات پروفایل می‌ماند.', confirmText: 'بسته شود', danger: true }))) return;
+      var r = await api('PUT', '/api/admin/users/' + u.id + '/branch', body);
+      if (await afterSave(r, 'ذخیره‌ی دسترسی شعبه ناموفق بود.')) openEdit(u.id);
+    });
+  }
+  function createUser() {
+    return busy($('ed-create'), async function () {
+      var body = {
+        username: $('ed-user').value.trim(), displayName: $('ed-disp').value.trim(), password: $('ed-pass').value,
+        pricingRole: STATE.me.canManagePricing ? ($('ed-prole').value || null) : null,
+        branch: STATE.me.canManageBranch && $('ed-bon').checked ? branchBody() : null
+      };
+      var r = await api('POST', '/api/admin/users', body);
+      if (await afterSave(r, 'ساخت کاربر ناموفق بود.')) closeDrawer();
+    });
+  }
+
+  async function impersonate(id) {
+    var u = STATE.users.filter(function (x) { return x.id === id; })[0]; if (!u) return;
+    if (!(await UI.confirm({ title: 'ورود به‌جای کاربر', message: 'به‌جای ' + u.username + ' (' + (u.branch ? u.branch.facilityName : '') + ') وارد ماژول شعبه می‌شوید. با «بازگشت به مدیر» برمی‌گردید.', confirmText: 'ورود', icon: 'login-2' }))) return;
+    var r = await api('POST', '/api/admin/users/' + id + '/impersonate');
+    if (!r.ok || !r.data || !r.data.token) { UI.toast(errMsg(r, 'ورود به‌جای کاربر ناموفق بود.'), true); return; }
+    Session.startImpersonation(r.data);
+    window.location.href = '/branch/dashboard.html';
+  }
+
+  // ------------------------------------------------------------------ اتصال رویدادها
+  $('u-new').onclick = openCreate;
+  $('u-filter').addEventListener('change', applyFilter);
+  $('u-body').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.edit) openEdit(Number(b.dataset.edit));
+    else if (b.dataset.imp) busy(b, function () { return impersonate(Number(b.dataset.imp)); });
+  });
+  load();
+})();
+</script>
+</body>
+</html>

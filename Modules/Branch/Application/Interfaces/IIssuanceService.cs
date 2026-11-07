@@ -1,0 +1,25 @@
+﻿using NSSemroonBranchApp.Application.Common;
+
+namespace NSSemroonBranchApp.Application.Interfaces
+{
+    public interface IIssuanceService
+    {
+        Task<List<FacilityOptionListDto>> GetFacilitiesAsync(CurrentUserInfo user);
+
+        Task<List<PurposeOptionDto>> GetPurposesAsync(CurrentUserInfo user);
+
+        Task<List<PurposeOptionDto>> GetWasteReasonsAsync(CurrentUserInfo user);
+
+        Task<List<StatusOptionDto>> GetStatusesAsync(CurrentUserInfo user);
+
+        Task<List<ItemSearchResultDto>> SearchItemsAsync(CurrentUserInfo user, string query);
+
+        Task<RegisterIssuanceResultDto> RegisterAsync(CurrentUserInfo user, RegisterIssuanceRequest request);
+
+        Task<RegisterIssuanceResultDto> ConfirmAsync(CurrentUserInfo user, int issuanceId);
+
+        Task<List<IssuanceListItemDto>> GetMyIssuancesAsync(CurrentUserInfo user, IssuanceFilterRequest filter);
+
+        Task<IssuanceDetailDto?> GetDetailAsync(CurrentUserInfo user, int issuanceId);
+    }
+}

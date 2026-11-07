@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>سفارش‌گذاری | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+  .panel .card-head{margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .panel .card-head h2{border-bottom:0;padding-bottom:0;display:flex;align-items:center;gap:10px;margin:0}
+  .head-sub{margin:0 0 14px;font-size:13px;color:var(--ink-3)}
+  .fac-row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+  .fac-row .field{flex:0 1 320px;min-width:0}
+  .ord-meta{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+  .ord-meta .field{flex:0 1 260px;min-width:0}
+  .ord-state{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;padding-bottom:8px}
+  .ord-state .ref{font-variant-numeric:tabular-nums;direction:ltr;font-weight:700}
+  .tbl-wrap td.name{white-space:normal;min-width:180px;max-width:380px}
+  .tbl-wrap td.code{color:var(--ink-3);font-variant-numeric:tabular-nums}
+  .qty-input{width:120px;min-height:36px;padding:4px 10px;text-align:center;font-variant-numeric:tabular-nums;direction:ltr}
+  .qty-input[aria-invalid=true]{border-color:var(--danger);background:var(--danger-tint)}
+  .qty-input:disabled{background:var(--surface-2);color:var(--ink-2)}
+  tr.has-qty td{background:var(--primary-tint-2)}
+  .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .pager .muted{font-size:13px}
+  .actbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .actbar .state{font-size:13px;color:var(--ink-2)}
+  .actbar .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .state-box{padding:36px 16px}
+  .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .tools .search{flex:1 1 240px}
+  .editor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px}
+  .editor-grid h3{font-size:14px;margin:0 0 8px}
+  .ref-cell{direction:ltr;font-variant-numeric:tabular-nums}
+  tr.current td{box-shadow:inset 0 0 0 9999px var(--primary-tint-2)}
+  /* فیلتر و نمایش «نوع کالا» و «گروه کالا» (از ERP) */
+  .tools select{flex:0 1 190px;min-width:0;max-width:100%}
+  .tbl-wrap td.meta{white-space:normal;min-width:120px;max-width:220px}
+  .meta-chip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-size:11.5px;line-height:1.7;padding:0 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);margin:1px 0 1px 4px;white-space:nowrap}
+  .meta-chip.type{background:var(--primary-tint);color:var(--ink)}
+  .meta-chip.none{opacity:.7}
+  /* ستاره‌دار / اولویت نمایش + نمایش فقط ستاره‌دارها/انتخاب‌شده‌ها */
+  .tools .chipset{flex:0 0 auto}
+  .tbl-wrap td.pin,.tbl-wrap th.pin-h{white-space:nowrap;width:1%;padding-inline:6px}
+  .pin-tools{display:inline-flex;align-items:center;gap:2px}
+  .pin-btn{border:0;background:transparent;cursor:pointer;font-size:18px;line-height:1;min-width:32px;min-height:32px;padding:0 4px;border-radius:8px;color:var(--ink-3)}
+  .pin-btn:hover:not(:disabled){background:var(--primary-tint);color:var(--primary-ink)}
+  .pin-btn:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+  .pin-btn.star.on{color:var(--warn-chart)}
+  .pin-btn.mv{font-size:13px}
+  .pin-btn:disabled{opacity:.35;cursor:default}
+  .pin-btn.star.ro{cursor:default}
+  tr.pinned td.code{font-weight:700}
+  .row-acts{display:flex;flex-wrap:wrap;gap:6px}
+  #v-order th.rn,#v-order td.rn{width:44px;text-align:center;color:var(--ink-3);font-variant-numeric:tabular-nums}
+  .pin-edit-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--warn-chart,#e0a100);background:#FFF8E6;border-radius:var(--r-md);padding:10px 14px;margin:0 0 12px;font-size:13px}
+  .pin-edit-bar .btns{display:flex;gap:6px;flex-wrap:wrap}
+  #pinEditBtn[aria-pressed="true"]{border-color:var(--warn-chart,#e0a100)}
+  .rep-panel{border:1px solid var(--line);border-radius:var(--r-md);background:var(--white);padding:12px 14px;margin:0 0 12px}
+  .rep-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;justify-content:space-between}
+  .rep-row .field{flex:0 1 240px}
+  .rep-recent{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .rep-recent .lbl{font-size:12px;color:var(--muted);align-self:center}
+  .rep-chip{border:1px solid var(--line);background:var(--bg,#f6f6fb);border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+  .rep-chip.on{border-color:var(--primary);color:var(--primary);font-weight:700}
+  .rep-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+  .rep-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:var(--r-sm,8px);padding:8px 10px}
+  /* جدول‌های این صفحه صفحه‌بندی ۱۰تایی دارند: هر ۱۰ ردیف کامل و بدون اسکرول عمودی (فقط اسکرول افقی در صورت نیاز) */
+  #v-order .tbl-wrap{max-height:none;overflow-y:visible;overflow-x:auto}
+  /* «سفارش از انبار مرکزی» (۲۰۲۶-۱۱-۰۴): سوییچ نوع سفارش + برچسب */
+  .mode-tabs{margin:0 0 10px}
+  .src-badge{display:inline-block;font-size:11.5px;line-height:1.7;padding:0 8px;border-radius:999px;background:var(--primary-tint);color:var(--primary-ink, var(--ink));white-space:nowrap;margin-inline-start:6px}
+  #centralHint{margin:0 0 10px}
+  @media (max-width:560px){
+    .mode-tabs{flex:1 1 100%}
+    .tools .chipset{flex:1 1 100%}
+    #itTable td.pin{grid-column:1/-1;order:-3;width:auto;padding:0}
+    #itTable td.rn{grid-column:1/-1;order:-4;width:auto;text-align:right;font-size:12px}
+    #itTable td.rn::before{content:"ردیف "}
+    .tools select{flex:1 1 calc(50% - 5px)}
+    .qty-input{width:100%}
+    .actbar .btns{width:100%}
+    .actbar .btns .btn{flex:1 1 auto}
+    .ord-meta .field,.fac-row .field{flex:1 1 100%}
+    /* موبایل: هر کالا یک کارت تا ورودی مقدار بدون اسکرول افقی در دسترس باشد (مثل MRP) */
+    #itemsWrap{max-height:none;overflow:visible;border:0;background:transparent;border-radius:0}
+    #itTable{min-width:0}
+    #itTable thead{display:none}
+    #itTable tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--white)}
+    #itTable tbody tr.empty-row,#itTable tbody tr.sk-row{display:block}
+    #itTable td{display:block;padding:0;border:0;white-space:normal;background:transparent !important;min-width:0}
+    #itTable td.name{grid-column:1/-1;order:-2;font-weight:700;max-width:none;min-width:0}
+    #itTable td.code{grid-column:1/3;order:-1;font-size:12px}
+    #itTable td.unit{order:-1;font-size:12px;text-align:left}
+    #itTable td.meta{grid-column:1/-1;order:-1;max-width:none;min-width:0}
+    #itTable td.qty{grid-column:1/-1}
+    #itTable td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:3px}
+    #itTable tr.has-qty{background:var(--primary-tint-2);border-color:var(--primary)}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-order">
+
+        <div class="panel" id="facPanel" hidden>
+          <div class="fac-row">
+            <div class="field">
+              <label for="facSel">شعبه</label>
+              <select id="facSel"></select>
+            </div>
+          </div>
+        </div>
+
+        <div id="noFacility" class="panel" hidden>
+          <div class="empty-st state-box">
+            <span class="ei"><i class="ti ti-building-warehouse" aria-hidden="true"></i></span>
+            <b>شعبه‌ای برای سفارش‌گذاری در دسترس نیست</b>
+            <span id="noFacilityMsg">حساب شما به هیچ شعبه‌ای دسترسی ندارد.</span>
+          </div>
+        </div>
+
+        <div id="orderMain" hidden>
+          <div class="panel" id="orderPanel">
+            <div class="card-head">
+              <h2><span class="step-num">۱</span><span id="orderTitle">سفارش جدید</span></h2>
+              <button type="button" class="btn sm" id="xlsBtn" hidden><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+              <button type="button" class="btn sm" id="newBtn"><i class="ti ti-plus" aria-hidden="true"></i>سفارش جدید</button>
+            </div>
+            <!-- نوع سفارش: عادی از لیست شعبه، یا «سفارش از انبار مرکزی» (سفارش جدا؛ کالاهایی که در لیست شعبه نیستند) -->
+            <div class="chipset mode-tabs" role="group" aria-label="نوع سفارش">
+              <button type="button" id="modeListBtn" aria-pressed="true"><i class="ti ti-list-check" aria-hidden="true"></i> سفارش از لیست شعبه</button>
+              <button type="button" id="modeCentralBtn" aria-pressed="false"><i class="ti ti-building-warehouse" aria-hidden="true"></i> سفارش از انبار مرکزی</button>
+            </div>
+            <p class="head-sub" id="centralHint" hidden>کالاهایی که در فهرست شعبه نیستند؛ بعد از ارسال اولین سفارش، به فهرست اصلی اضافه می‌شوند.</p>
+            <p class="head-sub" id="centralWarn" role="status" hidden style="color:var(--danger)"><i class="ti ti-alert-triangle" aria-hidden="true"></i> اطلاعات کالاهای انبار مرکزی از ERP کامل خوانده نشد؛ نوع یا گروه بعضی کالاها ممکن است نامشخص باشد.</p>
+            <div class="ord-state" id="ordState"></div>
+            <div class="ord-meta">
+              <div class="field">
+                <label for="requiredDate">تاریخ نیاز</label>
+                <input type="date" id="requiredDate">
+              </div>
+            </div>
+
+            <div class="tools">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="q" class="sr-only">جستجوی کالا</label><input id="q" type="search" placeholder="جستجوی نام یا کد کالا" autocomplete="off"></div>
+              <!-- همان فیلتر «فقط دارای مقدار»؛ حالا با دکمه‌ی «فقط کالاهای انتخاب‌شده» کنترل می‌شود (select نگه داشته شده، پنهان) -->
+              <label for="flt" class="sr-only">فیلتر</label>
+              <select id="flt" class="chip-src" hidden>
+                <option value="all">همه‌ی کالاها</option>
+                <option value="qty">فقط دارای مقدار</option>
+              </select>
+              <label for="typeFlt" class="sr-only">نوع کالا</label>
+              <select id="typeFlt"><option value="">همه‌ی نوع‌ها</option></select>
+              <label for="catFlt" class="sr-only">گروه کالا</label>
+              <select id="catFlt"><option value="">همه‌ی گروه‌ها</option></select>
+              <div class="chipset" role="group" aria-label="نمایش">
+                <button type="button" id="pinOnlyBtn" aria-pressed="false"><span aria-hidden="true">★</span> فقط ستاره‌دارها</button>
+                <button type="button" id="selOnlyBtn" aria-pressed="false"><i class="ti ti-checks" aria-hidden="true"></i> فقط کالاهای انتخاب‌شده</button>
+              </div>
+              <button type="button" class="btn sm" id="pinEditBtn" hidden><i class="ti ti-star" aria-hidden="true"></i>ایجاد لیست ستاره‌دار</button>
+              <button type="button" class="btn sm" id="repeatBtn" hidden><i class="ti ti-repeat" aria-hidden="true"></i>تکرار سفارش</button>
+            </div>
+            <!-- حالت ویرایش لیست ستاره‌دار: فقط بعد از «ایجاد لیست ستاره‌دار» ستاره‌ها قابل تغییرند؛ با «ذخیره و بستن» قفل می‌شوند -->
+            <div class="pin-edit-bar" id="pinEditBar" hidden role="region" aria-label="ویرایش لیست ستاره‌دار">
+              <span><i class="ti ti-star-filled" aria-hidden="true"></i> حالت ویرایش ستاره‌دارها: با ☆ کالا را اضافه/حذف و با ▲/▼ ترتیب را تعیین کنید. <b id="pinEditCount"></b></span>
+              <span class="btns">
+                <button type="button" class="btn sm primary" id="pinEditSave"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره و بستن</button>
+                <button type="button" class="btn sm ghost" id="pinEditCancel"><i class="ti ti-x" aria-hidden="true"></i>انصراف</button>
+              </span>
+            </div>
+            <!-- تکرار سفارش: انتخاب روز از تقویم (تاریخ نیاز) و کپی سفارش همان روز -->
+            <div class="rep-panel" id="repPanel" hidden>
+              <div class="rep-row">
+                <div class="field">
+                  <label for="repDate">کپی سفارشِ روز (تاریخ نیاز)</label>
+                  <input type="date" id="repDate">
+                </div>
+                <button type="button" class="btn sm ghost" id="repClose"><i class="ti ti-x" aria-hidden="true"></i>بستن</button>
+              </div>
+              <div class="rep-recent" id="repRecent"></div>
+              <div class="rep-list" id="repList" aria-live="polite"></div>
+            </div>
+
+            <div id="itemsState"></div>
+            <div class="tbl-wrap" id="itemsWrap">
+              <table id="itTable">
+                <thead><tr><th scope="col" class="rn">ردیف</th><th scope="col" class="pin-h"><span class="sr-only">ستاره‌دار / اولویت نمایش</span><span aria-hidden="true">★</span></th><th scope="col">کد کالا</th><th scope="col">نام کالا</th><th scope="col">واحد</th><th scope="col">نوع / گروه</th><th scope="col">مقدار سفارش</th></tr></thead>
+                <tbody id="itemsBody"></tbody>
+              </table>
+            </div>
+            <div class="pager" id="itemsPager" hidden>
+              <button type="button" class="btn sm" id="prevBtn"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>
+              <span id="pageInfo" class="muted" aria-live="polite"></span>
+              <button type="button" class="btn sm" id="nextBtn">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+            </div>
+
+            <div class="actbar">
+              <span class="state" id="actState" aria-live="polite"></span>
+              <div class="btns">
+                <button type="button" class="btn primary" id="saveBtn" hidden><i class="ti ti-device-floppy" aria-hidden="true"></i>ثبت موقت</button>
+                <button type="button" class="btn primary" id="approveBtn" hidden><i class="ti ti-check" aria-hidden="true"></i>تأیید</button>
+                <button type="button" class="btn" id="returnBtn" hidden><i class="ti ti-arrow-back-up" aria-hidden="true"></i>برگشت به پیش‌نویس</button>
+                <button type="button" class="btn primary" id="sendBtn" hidden><i class="ti ti-send" aria-hidden="true"></i>ارسال به ERP</button>
+              </div>
+            </div>
+            <div id="actMsg" style="margin-top:10px;"></div>
+          </div>
+
+          <div class="panel">
+            <div class="card-head">
+              <h2><span class="step-num">۲</span>سابقه‌ی سفارش‌ها</h2>
+              <button type="button" class="btn sm" id="reloadOrdersBtn"><i class="ti ti-refresh" aria-hidden="true"></i>به‌روزرسانی</button>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th scope="col" class="rn">ردیف</th><th scope="col">شماره</th><th scope="col">تاریخ نیاز</th><th scope="col">وضعیت</th><th scope="col" class="n">تعداد قلم</th><th scope="col">شماره سند ERP</th><th scope="col"></th></tr></thead>
+                <tbody id="ordersBody"></tbody>
+              </table>
+            </div>
+            <div class="pager" id="ordersPager" hidden>
+              <button type="button" class="btn sm" id="oPrev"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>
+              <span id="oInfo" class="muted"></span>
+              <button type="button" class="btn sm" id="oNext">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+            </div>
+          </div>
+
+          <div class="panel" id="editorPanel" hidden>
+            <div class="card-head">
+              <h2><span class="step-num">۳</span>ویرایش لیست کالای شعبه (ادمین کل)</h2>
+              <button type="button" class="btn sm" id="loadCentralBtn"><i class="ti ti-download" aria-hidden="true"></i>دریافت کالاهای فعال انبار مرکزی</button>
+            </div>
+            <p class="head-sub">لیست کالای شعبه یک‌بار از انبار ERP شعبه پر شده است. کالا فقط از کالاهای فعال انبار مرکزی اضافه می‌شود؛ حذف و افزودن روی سفارش‌های قبلی اثری ندارد.</p>
+            <div class="editor-grid">
+              <div>
+                <h3>لیست فعلی شعبه</h3>
+                <div class="tools"><div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="lq" class="sr-only">جستجو در لیست شعبه</label><input id="lq" type="search" placeholder="جستجو در لیست شعبه" autocomplete="off"></div></div>
+                <div class="tbl-wrap"><table><thead><tr><th scope="col" class="rn">ردیف</th><th scope="col">کد</th><th scope="col">نام کالا</th><th scope="col">واحد</th><th scope="col"></th></tr></thead><tbody id="listBody"></tbody></table></div>
+                <div class="pager" id="listPager" hidden>
+                  <button type="button" class="btn sm" id="lPrev"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>
+                  <span id="lInfo" class="muted"></span>
+                  <button type="button" class="btn sm" id="lNext">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+                </div>
+              </div>
+              <div>
+                <h3>کالاهای فعال انبار مرکزی</h3>
+                <div class="tools">
+                  <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="cq" class="sr-only">جستجو در کالاهای انبار مرکزی</label><input id="cq" type="search" placeholder="جستجو در کالاهای انبار مرکزی" autocomplete="off"></div>
+                  <label for="cTypeFlt" class="sr-only">نوع کالا</label>
+                  <select id="cTypeFlt"><option value="">همه‌ی نوع‌ها</option></select>
+                  <label for="cCatFlt" class="sr-only">گروه کالا</label>
+                  <select id="cCatFlt"><option value="">همه‌ی گروه‌ها</option></select>
+                </div>
+                <div id="centralState"></div>
+                <div class="tbl-wrap"><table><thead><tr><th scope="col" class="rn">ردیف</th><th scope="col">کد</th><th scope="col">نام کالا</th><th scope="col">واحد</th><th scope="col">نوع / گروه</th><th scope="col"></th></tr></thead><tbody id="centralBody"></tbody></table></div>
+                <div class="pager" id="centralPager" hidden>
+                  <button type="button" class="btn sm" id="cPrev"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>
+                  <span id="cInfo" class="muted"></span>
+                  <button type="button" class="btn sm" id="cNext">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script src="js/jalali.js"></script>
+<script>
+    initShell();
+
+    var PAGE_SIZE = 10;
+    var IS_ADMIN = Session.get('role') === 'SuperAdmin';
+    var API = '/api/branch/BranchOrder';
+    var STATUS_FLAG = { Draft: 'flag-warn', Approved: 'badge', Sent: 'flag-ok' };
+
+    var S = {
+        facilityId: null,
+        items: [],        // لیست کالای شعبه {itemId, itemName, unitId, unitTitle}
+        order: null,      // سفارش باز (null = سفارش جدید)
+        qty: {},          // itemId → مقدار (فقط > ۰)
+        invalid: {},      // itemId → متن نامعتبر
+        dirty: false,
+        rows: [], view: [], page: 0,
+        orders: [], oPage: 0,
+        central: null, cView: [], cPage: 0,
+        lView: [], lPage: 0,
+        busy: false,
+        pins: [],         // itemId‌های ستاره‌دار به ترتیب نمایش (per facility، روی سرور ذخیره می‌شود)
+        pinsSaved: [],    // آخرین ترتیب ذخیره‌شده روی سرور (برگشت در صورت خطا)
+        pinOnly: false,
+        pinEdit: false,   // «ایجاد لیست ستاره‌دار» فعال است (فقط در این حالت ستاره‌ها قابل تغییرند)
+        pinSaving: false,
+        mode: 'list',     // 'list' = سفارش عادی از لیست شعبه؛ 'central' = سفارش از انبار مرکزی (سفارش جدا)
+        cItems: null,     // کالاهای فعال انبار مرکزی که در لیست شعبه نیستند (central-order-items)؛ null = هنوز خوانده نشده
+        cLoading: false,
+        cErr: null,       // html خطای خواندن کالاهای مرکزی
+        listErr: null     // html خطای خواندن لیست شعبه
+    };
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function fa(n) { return Number(n).toLocaleString('fa-IR', { maximumFractionDigits: 3 }); }
+    function faPlain(n) { return Number(n).toLocaleString('fa-IR', { maximumFractionDigits: 3, useGrouping: false }); }
+    function norm(s) {
+        return String(s == null ? '' : s).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+            .replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); })
+            .replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+            .replace(/[‌‏‎]/g, ' ').toLowerCase();
+    }
+    function tokens(q) { return norm(q).split(/\s+/).filter(Boolean); }
+    function match(key, t) { for (var i = 0; i < t.length; i++) if (key.indexOf(t[i]) < 0) return false; return true; }
+    /* '' → 0؛ ارقام فارسی و «٫»؛ منفی/نامعتبر → undefined */
+    function parseQty(v) {
+        var s = norm(v).replace(/٫/g, '.').replace(/[,٬]/g, '').trim();
+        if (s === '') return 0;
+        if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return undefined;
+        var n = Number(s);
+        return isFinite(n) && n >= 0 ? Math.round(n * 1000) / 1000 : undefined;
+    }
+    function jDate(iso) { return iso ? JalaliDate.isoToJalaliDisplay(String(iso).substring(0, 10)) : '—'; }
+    // ادمین کل فقط مشاهده می‌کند (ثبت، تأیید و ارسال با کاربر شعبه است)
+    function editable() { return !IS_ADMIN && (!S.order || S.order.status === 'Draft'); }
+    function statusHtml(o) { return '<span class="' + (STATUS_FLAG[o.status] || 'badge') + '">' + esc(o.statusTitle) + '</span>'; }
+    function setPager(ids, page, total, unit) {
+        var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        $(ids[0]).hidden = total <= PAGE_SIZE;
+        $(ids[1]).textContent = 'صفحه ' + fa(page + 1) + ' از ' + fa(pages) + ' — ' + fa(total) + ' ' + unit;
+        $(ids[2]).disabled = page === 0;
+        $(ids[3]).disabled = page >= pages - 1;
+    }
+
+    /* ---------------- شعبه ---------------- */
+    async function init() {
+        var facs = await apiGet(API + '/facilities');
+        if (!facs) return;
+        if (apiFailed(facs) || !facs.length) {
+            $('noFacility').hidden = false;
+            if (apiFailed(facs)) $('noFacilityMsg').textContent = apiErrorMessage(facs, 'فهرست شعب خوانده نشد.');
+            return;
+        }
+        var own = Number(Session.get('facilityId') || 0);
+        if (IS_ADMIN) {
+            $('facPanel').hidden = false;
+            $('facSel').innerHTML = facs.map(function (f) { return '<option value="' + f.id + '">' + esc(f.name) + '</option>'; }).join('');
+            var pick = facs.some(function (f) { return f.id === own; }) ? own : facs[0].id;
+            $('facSel').value = String(pick);
+            $('facSel').addEventListener('change', async function () {
+                if (S.dirty && !(await confirmDialog({ title: 'تغییرات ذخیره‌نشده', message: 'مقدارهای ثبت‌نشده کنار گذاشته شوند؟', confirmText: 'تغییر شعبه', danger: true }))) {
+                    $('facSel').value = String(S.facilityId); return;
+                }
+                selectFacility(Number($('facSel').value));
+            });
+            $('editorPanel').hidden = false;
+            selectFacility(pick);
+        } else {
+            selectFacility(facs.some(function (f) { return f.id === own; }) ? own : facs[0].id);
+        }
+        $('orderMain').hidden = false;
+    }
+
+    function selectFacility(id) {
+        S.facilityId = id;
+        S.central = null; S.cView = []; $('cTypeFlt').value = ''; $('cCatFlt').value = ''; renderCentral();
+        S.mode = 'list'; S.cItems = null; S.cErr = null; S.cLoading = false; S.cPartial = false; cSeq++;
+        resetOrder();
+        loadItems();
+        loadOrders();
+    }
+
+    function errBoxHtml(title, res, fallback, retry) {
+        return '<div class="empty-st state-box"><span class="ei"><i class="ti ti-' + (res.code === 'no_erp_credentials' ? 'key-off' : 'cloud-off') + '" aria-hidden="true"></i></span><b>' + esc(title) + '</b><span>' +
+            esc(apiErrorMessage(res, fallback)) + '</span><div class="btn-row"><button type="button" class="btn sm" onclick="' + retry + '"><i class="ti ti-refresh" aria-hidden="true"></i>تلاش دوباره</button></div></div>';
+    }
+
+    /* خطای خواندن منبع کالاهای حالت فعلی (لیست شعبه یا انبار مرکزی) به‌جای جدول */
+    function renderSourceState() {
+        var err = S.mode === 'central' ? S.cErr : S.listErr;
+        $('itemsState').innerHTML = err || '';
+        $('itemsWrap').hidden = !!err;
+    }
+
+    /* ---------------- لیست کالا ---------------- */
+    async function loadItems() {
+        S.listErr = null;
+        if (S.mode === 'list') {
+            $('itemsState').innerHTML = '';
+            $('itemsWrap').hidden = false;
+            UI.skeleton($('itemsBody'), 6, 6);
+        }
+        var res = await apiGet(API + '/items?facilityId=' + S.facilityId);
+        $('itemsBody').removeAttribute('aria-busy');
+        if (!res) return;
+        if (apiFailed(res)) {
+            S.items = [];
+            S.listErr = errBoxHtml('لیست کالای شعبه خوانده نشد', res, 'دریافت لیست ناموفق بود.', 'loadItems()');
+            renderAll();
+            return;
+        }
+        setItems(res.items || []);
+        if (res.seededNow) notify('لیست کالای شعبه از انبار ERP شعبه ساخته شد (' + fa(S.items.length) + ' کالا).');
+        renderAll();
+    }
+
+    /* ---------------- سفارش از انبار مرکزی ----------------
+       کالاهای فعال انبار مرکزی که در لیست شعبه نیستند (بدون موجودی). سفارش جدا (source=central) با همان
+       ثبت موقت → تأیید → ارسال؛ بعد از ارسال موفق، کالاها خودکار به لیست اصلی شعبه اضافه می‌شوند. */
+    /* شمارنده‌ی درخواست: پاسخ کهنه (شعبه‌ی قبلی، درخواست جایگزین‌شده، یا درخواستی که حین ارسال در راه بود) S.cItems را بازنویسی نمی‌کند */
+    var cSeq = 0;
+    function dropCentralItems() { cSeq++; S.cItems = null; S.cLoading = false; S.cPartial = false; }
+
+    async function loadCentralOrderItems() {
+        var my = ++cSeq, facility = S.facilityId;
+        S.cErr = null; S.cLoading = true;
+        renderAll();
+        var res = await apiGet(API + '/central-order-items?facilityId=' + facility);
+        $('itemsBody').removeAttribute('aria-busy');
+        if (my !== cSeq || facility !== S.facilityId) return;
+        S.cLoading = false;
+        if (!res) { renderAll(); return; }
+        if (apiFailed(res)) {
+            S.cItems = null; S.cPartial = false;
+            S.cErr = errBoxHtml('کالاهای انبار مرکزی خوانده نشد', res, 'دریافت کالاهای انبار مرکزی ناموفق بود.', 'loadCentralOrderItems()');
+            renderAll();
+            return;
+        }
+        S.cItems = res.items || [];
+        S.cPartial = !!res.partial;
+        renderAll();
+    }
+
+    async function setMode(m) {
+        if (m === S.mode || S.busy) return;
+        if (S.pinEdit) { notify('اول ویرایش ستاره‌دارها را ذخیره یا لغو کنید.', true); return; }
+        if (S.dirty && editable() && !(await confirmDialog({ title: 'تغییرات ثبت‌نشده', message: 'مقدارهای ثبت‌نشده کنار گذاشته شوند؟', confirmText: 'ادامه', danger: true }))) return;
+        S.mode = m; S.pinOnly = false;
+        $('repPanel').hidden = true;
+        $('flt').value = 'all'; // فیلتر «فقط انتخاب‌شده‌ها» از حالت قبلی نمی‌ماند
+        resetOrder(); // در حالت مرکزی فهرست را هم می‌خواند
+    }
+
+    function renderMode() {
+        var c = S.mode === 'central';
+        $('modeListBtn').setAttribute('aria-pressed', c ? 'false' : 'true');
+        $('modeCentralBtn').setAttribute('aria-pressed', c ? 'true' : 'false');
+        $('modeListBtn').disabled = $('modeCentralBtn').disabled = S.busy || S.pinEdit;
+        $('centralHint').hidden = !c;
+        $('centralWarn').hidden = !(c && S.cPartial && S.cItems);
+        $('pinOnlyBtn').hidden = c;
+    }
+
+    /* ردیف‌های جدول سفارش: لیست شعبه + ردیف‌هایی از سفارش باز که دیگر در لیست نیستند */
+    /* لیست از سرور: ستاره‌دارها اول به ترتیب PinOrder؛ S.pins همان ترتیب را نگه می‌دارد */
+    function setItems(items) {
+        S.items = items;
+        S.pins = items.filter(function (i) { return i.isPinned; })
+            .sort(function (a, b) { return (a.pinOrder == null ? 1e9 : a.pinOrder) - (b.pinOrder == null ? 1e9 : b.pinOrder); })
+            .map(function (i) { return i.itemId; });
+        S.pinsSaved = S.pins.slice();
+        S.pinEdit = false; // لیست تازه از سرور: حالت ویرایش ستاره‌ها بسته می‌شود
+    }
+    /* مرتب‌سازی پایه‌ی سرور برای ستاره‌نخورده‌ها: نام (ترتیب کدی، مثل StringComparer.Ordinal) و بعد کد */
+    function baseCmp(a, b) {
+        var x = String(a.itemName || ''), y = String(b.itemName || '');
+        return x < y ? -1 : x > y ? 1 : a.itemId - b.itemId;
+    }
+    function pinIndex(id) { return S.pins.indexOf(id); }
+
+    function buildRows() {
+        var byId = {}, rows, pinned = [];
+        if (S.mode === 'central') {
+            // سفارش از انبار مرکزی: بدون ستاره؛ ردیف‌های سفارش باز که دیگر در فهرست مرکزی نیستند (مثلاً بعد از ارسال به لیست رفته‌اند) هم می‌آیند
+            rows = (S.cItems || []).slice().sort(baseCmp);
+            rows.forEach(function (i) { byId[i.itemId] = i; i.inList = false; });
+            if (S.order) S.order.lines.forEach(function (l) { if (!byId[l.itemId]) { l.inList = false; rows.push(l); } });
+            rows.forEach(function (r) { r.key = norm(r.itemId + ' ' + r.itemName + ' ' + r.unitTitle); });
+            S.rows = rows;
+            refreshItemFilters();
+            return;
+        }
+        S.items.forEach(function (i) { byId[i.itemId] = i; i.inList = true; });
+        S.pins.forEach(function (id) { if (byId[id]) pinned.push(byId[id]); });
+        rows = pinned.concat(S.items.filter(function (i) { return pinIndex(i.itemId) < 0; }).sort(baseCmp));
+        if (S.order) S.order.lines.forEach(function (l) { if (!byId[l.itemId]) { l.inList = false; rows.push(l); } });
+        rows.forEach(function (r) { r.key = norm(r.itemId + ' ' + r.itemName + ' ' + r.unitTitle); });
+        S.rows = rows;
+        refreshItemFilters();
+    }
+
+    /* ---------------- نوع کالا / گروه کالا (از ERP؛ فیلترها از مقدارهای همان فهرست ساخته می‌شوند) ---------------- */
+    var NONE = '__none';
+    function typeKey(r) { return r.productType != null ? 't' + r.productType : ''; }
+    function typeLabel(r) { return r.productTypeTitle || (r.productType != null ? 'کد ' + faPlain(r.productType) : ''); }
+    function catKey(r) { return r.categoryId != null ? 'c' + r.categoryId : (r.categoryTitle ? 'n' + r.categoryTitle : ''); }
+    function catLabel(r) { return r.categoryTitle || (r.categoryId != null ? 'گروه ' + faPlain(r.categoryId) : ''); }
+    function metaHtml(r) {
+        var t = typeLabel(r), c = catLabel(r);
+        return '<span class="meta-chip type' + (t ? '' : ' none') + '" title="نوع کالا">' + esc(t || 'نوع نامشخص') + '</span>' +
+            '<span class="meta-chip' + (c ? '' : ' none') + '" title="گروه کالا">' + esc(c || 'گروه نامشخص') + '</span>';
+    }
+    /* گزینه‌های یک select از مقدارهای متمایز؛ انتخاب فعلی اگر هنوز هست می‌ماند. byCode: نوع‌ها به ترتیب کد */
+    function fillFilter(sel, list, keyFn, labelFn, allText, noneText, byCode) {
+        var cur = sel.value, seen = {}, opts = [], hasNone = false;
+        list.forEach(function (r) {
+            var k = keyFn(r);
+            if (!k) { hasNone = true; return; }
+            if (!seen[k]) { seen[k] = true; opts.push({ k: k, l: labelFn(r), c: r.productType }); }
+        });
+        opts.sort(byCode ? function (a, b) { return a.c - b.c; } : function (a, b) { return a.l.localeCompare(b.l, 'fa'); });
+        var html = '<option value="">' + allText + '</option>' + opts.map(function (o) { return '<option value="' + esc(o.k) + '">' + esc(o.l) + '</option>'; }).join('');
+        if (hasNone) html += '<option value="' + NONE + '">' + noneText + '</option>';
+        sel.innerHTML = html;
+        sel.value = (cur && (seen[cur] || (cur === NONE && hasNone))) ? cur : '';
+        sel.disabled = !opts.length && !hasNone;
+    }
+    function passMeta(r, tv, cv) {
+        if (tv && (tv === NONE ? typeKey(r) !== '' : typeKey(r) !== tv)) return false;
+        if (cv && (cv === NONE ? catKey(r) !== '' : catKey(r) !== cv)) return false;
+        return true;
+    }
+    function refreshItemFilters() {
+        fillFilter($('typeFlt'), S.rows, typeKey, typeLabel, 'همه‌ی نوع‌ها', 'نوع نامشخص', true);
+        fillFilter($('catFlt'), S.rows, catKey, catLabel, 'همه‌ی گروه‌ها', 'گروه نامشخص', false);
+    }
+
+    function applyView(resetPage) {
+        var t = tokens($('q').value), f = $('flt').value, tv = $('typeFlt').value, cv = $('catFlt').value;
+        $('selOnlyBtn').setAttribute('aria-pressed', f === 'qty' ? 'true' : 'false');
+        $('pinOnlyBtn').setAttribute('aria-pressed', S.pinOnly ? 'true' : 'false');
+        S.view = S.rows.filter(function (r) {
+            if (!match(r.key, t)) return false;
+            if (!passMeta(r, tv, cv)) return false;
+            if (S.pinOnly && pinIndex(r.itemId) < 0) return false;
+            if (f === 'qty') return (S.qty[r.itemId] || 0) > 0 || !!S.invalid[r.itemId];
+            return true;
+        });
+        if (resetPage) S.page = 0;
+        var pages = Math.max(1, Math.ceil(S.view.length / PAGE_SIZE));
+        if (S.page > pages - 1) S.page = pages - 1;
+        renderItems();
+    }
+
+    /* شماره‌ی ردیف پیوسته در همه‌ی صفحه‌ها (صفحه‌ی ۲ از ۱۱ شروع می‌شود) */
+    function rnCell(i) { return '<td class="rn">' + fa(i + 1) + '</td>'; }
+
+    function renderItems() {
+        var body = $('itemsBody'), ro = !editable();
+        if (S.mode === 'central' && S.cLoading) { UI.skeleton(body, 6, 7); $('itemsPager').hidden = true; return; }
+        if (!S.rows.length) {
+            body.innerHTML = S.mode === 'central'
+                ? UI.emptyRow(7, { icon: 'building-warehouse', title: S.cItems ? 'کالای تازه‌ای در انبار مرکزی نیست؛ همه‌ی کالاهای فعال انبار مرکزی در لیست این شعبه هستند.' : 'کالاهای انبار مرکزی هنوز خوانده نشده است.' })
+                : UI.emptyRow(7, { icon: 'packages', title: 'لیست کالای این شعبه خالی است.', hint: IS_ADMIN ? 'از بخش «ویرایش لیست کالا» کالا اضافه کنید.' : '' });
+            $('itemsPager').hidden = true; return;
+        }
+        if (!S.view.length) {
+            body.innerHTML = UI.emptyRow(7, { icon: 'search', title: S.pinOnly && !S.pins.length ? 'هنوز کالایی ستاره‌دار نشده؛ «ایجاد لیست ستاره‌دار» را بزنید و با ☆ کالاها را اضافه کنید.' : 'کالایی با این جستجو/فیلتر پیدا نشد.' });
+            $('itemsPager').hidden = true; return;
+        }
+        var start = S.page * PAGE_SIZE;
+        body.innerHTML = S.view.slice(start, start + PAGE_SIZE).map(function (r, ix) {
+            var bad = S.invalid[r.itemId], q = S.qty[r.itemId] || 0;
+            var val = bad != null ? bad : (q > 0 ? faPlain(q) : '');
+            var pi = pinIndex(r.itemId), cls = ((q > 0 ? 'has-qty' : '') + (pi >= 0 ? ' pinned' : '')).trim();
+            return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' + rnCell(start + ix) + pinCell(r, pi) + '<td class="code">' + esc(r.itemId) + '</td><td class="name">' + esc(r.itemName || '—') + '</td><td class="unit">' + esc(r.unitTitle || '—') + '</td>' +
+                '<td class="meta">' + metaHtml(r) + '</td>' +
+                '<td class="qty" data-label="مقدار سفارش"><input type="text" inputmode="decimal" class="qty-input" data-id="' + r.itemId + '" value="' + esc(val) + '" placeholder="۰" aria-label="مقدار سفارش ' + esc(r.itemName) + '"' +
+                (bad != null ? ' aria-invalid="true"' : '') + (ro ? ' disabled' : '') + '></td></tr>';
+        }).join('');
+        setPager(['itemsPager', 'pageInfo', 'prevBtn', 'nextBtn'], S.page, S.view.length, 'کالا');
+    }
+
+    /* ☆/★ (و ▲/▼ برای ستاره‌دارها). فقط کاربر شعبه و فقط در «حالت ویرایش لیست ستاره‌دار»؛ بیرون از آن فقط ★ نمایشی.
+       ادمین کل فقط می‌بیند. ستاره به سفارش ربطی ندارد (در سفارش قفل هم قابل ویرایش است). */
+    function pinCell(r, pi) {
+        if (S.mode === 'central') return '<td class="pin"></td>';
+        var on = pi >= 0, name = esc(r.itemName || r.itemId);
+        if (IS_ADMIN || !r.inList || !S.pinEdit)
+            return '<td class="pin">' + (on ? '<span class="pin-btn star on ro" title="ستاره‌دار (اولویت ' + fa(pi + 1) + ')" aria-label="ستاره‌دار">★</span>' : '') + '</td>';
+        var h = '<td class="pin"><span class="pin-tools"><button type="button" class="pin-btn star' + (on ? ' on' : '') + '" data-pin="' + r.itemId + '" aria-pressed="' + on + '" title="' + (on ? 'برداشتن ستاره' : 'ستاره‌دار کردن (نمایش در اول لیست)') + '" aria-label="' + (on ? 'برداشتن ستاره‌ی ' : 'ستاره‌دار کردن ') + name + '">' + (on ? '★' : '☆') + '</button>';
+        if (on) {
+            h += '<button type="button" class="pin-btn mv" data-pin-up="' + r.itemId + '" title="بالاتر" aria-label="بالاتر بردن ' + name + '"' + (pi === 0 ? ' disabled' : '') + '>▲</button>' +
+                 '<button type="button" class="pin-btn mv" data-pin-down="' + r.itemId + '" title="پایین‌تر" aria-label="پایین‌تر بردن ' + name + '"' + (pi === S.pins.length - 1 ? ' disabled' : '') + '>▼</button>';
+        }
+        return h + '</span></td>';
+    }
+
+    /* حالت ویرایش ستاره‌دارها: تغییرات فقط محلی‌اند و با «ذخیره و بستن» یکجا ذخیره و قفل می‌شوند؛ «انصراف» برمی‌گرداند. */
+    function changePins(next, focusSel) {
+        if (!S.pinEdit) return;
+        S.pins = next;
+        buildRows(); applyView(false); renderPinEdit();
+        if (focusSel) {
+            var b = $('itemsBody').querySelector(focusSel);
+            if (!b || b.disabled) b = $('itemsBody').querySelector(focusSel.replace(/data-pin-(up|down)/, 'data-pin'));
+            if (b) b.focus();
+        }
+    }
+    function pinsChanged() { return S.pins.join(',') !== (S.pinsSaved || []).join(','); }
+    function renderPinEdit() {
+        var canEdit = !IS_ADMIN && S.items.length > 0 && S.mode !== 'central';
+        $('pinEditBtn').hidden = !canEdit || S.pinEdit;
+        $('pinEditBar').hidden = !S.pinEdit;
+        $('pinEditCount').textContent = S.pinEdit ? fa(S.pins.length) + ' کالای ستاره‌دار' + (pinsChanged() ? ' — تغییر ذخیره‌نشده' : '') : '';
+        $('pinEditSave').disabled = S.pinSaving;
+        $('pinEditCancel').disabled = S.pinSaving;
+    }
+    function startPinEdit() {
+        if (IS_ADMIN) return;
+        S.pinEdit = true; S.pinsSaved = S.pins.slice();
+        buildRows(); applyView(false); renderPinEdit();
+        var first = $('itemsBody').querySelector('[data-pin]'); if (first) first.focus();
+    }
+    function endPinEdit() {
+        S.pinEdit = false;
+        buildRows(); applyView(false); renderPinEdit();
+        $('pinEditBtn').focus();
+    }
+    async function savePinEdit() {
+        if (!pinsChanged()) { endPinEdit(); return; }
+        S.pinSaving = true; renderPinEdit();
+        var sent = S.pins.slice(), facility = S.facilityId;
+        try {
+            var res = await apiPost(API + '/items/pins', { facilityId: facility, pinnedItemIds: sent });
+            if (facility !== S.facilityId) return;
+            if (!res || apiFailed(res)) {
+                notify(res ? apiErrorMessage(res, 'ذخیره‌ی ستاره‌دارها ناموفق بود.') : 'ذخیره‌ی ستاره‌دارها ناموفق بود.', true);
+                return; // در حالت ویرایش می‌ماند تا دوباره ذخیره یا انصراف بزند
+            }
+            S.pinsSaved = sent;
+            if (res.items) S.items = res.items;
+            notify('لیست ستاره‌دار ذخیره شد (' + fa(sent.length) + ' کالا).');
+            endPinEdit();
+        } finally { S.pinSaving = false; renderPinEdit(); }
+    }
+    async function cancelPinEdit() {
+        if (pinsChanged() && !(await confirmDialog({ title: 'انصراف از ویرایش', message: 'تغییرات ستاره‌دارها ذخیره نشده؛ کنار گذاشته شوند؟', confirmText: 'کنار بگذار', danger: true }))) return;
+        S.pins = (S.pinsSaved || []).slice();
+        endPinEdit();
+    }
+    function onPinClick(e) {
+        var b = e.target.closest('[data-pin],[data-pin-up],[data-pin-down]');
+        if (!b || b.disabled || IS_ADMIN || !S.pinEdit) return;
+        var next = S.pins.slice(), id, i;
+        if (b.hasAttribute('data-pin')) {
+            id = Number(b.getAttribute('data-pin')); i = next.indexOf(id);
+            if (i >= 0) next.splice(i, 1); else next.push(id);
+            changePins(next, '[data-pin="' + id + '"]');
+        } else {
+            var up = b.hasAttribute('data-pin-up');
+            id = Number(b.getAttribute(up ? 'data-pin-up' : 'data-pin-down')); i = next.indexOf(id);
+            var j = up ? i - 1 : i + 1;
+            if (i < 0 || j < 0 || j >= next.length) return;
+            next[i] = next[j]; next[j] = id;
+            changePins(next, '[data-pin-' + (up ? 'up' : 'down') + '="' + id + '"]');
+        }
+    }
+
+    /* ---------------- تکرار سفارش (سمت کاربر، از همان API سفارش‌ها؛ بدون ERP) ----------------
+       دکمه پنلی با تقویم باز می‌کند؛ با انتخاب هر روز (تاریخ نیاز)، سفارش‌های همان روز فهرست می‌شوند و
+       با «کپی» مقدارهایشان در سفارش جدید پر می‌شود. پیش‌فرض: روزِ آخرین سفارش. */
+    function isoDay(v) { return v ? String(v).substring(0, 10) : ''; }
+
+    async function openRepeat() {
+        if (!editable() || S.order) return;
+        var res = await apiGet(API + '/orders?facilityId=' + S.facilityId);
+        if (!res) return;
+        if (apiFailed(res)) { notify(apiErrorMessage(res, 'سابقه‌ی سفارش‌ها خوانده نشد.'), true); return; }
+        S.orders = res; renderOrders();
+        var own = listOrders();
+        if (!own.length) { notify('سفارش قبلی از لیست شعبه برای این شعبه نیست.', true); return; }
+        $('repPanel').hidden = false;
+        setRepDate(isoDay(own[0].requiredDate)); // مرتب از جدید به قدیم
+        var jin = $('repDate_jalali'); if (jin) jin.focus();
+    }
+
+    function setRepDate(iso) {
+        var h = $('repDate');
+        h.value = iso || '';
+        h.dispatchEvent(new Event('change')); // نمایش شمسی + فهرست همان روز
+    }
+
+    /* تکرار سفارش فقط از سفارش‌های عادی (لیست شعبه)؛ سفارش «از انبار مرکزی» کپی نمی‌شود */
+    function listOrders() { return S.orders.filter(function (o) { return !isCentralOrder(o); }); }
+
+    function renderRepeat() {
+        var day = $('repDate').value;
+        // روزهای اخیرِ دارای سفارش (برای انتخاب سریع)
+        var seen = {}, days = [];
+        listOrders().forEach(function (o) { var d = isoDay(o.requiredDate); if (d && !seen[d]) { seen[d] = true; days.push(d); } });
+        $('repRecent').innerHTML = days.length
+            ? '<span class="lbl">روزهای اخیر:</span>' + days.slice(0, 10).map(function (d) {
+                return '<button type="button" class="rep-chip' + (d === day ? ' on' : '') + '" data-rep-day="' + d + '">' + esc(jDate(d)) + '</button>';
+            }).join('')
+            : '';
+        var list = listOrders().filter(function (o) { return isoDay(o.requiredDate) === day; });
+        $('repList').innerHTML = !day ? '<span class="muted">یک روز را از تقویم انتخاب کنید.</span>'
+            : !list.length ? '<span class="muted">برای ' + esc(jDate(day)) + ' سفارشی ثبت نشده است.</span>'
+            : list.map(function (o) {
+                return '<div class="rep-item"><span>سفارش شماره‌ی ' + fa(o.id) + ' — ' + fa(o.lineCount || (o.lines || []).length) + ' قلم — ' +
+                    statusHtml(o) + '</span><button type="button" class="btn sm primary" data-rep-id="' + o.id + '"><i class="ti ti-copy" aria-hidden="true"></i>کپی در سفارش جدید</button></div>';
+            }).join('');
+    }
+
+    async function repeatFrom(id) {
+        if (!editable() || S.order) return;
+        var last = listOrders().find(function (o) { return o.id === id; });
+        if (!last || S.mode === 'central') return;
+        if ((Object.keys(S.qty).length || Object.keys(S.invalid).length) &&
+            !(await confirmDialog({ title: 'تکرار سفارش', message: 'مقدارهای فعلی با مقدارهای سفارش شماره‌ی ' + fa(last.id) + ' (' + jDate(last.requiredDate) + ') جایگزین شوند؟', confirmText: 'جایگزین کن' }))) return;
+        $('repPanel').hidden = true;
+        var inList = {}; S.items.forEach(function (i) { inList[i.itemId] = true; });
+        var filled = 0, skipped = 0;
+        S.qty = {}; S.invalid = {};
+        (last.lines || []).forEach(function (l) {
+            if (!(Number(l.qty) > 0)) return;
+            if (inList[l.itemId]) { S.qty[l.itemId] = Number(l.qty); filled++; } else skipped++;
+        });
+        S.dirty = true;
+        S.page = 0;
+        renderAll();
+        showMsg(true, fa(filled) + ' ردیف از سفارش شماره‌ی ' + fa(last.id) + ' (' + jDate(last.requiredDate) + ') پر شد' +
+            (skipped ? '؛ ' + fa(skipped) + ' ردیف چون دیگر در لیست کالای شعبه نیست کنار گذاشته شد' : '') + '. تاریخ نیاز را بررسی و «ثبت موقت» کنید.');
+    }
+
+    function onQtyInput(inp) {
+        var id = Number(inp.getAttribute('data-id')), v = parseQty(inp.value);
+        if (v === undefined) { S.invalid[id] = inp.value; inp.setAttribute('aria-invalid', 'true'); }
+        else {
+            delete S.invalid[id]; inp.removeAttribute('aria-invalid');
+            if (v > 0) S.qty[id] = v; else delete S.qty[id];
+            inp.closest('tr').classList.toggle('has-qty', v > 0);
+        }
+        S.dirty = true;
+        renderActions();
+    }
+
+    /* ---------------- وضعیت و دکمه‌ها ---------------- */
+    function renderAll() { renderSourceState(); buildRows(); applyView(false); renderActions(); renderOrders(); renderList(); renderPinEdit(); }
+
+    function isCentralOrder(o) { return !!o && o.source === 'central'; }
+    function srcBadge(o) { return isCentralOrder(o) ? '<span class="src-badge">از انبار مرکزی</span>' : ''; }
+
+    function renderActions() {
+        var o = S.order, ed = editable(), c = S.mode === 'central';
+        renderMode();
+        $('orderTitle').textContent = o ? 'سفارش شماره‌ی ' + fa(o.id) : (IS_ADMIN ? 'مشاهده‌ی سفارش' : (c ? 'سفارش جدید از انبار مرکزی' : 'سفارش جدید'));
+        $('newBtn').hidden = IS_ADMIN;
+        $('xlsBtn').hidden = !o;
+        $('ordState').innerHTML = o
+            ? statusHtml(o) + srcBadge(o) + (o.erpReferenceNo ? '<span>شماره سند ERP:</span><span class="ref">' + esc(o.erpReferenceNo) + '</span>' : '') +
+              (o.status === 'Sent' ? '<span class="muted">— ارسال‌شده و قفل؛ قابل ویرایش نیست.</span>' : o.status === 'Approved' ? '<span class="muted">— تأییدشده و قفل؛ برای ویرایش «برگشت به پیش‌نویس» را بزنید.</span>' : '')
+            : '<span class="muted">' + (IS_ADMIN ? 'ادمین کل فقط مشاهده می‌کند؛ یک سفارش را از سابقه باز کنید.' : 'هنوز ثبت نشده.') + '</span>';
+        var j = $('requiredDate_jalali'); if (j) j.disabled = !ed;
+        $('requiredDate').disabled = !ed;
+
+        var n = Object.keys(S.qty).length, bad = Object.keys(S.invalid).length;
+        $('actState').innerHTML = bad ? '<b style="color:var(--danger)">' + fa(bad) + ' ورودی نامعتبر</b> (فقط عدد ۰ یا بیشتر)'
+            : fa(n) + ' قلم با مقدار' + (S.dirty && ed ? ' — <b>تغییر ثبت‌نشده</b>' : '');
+
+        $('repeatBtn').hidden = IS_ADMIN || !!o || !ed || c;
+        $('repeatBtn').disabled = S.busy || !S.orders.length;
+        $('repeatBtn').title = S.orders.length ? 'روز را از تقویم انتخاب کنید تا سفارش همان روز کپی شود' : 'هنوز سفارشی ثبت نشده';
+        $('repeatBtn').setAttribute('aria-expanded', String(!$('repPanel').hidden));
+        if ($('repeatBtn').hidden) $('repPanel').hidden = true;
+        $('saveBtn').hidden = !ed;
+        $('saveBtn').disabled = S.busy || bad > 0 || (c && (S.cLoading || !!S.cErr));
+        $('approveBtn').hidden = !(!IS_ADMIN && o && o.status === 'Draft');
+        $('approveBtn').disabled = S.busy || S.dirty;
+        $('approveBtn').title = S.dirty ? 'اول تغییرات را ثبت موقت کنید.' : '';
+        $('returnBtn').hidden = !(!IS_ADMIN && o && o.status === 'Approved');
+        $('returnBtn').disabled = S.busy;
+        $('sendBtn').hidden = !(!IS_ADMIN && o && o.status === 'Approved');
+        $('sendBtn').disabled = S.busy;
+    }
+
+    var settingDate = false;
+    function setDate(iso) {
+        settingDate = true;
+        $('requiredDate').value = iso || '';
+        $('requiredDate').dispatchEvent(new Event('change')); // نمایش شمسی همگام شود
+        settingDate = false;
+    }
+
+    function resetOrder() {
+        S.order = null; S.qty = {}; S.invalid = {}; S.dirty = false;
+        $('actMsg').innerHTML = '';
+        $('flt').value = 'all';
+        // تاریخ امروز به وقت محلی (toISOString = UTC و بین ۰۰:۰۰ تا ۰۳:۳۰ تهران دیروز می‌شود)
+        var t = new Date();
+        setDate(t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'));
+        renderAll();
+        // سفارش جدید از انبار مرکزی: فهرست مرکزی (اگر هنوز خوانده نشده یا بعد از ارسال کهنه شده) خوانده می‌شود
+        if (S.mode === 'central' && !S.cItems && !S.cLoading && S.facilityId) loadCentralOrderItems();
+    }
+
+    function openOrder(o) {
+        var mode = isCentralOrder(o) ? 'central' : 'list';
+        // مثل دکمه‌های نوع سفارش: حین ویرایش ستاره‌دارها به حالت مرکزی نمی‌رود
+        if (S.pinEdit && mode === 'central') { notify('اول ویرایش ستاره‌دارها را ذخیره یا لغو کنید.', true); return false; }
+        if (mode !== S.mode) { S.mode = mode; S.pinOnly = false; $('repPanel').hidden = true; }
+        // پیش‌نویس مرکزی قابل ویرایش است: فهرست کالاهای مرکزی برای افزودن ردیف لازم است (سفارش قفل فقط ردیف‌های خودش را نشان می‌دهد)
+        if (mode === 'central' && o.status === 'Draft' && !IS_ADMIN && !S.cItems && !S.cLoading) loadCentralOrderItems();
+        S.order = o; S.qty = {}; S.invalid = {}; S.dirty = false;
+        o.lines.forEach(function (l) { if (l.qty > 0) S.qty[l.itemId] = Number(l.qty); });
+        $('actMsg').innerHTML = '';
+        $('flt').value = o.status === 'Draft' ? 'all' : 'qty';
+        setDate(o.requiredDate);
+        S.page = 0;
+        renderAll();
+        $('orderPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return true;
+    }
+
+    function showMsg(ok, text) { $('actMsg').innerHTML = '<div class="' + (ok ? 'success-box' : 'error-box') + '">' + esc(text) + '</div>'; }
+
+    async function act(fn) {
+        if (S.busy) return;
+        S.busy = true; renderActions();
+        try { await fn(); } finally { S.busy = false; renderActions(); }
+    }
+
+    function handleResult(res, fallback) {
+        if (!res) return false;
+        if (apiFailed(res)) {
+            showMsg(false, apiErrorMessage(res, fallback));
+            if (res.code === 'not_in_central') {
+                notify(apiErrorMessage(res, fallback), true);
+                if (S.mode === 'central') loadCentralOrderItems(); // فهرست مرکزی کهنه است
+            }
+            if (res.code === 'erp_write_unknown' || res.code === 'already_sent') loadOrders(true);
+            return false;
+        }
+        return true;
+    }
+
+    async function saveDraft() {
+        if (Object.keys(S.invalid).length) { notify('ابتدا ورودی‌های نامعتبر را اصلاح کنید.', true); return; }
+        var date = $('requiredDate').value;
+        if (!date) { notify('تاریخ نیاز را وارد کنید.', true); return; }
+        await act(async function () {
+            var lines = Object.keys(S.qty).map(function (id) { return { itemId: Number(id), qty: S.qty[id] }; });
+            // source فقط برای سفارش تازه اثر دارد؛ ویرایش، نوع خود سفارش را نگه می‌دارد
+            var res = await apiPost(API + '/orders', { facilityId: S.facilityId, orderId: S.order ? S.order.id : null, requiredDate: date, lines: lines, source: S.mode === 'central' ? 'central' : 'list' });
+            if (!handleResult(res, 'ثبت موقت ناموفق بود.')) return;
+            openOrder(res.order);
+            showMsg(true, res.message);
+            loadOrders();
+        });
+    }
+
+    async function orderAction(path, confirmOpts, fallback) {
+        if (!S.order) return;
+        if (confirmOpts && !(await confirmDialog(confirmOpts))) return;
+        var id = S.order.id;
+        await act(async function () {
+            var res = await apiPost(API + '/orders/' + id + '/' + path, {});
+            if (!handleResult(res, fallback)) return;
+            var sentCentral = path === 'send' && isCentralOrder(res.order);
+            // کالاها حالا در لیست اصلی‌اند: فهرست مرکزی کنار گذاشته می‌شود (پاسخ در راهش هم نادیده گرفته می‌شود)
+            if (sentCentral) dropCentralItems();
+            openOrder(res.order);
+            var added = Number(res.addedToListCount) || 0;
+            showMsg(true, res.message + (sentCentral && added > 0 ? ' ' + fa(added) + ' کالا به فهرست اصلی شعبه اضافه شد.' : ''));
+            loadOrders();
+            if (sentCentral) loadItems();
+        });
+    }
+
+    /* ---------------- سابقه ---------------- */
+    async function loadOrders(refreshOpen) {
+        var res = await apiGet(API + '/orders?facilityId=' + S.facilityId);
+        if (!res) return;
+        if (apiFailed(res)) { $('ordersBody').innerHTML = UI.emptyRow(7, { icon: 'cloud-off', title: apiErrorMessage(res, 'سابقه خوانده نشد.') }); return; }
+        S.orders = res;
+        if (refreshOpen && S.order) {
+            var cur = S.orders.filter(function (o) { return o.id === S.order.id; })[0];
+            if (cur) S.order = cur;
+        }
+        renderActions();
+        renderOrders();
+    }
+
+    function renderOrders() {
+        var body = $('ordersBody');
+        if (!S.orders.length) { body.innerHTML = UI.emptyRow(7, { icon: 'inbox', title: 'هنوز سفارشی ثبت نشده.' }); $('ordersPager').hidden = true; return; }
+        var pages = Math.max(1, Math.ceil(S.orders.length / PAGE_SIZE));
+        if (S.oPage > pages - 1) S.oPage = pages - 1;
+        var start = S.oPage * PAGE_SIZE;
+        body.innerHTML = S.orders.slice(start, start + PAGE_SIZE).map(function (o, ix) {
+            return '<tr' + (S.order && S.order.id === o.id ? ' class="current"' : '') + '>' + rnCell(start + ix) + '<td>' + fa(o.id) + srcBadge(o) + '</td><td>' + esc(jDate(o.requiredDate)) + '</td><td>' + statusHtml(o) + '</td><td class="n">' + fa(o.lineCount) + '</td>' +
+                '<td class="ref-cell">' + esc(o.erpReferenceNo || '—') + '</td><td><div class="row-acts"><button type="button" class="btn sm" data-open="' + o.id + '"><i class="ti ti-eye" aria-hidden="true"></i>باز کردن</button>' +
+                    '<button type="button" class="btn sm" data-xls="' + o.id + '" aria-label="خروجی اکسل سفارش شماره‌ی ' + fa(o.id) + '"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>اکسل</button></div></td></tr>';
+        }).join('');
+        setPager(['ordersPager', 'oInfo', 'oPrev', 'oNext'], S.oPage, S.orders.length, 'سفارش');
+    }
+
+    /* ---------------- ویرایشگر لیست (ادمین کل) ---------------- */
+    function renderList() {
+        if (!IS_ADMIN) return;
+        var t = tokens($('lq').value);
+        S.lView = S.items.filter(function (i) { return match(norm(i.itemId + ' ' + i.itemName), t); });
+        var pages = Math.max(1, Math.ceil(S.lView.length / PAGE_SIZE));
+        if (S.lPage > pages - 1) S.lPage = pages - 1;
+        var start = S.lPage * PAGE_SIZE;
+        $('listBody').innerHTML = S.lView.length ? S.lView.slice(start, start + PAGE_SIZE).map(function (i, ix) {
+            return '<tr>' + rnCell(start + ix) + '<td class="code">' + esc(i.itemId) + '</td><td class="name">' + esc(i.itemName || '—') + '</td><td>' + esc(i.unitTitle || '—') + '</td>' +
+                '<td><button type="button" class="btn sm" data-remove="' + i.itemId + '"><i class="ti ti-trash" aria-hidden="true"></i>حذف</button></td></tr>';
+        }).join('') : UI.emptyRow(5, { icon: 'packages', title: 'کالایی نیست.' });
+        setPager(['listPager', 'lInfo', 'lPrev', 'lNext'], S.lPage, S.lView.length, 'کالا');
+        renderCentral();
+    }
+
+    async function loadCentral() {
+        $('centralState').innerHTML = '<div class="loading">در حال دریافت کالاهای فعال انبار مرکزی...</div>';
+        $('loadCentralBtn').disabled = true;
+        var res = await apiGet(API + '/central-items?facilityId=' + S.facilityId);
+        $('loadCentralBtn').disabled = false;
+        if (!res) { $('centralState').innerHTML = ''; return; }
+        if (apiFailed(res)) { $('centralState').innerHTML = '<div class="error-box">' + esc(apiErrorMessage(res, 'کالاهای انبار مرکزی خوانده نشد.')) + '</div>'; return; }
+        $('centralState').innerHTML = '';
+        S.central = res.items || [];
+        S.cPage = 0;
+        fillFilter($('cTypeFlt'), S.central, typeKey, typeLabel, 'همه‌ی نوع‌ها', 'نوع نامشخص', true);
+        fillFilter($('cCatFlt'), S.central, catKey, catLabel, 'همه‌ی گروه‌ها', 'گروه نامشخص', false);
+        renderCentral();
+    }
+
+    function renderCentral() {
+        if (!IS_ADMIN) return;
+        if (!S.central) { $('centralBody').innerHTML = UI.emptyRow(6, { icon: 'download', title: 'برای افزودن کالا، کالاهای فعال انبار مرکزی را دریافت کنید.' }); $('centralPager').hidden = true; return; }
+        var inList = {}; S.items.forEach(function (i) { inList[i.itemId] = true; });
+        var t = tokens($('cq').value), tv = $('cTypeFlt').value, cv = $('cCatFlt').value;
+        S.cView = S.central.filter(function (i) { return !inList[i.itemId] && passMeta(i, tv, cv) && match(norm(i.itemId + ' ' + i.itemName), t); });
+        var pages = Math.max(1, Math.ceil(S.cView.length / PAGE_SIZE));
+        if (S.cPage > pages - 1) S.cPage = pages - 1;
+        var start = S.cPage * PAGE_SIZE;
+        $('centralBody').innerHTML = S.cView.length ? S.cView.slice(start, start + PAGE_SIZE).map(function (i, ix) {
+            return '<tr>' + rnCell(start + ix) + '<td class="code">' + esc(i.itemId) + '</td><td class="name">' + esc(i.itemName || '—') + '</td><td>' + esc(i.unitTitle || '—') + '</td><td class="meta">' + metaHtml(i) + '</td>' +
+                '<td><button type="button" class="btn sm soft" data-add="' + i.itemId + '"><i class="ti ti-plus" aria-hidden="true"></i>افزودن</button></td></tr>';
+        }).join('') : UI.emptyRow(6, { icon: 'search', title: (tv || cv || t.length) ? 'کالایی با این جستجو/فیلتر پیدا نشد.' : 'کالای تازه‌ای برای افزودن نیست.' });
+        setPager(['centralPager', 'cInfo', 'cPrev', 'cNext'], S.cPage, S.cView.length, 'کالا');
+    }
+
+    async function adjust(add, remove) {
+        var res = await apiPost(API + '/items/adjust', { facilityId: S.facilityId, addItemIds: add, removeItemIds: remove });
+        if (!res) { renderList(); return; }
+        if (apiFailed(res)) { notify(apiErrorMessage(res, 'ویرایش لیست ناموفق بود.'), true); renderList(); return; }
+        setItems(res.items || []);
+        notify(add.length ? 'کالا به لیست شعبه اضافه شد.' : 'کالا از لیست شعبه حذف شد.');
+        renderAll();
+    }
+
+    /* ---------------- رویدادها ---------------- */
+    var qT = null;
+    $('q').addEventListener('input', function () { clearTimeout(qT); qT = setTimeout(function () { applyView(true); }, 150); });
+    $('flt').addEventListener('change', function () { applyView(true); });
+    $('typeFlt').addEventListener('change', function () { applyView(true); });
+    $('catFlt').addEventListener('change', function () { applyView(true); });
+    $('prevBtn').addEventListener('click', function () { if (S.page > 0) { S.page--; renderItems(); } });
+    $('nextBtn').addEventListener('click', function () { if ((S.page + 1) * PAGE_SIZE < S.view.length) { S.page++; renderItems(); } });
+    $('itemsBody').addEventListener('input', function (e) { if (e.target.classList.contains('qty-input')) onQtyInput(e.target); });
+    $('itemsBody').addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || !e.target.classList.contains('qty-input')) return;
+        // Enter هیچ‌وقت ثبت/ذخیره نمی‌کند؛ فقط جابه‌جایی بین ردیف‌ها (و صفحه‌ها)
+        e.preventDefault();
+        if (e.isComposing) return;
+        var all = Array.prototype.slice.call($('itemsBody').querySelectorAll('.qty-input'));
+        var next = all[all.indexOf(e.target) + (e.shiftKey ? -1 : 1)];
+        if (next) { next.focus(); next.select(); return; }
+        var pages = Math.ceil(S.view.length / PAGE_SIZE);
+        if (!e.shiftKey && S.page < pages - 1) { S.page++; renderItems(); focusQty(0); }
+        else if (e.shiftKey && S.page > 0) { S.page--; renderItems(); focusQty(-1); }
+    });
+    function focusQty(pos) {
+        var all = $('itemsBody').querySelectorAll('.qty-input');
+        var el = all[pos < 0 ? all.length - 1 : pos];
+        if (el && !el.disabled) { el.focus(); el.select(); }
+    }
+    $('itemsBody').addEventListener('click', onPinClick);
+    $('modeListBtn').addEventListener('click', function () { setMode('list'); });
+    $('modeCentralBtn').addEventListener('click', function () { setMode('central'); });
+    $('pinOnlyBtn').addEventListener('click', function () { S.pinOnly = !S.pinOnly; applyView(true); });
+    $('selOnlyBtn').addEventListener('click', function () { $('flt').value = $('flt').value === 'qty' ? 'all' : 'qty'; applyView(true); });
+    $('pinEditBtn').addEventListener('click', startPinEdit);
+    $('pinEditSave').addEventListener('click', savePinEdit);
+    $('pinEditCancel').addEventListener('click', cancelPinEdit);
+    $('repeatBtn').addEventListener('click', function () {
+        if (!$('repPanel').hidden) { $('repPanel').hidden = true; return; }
+        act(openRepeat);
+    });
+    $('repClose').addEventListener('click', function () { $('repPanel').hidden = true; $('repeatBtn').focus(); });
+    $('repDate').addEventListener('change', renderRepeat);
+    $('repRecent').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-rep-day]'); if (b) setRepDate(b.getAttribute('data-rep-day'));
+    });
+    $('repList').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-rep-id]'); if (!b) return;
+        var id = Number(b.getAttribute('data-rep-id'));
+        act(function () { return repeatFrom(id); });
+    });
+    $('requiredDate').addEventListener('change', function () { if (!settingDate && editable()) { S.dirty = true; renderActions(); } });
+    $('newBtn').addEventListener('click', async function () {
+        if (S.dirty && !(await confirmDialog({ title: 'تغییرات ثبت‌نشده', message: 'مقدارهای ثبت‌نشده کنار گذاشته شوند؟', confirmText: 'سفارش جدید', danger: true }))) return;
+        resetOrder();
+    });
+    $('saveBtn').addEventListener('click', saveDraft);
+    $('approveBtn').addEventListener('click', function () { orderAction('approve', { title: 'تأیید سفارش', message: 'بعد از تأیید، سفارش قفل می‌شود و آماده‌ی ارسال به ERP است. تأیید شود؟', confirmText: 'تأیید' }, 'تأیید ناموفق بود.'); });
+    $('returnBtn').addEventListener('click', function () { orderAction('return-to-draft', { title: 'برگشت به پیش‌نویس', message: 'سفارش به «ثبت موقت» برمی‌گردد و دوباره قابل ویرایش می‌شود. ادامه می‌دهید؟', confirmText: 'برگشت به پیش‌نویس' }, 'برگشت ناموفق بود.'); });
+    $('sendBtn').addEventListener('click', function () {
+        orderAction('send', { title: 'ارسال به ERP', message: 'یک حواله‌ی انتقال پیش‌نویس از انبار مرکزی به این شعبه در ERP ثبت می‌شود (فقط ردیف‌های دارای مقدار). ارسال شود؟', confirmText: 'ارسال به ERP' }, 'ارسال به ERP ناموفق بود.');
+    });
+    $('reloadOrdersBtn').addEventListener('click', function () { loadOrders(true); });
+    $('xlsBtn').addEventListener('click', async function () {
+        if (!S.order) return;
+        var b = $('xlsBtn'); b.disabled = true;
+        try {
+            if (S.dirty) notify('خروجی از آخرین نسخه‌ی ثبت‌شده‌ی سفارش است؛ تغییرات ثبت‌نشده در آن نیست.');
+            await apiDownload(API + '/orders/' + S.order.id + '/excel', 'order-' + S.order.id + '.xlsx');
+        } finally { b.disabled = false; }
+    });
+    $('ordersBody').addEventListener('click', async function (e) {
+        var x = e.target.closest('[data-xls]');
+        if (x) {
+            var oid = x.getAttribute('data-xls');
+            x.disabled = true;
+            try { await apiDownload(API + '/orders/' + oid + '/excel', 'order-' + oid + '.xlsx'); } finally { x.disabled = false; }
+            return;
+        }
+        var b = e.target.closest('[data-open]'); if (!b) return;
+        if (S.dirty && !(await confirmDialog({ title: 'تغییرات ثبت‌نشده', message: 'مقدارهای ثبت‌نشده کنار گذاشته شوند؟', confirmText: 'باز کردن', danger: true }))) return;
+        var res = await apiGet(API + '/orders/' + b.getAttribute('data-open'));
+        if (!res) return;
+        if (apiFailed(res)) { notify(apiErrorMessage(res, 'سفارش خوانده نشد.'), true); return; }
+        openOrder(res);
+    });
+    $('oPrev').addEventListener('click', function () { if (S.oPage > 0) { S.oPage--; renderOrders(); } });
+    $('oNext').addEventListener('click', function () { if ((S.oPage + 1) * PAGE_SIZE < S.orders.length) { S.oPage++; renderOrders(); } });
+
+    if (IS_ADMIN) {
+        $('loadCentralBtn').addEventListener('click', loadCentral);
+        $('lq').addEventListener('input', function () { S.lPage = 0; renderList(); });
+        $('cq').addEventListener('input', function () { S.cPage = 0; renderCentral(); });
+        $('cTypeFlt').addEventListener('change', function () { S.cPage = 0; renderCentral(); });
+        $('cCatFlt').addEventListener('change', function () { S.cPage = 0; renderCentral(); });
+        $('lPrev').addEventListener('click', function () { if (S.lPage > 0) { S.lPage--; renderList(); } });
+        $('lNext').addEventListener('click', function () { if ((S.lPage + 1) * PAGE_SIZE < S.lView.length) { S.lPage++; renderList(); } });
+        $('cPrev').addEventListener('click', function () { if (S.cPage > 0) { S.cPage--; renderCentral(); } });
+        $('cNext').addEventListener('click', function () { if ((S.cPage + 1) * PAGE_SIZE < S.cView.length) { S.cPage++; renderCentral(); } });
+        $('listBody').addEventListener('click', async function (e) {
+            var b = e.target.closest('[data-remove]'); if (!b) return;
+            if (!(await confirmDialog({ title: 'حذف از لیست شعبه', message: 'این کالا از لیست سفارش شعبه حذف شود؟ سفارش‌های قبلی تغییری نمی‌کنند.', confirmText: 'حذف', danger: true }))) return;
+            b.disabled = true;
+            await adjust([], [Number(b.getAttribute('data-remove'))]);
+        });
+        $('centralBody').addEventListener('click', async function (e) {
+            var b = e.target.closest('[data-add]'); if (!b) return;
+            b.disabled = true;
+            await adjust([Number(b.getAttribute('data-add'))], []);
+        });
+    }
+
+    window.addEventListener('beforeunload', function (e) { if (S.dirty && editable()) { e.preventDefault(); e.returnValue = ''; return ''; } });
+
+    JalaliDate.initJalaliDateInput('requiredDate');
+    JalaliDate.initJalaliDateInput('repDate');
+    init();
+</script>
+</body>
+</html>

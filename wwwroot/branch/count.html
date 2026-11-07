@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>شمارش انبار - تصحیح موجودی | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+    /* سرِ کارت هر مرحله: شماره + عنوان، خط جداکننده زیر سر کارت */
+    .steps .card-head{padding-bottom:12px;border-bottom:1px solid var(--line)}
+    .steps .card-head h2{padding-bottom:0;border-bottom:0}
+    .step-desc{color:var(--ink-3);font-size:12.5px;margin:0 0 14px;line-height:1.8}
+    /* جعبه‌ی ایمپورت/خروجی اکسل */
+    .io-box{margin-bottom:16px;padding:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-md)}
+    .io-box .io-title{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:13px;font-weight:700;color:var(--ink-2)}
+    .io-box .io-title .ti{color:var(--primary);font-size:17px}
+    .io-box .row{margin-top:10px}
+    .io-box .row .field{flex:1 1 240px}
+    .io-msg:not(:empty){margin-top:12px}
+    .io-msg p{margin:6px 0 0;font-size:12.5px;color:var(--ink-3)}
+    .date-field{max-width:240px}
+    /* صفحه‌بندی جدول */
+    .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .pager .pg-info{color:var(--ink-3);font-size:12.5px;font-variant-numeric:tabular-nums}
+    .steps .tbl-wrap table{min-width:480px}
+    .steps .tbl-wrap .qty-input{width:110px}
+    /* ۱۰ ردیف در هر صفحه، کامل و بدون اسکرول عمودی (فقط اسکرول افقی در صورت نیاز) */
+    #invTableWrap{max-height:none;overflow-y:visible;overflow-x:auto}
+    #invSearchWrap{max-width:none;margin-bottom:12px}
+    @media (max-width:860px){
+        .date-field{max-width:none}
+        .btn-row{justify-content:stretch}
+        .btn-row > .btn{flex:1 1 auto}
+    }
+    @media (max-width:420px){
+        .pager .btn{flex:1 1 0}
+        .pager .pg-info{order:-1;width:100%;text-align:center}
+    }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-count">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-clipboard-check"></i></span>
+            <div>
+              <h1>شمارش انبار - تصحیح موجودی</h1>
+              <p class="sub">شمارش موجودی کالاهای شعبه، ذخیره‌ی موقت و ارسال تصحیح موجودی به ERP.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpis" id="countKpis"></div>
+
+        <div class="steps">
+          <div class="panel">
+            <div class="card-head"><h2><span class="step-num">۱</span>تاریخ کاری</h2></div>
+            <div class="field date-field">
+              <label for="workingDate">تاریخ</label>
+              <input type="date" id="workingDate">
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="card-head"><h2><span class="step-num">۲</span>کالاهای شمارش‌شده (موجودی)</h2></div>
+            <p class="step-desc">
+              مقدار شمارش‌شده را جلوی هر کالا وارد کنید. می‌توانید چند بار «ذخیره‌ی موقت» بزنید (مثلاً هر بار چند کالا)،
+              و در پایان «تایید نهایی» را بزنید تا رسماً به ERP ارسال شود.
+            </p>
+
+            <div class="io-box">
+              <p class="io-title"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>شمارش با اکسل</p>
+              <button type="button" class="btn sm" onclick="downloadCountTemplate()"><i class="ti ti-download" aria-hidden="true"></i>دانلود اکسل (با مقادیر ذخیره‌شده‌ی فعلی)</button>
+              <div class="row">
+                <div class="field">
+                  <label for="countExcelFile">فایل اکسل</label>
+                  <input type="file" id="countExcelFile" accept=".xlsx">
+                </div>
+                <button type="button" class="btn primary" onclick="uploadCountExcel()"><i class="ti ti-upload" aria-hidden="true"></i>آپلود و ذخیره</button>
+              </div>
+              <div id="countExcelMsg" class="io-msg"></div>
+            </div>
+
+            <div id="invLoading" class="loading">در حال بارگذاری لیست کالاها از ERP...</div>
+            <div class="search" id="invSearchWrap" style="display:none;">
+              <i class="ti ti-search" aria-hidden="true"></i>
+              <input type="search" id="invSearch" placeholder="جست‌وجوی کالا..." aria-label="جست‌وجوی کالا">
+            </div>
+            <div class="tbl-wrap" id="invTableWrap" style="display:none;">
+              <table id="invTable">
+                <thead><tr><th>کالا</th><th>واحد</th><th>مقدار شمارش‌شده</th></tr></thead>
+                <tbody id="invTableBody"></tbody>
+              </table>
+            </div>
+            <div class="pager" id="invPagerBar" style="display:none;">
+              <button type="button" class="btn sm" id="invPrevBtn" onclick="goInvPrevPage()"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>
+              <span id="invPageInfo" class="pg-info"></span>
+              <button type="button" class="btn sm" id="invNextBtn" onclick="goInvNextPage()">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" class="btn" onclick="savePartialCount()"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره‌ی موقت</button>
+              <button type="button" class="btn primary" onclick="confirmFinalCount()"><i class="ti ti-send" aria-hidden="true"></i>تایید نهایی موجودی (ارسال به ERP)</button>
+            </div>
+            <div id="countMsg" class="io-msg"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="js/jalali.js"></script>
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script>
+    initShell();
+
+    var liveInventory = [];
+    var displayInvList = [];
+    var savedCounts = {};
+    var enteredCounts = {};
+    var currentInvPage = 0;
+    var INV_PAGE_SIZE = 10;
+
+    var facilityId = localStorage.getItem('facilityId');
+
+    // تاریخ کاری: از ?date=yyyy-mm-dd (پیوند صفحه‌ی «درخواست نیازمندی خودکار») یا امروز
+    (function () {
+        var qd = new URLSearchParams(window.location.search).get('date');
+        var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        document.getElementById('workingDate').value = (qd && /^\d{4}-\d{2}-\d{2}$/.test(qd))
+            ? qd
+            : d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); // تاریخ محلی (نه UTC)
+    })();
+    JalaliDate.initJalaliDateInput('workingDate');
+
+    function escHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function errorBox(msg) {
+        return '<div class="error-box">' + escHtml(msg) + '</div>';
+    }
+
+    function faNum(n) {
+        return Number(n || 0).toLocaleString('fa-IR');
+    }
+
+    // کارت‌های خلاصه فقط از داده‌ی همین صفحه (بدون فراخوانی تازه)
+    function refreshKpis() {
+        var countedCount = Object.keys(enteredCounts).filter(function (k) {
+            var q = enteredCounts[k];
+            return !isNaN(q) && q > 0;
+        }).length;
+        UI.kpis(document.getElementById('countKpis'), [
+            { label: 'کالاهای قابل شمارش', value: faNum(liveInventory.length), icon: 'packages', accent: true },
+            { label: 'شمارش‌شده', value: faNum(countedCount), icon: 'checklist', hint: 'شامل مقادیر ذخیره‌ی موقت' }
+        ]);
+    }
+
+    async function loadSavedCounts() {
+        var workingDate = document.getElementById('workingDate').value;
+        var saved = await apiGet('/api/branch/InventoryCount?facilityId=' + facilityId + '&date=' + workingDate);
+        savedCounts = {};
+        if (Array.isArray(saved)) {
+            saved.forEach(function (item) {
+                savedCounts[item.itemId] = item.countedQty;
+            });
+        } else if (saved && apiFailed(saved)) {
+            notify(apiErrorMessage(saved, 'دریافت شمارش‌های ذخیره‌شده ناموفق بود.'), true);
+        }
+    }
+
+    async function loadInventory() {
+        await loadSavedCounts();
+        enteredCounts = Object.assign({}, savedCounts);
+
+        var inv = await apiGet('/api/branch/Inventory/live');
+        var invLoadingEl = document.getElementById('invLoading');
+        invLoadingEl.style.display = 'none';
+
+        if (inv === null) return;
+        if (apiFailed(inv)) {
+            liveInventory = [];
+            displayInvList = [];
+            invLoadingEl.className = '';
+            invLoadingEl.innerHTML = errorBox(apiErrorMessage(inv, 'دریافت لیست کالاها از ERP ناموفق بود.'));
+            invLoadingEl.style.display = 'block';
+            refreshKpis();
+            return;
+        }
+
+        liveInventory = Array.isArray(inv) ? inv : [];
+
+        if (liveInventory.length === 0) {
+            invLoadingEl.className = '';
+            invLoadingEl.innerHTML = '<div class="empty-st" style="padding:28px 0;"><span class="ei"><i class="ti ti-inbox" aria-hidden="true"></i></span><b>کالایی یافت نشد.</b></div>';
+            invLoadingEl.style.display = 'block';
+            refreshKpis();
+            return;
+        }
+
+        document.getElementById('invSearchWrap').style.display = '';
+        liveInventory = sortItemsByName(liveInventory);
+        displayInvList = liveInventory;
+        currentInvPage = 0;
+        renderInventoryPage();
+        refreshKpis();
+    }
+
+    function sortItemsByName(items) {
+        return items.slice().sort(function (a, b) {
+            return String(a.itemName || '').localeCompare(String(b.itemName || ''), 'fa');
+        });
+    }
+
+    // نرمال‌سازی حروف عربی/فارسی مشابه (ي↔ی، ك↔ک) و حذف نیم‌فاصله، برای جست‌وجوی مثل ERP
+    function normalizeForSearch(text) {
+        return (text || '')
+            .replace(/ي/g, 'ی')
+            .replace(/ك/g, 'ک')
+            .replace(/‌/g, ' ')
+            .trim();
+    }
+
+    function matchesSearch(itemName, query) {
+        var normalizedName = normalizeForSearch(itemName);
+        var words = normalizeForSearch(query).split(/\s+/).filter(function (w) { return w.length > 0; });
+        return words.every(function (word) {
+            return normalizedName.indexOf(word) !== -1;
+        });
+    }
+
+    function captureCurrentInvPageInputs() {
+        document.querySelectorAll('.counted-input').forEach(function (input) {
+            var itemId = parseInt(input.getAttribute('data-item-id'));
+            if (input.value === '') {
+                delete enteredCounts[itemId];
+            } else {
+                enteredCounts[itemId] = parseFloat(input.value);
+            }
+        });
+    }
+
+    function renderInventoryPage() {
+        var tableWrap = document.getElementById('invTableWrap');
+        var pagerBar = document.getElementById('invPagerBar');
+        var body = document.getElementById('invTableBody');
+        body.innerHTML = '';
+
+        var start = currentInvPage * INV_PAGE_SIZE;
+        var pageItems = displayInvList.slice(start, start + INV_PAGE_SIZE);
+
+        pageItems.forEach(function (item) {
+            var currentVal = enteredCounts.hasOwnProperty(item.itemId) ? enteredCounts[item.itemId] : '';
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<td>' + escHtml(item.itemName) + '</td>' +
+                '<td>' + escHtml(item.unitTitle) + '</td>' +
+                '<td><input type="number" class="qty-input counted-input" data-item-id="' + escHtml(item.itemId) + '" data-item-name="' + escHtml(item.itemName) + '" data-unit-id="' + escHtml(item.unitId) + '" placeholder="0" value="' + escHtml(currentVal) + '" aria-label="مقدار شمارش‌شده"></td>';
+            body.appendChild(tr);
+        });
+
+        tableWrap.style.display = displayInvList.length > 0 ? '' : 'none';
+        pagerBar.style.display = displayInvList.length > 0 ? 'flex' : 'none';
+        updateInvPagination();
+        refreshKpis();
+    }
+
+    function updateInvPagination() {
+        var totalPages = Math.max(1, Math.ceil(displayInvList.length / INV_PAGE_SIZE));
+        document.getElementById('invPageInfo').textContent = 'صفحه ' + (currentInvPage + 1) + ' از ' + totalPages;
+        document.getElementById('invPrevBtn').disabled = currentInvPage === 0;
+        document.getElementById('invNextBtn').disabled = currentInvPage >= totalPages - 1;
+    }
+
+    function goInvNextPage() {
+        var totalPages = Math.ceil(displayInvList.length / INV_PAGE_SIZE);
+        if (currentInvPage < totalPages - 1) {
+            captureCurrentInvPageInputs();
+            currentInvPage++;
+            renderInventoryPage();
+        }
+    }
+
+    function goInvPrevPage() {
+        if (currentInvPage > 0) {
+            captureCurrentInvPageInputs();
+            currentInvPage--;
+            renderInventoryPage();
+        }
+    }
+
+    document.getElementById('invSearch').addEventListener('input', function () {
+        captureCurrentInvPageInputs();
+        var term = this.value.trim();
+        displayInvList = !term ? liveInventory : liveInventory.filter(function (item) {
+            return matchesSearch(item.itemName, term);
+        });
+        currentInvPage = 0;
+        renderInventoryPage();
+    });
+
+    document.getElementById('invTableBody').addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        if (!e.target.classList || !e.target.classList.contains('counted-input')) return;
+        e.preventDefault();
+
+        var inputs = Array.prototype.slice.call(document.querySelectorAll('.counted-input'));
+        var idx = inputs.indexOf(e.target);
+
+        if (idx > -1 && idx < inputs.length - 1) {
+            inputs[idx + 1].focus();
+            inputs[idx + 1].select();
+            return;
+        }
+
+        var totalPages = Math.ceil(displayInvList.length / INV_PAGE_SIZE);
+        if (currentInvPage < totalPages - 1) {
+            goInvNextPage();
+            var firstInput = document.querySelector('.counted-input');
+            if (firstInput) {
+                firstInput.focus();
+                firstInput.select();
+            }
+        }
+    });
+
+    function collectCountedItems() {
+        captureCurrentInvPageInputs();
+        var result = [];
+        Object.keys(enteredCounts).forEach(function (itemIdKey) {
+            var itemId = parseInt(itemIdKey);
+            var qty = enteredCounts[itemId];
+            if (isNaN(qty) || qty <= 0) return;
+
+            var item = liveInventory.filter(function (i) { return i.itemId === itemId; })[0];
+            if (!item) return;
+
+            result.push({
+                itemId: itemId,
+                itemName: item.itemName,
+                unitId: item.unitId,
+                countedQty: qty
+            });
+        });
+        return result;
+    }
+
+    // خروجی: false فقط وقتی ذخیره در سرور ناموفق بود (تا تایید نهایی با داده‌ی ذخیره‌نشده ادامه ندهد)
+    async function savePartialCount() {
+        var msgBox = document.getElementById('countMsg');
+        var items = collectCountedItems();
+
+        if (items.length === 0) {
+            msgBox.innerHTML = errorBox('هیچ مقداری وارد نشده است.');
+            return true;
+        }
+
+        var workingDate = document.getElementById('workingDate').value;
+
+        var result = await apiPost('/api/branch/InventoryCount/save', {
+            facilityId: parseInt(facilityId),
+            workingDate: workingDate,
+            items: items.map(function (i) {
+                return { itemId: i.itemId, itemName: i.itemName, unitId: i.unitId, countedQty: i.countedQty };
+            })
+        });
+
+        if (result === null) return false;
+        if (apiFailed(result)) {
+            msgBox.innerHTML = errorBox(apiErrorMessage(result, 'ذخیره‌ی موقت ناموفق بود.'));
+            return false;
+        }
+
+        msgBox.innerHTML = '<div class="success-box">' + escHtml(result.message || 'ذخیره شد.') + '</div>';
+        await loadSavedCounts();
+        refreshKpis();
+        return true;
+    }
+
+    async function confirmFinalCount() {
+        var msgBox = document.getElementById('countMsg');
+
+        var ok = await confirmDialog({
+            title: 'تایید نهایی موجودی',
+            message: 'با تایید نهایی، موجودی شمارش‌شده رسماً به‌عنوان تصحیح موجودی به ERP ارسال می‌شود. ادامه می‌دهید؟',
+            confirmText: 'تایید و ارسال به ERP'
+        });
+        if (!ok) return;
+
+        if (!(await savePartialCount())) return;
+
+        var workingDate = document.getElementById('workingDate').value;
+        msgBox.innerHTML = '<div class="loading">در حال ارسال نهایی به ERP...</div>';
+
+        var result = await apiPost('/api/branch/InventoryCount/confirm?date=' + workingDate, {});
+
+        if (!result) {
+            msgBox.innerHTML = '';
+            return;
+        }
+
+        var html = (!apiFailed(result) && result.success)
+            ? '<div class="success-box">' + escHtml(result.message) + ' (' + escHtml(result.confirmedItemsCount) + ' قلم)</div>'
+            : errorBox(apiErrorMessage(result, 'ارسال نهایی به ERP ناموفق بود.'));
+
+        msgBox.innerHTML = html;
+    }
+
+    async function downloadCountTemplate() {
+        var workingDate = document.getElementById('workingDate').value;
+        await apiDownload('/api/branch/InventoryCount/export?date=' + workingDate, 'inventory-count.xlsx');
+    }
+
+    async function uploadCountExcel() {
+        var fileInput = document.getElementById('countExcelFile');
+        var msgBox = document.getElementById('countExcelMsg');
+
+        if (!fileInput.files || fileInput.files.length === 0) {
+            msgBox.innerHTML = errorBox('لطفاً یک فایل انتخاب کنید.');
+            return;
+        }
+
+        msgBox.innerHTML = '<div class="loading">در حال پردازش فایل...</div>';
+
+        var workingDate = document.getElementById('workingDate').value;
+        var formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        var result = await apiUpload('/api/branch/InventoryCount/import-excel?date=' + workingDate, formData);
+        if (result === null) return;
+        if (apiFailed(result)) {
+            msgBox.innerHTML = errorBox(apiErrorMessage(result, 'خطا در آپلود فایل.'));
+            return;
+        }
+
+        msgBox.innerHTML = '<div class="success-box">' + escHtml(result.message) + ' (از ' + escHtml(result.totalRowsRead) + ' ردیف خوانده‌شده)</div>';
+
+        await loadInventory();
+    }
+
+    // تغییر تاریخ: شمارش‌های ذخیره‌شده‌ی همان تاریخ دوباره خوانده می‌شود (مقادیر ذخیره‌نشده‌ی تاریخ قبلی کنار گذاشته می‌شوند)
+    var lastDate = document.getElementById('workingDate').value;
+    document.getElementById('workingDate').addEventListener('change', async function () {
+        var nd = document.getElementById('workingDate').value;
+        if (!nd || nd === lastDate) return;
+        var dirty = Object.keys(enteredCounts).some(function (k) { return enteredCounts[k] !== savedCounts[k]; });
+        if (dirty && !(await confirmDialog({ title: 'تغییر تاریخ', message: 'مقادیر ذخیره‌نشده‌ی تاریخ قبلی کنار گذاشته شوند؟', confirmText: 'تغییر تاریخ', danger: true }))) {
+            document.getElementById('workingDate').value = lastDate;
+            document.getElementById('workingDate').dispatchEvent(new Event('change'));
+            return;
+        }
+        lastDate = nd;
+        var el = document.getElementById('invLoading');
+        el.className = 'loading'; el.textContent = 'در حال بارگذاری...'; el.style.display = 'block';
+        await loadInventory();
+    });
+
+    refreshKpis();
+    loadInventory();
+</script>
+</body>
+</html>

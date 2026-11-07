@@ -1,0 +1,45 @@
+namespace NSSemroonBranchApp.Domain.Entities
+{
+    /// <summary>
+    /// پروفایل ماژول شعبه برای یک کاربر واحد (dbo.AppUsers). نبودِ ردیف یعنی کاربر به ماژول شعبه دسترسی ندارد.
+    /// یوزرنیم/رمز ورود در AppUsers است؛ اینجا فقط نقش شعبه، شعبه‌ی کاربر و اکانت ERP مخصوص او نگه‌داری می‌شود.
+    /// کلید اصلی همان AppUserId است (کلید خارجی به dbo.AppUsers با SQL خام در مایگریشن).
+    /// </summary>
+    public class BranchProfile
+    {
+        public int AppUserId { get; set; }
+
+        /// <summary>یکی از BranchRoles: "Branch" (کاربر شعبه) یا "SuperAdmin" (ادمین کل)</summary>
+        public string BranchRole { get; set; } = BranchRoles.Branch;
+
+        /// <summary>شناسه‌ی شعبه در ERP. ادمین کل: 0 (به شعبه‌ی خاصی وصل نیست)</summary>
+        public int FacilityId { get; set; }
+
+        /// <summary>نام نمایشی شعبه (برای دراپ‌داون ورود و نمایش)</summary>
+        public string FacilityName { get; set; } = string.Empty;
+
+        /// <summary>یوزرنیم ERP مخصوص این کاربر (اسناد ERP به نام او ثبت می‌شوند). ادمین کل: می‌تواند خالی باشد</summary>
+        public string ErpUsername { get; set; } = string.Empty;
+
+        /// <summary>رمز ERP، رمزنگاری‌شده با Security:ErpCredentialEncryptionKey (همان کلید ماژول قیمت‌گذاری)</summary>
+        public string ErpPasswordEncrypted { get; set; } = string.Empty;
+
+        /// <summary>فقط برای SuperAdmin: true = ورود به‌جای کاربرِ همه‌ی شعب؛ وگرنه فقط شعب AdminFacilityAccess</summary>
+        public bool HasAllFacilityAccess { get; set; }
+
+        /// <summary>غیرفعال = بدون دسترسی به ماژول شعبه (حساب کاربری و دسترسی قیمت‌گذاری دست‌نخورده می‌ماند)</summary>
+        public bool IsActive { get; set; } = true;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    public static class BranchRoles
+    {
+        public const string Branch = "Branch";
+        public const string SuperAdmin = "SuperAdmin";
+
+        public static readonly string[] All = { Branch, SuperAdmin };
+
+        public static bool IsValid(string? role) => role != null && All.Contains(role);
+    }
+}

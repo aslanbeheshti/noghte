@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>محاسبات فروش | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+  /* نوار ابزار هر تب: فیلدهای تاریخ و دکمه‌ها */
+  .sc-toolbar{margin-bottom:14px}
+  .sc-toolbar .field{flex:0 1 200px}
+  .sc-toolbar .field.sc-file{flex:1 1 260px}
+  .sc-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+  .sc-result{margin-bottom:22px}
+  .sc-result .empty-state{padding:28px 16px}
+  .sc-result .loading{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow)}
+  #ledgerTableContainer:empty{display:none}
+
+  /* سوییچ روزانه/دوره‌ای = قرص Davur؛ JS کلاس active را عوض می‌کند */
+  .sc-mode-switch{margin-bottom:14px}
+  .sc-mode-switch .sc-mode-btn.active{background:var(--white);color:var(--primary-ink);box-shadow:0 4px 12px rgba(29,27,50,.08)}
+
+  /* فیلتر و صفحه‌بندی جدول کاردکس (ساخته‌شده با JS) */
+  .sc-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+  .sc-filters .search{flex:1 1 200px}
+  .view .sc-filters select{flex:1 1 160px;width:auto;max-width:240px}
+  .sc-pager{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .sc-pager .ledger-pager-info{color:var(--ink-3);font-size:12.5px}
+  .sc-sort{cursor:pointer;user-select:none;white-space:nowrap}
+  .sc-sort:hover{color:var(--primary-ink)}
+
+  /* ردیف‌های شعبه در تب ادمین */
+  .facility-row{background:var(--surface);border-radius:var(--r-md);box-shadow:var(--shadow);padding:12px 16px;margin-bottom:10px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;transition:background-color .2s,box-shadow .2s}
+  .facility-row:hover{background:var(--primary-tint-2)}
+  .facility-row:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  .facility-row.open{border-radius:var(--r-md) var(--r-md) 0 0;margin-bottom:0;background:var(--primary-tint-2)}
+  .facility-row-title{font-weight:700;display:inline-flex;align-items:center;gap:8px}
+  .facility-row-title .ti{color:var(--primary);font-size:18px}
+  .facility-row-right{display:flex;align-items:center;gap:10px}
+  .facility-row-chevron{display:inline-grid;place-items:center;color:var(--ink-3);font-size:18px;transition:transform .15s ease}
+  .facility-row.open .facility-row-chevron{transform:rotate(180deg)}
+  .facility-row-body{display:none;margin:0 0 14px;padding:16px;background:var(--surface);border-top:1px solid var(--line);border-radius:0 0 var(--r-md) var(--r-md);box-shadow:var(--shadow)}
+  .sc-closure-box{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+
+  @media (max-width:860px){
+    .sc-toolbar .field,.sc-toolbar .field.sc-file{flex:1 1 140px}
+    .view .sc-filters select{max-width:none}
+  }
+  @media (max-width:420px){
+    .sc-actions .btn{flex:1 1 auto}
+    .sc-pager .btn{flex:1 1 auto}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .facility-row,.facility-row-chevron{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-saleschanges">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-chart-line"></i></span>
+            <div>
+              <h1>محاسبات فروش</h1>
+              <p class="sub">فروش واقعی، مصرف مواد از BOM، کاردکس روزانه و تطبیق و بستن روز/دوره.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpis" id="scKpis"></div>
+
+        <div class="tab-bar" role="tablist">
+          <button type="button" class="tab-btn active" id="tabBtnSales" onclick="switchTab('sales')">فروش واقعی</button>
+          <button type="button" class="tab-btn" id="tabBtnConsumption" onclick="switchTab('consumption')">مصرف مواد (BOM)</button>
+          <button type="button" class="tab-btn" id="tabBtnLedger" onclick="switchTab('ledger')">کاردکس روزانه</button>
+          <button type="button" class="tab-btn" id="tabBtnAdmin" style="display:none;" onclick="switchTab('admin')">همه‌ی شعب (ادمین)</button>
+        </div>
+
+        <!-- تب ۱: فروش واقعی -->
+        <div id="panelSales">
+          <div class="panel">
+            <div class="card-head"><h2><i class="ti ti-receipt" aria-hidden="true"></i>فروش واقعی روز</h2></div>
+            <div class="row sc-toolbar">
+              <div class="field">
+                <label for="salesDate">تاریخ</label>
+                <input type="date" id="salesDate">
+              </div>
+              <div class="field sc-file">
+                <label for="salesExcelFile">فایل اکسل فروش</label>
+                <input type="file" id="salesExcelFile" accept=".xlsx">
+              </div>
+            </div>
+            <div class="sc-actions">
+              <button type="button" class="btn primary" onclick="uploadSalesExcel()"><i class="ti ti-upload" aria-hidden="true"></i>آپلود</button>
+              <button type="button" class="btn soft" onclick="loadSalesDay()"><i class="ti ti-refresh" aria-hidden="true"></i>نمایش/به‌روزرسانی</button>
+              <button type="button" class="btn" onclick="downloadSalesTemplate()"><i class="ti ti-file-download" aria-hidden="true"></i>دانلود تمپلیت اکسل</button>
+            </div>
+            <div id="salesMsg"></div>
+          </div>
+
+          <div class="sc-result">
+            <div id="salesLoading" class="loading" style="display:none;">در حال بارگذاری...</div>
+            <div id="salesEmpty" class="empty-state panel" style="display:none;">
+              <div class="empty-st"><span class="ei" aria-hidden="true"><i class="ti ti-receipt-off"></i></span><b>فروشی برای این روز ثبت نشده.</b><span>فایل اکسل فروش را آپلود کنید یا تاریخ دیگری انتخاب کنید.</span></div>
+            </div>
+            <div class="tbl-wrap" style="display:none;">
+              <table id="salesTable" style="display:none;">
+                <thead><tr><th>کالا</th><th>واحد</th><th>تعداد فروش</th><th>قیمت واحد</th><th>قیمت کل</th></tr></thead>
+                <tbody id="salesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- تب ۲: مصرف مواد -->
+        <div id="panelConsumption" style="display:none;">
+          <div class="panel">
+            <div class="card-head"><h2><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i>مصرف مواد اولیه (BOM)</h2></div>
+            <div class="row sc-toolbar">
+              <div class="field">
+                <label for="consumptionDate">تاریخ</label>
+                <input type="date" id="consumptionDate">
+              </div>
+            </div>
+            <div class="sc-actions">
+              <button type="button" class="btn primary" onclick="runConsumption()"><i class="ti ti-calculator" aria-hidden="true"></i>محاسبه</button>
+              <button type="button" class="btn soft" onclick="loadConsumptionDay()"><i class="ti ti-refresh" aria-hidden="true"></i>نمایش/به‌روزرسانی</button>
+              <button type="button" class="btn" onclick="exportConsumption()"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+            </div>
+            <div id="consumptionMsg"></div>
+          </div>
+
+          <div class="sc-result">
+            <div id="consumptionLoading" class="loading" style="display:none;">در حال بارگذاری...</div>
+            <div id="consumptionEmpty" class="empty-state panel" style="display:none;">
+              <div class="empty-st"><span class="ei" aria-hidden="true"><i class="ti ti-flask-off"></i></span><b>مصرفی برای این روز محاسبه نشده.</b><span>با دکمه‌ی «محاسبه» مصرف مواد این روز را از روی فروش واقعی محاسبه کنید.</span></div>
+            </div>
+            <div class="tbl-wrap" style="display:none;">
+              <table id="consumptionTable" style="display:none;">
+                <thead><tr><th>ماده اولیه</th><th>واحد</th><th>مقدار مصرف</th></tr></thead>
+                <tbody id="consumptionTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- تب ۳: کاردکس روزانه -->
+        <div id="panelLedger" style="display:none;">
+          <div class="panel">
+            <div class="card-head">
+              <h2><i class="ti ti-list-details" aria-hidden="true"></i>کاردکس موجودی</h2>
+              <div class="pills sc-mode-switch" role="group" aria-label="نوع بازه">
+                <button type="button" class="sc-mode-btn active" id="ledgerModeDayBtn" onclick="setLedgerMode('day')">روزانه</button>
+                <button type="button" class="sc-mode-btn" id="ledgerModePeriodBtn" onclick="setLedgerMode('period')">دوره‌ای</button>
+              </div>
+            </div>
+            <div class="row sc-toolbar" id="ledgerDayInputs">
+              <div class="field">
+                <label for="ledgerDate">تاریخ</label>
+                <input type="date" id="ledgerDate">
+              </div>
+            </div>
+            <div class="row sc-toolbar" id="ledgerPeriodInputs" style="display:none;">
+              <div class="field">
+                <label for="ledgerFrom">از</label>
+                <input type="date" id="ledgerFrom">
+              </div>
+              <div class="field">
+                <label for="ledgerTo">تا</label>
+                <input type="date" id="ledgerTo">
+              </div>
+            </div>
+            <div class="sc-actions">
+              <button type="button" class="btn primary" id="ledgerRunBtn" onclick="runLedger()"><i class="ti ti-calculator" aria-hidden="true"></i>محاسبه</button>
+              <button type="button" class="btn soft" onclick="loadLedger()"><i class="ti ti-refresh" aria-hidden="true"></i>نمایش/به‌روزرسانی</button>
+              <button type="button" class="btn" onclick="exportLedger()"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+            </div>
+            <div id="ledgerMsg"></div>
+          </div>
+
+          <div class="sc-result">
+            <div id="ledgerLoading" class="loading" style="display:none;">در حال بارگذاری...</div>
+            <div id="ledgerEmpty" class="empty-state panel" style="display:none;">
+              <div class="empty-st"><span class="ei" aria-hidden="true"><i class="ti ti-table-off"></i></span><b>داده‌ای برای نمایش نیست.</b><span>ابتدا کاردکس این روز/دوره را محاسبه کنید.</span></div>
+            </div>
+            <div id="ledgerTableContainer" class="panel"></div>
+          </div>
+
+          <div class="panel" id="closurePanel" style="display:none;">
+            <div class="card-head"><h2><i class="ti ti-lock" aria-hidden="true"></i>بستن روز / بستن دوره</h2></div>
+            <p class="muted" style="margin:0 0 12px;line-height:1.8;">
+              وقتی از موجودی پایان روز مطمئن بودید (و در صورت نیاز انبارگردانی کردید)، این روز/دوره را ببندید تا محاسبات آن قفل و در دیتابیس نهایی ذخیره شود. فقط ادمین کل می‌تواند ببندد/باز کند.
+            </p>
+            <div id="closureStatusBox" style="margin-bottom:12px;"></div>
+            <div class="sc-actions" style="margin-bottom:0;">
+              <button type="button" class="btn primary" id="closeDayBtn" onclick="closeCurrentDay()"><i class="ti ti-lock" aria-hidden="true"></i>بستن روز</button>
+              <button type="button" class="btn primary" style="display:none;" id="closePeriodBtn" onclick="closeCurrentPeriod()"><i class="ti ti-lock" aria-hidden="true"></i>بستن دوره</button>
+              <button type="button" class="btn danger" id="reopenDayBtn" style="display:none;" onclick="reopenCurrentDay()"><i class="ti ti-lock-open" aria-hidden="true"></i>بازکردن روز</button>
+            </div>
+            <div id="closureMsg" style="margin-top:12px;"></div>
+          </div>
+        </div>
+
+        <!-- تب ۴: همه‌ی شعب (ادمین) -->
+        <div id="panelAdmin" style="display:none;">
+          <div class="panel">
+            <div class="card-head">
+              <h2><i class="ti ti-building-store" aria-hidden="true"></i>همه‌ی شعب</h2>
+              <div class="pills sc-mode-switch" role="group" aria-label="نوع بازه">
+                <button type="button" class="sc-mode-btn active" id="adminModeDayBtn" onclick="setAdminMode('day')">روزانه</button>
+                <button type="button" class="sc-mode-btn" id="adminModePeriodBtn" onclick="setAdminMode('period')">دوره‌ای</button>
+              </div>
+            </div>
+            <div class="row sc-toolbar" id="adminDayInputs">
+              <div class="field">
+                <label for="adminDate">تاریخ</label>
+                <input type="date" id="adminDate">
+              </div>
+            </div>
+            <div class="row sc-toolbar" id="adminPeriodInputs" style="display:none;">
+              <div class="field">
+                <label for="adminFrom">از</label>
+                <input type="date" id="adminFrom">
+              </div>
+              <div class="field">
+                <label for="adminTo">تا</label>
+                <input type="date" id="adminTo">
+              </div>
+            </div>
+            <div class="sc-actions">
+              <button type="button" class="btn primary" id="adminRunBtn" onclick="runAllFacilities()"><i class="ti ti-calculator" aria-hidden="true"></i>محاسبه‌ی همه‌ی شعب</button>
+              <button type="button" class="btn soft" onclick="loadAllFacilities()"><i class="ti ti-refresh" aria-hidden="true"></i>نمایش/به‌روزرسانی</button>
+              <button type="button" class="btn" onclick="runManualSnapshot()"><i class="ti ti-camera" aria-hidden="true"></i>اجرای دستی snapshot موجودی (همه‌ی شعب)</button>
+              <button type="button" class="btn" onclick="reconcileSnapshotForDate()"><i class="ti ti-arrows-exchange" aria-hidden="true"></i>reconcile موجودی تاریخ انتخاب‌شده از ERP</button>
+            </div>
+            <div id="adminMsg"></div>
+          </div>
+
+          <div id="adminLoading" class="loading" style="display:none;">در حال بارگذاری...</div>
+          <div id="adminContainer"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script src="js/jalali.js"></script>
+<script>
+    initShell();
+
+    var facilityId = parseInt(localStorage.getItem('facilityId'));
+    var facilityName = localStorage.getItem('facilityName') || '';
+    var isAdmin = localStorage.getItem('role') === 'SuperAdmin';
+    if (isAdmin) document.getElementById('tabBtnAdmin').style.display = '';
+
+    var todayStr = new Date().toISOString().split('T')[0];
+    ['salesDate', 'consumptionDate', 'ledgerDate', 'ledgerFrom', 'ledgerTo', 'adminDate', 'adminFrom', 'adminTo'].forEach(function (id) {
+        document.getElementById(id).value = todayStr;
+        JalaliDate.initJalaliDateInput(id);
+    });
+
+    // ---------- کارت‌های خلاصه (فقط از داده‌ای که تب‌ها بارگذاری می‌کنند) ----------
+    var kpiState = { salesTotal: null, salesCount: null, consumptionCount: null, ledgerCount: null, varianceCount: null };
+
+    function faNum(n) {
+        return (n === null || n === undefined || !isFinite(n)) ? '—' : Number(n).toLocaleString('fa-IR');
+    }
+
+    function renderKpis() {
+        UI.kpis(document.getElementById('scKpis'), [
+            { label: 'شعبه', value: facilityName || '—', icon: 'building-store', accent: true },
+            { label: 'مبلغ کل فروش', value: faNum(kpiState.salesTotal), icon: 'cash', hint: kpiState.salesCount === null ? 'تب فروش واقعی' : faNum(kpiState.salesCount) + ' قلم فروش' },
+            { label: 'اقلام مصرف مواد', value: faNum(kpiState.consumptionCount), icon: 'tools-kitchen-2', hint: 'تب مصرف مواد (BOM)' },
+            { label: 'اقلام با انحراف', value: faNum(kpiState.varianceCount), icon: 'alert-triangle', hint: kpiState.ledgerCount === null ? 'تب کاردکس' : 'از ' + faNum(kpiState.ledgerCount) + ' قلم کاردکس' }
+        ]);
+    }
+    renderKpis();
+
+    function switchTab(name) {
+        ['sales', 'consumption', 'ledger', 'admin'].forEach(function (n) {
+            document.getElementById('panel' + n.charAt(0).toUpperCase() + n.slice(1)).style.display = n === name ? '' : 'none';
+            document.getElementById('tabBtn' + n.charAt(0).toUpperCase() + n.slice(1)).classList.toggle('active', n === name);
+        });
+    }
+
+    function varianceBadge(v) {
+        if (v === null || v === undefined) return '—';
+        var cls = v === 0 ? 'flag-ok' : (v < 0 ? 'flag-short' : 'flag-warn');
+        return '<span class="badge ' + cls + '">' + v + '</span>';
+    }
+
+    function escHtml(s) {
+        return escapeHtmlAttr(s === null || s === undefined ? '' : s);
+    }
+
+    // جعبه‌ی پیام موفق/خطا؛ text از قبل امن (escape) شده
+    function msgHtml(ok, text) {
+        return '<div class="' + (ok ? 'success-box' : 'error-box') + '">' + text + '</div>';
+    }
+
+    // نمایش/پنهان کردن جدول ثابت همراه با قاب .tbl-wrap آن
+    function showTable(id, on) {
+        var table = document.getElementById(id);
+        table.style.display = on ? 'table' : 'none';
+        if (table.parentElement && table.parentElement.classList.contains('tbl-wrap')) {
+            table.parentElement.style.display = on ? '' : 'none';
+        }
+    }
+
+    // ---------- تب ۱: فروش واقعی ----------
+    async function downloadSalesTemplate() {
+        await apiDownload('/api/branch/SalesActual/template', 'sales-actual-template.xlsx');
+    }
+
+    async function uploadSalesExcel() {
+        var fileInput = document.getElementById('salesExcelFile');
+        var msgBox = document.getElementById('salesMsg');
+        if (!fileInput.files || fileInput.files.length === 0) {
+            msgBox.innerHTML = msgHtml(false, 'لطفاً یک فایل انتخاب کنید.');
+            return;
+        }
+        msgBox.innerHTML = '<div class="loading">در حال پردازش فایل...</div>';
+        var formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        var result = await apiUpload('/api/branch/SalesActual/import-excel', formData);
+        if (result === null) return;
+        if (apiFailed(result) || !result.success) {
+            msgBox.innerHTML = msgHtml(false, escHtml(apiErrorMessage(result, 'بارگذاری فایل ناموفق بود.')));
+        } else {
+            msgBox.innerHTML = msgHtml(true, escHtml(result.message));
+        }
+        loadSalesDay();
+    }
+
+    async function loadSalesDay() {
+        var date = document.getElementById('salesDate').value;
+        document.getElementById('salesLoading').style.display = 'block';
+        document.getElementById('salesEmpty').style.display = 'none';
+        showTable('salesTable', false);
+
+        var rows = await apiGet('/api/branch/SalesActual?facilityId=' + facilityId + '&date=' + date);
+        document.getElementById('salesLoading').style.display = 'none';
+
+        if (rows === null) return;
+        if (apiFailed(rows) || !Array.isArray(rows)) {
+            document.getElementById('salesMsg').innerHTML = msgHtml(false, escHtml(apiErrorMessage(rows, 'دریافت فروش این روز ناموفق بود.')));
+            kpiState.salesTotal = null; kpiState.salesCount = null; renderKpis();
+            return;
+        }
+
+        var total = 0;
+        rows.forEach(function (r) { total += (r.qtySold * r.price) || 0; });
+        kpiState.salesTotal = total; kpiState.salesCount = rows.length; renderKpis();
+
+        if (rows.length === 0) {
+            document.getElementById('salesEmpty').style.display = 'block';
+            return;
+        }
+
+        var body = document.getElementById('salesTableBody');
+        body.innerHTML = '';
+        rows.forEach(function (r) {
+            var tr = document.createElement('tr');
+            var totalPrice = r.qtySold * r.price;
+            tr.innerHTML = '<td>' + r.itemName + '</td><td>' + (r.unitTitle || '—') + '</td><td>' + r.qtySold + '</td><td>' + r.price + '</td><td>' + totalPrice + '</td>';
+            body.appendChild(tr);
+        });
+        showTable('salesTable', true);
+    }
+
+    // ---------- تب ۲: مصرف مواد ----------
+    async function runConsumption() {
+        var date = document.getElementById('consumptionDate').value;
+        var msgBox = document.getElementById('consumptionMsg');
+        msgBox.innerHTML = '<div class="loading">در حال محاسبه...</div>';
+        var result = await apiPost('/api/branch/SalesCalculation/consumption/run?date=' + date, {});
+        if (result === null) return;
+        msgBox.innerHTML = (!apiFailed(result) && result.success)
+            ? msgHtml(true, escHtml(result.message))
+            : msgHtml(false, escHtml(apiErrorMessage(result, 'محاسبه‌ی مصرف ناموفق بود.')));
+        loadConsumptionDay();
+    }
+
+    async function loadConsumptionDay() {
+        var date = document.getElementById('consumptionDate').value;
+        document.getElementById('consumptionLoading').style.display = 'block';
+        document.getElementById('consumptionEmpty').style.display = 'none';
+        showTable('consumptionTable', false);
+
+        var rows = await apiGet('/api/branch/SalesCalculation/consumption?facilityId=' + facilityId + '&date=' + date);
+        document.getElementById('consumptionLoading').style.display = 'none';
+
+        if (rows === null) return;
+        if (apiFailed(rows) || !Array.isArray(rows)) {
+            document.getElementById('consumptionMsg').innerHTML = msgHtml(false, escHtml(apiErrorMessage(rows, 'دریافت مصرف این روز ناموفق بود.')));
+            kpiState.consumptionCount = null; renderKpis();
+            return;
+        }
+
+        kpiState.consumptionCount = rows.length; renderKpis();
+
+        if (rows.length === 0) {
+            document.getElementById('consumptionEmpty').style.display = 'block';
+            return;
+        }
+
+        var body = document.getElementById('consumptionTableBody');
+        body.innerHTML = '';
+        rows.forEach(function (r) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td>' + r.itemName + '</td><td>' + (r.unitTitle || '—') + '</td><td>' + r.consumedQty + '</td>';
+            body.appendChild(tr);
+        });
+        showTable('consumptionTable', true);
+    }
+
+    async function exportConsumption() {
+        var date = document.getElementById('consumptionDate').value;
+        await apiDownload('/api/branch/SalesCalculation/consumption/export?facilityId=' + facilityId + '&from=' + date + '&to=' + date, 'sales-consumption.xlsx');
+    }
+
+    // ---------- تب ۳: کاردکس روزانه ----------
+    var ledgerMode = 'day';
+    function setLedgerMode(mode) {
+        ledgerMode = mode;
+        document.getElementById('ledgerModeDayBtn').classList.toggle('active', mode === 'day');
+        document.getElementById('ledgerModePeriodBtn').classList.toggle('active', mode === 'period');
+        document.getElementById('ledgerDayInputs').style.display = mode === 'day' ? '' : 'none';
+        document.getElementById('ledgerPeriodInputs').style.display = mode === 'period' ? '' : 'none';
+        document.getElementById('ledgerRunBtn').style.display = mode === 'day' ? '' : 'none';
+        document.getElementById('closeDayBtn').style.display = mode === 'day' ? '' : 'none';
+        document.getElementById('closePeriodBtn').style.display = mode === 'period' ? '' : 'none';
+        loadClosureStatus();
+    }
+
+    async function runLedger() {
+        var date = document.getElementById('ledgerDate').value;
+        var msgBox = document.getElementById('ledgerMsg');
+        msgBox.innerHTML = '<div class="loading">در حال محاسبه...</div>';
+        var result = await apiPost('/api/branch/SalesCalculation/ledger/run?date=' + date, {});
+        if (result === null) return;
+        if (!apiFailed(result) && result.success) {
+            var extra = (Array.isArray(result.warnings) && result.warnings.length > 0) ? '<br>' + result.warnings.map(escHtml).join('<br>') : '';
+            msgBox.innerHTML = msgHtml(true, escHtml(result.message) + extra);
+        } else {
+            msgBox.innerHTML = msgHtml(false, escHtml(apiErrorMessage(result, 'محاسبه‌ی کاردکس ناموفق بود.')));
+        }
+        loadLedger();
+    }
+
+    var LEDGER_PAGE_SIZE = 10;
+    var ledgerTableState = {};
+    var LEDGER_NUMERIC_COLS = [
+        { key: 'openingQty', label: 'ابتدا' },
+        { key: 'receiptsQty', label: 'دریافتی' },
+        { key: 'consumptionQty', label: 'مصرف' },
+        { key: 'issuancesQty', label: 'حواله خروجی' },
+        { key: 'closingQty', label: 'پایان (محاسبه‌شده)' },
+        { key: 'actualClosingQty', label: 'پایان (واقعی)' },
+        { key: 'varianceQty', label: 'انحراف' }
+    ];
+
+    function escapeHtmlAttr(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function uniqueValues(rows, field) {
+        var seen = {};
+        var result = [];
+        rows.forEach(function (r) {
+            var v = r[field];
+            if (v && !seen[v]) { seen[v] = true; result.push(v); }
+        });
+        return result.sort();
+    }
+
+    /// یک جدول کاردکس کامل (فیلتر + هدر قابل‌سورت + صفحه‌بندی) داخل containerEl می‌سازد.
+    function setupLedgerTable(rows, containerEl, tbodyId) {
+        ledgerTableState[tbodyId] = {
+            allRows: rows || [],
+            rows: [],
+            page: 0,
+            sortCol: null,
+            sortDir: -1,
+            filters: { search: '', category: '', product: '', unit: '' }
+        };
+
+        containerEl.innerHTML = '';
+        containerEl.appendChild(buildLedgerFilterBar(tbodyId));
+
+        var tableWrap = document.createElement('div');
+        tableWrap.className = 'tbl-wrap';
+        var table = document.createElement('table');
+        table.innerHTML = buildLedgerTableHead(tbodyId) + '<tbody id="' + tbodyId + '"></tbody>';
+        tableWrap.appendChild(table);
+        containerEl.appendChild(tableWrap);
+
+        var pager = document.createElement('div');
+        pager.id = tbodyId + 'Pager';
+        pager.className = 'sc-pager';
+        pager.innerHTML =
+            '<button type="button" class="btn sm" onclick="ledgerPagerPrev(\'' + tbodyId + '\')"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>' +
+            '<span class="ledger-pager-info" aria-live="polite"></span>' +
+            '<button type="button" class="btn sm" onclick="ledgerPagerNext(\'' + tbodyId + '\')">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>';
+        containerEl.appendChild(pager);
+
+        applyLedgerFilters(tbodyId);
+    }
+
+    function buildLedgerFilterBar(tbodyId) {
+        var state = ledgerTableState[tbodyId];
+        var categories = uniqueValues(state.allRows, 'categoryTitle');
+        var products = uniqueValues(state.allRows, 'productTitle');
+        var units = uniqueValues(state.allRows, 'unitTitle');
+
+        function opts(values) {
+            return values.map(function (v) { return '<option value="' + escapeHtmlAttr(v) + '">' + v + '</option>'; }).join('');
+        }
+
+        var bar = document.createElement('div');
+        bar.className = 'sc-filters';
+        bar.innerHTML =
+            '<div class="search"><i class="ti ti-search" aria-hidden="true"></i><input type="search" placeholder="سرچ کالا..." aria-label="سرچ کالا" id="' + tbodyId + 'FilterSearch" oninput="onLedgerFilterChange(\'' + tbodyId + '\')"></div>' +
+            '<select id="' + tbodyId + 'FilterCategory" aria-label="گروه کالا" onchange="onLedgerFilterChange(\'' + tbodyId + '\')"><option value="">همه‌ی گروه‌های کالا</option>' + opts(categories) + '</select>' +
+            '<select id="' + tbodyId + 'FilterProduct" aria-label="دسته‌ی کالا" onchange="onLedgerFilterChange(\'' + tbodyId + '\')"><option value="">همه‌ی دسته‌های کالا</option>' + opts(products) + '</select>' +
+            '<select id="' + tbodyId + 'FilterUnit" aria-label="واحد" onchange="onLedgerFilterChange(\'' + tbodyId + '\')"><option value="">همه‌ی واحدها</option>' + opts(units) + '</select>';
+        return bar;
+    }
+
+    function buildLedgerTableHead(tbodyId) {
+        var state = ledgerTableState[tbodyId];
+        var html = '<thead><tr><th>کالا</th><th>واحد</th>';
+        LEDGER_NUMERIC_COLS.forEach(function (col) {
+            var arrow = state.sortCol === col.key ? (state.sortDir === 1 ? ' ▲' : ' ▼') : '';
+            html += '<th class="sc-sort" onclick="sortLedgerTable(\'' + tbodyId + '\',\'' + col.key + '\')">' + col.label + arrow + '</th>';
+        });
+        html += '</tr></thead>';
+        return html;
+    }
+
+    function sortLedgerTable(tbodyId, colKey) {
+        var state = ledgerTableState[tbodyId];
+        if (!state) return;
+
+        if (state.sortCol === colKey) {
+            state.sortDir = -state.sortDir;
+        } else {
+            state.sortCol = colKey;
+            state.sortDir = -1; // اولین کلیک: بیشترین به کمترین
+        }
+
+        var tbody = document.getElementById(tbodyId);
+        var table = tbody.closest('table');
+        table.querySelector('thead').outerHTML = buildLedgerTableHead(tbodyId);
+
+        applyLedgerFilters(tbodyId);
+    }
+
+    function onLedgerFilterChange(tbodyId) {
+        var state = ledgerTableState[tbodyId];
+        if (!state) return;
+
+        state.filters.search = document.getElementById(tbodyId + 'FilterSearch').value.trim();
+        state.filters.category = document.getElementById(tbodyId + 'FilterCategory').value;
+        state.filters.product = document.getElementById(tbodyId + 'FilterProduct').value;
+        state.filters.unit = document.getElementById(tbodyId + 'FilterUnit').value;
+
+        applyLedgerFilters(tbodyId);
+    }
+
+    function applyLedgerFilters(tbodyId) {
+        var state = ledgerTableState[tbodyId];
+        if (!state) return;
+
+        var f = state.filters;
+        var filtered = state.allRows.filter(function (r) {
+            if (f.search && String(r.itemName || '').indexOf(f.search) === -1) return false;
+            if (f.category && r.categoryTitle !== f.category) return false;
+            if (f.product && r.productTitle !== f.product) return false;
+            if (f.unit && r.unitTitle !== f.unit) return false;
+            return true;
+        });
+
+        if (state.sortCol) {
+            var col = state.sortCol;
+            var dir = state.sortDir;
+            filtered.sort(function (a, b) {
+                var av = (a[col] === null || a[col] === undefined) ? -Infinity : a[col];
+                var bv = (b[col] === null || b[col] === undefined) ? -Infinity : b[col];
+                return (av - bv) * dir;
+            });
+        }
+
+        state.rows = filtered;
+        state.page = 0;
+        renderLedgerPage(tbodyId);
+    }
+
+    function renderLedgerPage(tbodyId) {
+        var state = ledgerTableState[tbodyId];
+        if (!state) return;
+
+        var body = document.getElementById(tbodyId);
+        body.innerHTML = '';
+
+        var totalPages = Math.max(1, Math.ceil(state.rows.length / LEDGER_PAGE_SIZE));
+        if (state.page >= totalPages) state.page = totalPages - 1;
+        if (state.page < 0) state.page = 0;
+
+        var start = state.page * LEDGER_PAGE_SIZE;
+        var pageRows = state.rows.slice(start, start + LEDGER_PAGE_SIZE);
+
+        if (pageRows.length === 0) {
+            body.innerHTML = UI.emptyRow(LEDGER_NUMERIC_COLS.length + 2, { icon: 'filter-off', title: 'کالایی با این فیلترها پیدا نشد.' });
+        }
+
+        pageRows.forEach(function (r) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td>' + r.itemName + '</td>' +
+                '<td>' + (r.unitTitle || '—') + '</td>' +
+                '<td>' + r.openingQty + '</td>' +
+                '<td>' + r.receiptsQty + '</td>' +
+                '<td>' + r.consumptionQty + '</td>' +
+                '<td>' + r.issuancesQty + '</td>' +
+                '<td>' + r.closingQty + '</td>' +
+                '<td>' + (r.actualClosingQty === null || r.actualClosingQty === undefined ? '—' : r.actualClosingQty) + '</td>' +
+                '<td>' + varianceBadge(r.varianceQty) + '</td>';
+            body.appendChild(tr);
+        });
+
+        var pager = document.getElementById(tbodyId + 'Pager');
+        if (pager) {
+            var buttons = pager.querySelectorAll('button');
+            pager.querySelector('.ledger-pager-info').textContent = 'صفحه ' + (state.page + 1) + ' از ' + totalPages + ' (' + state.rows.length + ' قلم)';
+            buttons[0].disabled = state.page === 0;
+            buttons[1].disabled = state.page >= totalPages - 1;
+        }
+    }
+
+    function ledgerPagerPrev(tbodyId) {
+        var state = ledgerTableState[tbodyId];
+        if (!state) return;
+        state.page--;
+        renderLedgerPage(tbodyId);
+    }
+
+    function ledgerPagerNext(tbodyId) {
+        var state = ledgerTableState[tbodyId];
+        if (!state) return;
+        state.page++;
+        renderLedgerPage(tbodyId);
+    }
+
+    async function loadLedger() {
+        document.getElementById('ledgerLoading').style.display = 'block';
+        document.getElementById('ledgerEmpty').style.display = 'none';
+        document.getElementById('ledgerTableContainer').innerHTML = '';
+
+        var rows, data;
+        if (ledgerMode === 'day') {
+            var date = document.getElementById('ledgerDate').value;
+            data = await apiGet('/api/branch/SalesCalculation/ledger?facilityId=' + facilityId + '&date=' + date);
+            rows = data;
+        } else {
+            var from = document.getElementById('ledgerFrom').value;
+            var to = document.getElementById('ledgerTo').value;
+            data = await apiGet('/api/branch/SalesCalculation/ledger/period?facilityId=' + facilityId + '&facilityName=' + encodeURIComponent(facilityName) + '&from=' + from + '&to=' + to);
+            rows = (data && !apiFailed(data)) ? data.rows : [];
+        }
+
+        document.getElementById('ledgerLoading').style.display = 'none';
+
+        if (data === null) return;
+        if (apiFailed(data)) {
+            document.getElementById('ledgerMsg').innerHTML = msgHtml(false, escHtml(apiErrorMessage(data, 'دریافت کاردکس ناموفق بود.')));
+            kpiState.ledgerCount = null; kpiState.varianceCount = null; renderKpis();
+            return;
+        }
+        if (!Array.isArray(rows)) rows = [];
+
+        kpiState.ledgerCount = rows.length;
+        kpiState.varianceCount = rows.filter(function (r) { return r.varianceQty !== null && r.varianceQty !== undefined && r.varianceQty !== 0; }).length;
+        renderKpis();
+
+        if (rows.length === 0) {
+            document.getElementById('ledgerEmpty').style.display = 'block';
+            return;
+        }
+
+        setupLedgerTable(rows, document.getElementById('ledgerTableContainer'), 'ledgerTableBody');
+        loadClosureStatus();
+    }
+
+    // ---------- بستن روز / بستن دوره ----------
+    function closureDates() {
+        if (ledgerMode === 'day') {
+            var d = document.getElementById('ledgerDate').value;
+            return { from: d, to: d };
+        }
+        return { from: document.getElementById('ledgerFrom').value, to: document.getElementById('ledgerTo').value };
+    }
+
+    // خطای وضعیت بستن: پیام در جعبه‌ی وضعیت و دکمه‌های بستن غیرفعال
+    function showClosureStatusError(data) {
+        if (data === null) return;
+        document.getElementById('closurePanel').style.display = 'block';
+        document.getElementById('closeDayBtn').disabled = true;
+        document.getElementById('closePeriodBtn').disabled = true;
+        document.getElementById('reopenDayBtn').style.display = 'none';
+        document.getElementById('closureStatusBox').innerHTML = msgHtml(false, escHtml(apiErrorMessage(data, 'دریافت وضعیت بستن ناموفق بود.')));
+    }
+
+    async function loadClosureStatus() {
+        if (!isAdmin) return;
+
+        var box = document.getElementById('closureStatusBox');
+        var panel = document.getElementById('closurePanel');
+        var range = closureDates();
+
+        if (ledgerMode === 'day') {
+            var status = await apiGet('/api/branch/SalesCalculation/closure-status?facilityId=' + facilityId + '&date=' + range.from);
+            if (apiFailed(status)) { showClosureStatusError(status); return; }
+
+            panel.style.display = 'block';
+            document.getElementById('closeDayBtn').disabled = status.isClosed || !status.isReadyToClose;
+            document.getElementById('reopenDayBtn').style.display = status.isClosed ? '' : 'none';
+
+            if (status.isClosed) {
+                box.innerHTML = '<span class="badge flag-ok">بسته‌شده' + (status.closedAt ? ' — ' + new Date(status.closedAt).toLocaleString('fa-IR') : '') + '</span>';
+            } else if (status.isReadyToClose) {
+                box.innerHTML = '<span class="badge flag-warn">آماده‌ی بستن (تطبیق شده، هنوز باز است)</span>';
+            } else {
+                box.innerHTML = '<span class="badge flag-short">هنوز آماده‌ی بستن نیست (منتظر تطبیق شبانه)</span>';
+            }
+        } else {
+            var statuses = await apiGet('/api/branch/SalesCalculation/closure-status/period?facilityId=' + facilityId + '&from=' + range.from + '&to=' + range.to);
+            if (apiFailed(statuses) || !Array.isArray(statuses)) { showClosureStatusError(statuses); return; }
+
+            panel.style.display = 'block';
+            document.getElementById('reopenDayBtn').style.display = 'none';
+
+            var allClosed = statuses.every(function (s) { return s.isClosed; });
+            var allReady = statuses.every(function (s) { return s.isReadyToClose; });
+            document.getElementById('closePeriodBtn').disabled = allClosed || !allReady;
+
+            var notReadyCount = statuses.filter(function (s) { return !s.isReadyToClose; }).length;
+            if (allClosed) {
+                box.innerHTML = '<span class="badge flag-ok">کل دوره بسته‌شده</span>';
+            } else if (allReady) {
+                box.innerHTML = '<span class="badge flag-warn">کل دوره آماده‌ی بستن است</span>';
+            } else {
+                box.innerHTML = '<span class="badge flag-short">' + notReadyCount + ' روز از این دوره هنوز آماده‌ی بستن نیستند</span>';
+            }
+        }
+    }
+
+    async function closeCurrentDay() {
+        var date = document.getElementById('ledgerDate').value;
+        var ok = await confirmDialog({ title: 'بستن روز', message: 'روز ' + date + ' بسته شود؟ بعد از بستن، محاسبات این روز قفل می‌شود.', confirmText: 'بستن روز' });
+        if (!ok) return;
+
+        var msgBox = document.getElementById('closureMsg');
+        var result = await apiPost('/api/branch/SalesCalculation/close-day?facilityId=' + facilityId + '&date=' + date, {});
+        if (result === null) return;
+        msgBox.innerHTML = (!apiFailed(result) && result.success)
+            ? msgHtml(true, escHtml(result.message))
+            : msgHtml(false, escHtml(apiErrorMessage(result, 'بستن روز ناموفق بود.')));
+        loadClosureStatus();
+    }
+
+    async function reopenCurrentDay() {
+        var date = document.getElementById('ledgerDate').value;
+        var ok = await confirmDialog({ title: 'بازکردن روز', message: 'روز ' + date + ' دوباره باز شود؟', confirmText: 'بازکردن روز', danger: true });
+        if (!ok) return;
+
+        var msgBox = document.getElementById('closureMsg');
+        var result = await apiPost('/api/branch/SalesCalculation/reopen-day?facilityId=' + facilityId + '&date=' + date, {});
+        if (result === null) return;
+        msgBox.innerHTML = (!apiFailed(result) && result.success)
+            ? msgHtml(true, escHtml(result.message))
+            : msgHtml(false, escHtml(apiErrorMessage(result, 'بازکردن روز ناموفق بود.')));
+        loadClosureStatus();
+    }
+
+    async function closeCurrentPeriod() {
+        var range = closureDates();
+        var ok = await confirmDialog({ title: 'بستن دوره', message: 'بازه‌ی ' + range.from + ' تا ' + range.to + ' بسته شود؟', confirmText: 'بستن دوره' });
+        if (!ok) return;
+
+        var msgBox = document.getElementById('closureMsg');
+        var result = await apiPost('/api/branch/SalesCalculation/close-period?facilityId=' + facilityId + '&from=' + range.from + '&to=' + range.to, {});
+        if (result === null) return;
+        msgBox.innerHTML = (!apiFailed(result) && result.success)
+            ? msgHtml(true, escHtml(result.message))
+            : msgHtml(false, escHtml(apiErrorMessage(result, 'بستن دوره ناموفق بود.')) + (Array.isArray(result.blockedDates) && result.blockedDates.length ? '<br>' + result.blockedDates.map(escHtml).join('، ') : ''));
+        loadClosureStatus();
+    }
+
+    async function exportLedger() {
+        var from, to;
+        if (ledgerMode === 'day') {
+            from = to = document.getElementById('ledgerDate').value;
+        } else {
+            from = document.getElementById('ledgerFrom').value;
+            to = document.getElementById('ledgerTo').value;
+        }
+        await apiDownload('/api/branch/SalesCalculation/ledger/export?facilityId=' + facilityId + '&from=' + from + '&to=' + to, 'daily-ledger.xlsx');
+    }
+
+    // ---------- تب ۴: همه‌ی شعب (ادمین) ----------
+    var adminMode = 'day';
+    function setAdminMode(mode) {
+        adminMode = mode;
+        document.getElementById('adminModeDayBtn').classList.toggle('active', mode === 'day');
+        document.getElementById('adminModePeriodBtn').classList.toggle('active', mode === 'period');
+        document.getElementById('adminDayInputs').style.display = mode === 'day' ? '' : 'none';
+        document.getElementById('adminPeriodInputs').style.display = mode === 'period' ? '' : 'none';
+        document.getElementById('adminRunBtn').style.display = mode === 'day' ? '' : 'none';
+    }
+
+    async function runAllFacilities() {
+        var date = document.getElementById('adminDate').value;
+        var msgBox = document.getElementById('adminMsg');
+        msgBox.innerHTML = '<div class="loading">در حال محاسبه‌ی همه‌ی شعب...</div>';
+        var result = await apiPost('/api/branch/SalesCalculation/admin/all-facilities/run?date=' + date, {});
+        if (result === null) return;
+        if (apiFailed(result)) {
+            msgBox.innerHTML = msgHtml(false, escHtml(apiErrorMessage(result, 'محاسبه‌ی همه‌ی شعب ناموفق بود.')));
+            return;
+        }
+        msgBox.innerHTML = msgHtml(true, 'محاسبه انجام شد.');
+        loadAllFacilities();
+    }
+
+    async function runManualSnapshot() {
+        var ok = await confirmDialog({ title: 'snapshot دستی موجودی', message: 'اجرای دستی snapshot موجودی برای همه‌ی شعب تأیید می‌شود؟', confirmText: 'اجرا' });
+        if (!ok) return;
+        var msgBox = document.getElementById('adminMsg');
+        msgBox.innerHTML = '<div class="loading">در حال اجرا...</div>';
+        var result = await apiPost('/api/branch/SalesCalculation/snapshot/run-manual', {});
+        if (result === null) return;
+        msgBox.innerHTML = (!apiFailed(result) && result.message)
+            ? msgHtml(true, escHtml(result.message))
+            : msgHtml(false, escHtml(apiErrorMessage(apiFailed(result) ? result : null, 'خطا در اجرا.')));
+    }
+
+    async function reconcileSnapshotForDate() {
+        var date = document.getElementById('adminDate').value;
+        if (!date) { notify('اول یک تاریخ انتخاب کنید.', true); return; }
+        var ok = await confirmDialog({ title: 'reconcile موجودی از ERP', message: 'موجودی «ابتدای ' + date + '» (و «پایان واقعی» روز قبلش) از ERP دوباره reconcile بشه؟', confirmText: 'reconcile' });
+        if (!ok) return;
+        var msgBox = document.getElementById('adminMsg');
+        msgBox.innerHTML = '<div class="loading">در حال reconcile...</div>';
+        var result = await apiPost('/api/branch/SalesCalculation/snapshot/reconcile-date?date=' + date, {});
+        if (result === null) return;
+        if (!apiFailed(result) && result.message) {
+            var detailsHtml = (Array.isArray(result.details) ? result.details : []).map(function (d) { return '<div>' + escHtml(d) + '</div>'; }).join('');
+            msgBox.innerHTML = msgHtml(true, escHtml(result.message) + detailsHtml);
+            loadAllFacilities();
+        } else {
+            msgBox.innerHTML = msgHtml(false, escHtml(apiErrorMessage(apiFailed(result) ? result : null, 'خطا در اجرا.')));
+        }
+    }
+
+    var adminGroupsData = [];
+
+    async function loadAllFacilities() {
+        document.getElementById('adminLoading').style.display = 'block';
+        var container = document.getElementById('adminContainer');
+        container.innerHTML = '';
+
+        var data;
+        if (adminMode === 'day') {
+            var date = document.getElementById('adminDate').value;
+            data = await apiGet('/api/branch/SalesCalculation/admin/all-facilities?date=' + date);
+        } else {
+            var from = document.getElementById('adminFrom').value;
+            var to = document.getElementById('adminTo').value;
+            data = await apiGet('/api/branch/SalesCalculation/admin/all-facilities/period?from=' + from + '&to=' + to);
+        }
+
+        document.getElementById('adminLoading').style.display = 'none';
+
+        if (data === null) return;
+        if (apiFailed(data)) {
+            container.innerHTML = msgHtml(false, escHtml(apiErrorMessage(data, 'دریافت اطلاعات شعب ناموفق بود.')));
+            return;
+        }
+        if (!Array.isArray(data.facilityGroups)) return;
+        adminGroupsData = data.facilityGroups;
+
+        if (adminGroupsData.length === 0) {
+            container.innerHTML = '<div class="panel empty-state"><div class="empty-st"><span class="ei" aria-hidden="true"><i class="ti ti-building-off"></i></span><b>شعبه‌ای برای نمایش نیست.</b></div></div>';
+            return;
+        }
+
+        for (var gIndex = 0; gIndex < adminGroupsData.length; gIndex++) {
+            var group = adminGroupsData[gIndex];
+
+            var row = document.createElement('div');
+            row.className = 'facility-row';
+            row.id = 'facilityRow' + gIndex;
+            row.tabIndex = 0;
+            row.setAttribute('role', 'button');
+            row.setAttribute('aria-expanded', 'false');
+            row.setAttribute('aria-controls', 'facilityBody' + gIndex);
+            row.onclick = (function (idx) { return function () { toggleFacilityRow(idx); }; })(gIndex);
+            row.onkeydown = (function (idx) {
+                return function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleFacilityRow(idx); }
+                };
+            })(gIndex);
+            row.innerHTML =
+                '<span class="facility-row-title"><i class="ti ti-building-store" aria-hidden="true"></i>' + group.facilityName + '</span>' +
+                '<span class="facility-row-right">' +
+                '<span id="facilityBadge' + gIndex + '">' + (group.errorMessage ? '<span class="badge flag-short">خطا</span>' : '…') + '</span>' +
+                '<i class="ti ti-chevron-down facility-row-chevron" aria-hidden="true"></i>' +
+                '</span>';
+            container.appendChild(row);
+
+            var body = document.createElement('div');
+            body.className = 'facility-row-body';
+            body.id = 'facilityBody' + gIndex;
+            container.appendChild(body);
+
+            if (group.errorMessage) {
+                document.getElementById('facilityBadge' + gIndex).innerHTML = '<span class="badge flag-short">خطا</span>';
+            } else {
+                renderAdminClosureBadge(gIndex, group.facilityId);
+            }
+        }
+    }
+
+    function toggleFacilityRow(gIndex) {
+        var row = document.getElementById('facilityRow' + gIndex);
+        var body = document.getElementById('facilityBody' + gIndex);
+        var isOpen = row.classList.contains('open');
+
+        if (isOpen) {
+            row.classList.remove('open');
+            row.setAttribute('aria-expanded', 'false');
+            body.style.display = 'none';
+            return;
+        }
+
+        row.classList.add('open');
+        row.setAttribute('aria-expanded', 'true');
+        body.style.display = 'block';
+
+        if (!body.dataset.loaded) {
+            renderFacilityBody(gIndex);
+            body.dataset.loaded = '1';
+        }
+    }
+
+    function renderFacilityBody(gIndex) {
+        var group = adminGroupsData[gIndex];
+        var body = document.getElementById('facilityBody' + gIndex);
+
+        if (group.errorMessage) {
+            body.innerHTML = msgHtml(false, escHtml(group.errorMessage));
+            return;
+        }
+
+        var closureBox = document.createElement('div');
+        closureBox.id = 'adminClosureBox' + gIndex;
+        closureBox.className = 'sc-closure-box';
+        body.appendChild(closureBox);
+        renderAdminClosureControls(group.facilityId, closureBox);
+
+        if (!group.rows || group.rows.length === 0) {
+            var empty = document.createElement('div');
+            empty.className = 'empty-state';
+            empty.innerHTML = '<div class="empty-st"><span class="ei" aria-hidden="true"><i class="ti ti-table-off"></i></span><b>داده‌ای برای این شعبه نیست.</b></div>';
+            body.appendChild(empty);
+            return;
+        }
+
+        var tbodyId = 'adminTableBody' + gIndex;
+        var tableContainer = document.createElement('div');
+        body.appendChild(tableContainer);
+        setupLedgerTable(group.rows, tableContainer, tbodyId);
+    }
+
+    async function renderAdminClosureBadge(gIndex, fId) {
+        var range = adminMode === 'day'
+            ? { from: document.getElementById('adminDate').value, to: document.getElementById('adminDate').value }
+            : { from: document.getElementById('adminFrom').value, to: document.getElementById('adminTo').value };
+
+        var badgeEl = document.getElementById('facilityBadge' + gIndex);
+        if (!badgeEl) return;
+
+        if (adminMode === 'day') {
+            var status = await apiGet('/api/branch/SalesCalculation/closure-status?facilityId=' + fId + '&date=' + range.from);
+            if (status === null) return;
+            if (apiFailed(status)) {
+                badgeEl.innerHTML = '<span class="badge flag-short" title="' + escapeHtmlAttr(apiErrorMessage(status)) + '">خطا</span>';
+                return;
+            }
+            badgeEl.innerHTML = status.isClosed
+                ? '<span class="badge flag-ok">بسته‌شده</span>'
+                : (status.isReadyToClose ? '<span class="badge flag-warn">آماده‌ی بستن</span>' : '<span class="badge flag-short">آماده‌ی بستن نیست</span>');
+        } else {
+            var statuses = await apiGet('/api/branch/SalesCalculation/closure-status/period?facilityId=' + fId + '&from=' + range.from + '&to=' + range.to);
+            if (statuses === null) return;
+            if (apiFailed(statuses) || !Array.isArray(statuses)) {
+                badgeEl.innerHTML = '<span class="badge flag-short" title="' + escapeHtmlAttr(apiErrorMessage(statuses)) + '">خطا</span>';
+                return;
+            }
+            var allClosed = statuses.every(function (s) { return s.isClosed; });
+            var allReady = statuses.every(function (s) { return s.isReadyToClose; });
+            badgeEl.innerHTML = allClosed
+                ? '<span class="badge flag-ok">دوره بسته‌شده</span>'
+                : (allReady ? '<span class="badge flag-warn">آماده‌ی بستن</span>' : '<span class="badge flag-short">آماده نیست</span>');
+        }
+    }
+
+    async function renderAdminClosureControls(fId, box) {
+        var range = adminMode === 'day'
+            ? { from: document.getElementById('adminDate').value, to: document.getElementById('adminDate').value }
+            : { from: document.getElementById('adminFrom').value, to: document.getElementById('adminTo').value };
+
+        var badgeHtml, actionsHtml;
+
+        if (adminMode === 'day') {
+            var status = await apiGet('/api/branch/SalesCalculation/closure-status?facilityId=' + fId + '&date=' + range.from);
+            if (status === null) return;
+            if (apiFailed(status)) { box.innerHTML = msgHtml(false, escHtml(apiErrorMessage(status, 'دریافت وضعیت بستن ناموفق بود.'))); return; }
+            if (status.isClosed) {
+                badgeHtml = '<span class="badge flag-ok">بسته‌شده</span>';
+                actionsHtml = '<button type="button" class="btn sm danger" onclick="adminReopenDay(' + fId + ',\'' + range.from + '\')"><i class="ti ti-lock-open" aria-hidden="true"></i>بازکردن روز</button>';
+            } else if (status.isReadyToClose) {
+                badgeHtml = '<span class="badge flag-warn">آماده‌ی بستن</span>';
+                actionsHtml = '<button type="button" class="btn sm primary" onclick="adminCloseDay(' + fId + ',\'' + range.from + '\')"><i class="ti ti-lock" aria-hidden="true"></i>بستن روز</button>';
+            } else {
+                badgeHtml = '<span class="badge flag-short">آماده‌ی بستن نیست</span>';
+                actionsHtml = '';
+            }
+        } else {
+            var statuses = await apiGet('/api/branch/SalesCalculation/closure-status/period?facilityId=' + fId + '&from=' + range.from + '&to=' + range.to);
+            if (statuses === null) return;
+            if (apiFailed(statuses) || !Array.isArray(statuses)) { box.innerHTML = msgHtml(false, escHtml(apiErrorMessage(statuses, 'دریافت وضعیت بستن ناموفق بود.'))); return; }
+            var allClosed = statuses.every(function (s) { return s.isClosed; });
+            var allReady = statuses.every(function (s) { return s.isReadyToClose; });
+            if (allClosed) {
+                badgeHtml = '<span class="badge flag-ok">کل دوره بسته‌شده</span>';
+                actionsHtml = '';
+            } else if (allReady) {
+                badgeHtml = '<span class="badge flag-warn">کل دوره آماده‌ی بستن است</span>';
+                actionsHtml = '<button type="button" class="btn sm primary" onclick="adminClosePeriod(' + fId + ',\'' + range.from + '\',\'' + range.to + '\')"><i class="ti ti-lock" aria-hidden="true"></i>بستن دوره</button>';
+            } else {
+                var notReady = statuses.filter(function (s) { return !s.isReadyToClose; }).length;
+                badgeHtml = '<span class="badge flag-short">' + notReady + ' روز آماده‌ی بستن نیست</span>';
+                actionsHtml = '';
+            }
+        }
+
+        box.innerHTML = badgeHtml + ' ' + actionsHtml;
+    }
+
+    // نتیجه‌ی بستن/بازکردن در تب ادمین با اعلان
+    function notifyResult(result, fallback, extra) {
+        if (result === null) return;
+        var failed = apiFailed(result) || result.success === false;
+        notify(apiErrorMessage(result, fallback) + (extra || ''), failed);
+    }
+
+    async function adminCloseDay(fId, date) {
+        var ok = await confirmDialog({ title: 'بستن روز', message: 'روز ' + date + ' برای این شعبه بسته شود؟', confirmText: 'بستن روز' });
+        if (!ok) return;
+        var result = await apiPost('/api/branch/SalesCalculation/close-day?facilityId=' + fId + '&date=' + date, {});
+        if (result === null) return;
+        notifyResult(result, 'بستن روز ناموفق بود.');
+        loadAllFacilities();
+    }
+
+    async function adminReopenDay(fId, date) {
+        var ok = await confirmDialog({ title: 'بازکردن روز', message: 'روز ' + date + ' برای این شعبه دوباره باز شود؟', confirmText: 'بازکردن روز', danger: true });
+        if (!ok) return;
+        var result = await apiPost('/api/branch/SalesCalculation/reopen-day?facilityId=' + fId + '&date=' + date, {});
+        if (result === null) return;
+        notifyResult(result, 'بازکردن روز ناموفق بود.');
+        loadAllFacilities();
+    }
+
+    async function adminClosePeriod(fId, from, to) {
+        var ok = await confirmDialog({ title: 'بستن دوره', message: 'بازه‌ی ' + from + ' تا ' + to + ' برای این شعبه بسته شود؟', confirmText: 'بستن دوره' });
+        if (!ok) return;
+        var result = await apiPost('/api/branch/SalesCalculation/close-period?facilityId=' + fId + '&from=' + from + '&to=' + to, {});
+        if (result === null) return;
+        notifyResult(result, 'بستن دوره ناموفق بود.', (Array.isArray(result.blockedDates) && result.blockedDates.length ? '\n' + result.blockedDates.join('، ') : ''));
+        loadAllFacilities();
+    }
+
+    loadSalesDay();
+</script>
+</body>
+</html>

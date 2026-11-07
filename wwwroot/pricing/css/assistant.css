@@ -1,0 +1,77 @@
+/* «دستیار هوشمند» پنل مرکزی — گربه‌ی رباتی پایین-راست (اعلان‌ها پایین-چپ هستند) و پنل گفتگو.
+   فقط در pricing/index.html. رنگ‌ها فقط اینجا روی :root؛ بقیه از توکن‌های davur.css. */
+:root{
+  --as-orange:#FF8A3D; --as-visor:#1D1B32; --as-eye:#38E1F5; --as-head-line:#D9D6EC;
+  /* پس‌زمینه‌ی دکمه: همان نیلی → بنفش هدر (.topbar در davur.css: --tb-deep / --tb-mid / --tb-bright) */
+  --as-fab-bg:linear-gradient(115deg,#23257E 0%,#3632B8 48%,#5B4FE9 100%);
+}
+
+/* ---------- دکمه‌ی شناور (ماسکوت) ---------- */
+.as-fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:35;width:68px;height:68px;padding:4px;border:0;border-radius:50%;
+  background:var(--as-fab-bg);box-shadow:0 10px 26px -6px rgba(35,37,126,.55);cursor:pointer;display:grid;place-items:center;transition:transform .25s var(--ease),box-shadow .25s}
+.as-fab:hover{transform:translateY(-2px) scale(1.04)}
+/* حلقه‌ی فوکوس دولایه (سفید + بنفش) تا هم روی دکمه‌ی بنفش و هم روی پس‌زمینه‌ی روشن دیده شود */
+.as-fab:focus-visible{outline:none;box-shadow:0 0 0 3px var(--white),0 0 0 6px var(--primary),0 10px 26px -6px rgba(35,37,126,.55)}
+.as-fab.is-open{box-shadow:0 0 0 3px var(--white),0 0 0 5px var(--as-orange),0 10px 26px -6px rgba(35,37,126,.55)}
+.as-fab.is-off .as-eye{fill:var(--ink-4)}
+.as-cat{width:100%;height:100%;overflow:visible}
+.as-head{fill:var(--white);stroke:var(--as-head-line);stroke-width:1.5}
+.as-visor{fill:var(--as-visor)}
+.as-eye{fill:var(--as-eye);transform-box:fill-box;transform-origin:center;animation:as-blink 4.5s infinite}
+.as-mouth{fill:none;stroke:var(--as-orange);stroke-width:2;stroke-linecap:round}
+.as-whisk{fill:none;stroke:var(--ink-4);stroke-width:1.4;stroke-linecap:round}
+.as-fab .as-whisk{stroke:rgba(255,255,255,.8)} /* سبیل‌ها بیرون سر، روی پس‌زمینه‌ی بنفش */
+.as-float{animation:as-float 3.2s ease-in-out infinite}
+@keyframes as-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes as-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+
+/* ---------- پنل گفتگو ---------- */
+.as-panel{position:fixed;right:20px;bottom:calc(100px + env(safe-area-inset-bottom,0px));z-index:36;width:min(390px,calc(100vw - 40px));
+  height:min(580px,calc(100vh - 130px));display:flex;flex-direction:column;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow-lg);
+  overflow:hidden;animation:as-in .25s var(--ease) backwards}
+.as-panel[hidden]{display:none}
+@keyframes as-in{from{opacity:0;transform:translateY(12px) scale(.98)}}
+.as-head-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--grad);color:var(--white)}
+.as-head-bar .as-mini{width:38px;height:38px;flex:none;background:var(--white);border-radius:50%;padding:2px}
+.as-ttl{flex:1;min-width:0}
+.as-ttl h2{margin:0;font-size:15px;font-weight:800;color:var(--white)}
+.as-ttl span{display:block;font-size:11.5px;opacity:.9}
+.as-ic{background:transparent;border:0;color:var(--white);width:36px;height:36px;border-radius:10px;cursor:pointer;display:grid;place-items:center;font-size:18px}
+.as-ic:hover{background:rgba(255,255,255,.16)}
+.as-ic:focus-visible{outline:2px solid var(--white);outline-offset:1px}
+.as-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--surface-2)}
+.as-msgs:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.as-msg{max-width:88%;padding:10px 13px;border-radius:14px;font-size:13.5px;line-height:1.85;word-wrap:break-word;overflow-wrap:anywhere}
+.as-user{align-self:flex-start;background:var(--primary);color:var(--white);border-bottom-right-radius:4px}
+.as-model{align-self:flex-end;background:var(--white);color:var(--ink);box-shadow:var(--shadow);border-bottom-left-radius:4px}
+.as-error{align-self:stretch;max-width:none;background:var(--warn-tint);color:var(--warn-ink);border:1px solid var(--warn-line)}
+.as-extra{margin-top:6px;font-size:12.5px}
+.as-typing{display:flex;gap:5px;padding:4px 18px 8px;background:var(--surface-2)}
+.as-typing[hidden]{display:none}
+.as-typing span{width:7px;height:7px;border-radius:50%;background:var(--primary-3);animation:as-dot 1s infinite}
+.as-typing span:nth-child(2){animation-delay:.15s}
+.as-typing span:nth-child(3){animation-delay:.3s}
+@keyframes as-dot{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+.as-form{display:flex;gap:8px;align-items:flex-end;padding:10px 12px 6px;border-top:1px solid var(--line);background:var(--surface)}
+.as-form textarea{flex:1;resize:none;min-height:44px;max-height:120px;font:inherit;font-size:13.5px;padding:10px 12px;border:1px solid var(--line-2);border-radius:12px;background:var(--white);color:var(--ink)}
+.as-form textarea:focus{outline:none;border-color:var(--primary);box-shadow:var(--ring)}
+.as-form textarea:disabled{background:var(--surface-3);cursor:not-allowed}
+.as-send{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:var(--primary);color:var(--white);cursor:pointer;font-size:19px;display:grid;place-items:center}
+.as-send:hover{background:var(--primary-2)}
+.as-send:disabled{background:var(--ink-4);cursor:not-allowed}
+.as-send:focus-visible{outline:none;box-shadow:var(--ring)}
+.as-send .ti{transform:scaleX(-1)}
+.as-disc{margin:0;padding:0 14px 10px;font-size:11px;color:var(--ink-3);background:var(--surface)}
+
+/* ---------- موبایل: پنل تمام‌عرض پایین صفحه ---------- */
+@media (max-width:599px){
+  .as-fab{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:58px;height:58px}
+  .as-panel{right:0;left:0;bottom:0;width:100%;height:min(82vh,calc(100vh - 40px));border-radius:var(--r) var(--r) 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .as-panel:not([hidden]) ~ .as-fab{display:none}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .as-float,.as-eye,.as-typing span,.as-panel{animation:none}
+  .as-fab{transition:none}
+}
+@media print{.as-fab,.as-panel{display:none!important}}

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>درخواست نیازمندی خودکار | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+    /* سرِ کارت هر مرحله: شماره + عنوان، خط جداکننده زیر سر کارت */
+    .steps .card-head{padding-bottom:12px;border-bottom:1px solid var(--line)}
+    .steps .card-head h2{padding-bottom:0;border-bottom:0}
+    .step-desc{color:var(--ink-3);font-size:12.5px;margin:0 0 14px;line-height:1.8}
+    /* جعبه‌ی ایمپورت/خروجی اکسل */
+    .io-box{margin-bottom:16px;padding:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-md)}
+    .io-box .io-title{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:13px;font-weight:700;color:var(--ink-2)}
+    .io-box .io-title .ti{color:var(--primary);font-size:17px}
+    .io-box .row{margin-top:10px}
+    .io-box .row .field{flex:1 1 240px}
+    .io-msg:not(:empty){margin-top:12px}
+    .io-msg p{margin:6px 0 0;font-size:12.5px;color:var(--ink-3)}
+    .date-field{max-width:240px}
+    .add-row .field{flex:1 1 150px}
+    .add-row .field.wide{flex:2 1 200px}
+    .sub-hint{color:var(--ink-3);font-size:12.5px;margin:16px 0 10px}
+    /* صفحه‌بندی جدول‌ها */
+    .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .pager .pg-info{color:var(--ink-3);font-size:12.5px;font-variant-numeric:tabular-nums}
+    .steps .tbl-wrap table{min-width:480px}
+    .steps .tbl-wrap .qty-input{width:110px}
+    /* خط اطلاع‌رسانی شمارش ذخیره‌شده (شمارش به count.html منتقل شد) */
+    .count-info:not(:empty){display:flex;align-items:flex-start;gap:8px;margin:14px 0 0;padding:10px 14px;font-size:12.5px;line-height:1.8;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-md)}
+    .count-info .ti{font-size:17px;color:var(--primary);flex:none;margin-top:2px}
+    .count-info.warn{background:var(--warn-tint);border-color:var(--warn-line);color:var(--warn-ink)}
+    .count-info.warn .ti{color:var(--warn-ink)}
+    .count-info a{color:var(--primary);font-weight:700}
+    /* روش تسویه‌ی کسری */
+    .mode-title{margin:16px 0 10px;font-size:13px;color:var(--ink-2);font-weight:600}
+    .view .mode-opt{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border:1px solid var(--line-2);border-radius:var(--r-md);margin:0 0 10px;cursor:pointer;background:var(--surface);transition:border-color .2s,background-color .2s}
+    .view .mode-opt:hover{border-color:var(--primary)}
+    .view .mode-opt:has(input:checked){border-color:var(--primary);background:var(--primary-tint-2);box-shadow:inset 0 0 0 1px var(--primary)}
+    .mode-opt input{margin-top:3px;flex:none}
+    .mode-opt strong{font-size:14px;color:var(--ink)}
+    .mode-opt .mo-desc{font-size:12.5px;color:var(--ink-3);margin-top:2px;font-weight:400;line-height:1.7}
+    .mode-opt.recommended strong{font-size:15px}
+    .mode-opt .rec-tag{display:inline-block;background:var(--primary);color:var(--white);font-size:11px;font-weight:700;padding:1px 10px;border-radius:var(--r-pill);margin-bottom:6px}
+    .calc-msg{margin:0 0 12px;font-size:13.5px;color:var(--ink-2)}
+    #calcResult:not(:empty){margin-top:18px}
+    @media (max-width:860px){
+        .date-field{max-width:none}
+        .btn-row{justify-content:stretch}
+        .btn-row > .btn{flex:1 1 auto}
+    }
+    @media (max-width:420px){
+        .pager .btn{flex:1 1 0}
+        .pager .pg-info{order:-1;width:100%;text-align:center}
+    }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-requirement">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-refresh"></i></span>
+            <div>
+              <h1>درخواست نیازمندی خودکار</h1>
+              <p class="sub">پیش‌بینی فروش و محاسبه‌ی کسری برای صدور حواله.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpis" id="reqKpis"></div>
+
+        <div class="steps">
+          <div class="panel">
+            <div class="card-head"><h2><span class="step-num">۱</span>تاریخ کاری</h2></div>
+            <div class="field date-field">
+              <label for="workingDate">تاریخ</label>
+              <input type="date" id="workingDate">
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="card-head"><h2><span class="step-num">۲</span>پیش‌بینی فروش</h2></div>
+
+            <div class="io-box">
+              <p class="io-title"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>ایمپورت از اکسل (فرمت سپیدز)</p>
+              <button type="button" class="btn sm" onclick="downloadForecastTemplate()"><i class="ti ti-download" aria-hidden="true"></i>دانلود نمونه اکسل</button>
+              <div class="row">
+                <div class="field">
+                  <label for="excelFile">فایل اکسل</label>
+                  <input type="file" id="excelFile" accept=".xlsx">
+                </div>
+                <button type="button" class="btn primary" onclick="uploadExcel()"><i class="ti ti-upload" aria-hidden="true"></i>آپلود و ایمپورت</button>
+              </div>
+              <div id="excelMsg" class="io-msg"></div>
+            </div>
+
+            <p class="sub-hint">یا دستی وارد کنید:</p>
+
+            <div id="forecastMsg"></div>
+            <div class="row add-row">
+              <div class="field">
+                <label for="fItemId">شناسه کالا (PFA)</label>
+                <input type="number" id="fItemId" placeholder="شناسه کالا (PFA)">
+              </div>
+              <div class="field wide">
+                <label for="fItemName">نام کالا</label>
+                <input type="text" id="fItemName" placeholder="نام کالا">
+              </div>
+              <div class="field">
+                <label for="fQty">تعداد</label>
+                <input type="number" id="fQty" placeholder="تعداد">
+              </div>
+              <button type="button" class="btn soft" onclick="addForecastItem()"><i class="ti ti-plus" aria-hidden="true"></i>افزودن</button>
+            </div>
+
+            <div class="tbl-wrap" style="margin-top:14px;">
+              <table id="forecastTable">
+                <thead><tr><th>شناسه</th><th>نام کالا</th><th>تعداد</th><th></th></tr></thead>
+                <tbody id="forecastTableBody"></tbody>
+              </table>
+            </div>
+            <div class="pager">
+              <button type="button" class="btn sm" id="forecastPrevBtn" onclick="goForecastPrevPage()"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>
+              <span id="forecastPageInfo" class="pg-info"></span>
+              <button type="button" class="btn sm" id="forecastNextBtn" onclick="goForecastNextPage()">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn primary" onclick="saveForecast()"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره پیش‌بینی فروش</button>
+            </div>
+          </div>
+
+          <div class="panel panel-accent">
+            <div class="card-head">
+              <h2><span class="step-num">۳</span>محاسبه‌ی کسری</h2>
+              <button type="button" class="btn primary" onclick="runCalculation()"><i class="ti ti-calculator" aria-hidden="true"></i>اجرای محاسبه</button>
+            </div>
+            <!-- موجودی شمارش‌شده از صفحه‌ی «شمارش انبار - تصحیح موجودی» (count.html) خوانده می‌شود -->
+            <div id="countInfo" class="count-info"></div>
+            <div id="calcResult"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="js/jalali.js"></script>
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script>
+    initShell();
+
+    var forecastItems = []; // پر می‌شود توسط loadForecastItems()
+    var currentForecastPage = 0;
+    var FORECAST_PAGE_SIZE = 5;
+
+    var savedCountedCount = null; // تعداد کالاهای شمارش‌شده‌ی ذخیره‌شده برای تاریخ کاری (null = نامعلوم)
+
+    var facilityId = localStorage.getItem('facilityId');
+
+    document.getElementById('workingDate').value = new Date().toISOString().split('T')[0];
+    JalaliDate.initJalaliDateInput('workingDate');
+
+    function escHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function errorBox(msg) {
+        return '<div class="error-box">' + escHtml(msg) + '</div>';
+    }
+
+    function faNum(n) {
+        return Number(n || 0).toLocaleString('fa-IR');
+    }
+
+    // کارت‌های خلاصه فقط از داده‌ی همین صفحه (بدون فراخوانی تازه)
+    var shortageLoaded = false;
+    function refreshKpis() {
+        var forecastFilled = forecastItems.filter(function (i) {
+            var q = parseFloat(i.quantity);
+            return !isNaN(q) && q > 0;
+        }).length;
+        UI.kpis(document.getElementById('reqKpis'), [
+            { label: 'کالاهای پیش‌بینی', value: faNum(forecastItems.length), icon: 'chart-arrows', accent: true, hint: faNum(forecastFilled) + ' قلم با مقدار' },
+            { label: 'شمارش‌شده', value: savedCountedCount === null ? '—' : faNum(savedCountedCount), icon: 'checklist', hint: 'ذخیره‌شده برای این تاریخ' },
+            { label: 'اقلام کسری', value: shortageLoaded ? faNum(shortageItems.length) : '—', icon: 'alert-triangle', hint: shortageLoaded ? 'نتیجه‌ی آخرین محاسبه' : 'هنوز محاسبه نشده' }
+        ]);
+    }
+
+    async function uploadExcel() {
+        var fileInput = document.getElementById('excelFile');
+        var msgBox = document.getElementById('excelMsg');
+
+        if (!fileInput.files || fileInput.files.length === 0) {
+            msgBox.innerHTML = errorBox('لطفاً یک فایل انتخاب کنید.');
+            return;
+        }
+
+        msgBox.innerHTML = '<div class="loading">در حال آپلود و پردازش فایل، ممکن است کمی طول بکشد...</div>';
+
+        var formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        var result = await apiUpload('/api/branch/SalesForecast/import-excel', formData);
+        if (result === null) return;
+        if (apiFailed(result)) {
+            msgBox.innerHTML = errorBox(apiErrorMessage(result, 'خطا در آپلود فایل.'));
+            return;
+        }
+
+        var html = '<div class="success-box">' + escHtml(result.message || 'ایمپورت انجام شد.') + '</div>';
+        html += '<p>تعداد ردیف خوانده‌شده: ' + escHtml(result.totalRowsRead) + '</p>';
+        html += '<p>تعداد کالای مچ‌شده: ' + escHtml(result.matchedItemsCount) + '</p>';
+        html += '<p>تعداد ردیف ذخیره‌شده: ' + escHtml(result.savedEntriesCount) + '</p>';
+
+        if (Array.isArray(result.importedDates) && result.importedDates.length > 0) {
+            html += '<p>تاریخ‌های وارد‌شده: ' + escHtml(result.importedDates.join('، ')) + '</p>';
+        }
+
+        if (Array.isArray(result.unmatchedItemNames) && result.unmatchedItemNames.length > 0) {
+            html += '<div class="error-box" style="margin-top:10px;">کالاهای پیدا‌نشده در ERP:<br>' + escHtml(result.unmatchedItemNames.join('، ')) + '</div>';
+        }
+
+        msgBox.innerHTML = html;
+
+        await loadForecastItems();
+    }
+
+    async function downloadForecastTemplate() {
+        await apiDownload('/api/branch/SalesForecast/template', 'sales-forecast-template.xlsx');
+    }
+
+    async function loadForecastItems() {
+        var workingDate = document.getElementById('workingDate').value;
+        var msgBox = document.getElementById('forecastMsg');
+
+        var knownItems = await apiGet('/api/branch/SalesForecast/items?facilityId=' + facilityId);
+        var savedForDate = await apiGet('/api/branch/SalesForecast?facilityId=' + facilityId + '&date=' + workingDate);
+
+        if (knownItems === null || savedForDate === null) return;
+        if (apiFailed(knownItems) || apiFailed(savedForDate)) {
+            msgBox.innerHTML = errorBox(apiErrorMessage(apiFailed(knownItems) ? knownItems : savedForDate, 'دریافت پیش‌بینی فروش ناموفق بود.'));
+        }
+
+        var savedMap = {};
+        (Array.isArray(savedForDate) ? savedForDate : []).forEach(function (s) {
+            savedMap[s.itemId] = s.quantity;
+        });
+
+        forecastItems = (Array.isArray(knownItems) ? knownItems : []).map(function (it) {
+            return {
+                itemId: it.itemId,
+                itemName: it.itemName,
+                quantity: savedMap.hasOwnProperty(it.itemId) ? savedMap[it.itemId] : ''
+            };
+        });
+
+        currentForecastPage = 0;
+        renderForecastTable();
+    }
+
+    function captureForecastPageInputs() {
+        document.querySelectorAll('.forecast-qty-input').forEach(function (input) {
+            var itemId = parseInt(input.getAttribute('data-item-id'));
+            var item = forecastItems.filter(function (i) { return i.itemId === itemId; })[0];
+            if (!item) return;
+            item.quantity = input.value === '' ? '' : parseFloat(input.value);
+        });
+    }
+
+    function addForecastItem() {
+        var itemId = parseInt(document.getElementById('fItemId').value);
+        var itemName = document.getElementById('fItemName').value;
+        var qty = parseFloat(document.getElementById('fQty').value);
+
+        if (!itemId || !itemName || isNaN(qty)) {
+            notify('لطفاً همه‌ی فیلدها را پر کنید.', true);
+            return;
+        }
+
+        captureForecastPageInputs();
+
+        var existing = forecastItems.filter(function (i) { return i.itemId === itemId; })[0];
+        if (existing) {
+            existing.itemName = itemName;
+            existing.quantity = qty;
+        } else {
+            forecastItems.push({ itemId: itemId, itemName: itemName, quantity: qty });
+        }
+
+        currentForecastPage = Math.max(0, Math.ceil(forecastItems.length / FORECAST_PAGE_SIZE) - 1);
+        renderForecastTable();
+
+        document.getElementById('fItemId').value = '';
+        document.getElementById('fItemName').value = '';
+        document.getElementById('fQty').value = '';
+    }
+
+    function renderForecastTable() {
+        var body = document.getElementById('forecastTableBody');
+        body.innerHTML = '';
+
+        var start = currentForecastPage * FORECAST_PAGE_SIZE;
+        var pageItems = forecastItems.slice(start, start + FORECAST_PAGE_SIZE);
+
+        if (pageItems.length === 0) {
+            body.innerHTML = UI.emptyRow(4, { icon: 'chart-arrows', title: 'کالایی در پیش‌بینی نیست', hint: 'از اکسل ایمپورت کنید یا دستی اضافه کنید.' });
+        }
+
+        pageItems.forEach(function (item) {
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<td>' + escHtml(item.itemId) + '</td>' +
+                '<td>' + escHtml(item.itemName) + '</td>' +
+                '<td><input type="number" class="qty-input forecast-qty-input" data-item-id="' + escHtml(item.itemId) + '" data-item-name="' + escHtml(item.itemName) + '" placeholder="0" value="' + (item.quantity === '' ? '' : escHtml(item.quantity)) + '" aria-label="تعداد"></td>' +
+                '<td><button type="button" class="btn sm danger" onclick="removeForecastItem(' + item.itemId + ')"><i class="ti ti-trash" aria-hidden="true"></i>حذف</button></td>';
+            body.appendChild(tr);
+        });
+
+        updateForecastPagination();
+        refreshKpis();
+    }
+
+    function updateForecastPagination() {
+        var totalPages = Math.max(1, Math.ceil(forecastItems.length / FORECAST_PAGE_SIZE));
+        document.getElementById('forecastPageInfo').textContent = 'صفحه ' + (currentForecastPage + 1) + ' از ' + totalPages;
+        document.getElementById('forecastPrevBtn').disabled = currentForecastPage === 0;
+        document.getElementById('forecastNextBtn').disabled = currentForecastPage >= totalPages - 1;
+    }
+
+    function goForecastNextPage() {
+        var totalPages = Math.ceil(forecastItems.length / FORECAST_PAGE_SIZE);
+        if (currentForecastPage < totalPages - 1) {
+            captureForecastPageInputs();
+            currentForecastPage++;
+            renderForecastTable();
+        }
+    }
+
+    function goForecastPrevPage() {
+        if (currentForecastPage > 0) {
+            captureForecastPageInputs();
+            currentForecastPage--;
+            renderForecastTable();
+        }
+    }
+
+    function removeForecastItem(itemId) {
+        captureForecastPageInputs();
+        forecastItems = forecastItems.filter(function (i) { return i.itemId !== itemId; });
+
+        var totalPages = Math.max(1, Math.ceil(forecastItems.length / FORECAST_PAGE_SIZE));
+        if (currentForecastPage > totalPages - 1) currentForecastPage = totalPages - 1;
+
+        renderForecastTable();
+    }
+
+    function collectForecastItems() {
+        captureForecastPageInputs();
+        var result = [];
+        forecastItems.forEach(function (item) {
+            var qty = parseFloat(item.quantity);
+            if (!isNaN(qty) && qty > 0) {
+                result.push({
+                    itemId: item.itemId,
+                    itemName: item.itemName,
+                    quantity: qty
+                });
+            }
+        });
+        return result;
+    }
+
+    async function saveForecast() {
+        var msgBox = document.getElementById('forecastMsg');
+        var items = collectForecastItems();
+
+        if (items.length === 0) {
+            msgBox.innerHTML = errorBox('حداقل یک قلم با مقدار معتبر لازم است.');
+            return;
+        }
+
+        var workingDate = document.getElementById('workingDate').value;
+
+        var result = await apiPost('/api/branch/SalesForecast', {
+            facilityId: parseInt(facilityId),
+            forecastDate: workingDate,
+            items: items
+        });
+
+        if (result === null) return;
+        if (apiFailed(result)) {
+            msgBox.innerHTML = errorBox(apiErrorMessage(result, 'ذخیره‌ی پیش‌بینی فروش ناموفق بود.'));
+            return;
+        }
+
+        msgBox.innerHTML = '<div class="success-box">' + escHtml(result.message || 'ذخیره شد.') + '</div>';
+
+        await loadForecastItems();
+    }
+
+    // شمارش موجودی در صفحه‌ی «شمارش انبار - تصحیح موجودی» (count.html) انجام می‌شود؛
+    // اینجا فقط شمارش‌های ذخیره‌شده‌ی همان تاریخ از سرور خوانده می‌شود (همان endpoint صفحه‌ی شمارش).
+    // خروجی: آرایه‌ی ردیف‌ها، یا null وقتی دریافت ناموفق بود (پیام خطا در lastSavedCountsError)
+    var lastSavedCountsError = '';
+    async function fetchSavedCounts(workingDate) {
+        lastSavedCountsError = '';
+        var saved = await apiGet('/api/branch/InventoryCount?facilityId=' + facilityId + '&date=' + workingDate);
+        if (Array.isArray(saved)) return saved;
+        lastSavedCountsError = saved && apiFailed(saved)
+            ? apiErrorMessage(saved, 'دریافت شمارش‌های ذخیره‌شده ناموفق بود.')
+            : '';
+        return null;
+    }
+
+    // همه‌ی ردیف‌های شمارش ذخیره‌شده (شمارش ۰ هم یک عدد واقعی است و جای موجودی ERP را می‌گیرد)
+    function savedCountRows(saved) {
+        return (saved || []).filter(function (i) {
+            if (!i || i.itemId == null) return false;
+            var q = parseFloat(i.countedQty);
+            return !isNaN(q) && q >= 0;
+        });
+    }
+
+    function countPageHref(workingDate) {
+        return '/branch/count.html' + (workingDate ? '?date=' + encodeURIComponent(workingDate) : '');
+    }
+
+    var countInfoSeq = 0;
+    async function refreshCountInfo() {
+        var box = document.getElementById('countInfo');
+        var workingDate = document.getElementById('workingDate').value;
+        var seq = ++countInfoSeq;
+        var saved = await fetchSavedCounts(workingDate);
+        if (seq !== countInfoSeq) return; // تاریخ در این فاصله عوض شده
+        var link = '<a href="' + escHtml(countPageHref(workingDate)) + '">«شمارش انبار - تصحیح موجودی»</a>';
+        if (saved === null) {
+            savedCountedCount = null;
+            box.className = 'count-info warn';
+            box.innerHTML = '<i class="ti ti-alert-triangle" aria-hidden="true"></i><span>' +
+                escHtml(lastSavedCountsError || 'دریافت شمارش‌های ذخیره‌شده ناموفق بود.') + ' — ' + link + '</span>';
+        } else {
+            savedCountedCount = savedCountRows(saved).length;
+            // بدون شمارش، موجودی از آخرین موجودی ERP انبار شعبه خوانده می‌شود (دیگر صفر فرض نمی‌شود) → پیام اطلاع، نه هشدار
+            box.className = 'count-info';
+            box.innerHTML = savedCountedCount > 0
+                ? '<i class="ti ti-clipboard-check" aria-hidden="true"></i><span>' + faNum(savedCountedCount) +
+                  ' کالا از شمارش و بقیه از موجودی ERP — برای شمارش یا اصلاح به صفحه‌ی ' + link + ' بروید.</span>'
+                : '<i class="ti ti-info-circle" aria-hidden="true"></i><span>برای این تاریخ شمارشی ذخیره نشده؛ ' +
+                  'موجودی همه‌ی کالاها از آخرین موجودی ERP انبار شعبه خوانده می‌شود. برای شمارش به صفحه‌ی ' + link + ' بروید.</span>';
+        }
+        refreshKpis();
+    }
+
+    document.getElementById('workingDate').addEventListener('change', refreshCountInfo);
+
+    var currentCalculationId = null;
+    var shortageItems = [];
+    var currentShortagePage = 0;
+    var SHORTAGE_PAGE_SIZE = 5;
+
+    async function runCalculation() {
+        var resultBox = document.getElementById('calcResult');
+        var workingDate = document.getElementById('workingDate').value;
+
+        // موجودی: شمارش‌های ذخیره‌شده‌ی همین تاریخ در صفحه‌ی «شمارش انبار - تصحیح موجودی»
+        resultBox.innerHTML = '<div class="loading">در حال دریافت موجودی شمارش‌شده...</div>';
+        var saved = await fetchSavedCounts(workingDate);
+        if (saved === null) {
+            resultBox.innerHTML = lastSavedCountsError ? errorBox(lastSavedCountsError) : '';
+            return;
+        }
+        // همه‌ی ردیف‌های ذخیره‌شده (حتی شمارش ۰) فرستاده می‌شوند؛ کالاهای بدون شمارش را سرور از موجودی ERP انبار شعبه می‌خواند
+        var counted = savedCountRows(saved);
+        refreshCountInfo();
+
+        resultBox.innerHTML = '<div class="loading">در حال محاسبه، ممکن است چند ثانیه طول بکشد...</div>';
+        var countedItems = counted.map(function (i) {
+            return { itemId: i.itemId, unitId: i.unitId, countedQty: parseFloat(i.countedQty) };
+        });
+
+        var result = await apiPost('/api/branch/RequirementCalculation/run', {
+            workingDate: workingDate,
+            countedItems: countedItems
+        });
+
+        if (!result) {
+            resultBox.innerHTML = '';
+            return;
+        }
+        if (apiFailed(result)) {
+            resultBox.innerHTML = errorBox(apiErrorMessage(result, 'اجرای محاسبه ناموفق بود.'));
+            return;
+        }
+
+        currentCalculationId = result.calculationId;
+        shortageItems = Array.isArray(result.shortageItems) ? result.shortageItems : [];
+        currentShortagePage = 0;
+        shortageLoaded = true;
+        refreshKpis();
+
+        var html = '<p class="calc-msg">' + escHtml(result.message) + '</p>';
+
+        if (shortageItems.length > 0) {
+            html += '<div class="tbl-wrap"><table><thead><tr><th>کالا</th><th>نیاز</th><th>موجود</th><th>کسری</th></tr></thead><tbody id="shortageTableBody"></tbody></table></div>';
+            html += '<div class="pager">' +
+                    '<button type="button" class="btn sm" id="shortagePrevBtn" onclick="goShortagePrevPage()"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>' +
+                    '<span id="shortagePageInfo" class="pg-info"></span>' +
+                    '<button type="button" class="btn sm" id="shortageNextBtn" onclick="goShortageNextPage()">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>' +
+                    '</div>';
+            // تسویه‌ی کسری فقط با حواله‌ی انتقال (رسید داخلی حذف شد)
+            html += '<p class="mode-title">روش تسویه‌ی کسری: <strong>حواله انتقال</strong> — از انبار مبدا صادر می‌شود و نیاز به تأیید دریافت جداگانه در شعبه دارد.</p>' +
+                    '<input type="radio" name="issuanceMode" value="Issuance" checked hidden>';
+            html += '<div class="btn-row">';
+            html += '<button type="button" class="btn" onclick="exportShortageExcel()"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>';
+            html += '<button type="button" class="btn primary" onclick="issueRequirement()"><i class="ti ti-check" aria-hidden="true"></i>ثبت</button>';
+            html += '</div>';
+        }
+
+        resultBox.innerHTML = html;
+
+        if (shortageItems.length > 0) {
+            renderShortageTable();
+        }
+    }
+
+    function renderShortageTable() {
+        var body = document.getElementById('shortageTableBody');
+        body.innerHTML = '';
+
+        var start = currentShortagePage * SHORTAGE_PAGE_SIZE;
+        var pageItems = shortageItems.slice(start, start + SHORTAGE_PAGE_SIZE);
+
+        pageItems.forEach(function (item) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td>' + escHtml(item.itemName) + '</td><td>' + escHtml(item.requiredQty) + '</td><td>' + escHtml(item.onHandQty) + '</td><td>' + escHtml(item.shortageQty) + '</td>';
+            body.appendChild(tr);
+        });
+
+        updateShortagePagination();
+    }
+
+    function updateShortagePagination() {
+        var totalPages = Math.max(1, Math.ceil(shortageItems.length / SHORTAGE_PAGE_SIZE));
+        document.getElementById('shortagePageInfo').textContent = 'صفحه ' + (currentShortagePage + 1) + ' از ' + totalPages;
+        document.getElementById('shortagePrevBtn').disabled = currentShortagePage === 0;
+        document.getElementById('shortageNextBtn').disabled = currentShortagePage >= totalPages - 1;
+    }
+
+    function goShortageNextPage() {
+        var totalPages = Math.ceil(shortageItems.length / SHORTAGE_PAGE_SIZE);
+        if (currentShortagePage < totalPages - 1) {
+            currentShortagePage++;
+            renderShortageTable();
+        }
+    }
+
+    function goShortagePrevPage() {
+        if (currentShortagePage > 0) {
+            currentShortagePage--;
+            renderShortageTable();
+        }
+    }
+
+    async function issueRequirement() {
+        if (!currentCalculationId) return;
+
+        var modeInput = document.querySelector('input[name="issuanceMode"]:checked');
+        var mode = modeInput ? modeInput.value : 'Issuance';
+
+        var resultBox = document.getElementById('calcResult');
+        var result = await apiPost('/api/branch/RequirementCalculation/' + currentCalculationId + '/issue?mode=' + mode, {});
+
+        if (!result) return;
+
+        var msgHtml = (!apiFailed(result) && result.success)
+            ? '<div class="success-box">' + escHtml(result.message) + ' — شماره سند: ' + escHtml(result.issuanceReferenceNo) + '</div>'
+            : errorBox(apiErrorMessage(result, 'ثبت ناموفق بود.'));
+
+        resultBox.insertAdjacentHTML('beforeend', msgHtml);
+    }
+
+    async function exportShortageExcel() {
+        if (!currentCalculationId) return;
+        await apiDownload('/api/branch/RequirementCalculation/' + currentCalculationId + '/export', 'requirement-shortage.xlsx');
+    }
+
+    refreshKpis();
+    loadForecastItems();
+    refreshCountInfo();
+</script>
+</body>
+</html>
