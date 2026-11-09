@@ -221,7 +221,7 @@
   /* ---------- ripple روی دکمه‌ها ---------- */
   d.addEventListener('pointerdown', function (e) {
     if (!motionOk() || e.button !== 0) return;
-    var b = e.target.closest && e.target.closest('.btn,nav button,.chipset button,.chips button,.pills button,.ibtn');
+    var b = e.target.closest && e.target.closest('.btn,nav button:not(.nav-gh),.chipset button,.chips button,.pills button,.ibtn');
     if (!b || b.disabled) return;
     var r = b.getBoundingClientRect(), s = Math.max(r.width, r.height);
     var sp = d.createElement('span');
@@ -687,12 +687,12 @@
     function set(open) {
       side.classList.toggle('open', open); if (scrim) scrim.classList.toggle('open', open);
       btn.setAttribute('aria-expanded', String(open));
-      if (open) { void side.offsetWidth; /* visibility:visible باید قبل از focus اعمال شود */ var f = side.querySelector('nav button.on, nav a.on') || side.querySelector('nav button:not([hidden]), nav a:not([hidden])'); if (f) f.focus(); }
+      if (open) { void side.offsetWidth; /* visibility:visible باید قبل از focus اعمال شود */ var f = side.querySelector('nav button.on, nav a.on') || side.querySelector('nav button:not([hidden]):not(.nav-gh), nav a:not([hidden])'); if (f) f.focus(); }
     }
     btn.addEventListener('click', function () { set(!side.classList.contains('open')); });
     if (x) x.addEventListener('click', function () { set(false); btn.focus(); });
     if (scrim) scrim.addEventListener('click', function () { set(false); });
-    side.addEventListener('click', function (e) { if (e.target.closest('nav button, nav a')) set(false); });
+    side.addEventListener('click', function (e) { if (e.target.closest('nav button:not(.nav-gh), nav a')) set(false); }); // .nav-gh = سرگروه تاشوی منوی قیمت‌گذاری (صفحه نیست)
     d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && side.classList.contains('open') && !dialogOpen()) { set(false); btn.focus(); } });
     w.addEventListener('resize', function () { if (w.innerWidth > 860 && side.classList.contains('open')) set(false); });
   }

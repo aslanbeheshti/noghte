@@ -24,11 +24,11 @@
 
   /* ================= shell ================= */
   function allowedViews() {
-    return $$('#nav button').filter(function (b) { return b.dataset.roles.split(',').indexOf(ME.role) >= 0; }).map(function (b) { return b.dataset.v; });
+    return $$('#nav button[data-v]').filter(function (b) { return b.dataset.roles.split(',').indexOf(ME.role) >= 0; }).map(function (b) { return b.dataset.v; });
   }
   function applyRole() {
-    $$('#nav button').forEach(function (b) { b.hidden = b.dataset.roles.split(',').indexOf(ME.role) < 0; });
-    $$('#nav .nav-group').forEach(function (g) { g.hidden = !g.querySelector('button:not([hidden])'); });
+    $$('#nav button[data-v]').forEach(function (b) { b.hidden = b.dataset.roles.split(',').indexOf(ME.role) < 0; });
+    $$('#nav .nav-group').forEach(function (g) { g.hidden = !g.querySelector('button[data-v]:not([hidden])'); });
     var who = ME.displayName || ME.username || '';
     $('#who').textContent = who;
     $('#who-role').textContent = roleLabel[ME.role] || ME.role || '';
@@ -42,20 +42,21 @@
     if (v === 'users' && allowed.indexOf(v) >= 0) { window.location.href = '/users.html'; return; }
     if (allowed.indexOf(v) < 0) v = allowed[0];
     if (!v) return;
-    $$('#nav button').forEach(function (b) {
+    $$('#nav button[data-v]').forEach(function (b) {
       var on = b.dataset.v === v;
       b.classList.toggle('on', on);
       if (on) { b.setAttribute('aria-current', 'page'); } else b.removeAttribute('aria-current');
       if (on) {
         $('#crumb').textContent = b.textContent.trim();
-        var g = b.closest('.nav-group'), gl = g && g.querySelector('.nav-label');
-        $('#crumb-group').textContent = gl ? gl.textContent : '';
+        $('#crumb-group').textContent = navGroupLabel(b) || 'پنل مرکزی';
+        // صفحه‌ی فعال در گروه بسته: گروه باز می‌شود (فقط نمایش؛ در ui.nav.groups ذخیره نمی‌شود)
+        var gi = b.closest('.nav-items'); if (gi && gi.hidden) navSetGroup(gi.closest('.nav-group'), true);
         document.title = b.textContent.trim() + ' | ' + (PUB.companyName || 'نگین سلامت شمرون');
       }
     });
     $$('.view').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
     UI.enterView($('#v-' + v)); UI.navIndicator(); topOpen(false);
-    if (v === 'dashboard') loadDashboard();
+    if (v === 'dashboard') { if (!DK.keepTemp) DK.temp = {}; DK.keepTemp = false; loadDashboard(); }
     if (v === 'guide') renderGuide();
     if (v === 'invoice') openInvoiceView();
     if (v === 'invoices') { loadBranchOptions(); listInvoices(); }
@@ -108,7 +109,7 @@
   }
   function dashSkeleton() {
     $('#d-kpis').innerHTML = [0, 1, 2, 3].map(function () { return '<div class="dash-sk"><span class="sk"></span></div>'; }).join('');
-    $('#d-body').innerHTML = '<div class="dash-row dash-sk" aria-hidden="true"><span class="sk tall"></span><span class="sk tall"></span></div>';
+    dashSetGen('<div class="dash-sk dk-sk" data-dgen data-dk="state" aria-hidden="true"><span class="sk tall"></span><span class="sk tall"></span></div>');
   }
   function setBadges() {
     var d = DASH.data;
@@ -120,6 +121,7 @@
   /** بارگذاری داشبورد؛ Promise تا وقتی رندر تمام شود (برای اسکرول زنگ هشدار). */
   function loadDashboard() {
     var seq = ++DASH.seq;
+    dkLayout(); // نمایش/ترتیب کارت‌ها پیش از خواندن داده (کارت پنهان فروش/بها چیزی نمی‌خواند)
     dashHello();
     loadDashSales(); // کارت فروش شعب مستقل از api/dashboard
     loadDashCost(); // کارت بهای تمام‌شده و فودکاست (api/hifo/cost-trend)
@@ -130,8 +132,8 @@
       if (!r.ok) {
         DASH.data = null; DASH.tr = null; setBadges();
         UI.kpis($('#d-kpis'), []);
-        $('#d-body').innerHTML = '<div class="card"><div class="empty-st dash-empty"><span class="ei">' + UI.icon('alert-circle') + '</span><b>داشبورد دریافت نشد</b><span>' + esc((r.data && r.data.message) || 'اتصال به سرور را بررسی کنید.') + '</span>' +
-          '<div class="btn-row"><button type="button" class="btn" data-goto="dashboard">' + UI.icon('refresh') + 'تلاش دوباره</button></div></div></div>';
+        dashSetGen('<div class="card" data-dgen data-dk="state"><div class="empty-st dash-empty"><span class="ei">' + UI.icon('alert-circle') + '</span><b>داشبورد دریافت نشد</b><span>' + esc((r.data && r.data.message) || 'اتصال به سرور را بررسی کنید.') + '</span>' +
+          '<div class="btn-row"><button type="button" class="btn" data-goto="dashboard">' + UI.icon('refresh') + 'تلاش دوباره</button></div></div></div>');
         return;
       }
       DASH.data = r.data;
@@ -218,11 +220,30 @@
     UI.kpis($('#d-kpis'), k);
 
     var h = '';
-    if (inv) h += dashRangeBar() + '<div class="dash-row" id="d-inv-row">' + dashInvCards(inv) + '</div>';
-    var cols = [];
-    if (p) {
+    var gb = dashGen(d);
+    DASH_GEN.forEach(function (key) { if (gb[key]) h += dkWants(key) ? gb[key]() : dashPh(key); });
+    dashSetGen(h);
+    $$('#d-body > [data-dgen].reveal').forEach(function (c, i) { c.style.setProperty('--i', i % 3); });
+    UI.reveal($('#d-body'));
+    UI.sparkDraw($('#d-body'));
+    if (inv) dashDrawInv(inv);
+    if (DASH.tr) applyTransfersSummary(); else setBadges();
+  }
+  /* کارت‌های ساخته‌شده از api/dashboard؛ کارتی که کاربر پنهان کرده فقط جای‌نگه‌دار خالی می‌گیرد و رسم نمی‌شود (dashRenderOne هنگام نمایش) */
+  var DASH_GEN = ['range', 'invtrend', 'share', 'prices', 'recent', 'warn'];
+  function dkWants(k) { return k === 'range' ? dkOn('invtrend') || dkOn('share') : dkOn(k); }
+  function dashPh(k) { return '<div data-dgen data-dkph data-dk="' + k + '" hidden></div>'; }
+  /** سازنده‌ی HTML هر کارت موجود برای این داده/نقش */
+  function dashGen(d) {
+    var p = d.prices, inv = d.invoices, pal = UI.palette(), g = {};
+    if (inv) {
+      g.range = dashRangeBar;
+      g.invtrend = function () { return dashInvCard(inv, 'invtrend'); };
+      g.share = function () { return dashInvCard(inv, 'share'); };
+    }
+    if (p) g.prices = function () {
       var trends = p.trends || [];
-      cols.push('<div class="card reveal"><div class="card-head"><h2>' + UI.icon('chart-line') + 'روند قیمت اقلام اصلی</h2><span class="muted">' + (p.trendBasis === 'invoices' ? 'بیشترین ارزش فاکتور' : 'گران‌ترین محصولات') + '</span></div>' +
+      return ('<div class="card reveal" data-dgen data-dk="prices"><div class="card-head"><h2>' + UI.icon('chart-line') + 'روند قیمت اقلام اصلی</h2><span class="muted">' + (p.trendBasis === 'invoices' ? 'بیشترین ارزش فاکتور' : 'گران‌ترین محصولات') + '</span></div>' +
         (trends.length ? '<ul class="dlist">' + trends.map(function (t, i) {
           var ch = t.changePct, col = ch > 0.05 ? pal[6] : ch < -0.05 ? pal[1] : pal[0];
           var first = t.points[0] && t.points[0].date, last = t.points.length ? t.points[t.points.length - 1].date : '';
@@ -232,9 +253,9 @@
         }).join('') + '</ul>'
           : emptyCard('chart-line', 'هنوز قیمتی ذخیره نشده', canSee('pricing') ? 'ابتدا فی انبارگردانی را ایمپورت و سپس قیمت روز را محاسبه و ذخیره کنید.' : 'پس از ذخیره‌ی قیمت توسط مالی، روند قیمت‌ها اینجا دیده می‌شود.',
             [['openings', 'file-spreadsheet', 'ایمپورت فی انبارگردانی'], ['pricing', 'calculator', 'محاسبه قیمت روز']])) + '</div>');
-    }
-    if (inv) {
-      cols.push('<div class="card reveal"><div class="card-head"><h2>' + UI.icon('receipt') + 'آخرین فاکتورها</h2>' + (canSee('invoices') ? '<button type="button" class="btn ghost sm" data-goto="invoices">همه' + UI.icon('arrow-left') + '</button>' : '') + '</div>' +
+    };
+    if (inv) g.recent = function () {
+      return ('<div class="card reveal" data-dgen data-dk="recent"><div class="card-head"><h2>' + UI.icon('receipt') + 'آخرین فاکتورها</h2>' + (canSee('invoices') ? '<button type="button" class="btn ghost sm" data-goto="invoices">همه' + UI.icon('arrow-left') + '</button>' : '') + '</div>' +
         (inv.recent.length ? '<ul class="dlist">' + inv.recent.map(function (x, i) {
           var c = x.status === 'Cancelled';
           return '<li style="--i:' + i + '"><button type="button" class="li-go" data-dinv="' + x.id + '"><span class="li-ic' + (x.source === 'transfer' ? ' b' : '') + '">' + UI.icon(x.source === 'transfer' ? 'truck-delivery' : 'file-invoice') + '</span>' +
@@ -242,26 +263,34 @@
             '<span class="li-v"' + (c ? ' style="text-decoration:line-through;color:var(--ink-3)"' : '') + '>' + moneyU(x.total) + (c ? '<small>باطل شده</small>' : '') + '</span></li>';
         }).join('') + '</ul>'
           : emptyCard('file-off', 'هنوز فاکتوری صادر نشده', 'فاکتور شعبه از حواله‌های انتقال یا دستی صادر می‌شود.', [['transfers', 'truck-delivery', 'حواله انتقال و صدور فاکتور'], ['invoice', 'file-plus', 'فاکتور دستی']])) + '</div>');
-    }
-    var ws = d.warnings || [], tot = d.warningTotals ? d.warningTotals.total : ws.length;
-    var wIcon = { incomplete: ['alert-triangle', 'w'], drift: ['refresh-alert', 'd'], price: ['clock-exclamation', 'w'] };
-    var wl = ws.map(function (w, i) {
-      var ic = wIcon[w.kind] || ['info-circle', ''];
-      var target = w.invoiceId ? 'data-dinv="' + w.invoiceId + '"' : 'data-dhist="' + esc(w.ref || '') + '" data-dfrom="' + esc(w.date || '') + '" data-dto="' + esc(w.date || '') + '"';
-      return '<li style="--i:' + i + '"><button type="button" class="li-go" ' + target + '><span class="li-ic ' + ic[1] + '">' + UI.icon(ic[0]) + '</span>' +
-        '<span class="li-t"><b>' + esc(toFa(w.title)) + '</b><span title="' + esc(w.text) + '">' + esc(w.text) + (w.date ? ' — ' + J.isoToJ(w.date) : '') + '</span></span></button></li>';
-    });
-    if (inv && canSee('transfers')) wl.push('<li style="--i:' + wl.length + '" id="d-blocked"><button type="button" class="li-go" data-goto="transfers"><span class="li-ic d">' + UI.icon('ban') + '</span><span class="li-t"><b>حواله‌های مسدود</b><span>در حال خواندن وضعیت حواله‌ها از ERP…</span></span></button></li>');
-    cols.push('<div class="card reveal" id="d-warn"><div class="card-head"><h2>' + UI.icon('bell') + 'آخرین هشدارها</h2>' +
-      (tot > ws.length ? '<span class="muted">' + fa(ws.length) + ' هشدار آخر از ' + fa(tot) + '</span>' : '') + '</div>' +
-      (wl.length ? '<ul class="dlist">' + wl.join('') + '</ul>' : emptyCard('circle-check', 'هشداری نیست', 'قیمت‌های آخرین ذخیره کامل‌اند.')) + '</div>');
-    h += '<div class="dash-row ' + (cols.length >= 3 ? 'three' : cols.length === 2 ? 'two' : 'one') + '">' + cols.join('') + '</div>';
-    $('#d-body').innerHTML = h;
-    $$('#d-body .reveal').forEach(function (c, i) { c.style.setProperty('--i', i % 3); });
-    UI.reveal($('#d-body'));
-    UI.sparkDraw($('#d-body'));
-    if (inv) dashDrawInv(inv);
-    if (DASH.tr) applyTransfersSummary(); else setBadges();
+    };
+    g.warn = function () {
+      var ws = d.warnings || [], tot = d.warningTotals ? d.warningTotals.total : ws.length;
+      var wIcon = { incomplete: ['alert-triangle', 'w'], drift: ['refresh-alert', 'd'], price: ['clock-exclamation', 'w'] };
+      var wl = ws.map(function (w, i) {
+        var ic = wIcon[w.kind] || ['info-circle', ''];
+        var target = w.invoiceId ? 'data-dinv="' + w.invoiceId + '"' : 'data-dhist="' + esc(w.ref || '') + '" data-dfrom="' + esc(w.date || '') + '" data-dto="' + esc(w.date || '') + '"';
+        return '<li style="--i:' + i + '"><button type="button" class="li-go" ' + target + '><span class="li-ic ' + ic[1] + '">' + UI.icon(ic[0]) + '</span>' +
+          '<span class="li-t"><b>' + esc(toFa(w.title)) + '</b><span title="' + esc(w.text) + '">' + esc(w.text) + (w.date ? ' — ' + J.isoToJ(w.date) : '') + '</span></span></button></li>';
+      });
+      if (inv && canSee('transfers')) wl.push('<li style="--i:' + wl.length + '" id="d-blocked"><button type="button" class="li-go" data-goto="transfers"><span class="li-ic d">' + UI.icon('ban') + '</span><span class="li-t"><b>حواله‌های مسدود</b><span>در حال خواندن وضعیت حواله‌ها از ERP…</span></span></button></li>');
+      return ('<div class="card reveal" data-dgen data-dk="warn" id="d-warn"><div class="card-head"><h2>' + UI.icon('bell') + 'آخرین هشدارها</h2>' +
+        (tot > ws.length ? '<span class="muted">' + fa(ws.length) + ' هشدار آخر از ' + fa(tot) + '</span>' : '') + '</div>' +
+        (wl.length ? '<ul class="dlist">' + wl.join('') + '</ul>' : emptyCard('circle-check', 'هشداری نیست', 'قیمت‌های آخرین ذخیره کامل‌اند.')) + '</div>');
+    };
+    return g;
+  }
+  /** ساختن یک کارت پنهان‌مانده هنگام نمایش (داده از همان api/dashboard قبلی) */
+  function dashRenderOne(k) {
+    var d = DASH.data, old = $('#d-body > [data-dk="' + k + '"][data-dkph]'); if (!d || !old) return;
+    var g = dashGen(d); if (!g[k]) return;
+    var t = document.createElement('template'); t.innerHTML = g[k]();
+    var nw = t.content.firstElementChild; if (!nw) return;
+    old.replaceWith(nw); dkDecorate(nw);
+    UI.reveal($('#d-body')); UI.sparkDraw(nw);
+    if (k === 'invtrend' || k === 'share') { dashRenderOne('range'); if (d.invoices) dashDrawInv(d.invoices); }
+    if (k === 'warn' && DASH.tr) applyTransfersSummary();
+    dkLayout();
   }
 
   /* ---------- فیلتر بازه‌ی «روند فاکتورهای شعب» و «سهم شعب»: ماه شمسی یا بازه‌ی دلخواه (api/dashboard?from&to) ---------- */
@@ -289,7 +318,7 @@
   function dashRangeBar() {
     var g = dashRange(), mo = dashMonthOf(g.from, g.to), months = dashMonths();
     var inList = mo && months.some(function (x) { return x.key === mo.key; });
-    return '<div class="card dash-range reveal" id="d-range"><div class="filters">' +
+    return '<div class="card dash-range reveal" data-dgen data-dk="range" id="d-range"><div class="filters">' +
       '<div class="field dr-month"><label for="d-rmonth">ماه</label><select id="d-rmonth">' +
       months.map(function (x) { return '<option value="' + x.key + '"' + (inList && x.key === mo.key ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') +
       '<option value="custom"' + (inList ? '' : ' selected') + '>بازه‌ی دلخواه</option></select></div>' +
@@ -301,18 +330,19 @@
   function dashInvRange(inv) {
     return inv.range || { from: DASH.data.monthStart, to: DASH.data.monthEnd, isMonth: true, count: inv.monthCount, total: inv.monthTotal, daily: inv.month, week: inv.week, byBranch: inv.byBranch };
   }
-  function dashInvCards(inv) {
+  function dashInvCard(inv, k) {
     var R = dashInvRange(inv), title = dashRangeTitle(R.from, R.to), isMonth = !!dashMonthOf(R.from, R.to);
+    if (k === 'share') return '<div class="card reveal" data-dgen data-dk="share" style="--i:1"><div class="card-head"><h2>' + UI.icon('chart-donut') + 'سهم شعب — ' + esc(title) + '</h2></div><div id="d-donut"></div></div>';
     var any = R.daily.some(function (x) { return x.total > 0; }) || R.week.some(function (x) { return x.total > 0; });
-    return '<div class="card reveal" style="--i:0"><div class="card-head"><h2>' + UI.icon('chart-area-line') + 'روند فاکتورهای شعب</h2>' +
+    return '<div class="card reveal" data-dgen data-dk="invtrend" style="--i:0"><div class="card-head"><h2>' + UI.icon('chart-area-line') + 'روند فاکتورهای شعب</h2>' +
       '<div class="pills" role="tablist" aria-label="بازه‌ی نمودار"><button type="button" role="tab" data-dper="month" aria-selected="' + (DASH.period === 'month') + '">' + (isMonth ? 'ماهانه' : 'کل بازه') + '</button><button type="button" role="tab" data-dper="week" aria-selected="' + (DASH.period === 'week') + '">هفتگی</button></div></div>' +
       (any ? '<div class="chart" id="d-area"></div><div class="ch-legend"><span style="--c:var(--chart-1)">جمع روزانه‌ی فاکتورها (' + esc(cur()) + ')</span><span style="--c:var(--chart-4)">میانگین ۳ روزه</span></div>'
-        : emptyCard('chart-area-line', (isMonth ? 'در ' + title : 'در این بازه') + ' فاکتور فعالی صادر نشده', 'فاکتورها بر اساس تاریخ ارسال شمرده می‌شوند.', [['transfers', 'truck-delivery', 'حواله انتقال و صدور فاکتور'], ['invoice', 'file-plus', 'فاکتور دستی']])) + '</div>' +
-      '<div class="card reveal" style="--i:1"><div class="card-head"><h2>' + UI.icon('chart-donut') + 'سهم شعب — ' + esc(title) + '</h2></div><div id="d-donut"></div></div>';
+        : emptyCard('chart-area-line', (isMonth ? 'در ' + title : 'در این بازه') + ' فاکتور فعالی صادر نشده', 'فاکتورها بر اساس تاریخ ارسال شمرده می‌شوند.', [['transfers', 'truck-delivery', 'حواله انتقال و صدور فاکتور'], ['invoice', 'file-plus', 'فاکتور دستی']])) + '</div>';
   }
   function dashDrawInv(inv) {
     var R = dashInvRange(inv), pal = UI.palette(), title = dashRangeTitle(R.from, R.to);
     if ($('#d-area')) dashArea();
+    if (!$('#d-donut')) return; // «سهم شعب» پنهان: رسم نمی‌شود
     UI.donut($('#d-donut'), {
       items: R.byBranch.map(function (b, i) { return { label: b.title, value: inCur(b.total), color: pal[i % pal.length] }; }),
       // مرکز دونات جای تنگی است: شکل فشرده با واحد («۲٫۲۷B ریال»)، مبلغ کامل در title
@@ -324,11 +354,17 @@
   }
   /** فقط دو کارت بازه دوباره ساخته می‌شوند (فیلتر و بقیه‌ی داشبورد دست نمی‌خورند تا فوکوس و انیمیشن‌ها بمانند) */
   function dashRenderInv() {
-    var inv = DASH.data && DASH.data.invoices, row = $('#d-inv-row'); if (!inv || !row) return;
-    row.innerHTML = dashInvCards(inv);
-    Array.prototype.forEach.call(row.querySelectorAll('.reveal'), function (c) { c.classList.add('in'); });
+    var inv = DASH.data && DASH.data.invoices; if (!inv) return;
+    dashInvEls().forEach(function (old) {
+      var t = document.createElement('template'); t.innerHTML = dashInvCard(inv, old.dataset.dk);
+      var nw = t.content.firstElementChild;
+      nw.classList.add('in'); old.replaceWith(nw); dkDecorate(nw);
+    });
+    dkLayout();
     dashDrawInv(inv);
   }
+  /** دو کارت ساخته‌شده‌ی وابسته به فیلتر بازه («روند فاکتورهای شعب» و «سهم شعب»)؛ جای‌نگه‌دار پنهان نه */
+  function dashInvEls() { return $$('#d-body > [data-dk="invtrend"]:not([data-dkph]), #d-body > [data-dk="share"]:not([data-dkph])'); }
   function dashRangeStatus(msg, err) { var s = $('#d-rstat'); if (!s) return; s.className = 'status' + (err ? ' is-err' : ''); s.textContent = msg || ''; }
   /** اعتبارسنجی هم‌سو با سرور (از ≤ تا، حداکثر ۴۰۰ روز) و خواندن دوباره‌ی داشبورد با بازه */
   function dashApplyRange(from, to) {
@@ -340,12 +376,12 @@
     dashRefreshRange();
   }
   async function dashRefreshRange() {
-    var seq = ++DASH.rseq, row = $('#d-inv-row');
-    if (row) row.setAttribute('aria-busy', 'true');
+    var seq = ++DASH.rseq, row = dashInvEls();
+    row.forEach(function (c) { c.setAttribute('aria-busy', 'true'); });
     dashRangeStatus('در حال دریافت…');
     var r = await App.get('/api/dashboard' + dashQuery());
     if (seq !== DASH.rseq) return;
-    if (row) row.removeAttribute('aria-busy');
+    row.forEach(function (c) { c.removeAttribute('aria-busy'); });
     if (!r.ok || !r.data) return dashRangeStatus((r.data && r.data.message) || 'داده‌ی بازه دریافت نشد؛ اتصال به سرور را بررسی کنید.', 1);
     DASH.data = r.data;
     dashRangeStatus('');
@@ -441,10 +477,9 @@
   }
   function topFilter() {
     var q = String($('#top-q').value || '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').trim();
-    TOP.matches = $$('#nav button').filter(function (b) { return !b.hidden; }).map(function (b) {
-      var g = b.closest('.nav-group').querySelector('.nav-label');
-      return { v: b.dataset.v, t: b.textContent.trim(), g: g ? g.textContent : '', ic: (b.querySelector('.ti') || { className: '' }).className.replace('ti ', '') };
-    }).filter(function (x) { return !q || (x.t + ' ' + x.g).indexOf(q) >= 0; });
+    TOP.matches = $$('#nav button[data-v]').filter(function (b) { return !b.hidden; }).map(function (b) {
+      return { v: b.dataset.v, t: b.textContent.trim(), g: navGroupLabel(b), a: NAV_ALIAS[b.dataset.v] || '', ic: (b.querySelector('.ti') || { className: '' }).className.replace('ti ', '') };
+    }).filter(function (x) { return !q || (x.t + ' ' + x.g + ' ' + x.a).indexOf(q) >= 0; });
     TOP.active = TOP.matches.length ? 0 : -1;
     topRender(); topOpen(true);
   }
@@ -530,7 +565,7 @@
       $('#g-routine').innerHTML = GUIDE_ROUTINE.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('');
       var roles = ['Admin', 'Finance', 'Warehouse', 'Viewer'];
       $('#g-roles-h').innerHTML = '<tr><th>صفحه</th>' + roles.map(function (r) { return '<th class="c">' + esc(roleLabel[r]) + '</th>'; }).join('') + '</tr>';
-      $('#g-roles').innerHTML = $$('#nav button').map(function (b) {
+      $('#g-roles').innerHTML = $$('#nav button[data-v]').map(function (b) {
         var rr = b.dataset.roles.split(',');
         return '<tr><td>' + esc(b.textContent.trim()) + '</td>' + roles.map(function (r) {
           return '<td class="c">' + (rr.indexOf(r) >= 0 ? '<span class="yes" aria-label="دارد">✓</span>' : '<span class="no" aria-label="ندارد">—</span>') + '</td>';
@@ -3276,6 +3311,7 @@
     var card = $('#d-sales');
     if (!canSee('sales')) { card.hidden = true; return; }
     card.hidden = false;
+    if (!dkOn('sales')) return; // پنهان در «سفارشی‌سازی داشبورد»: تا نمایش دوباره چیزی خوانده نمی‌شود
     var r0 = dsRange();
     if (!r0[0] || !r0[1]) { $('#ds-status').className = 'status is-err'; $('#ds-status').textContent = 'بازه‌ی تاریخ را درست وارد کنید.'; return; }
     var seq = ++DS.seq;
@@ -3501,6 +3537,7 @@
     var card = $('#d-cost');
     if (!canSee('hifo')) { card.hidden = true; return; }
     card.hidden = false;
+    if (!dkOn('cost')) return; // پنهان در «سفارشی‌سازی داشبورد»: تا نمایش دوباره چیزی خوانده نمی‌شود
     dcInit();
     var r0 = dcRange();
     var st = $('#dc-status');
@@ -3782,6 +3819,372 @@
     toast('نگاشت شعب سپیدز ذخیره شد');
   }
 
+  /* ================= ترجیحات ظاهری (localStorage؛ همیشه با try/catch و پیش‌فرض) =================
+     همه برای هر کاربر: ui.nav.groups.<username>، ui.nav.compact.<username>، ui.hints.<username>، ui.dash.<username>.
+     کلیدهای سراسری قدیمی (ui.nav.groups، ui.nav.compact، ui.hints) فقط یک‌بار به‌عنوان مقدار اولیه خوانده می‌شوند.
+     فقط ظاهر؛ هیچ داده یا API‌ای عوض نمی‌شود. */
+  function uiGet(k, def) { try { var v = window.localStorage.getItem(k); return v == null ? def : v; } catch (e) { return def; } }
+  function uiSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { } }
+  function uiDel(k) { try { window.localStorage.removeItem(k); } catch (e) { } }
+  function uiJsonStr(v) { try { var o = JSON.parse(v || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+  function uiJson(k) { return uiJsonStr(uiGet(k, '')); }
+  function uiUser() { return ME.username || (window.Session && Session.get ? Session.get('username') : '') || '_'; }
+  /** مقدار کاربرمحور؛ اگر نبود، کلید سراسری قدیمی یک‌بار به کلید کاربر منتقل می‌شود */
+  function uiUserGet(base) {
+    var key = base + '.' + uiUser(), v = uiGet(key, null);
+    if (v == null) { v = uiGet(base, null); if (v != null) uiSet(key, v); }
+    return v;
+  }
+  function uiUserSet(base, v) { uiSet(base + '.' + uiUser(), v); }
+
+  /* ---------- منوی کناری: گروه‌های تاشو و حالت فقط‌آیکن ---------- */
+  var NAV_DEF = { prices: true, invoices: true, reports: true, base: false };
+  var NAV = { open: {} };
+  // نام گروه‌های قبلی منو تا جستجوی بالا با همان واژه‌ها هم صفحه را پیدا کند
+  var NAV_ALIAS = { dashboard: 'نمای کلی', settings: 'مدیریت', users: 'مدیریت', history: 'گزارش', kardex: 'گزارش', sales: 'گزارش', openings: 'قیمت‌ها', manualprices: 'قیمت‌ها' };
+  /** نام گروه یک دکمه‌ی منو (برای مسیر بالای صفحه و جستجوی بالا) */
+  function navGroupLabel(b) {
+    var g = b.closest('.nav-group'), l = g && (g.querySelector('.nl-t') || g.querySelector('.nav-label'));
+    return l ? l.textContent.trim() : '';
+  }
+  function navSetGroup(g, open) {
+    var h = g && g.querySelector('.nav-gh'), items = g && g.querySelector('.nav-items');
+    if (!h || !items) return;
+    h.setAttribute('aria-expanded', String(open));
+    items.hidden = !open;
+  }
+  /** بعد از پایان تغییر عرض منو (یا حداکثر ۴۰۰ms): نمودارها و نشانگر منو با عرض تازه */
+  function navAfterResize() {
+    var side = $('#side'), done = false, t = null;
+    function fire() { if (done) return; done = true; clearTimeout(t); side.removeEventListener('transitionend', onEnd); window.dispatchEvent(new Event('resize')); }
+    function onEnd(e) { if (e.target === side) fire(); }
+    side.addEventListener('transitionend', onEnd);
+    t = setTimeout(fire, 400);
+  }
+  function navCompact(on, save) {
+    document.documentElement.classList.toggle('nav-compact', on);
+    var b = $('#side-compact');
+    if (b) {
+      b.querySelector('span').textContent = on ? 'باز کردن منو' : 'جمع کردن منو';
+      b.title = on ? 'باز کردن منو (نمایش نام صفحه‌ها)' : 'جمع کردن منو (فقط آیکن)';
+    }
+    // در حالت فقط‌آیکن نام هر صفحه tooltip دکمه است
+    $$('#nav button[data-v]').forEach(function (x) { if (on) x.title = x.textContent.trim(); else x.removeAttribute('title'); });
+    if (save) { uiUserSet('ui.nav.compact', on ? '1' : '0'); navAfterResize(); }
+    UI.navIndicator();
+  }
+  function navInit() {
+    var saved = uiJsonStr(uiUserGet('ui.nav.groups')) || {};
+    Object.keys(NAV_DEF).forEach(function (k) { NAV.open[k] = typeof saved[k] === 'boolean' ? saved[k] : NAV_DEF[k]; });
+    $$('#nav .nav-group[data-ng]').forEach(function (g) { navSetGroup(g, NAV.open[g.dataset.ng] !== false); });
+    // ui.js سرگروه‌ها (.nav-gh) را صفحه نمی‌داند (منوی کشویی بسته نمی‌شود)؛ رویداد به document هم می‌رسد
+    $$('#nav .nav-gh').forEach(function (h) {
+      h.addEventListener('click', function () {
+        var g = h.closest('.nav-group'), open = h.getAttribute('aria-expanded') !== 'true';
+        navSetGroup(g, open);
+        NAV.open[g.dataset.ng] = open;
+        uiUserSet('ui.nav.groups', JSON.stringify(NAV.open));
+        UI.navIndicator();
+      });
+    });
+    navCompact(uiUserGet('ui.nav.compact') === '1', false);
+    $('#side-compact').addEventListener('click', function () { navCompact(!document.documentElement.classList.contains('nav-compact'), true); });
+  }
+
+  /* ---------- راهنماهای تاشو: هر پاراگراف راهنما پشت «؟» کنار عنوان کارتش (متن هرگز حذف یا بازنویسی نمی‌شود) ----------
+     هر بار که متن پاراگراف عوض شود (حتی یادداشت‌هایی که JS بعداً پر می‌کند، مثل #ds-hint) دوباره سنجیده می‌شود:
+     حداکثر ۹۰ نویسه → همان‌طور دیده می‌شود؛ بلندتر → پشت «؟» با خلاصه‌ی جمله‌ی اول (اگر حداکثر ۹۰ نویسه).
+     فقط خط‌های وضعیت زنده data-nohint دارند (#mp-sel). عنوان بالای صفحه (.ph-text)، کشو، دیالوگ و قالب چاپ دست نمی‌خورند. */
+  var HX = { all: false, ov: {}, seq: 0 };
+  var HX_MAX = 90;
+  var HX_SEL = 'p.hint, p.sub, p.note';
+  function hxText(p) { return p.textContent.replace(/\s+/g, ' ').trim(); }
+  function hxFirst(t) { var m = /^([\s\S]*?[.!?؟])(\s|$)/.exec(t); return m ? m[1].trim() : t; }
+  function hxEligible(p) {
+    return !p.closest('[data-nohint], .ph-text, .drawer, dialog, .inv, .dk-panel');
+  }
+  /** نزدیک‌ترین عنوان پیش از راهنما در همان کارت */
+  function hxHeading(p) {
+    var box = p.closest('.card, .panel'); if (!box) return null;
+    var hs = box.querySelectorAll('h2, h3'), best = null;
+    for (var i = 0; i < hs.length; i++) {
+      var h = hs[i];
+      if (h.closest('.card, .panel') !== box || h.contains(p)) continue;
+      if (h.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING) best = h;
+    }
+    return best;
+  }
+  function hxLineOf(p) {
+    var l = p.previousElementSibling;
+    return p.id && l && l.classList.contains('hx-line') && l.dataset.hxfor === p.id ? l : null;
+  }
+  function hxNewBtn(h) {
+    var label = h ? h.textContent.trim() : '', b = document.createElement('button');
+    b.type = 'button'; b.className = 'hx-t'; b.textContent = '؟';
+    b.dataset.hxg = 'g' + (++HX.seq);
+    b.title = 'نمایش یا پنهان کردن راهنما';
+    b.setAttribute('aria-label', label ? 'راهنمای «' + label + '»' : 'راهنما');
+    return b;
+  }
+  /** سنجش (دوباره‌ی) یک پاراگراف با متن فعلی‌اش */
+  function hxEval(p) {
+    if (!p.isConnected || !hxEligible(p)) return;
+    var t = hxText(p), line = hxLineOf(p);
+    if (t.length <= HX_MAX) {
+      p.dataset.hx = 'short';
+      p.classList.remove('hx-p', 'hx-open'); delete p.dataset.hxg;
+      if (line) line.remove();
+      return;
+    }
+    p.dataset.hx = '1';
+    if (!p.id) p.id = 'hx-p' + (++HX.seq);
+    if (!line) {
+      line = document.createElement('div');
+      line.className = 'hx-line hint'; line.dataset.hxfor = p.id;
+      line.style.cssText = p.style.cssText;
+      p.parentNode.insertBefore(line, p);
+    }
+    var g = p.dataset.hxg, btn = g ? document.querySelector('.hx-t[data-hxg="' + g + '"]') : null;
+    if (!btn) {
+      var h = hxHeading(p);
+      btn = h && h.querySelector(':scope > .hx-t');
+      if (!btn) { btn = hxNewBtn(h); if (h) h.appendChild(btn); else line.insertBefore(btn, line.firstChild); }
+    }
+    g = btn.dataset.hxg;
+    var ids = (btn.getAttribute('aria-controls') || '').split(' ').filter(Boolean);
+    if (ids.indexOf(p.id) < 0) { ids.push(p.id); btn.setAttribute('aria-controls', ids.join(' ')); }
+    p.dataset.hxg = g; line.dataset.hxg = g;
+    p.classList.add('hx-p');
+    var first = hxFirst(t), sum = first.length <= HX_MAX && first.length < t.length ? first : '', s = line.querySelector('.hx-sum');
+    if (sum) {
+      if (!s) { s = document.createElement('span'); s.className = 'hx-sum'; line.appendChild(s); }
+      if (s.textContent !== sum) s.textContent = sum;
+    } else if (s) s.remove();
+  }
+  /** «؟»‌ها: شناسه‌ی پاراگراف‌های رفته از aria-controls حذف؛ «؟» بی‌پاراگراف پنهان؛ خط خلاصه‌ی بی‌پاراگراف حذف */
+  function hxPrune() {
+    $$('.hx-line[data-hxfor]').forEach(function (l) { var p = document.getElementById(l.dataset.hxfor); if (!p || p.previousElementSibling !== l || !p.classList.contains('hx-p')) l.remove(); });
+    $$('.hx-t').forEach(function (b) {
+      var g = b.dataset.hxg, ids = (b.getAttribute('aria-controls') || '').split(' ').filter(function (id) {
+        var p = id && document.getElementById(id); return p && p.classList.contains('hx-p') && p.dataset.hxg === g;
+      });
+      if (ids.length) b.setAttribute('aria-controls', ids.join(' ')); else b.removeAttribute('aria-controls');
+      b.hidden = !ids.length;
+    });
+  }
+  function hxOpen(g) { return Object.prototype.hasOwnProperty.call(HX.ov, g) ? HX.ov[g] : HX.all; }
+  function hxApply() {
+    $$('[data-hxg]').forEach(function (el) {
+      var open = hxOpen(el.dataset.hxg);
+      if (el.classList.contains('hx-t')) el.setAttribute('aria-expanded', String(open));
+      else el.classList.toggle('hx-open', open);
+    });
+  }
+  function hxSetAll(on, save) {
+    HX.all = on; HX.ov = {};
+    var b = $('#top-hints');
+    if (b) {
+      b.setAttribute('aria-pressed', String(on));
+      b.title = on ? 'پنهان کردن همه‌ی راهنماها' : 'نمایش همه‌ی راهنماها';
+    }
+    if (save) uiUserSet('ui.hints', on ? '1' : '0');
+    hxApply();
+  }
+  function hxCollect(n, out) {
+    if (n.nodeType !== 1) return;
+    if (n.matches(HX_SEL)) out.add(n);
+    else if (n.firstElementChild) Array.prototype.forEach.call(n.querySelectorAll(HX_SEL), function (p) { out.add(p); });
+  }
+  /** یک دسته: سنجش پاراگراف‌ها، پاک‌سازی «؟»ها و یک‌بار اعمال باز/بسته */
+  function hxBatch(set) { set.forEach(hxEval); hxPrune(); hxApply(); }
+  function hxInit() {
+    hxSetAll(uiUserGet('ui.hints') === '1', false);
+    $('#top-hints').addEventListener('click', function () { hxSetAll(!HX.all, true); });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('.hx-t'); if (!b) return;
+      e.preventDefault();
+      HX.ov[b.dataset.hxg] = !hxOpen(b.dataset.hxg);
+      hxApply();
+    });
+    var root = document.querySelector('main .content'); if (!root) return;
+    var first = new Set(); hxCollect(root, first); hxBatch(first);
+    // راهنماهای ساخته‌شده یا متن‌عوض‌شده با JS (textContent/innerHTML، characterData)؛ درج ظرف‌ها (li/tr/…) هم بررسی می‌شود
+    var pend = new Set(), timer = null;
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) {
+        var tg = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+        var hp = tg && tg.closest(HX_SEL); if (hp) pend.add(hp);
+        Array.prototype.forEach.call(m.addedNodes, function (n) { hxCollect(n, pend); });
+        if (m.removedNodes.length && !hp) pend.add(null); // فقط برای پاک‌سازی
+      });
+      if (pend.size && !timer) timer = setTimeout(function () {
+        timer = null; var a = pend; pend = new Set(); a.delete(null);
+        hxBatch(a);
+      }, 0);
+    }).observe(root, { childList: true, subtree: true, characterData: true });
+  }
+
+  /* ---------- داشبورد قابل سفارشی‌سازی (ui.dash.<username>) ---------- */
+  var DK_KEYS = ['kpis', 'invtrend', 'share', 'prices', 'recent', 'warn', 'sales', 'cost'];
+  var DK_HALF = ['share', 'prices', 'recent', 'warn'];
+  var DK_TITLE = {
+    kpis: 'کاشی‌های خلاصه', invtrend: 'روند فاکتورهای شعب', share: 'سهم شعب', prices: 'روند قیمت اقلام اصلی',
+    recent: 'آخرین فاکتورها', warn: 'آخرین هشدارها', sales: 'فروش شعب در برابر مواد ارسالی از مرکز', cost: 'بهای تمام‌شده و فودکاست'
+  };
+  var DK_DEF_ON = { kpis: true, invtrend: true, sales: true, cost: true };
+  // temp: نمایش موقت (زنگ هشدار) — هرگز ذخیره نمی‌شود؛ با ورود بعدی به داشبورد پاک می‌شود
+  var DK = { p: null, key: null, temp: {}, keepTemp: false };
+  function dkStoreKey() { return 'ui.dash.' + uiUser(); }
+  function dkPrefs() {
+    var key = dkStoreKey();
+    if (DK.p && DK.key === key) return DK.p;
+    var o = uiJson(key) || {};
+    var order = Array.isArray(o.order) ? o.order.filter(function (k, i, a) { return DK_KEYS.indexOf(k) >= 0 && a.indexOf(k) === i; }) : [];
+    DK_KEYS.forEach(function (k, i) { if (order.indexOf(k) < 0) order.splice(Math.min(i, order.length), 0, k); });
+    var showP = {}, col = {};
+    DK_KEYS.forEach(function (k) {
+      showP[k] = o.show && typeof o.show[k] === 'boolean' ? o.show[k] : !!DK_DEF_ON[k];
+      col[k] = !!(o.collapsed && o.collapsed[k] === true);
+    });
+    DK.p = { order: order, show: showP, collapsed: col }; DK.key = key;
+    return DK.p;
+  }
+  function dkSave() { var p = dkPrefs(); uiSet(DK.key, JSON.stringify({ v: 1, order: p.order, show: p.show, collapsed: p.collapsed })); }
+  function dkOn(k) { return !!dkPrefs().show[k] || !!DK.temp[k]; }
+  function dkCollapsed(k) { return DK.temp[k] ? !!DK.temp[k].col : !!dkPrefs().collapsed[k]; }
+  /** نمایش موقت یک کارت (زنگ هشدار → «آخرین هشدارها»)، باز و بدون دست زدن به ترجیحات ذخیره‌شده */
+  function dkReveal(k) { if (!dkPrefs().show[k] || dkPrefs().collapsed[k]) DK.temp[k] = { col: false }; DK.keepTemp = true; }
+  /** کارت‌هایی که این نقش/داده دارد، به ترتیب کاربر */
+  function dkAvail() {
+    var d = DASH.data;
+    return dkPrefs().order.filter(function (k) {
+      if (k === 'kpis') return true;
+      if (k === 'sales') return canSee('sales');
+      if (k === 'cost') return canSee('hifo');
+      if (k === 'warn') return !!d || !!$('#d-body > [data-dk="warn"]');
+      if (k === 'prices') return d ? !!d.prices : !!$('#d-body > [data-dk="prices"]');
+      return d ? !!d.invoices : !!$('#d-body > [data-dk="' + k + '"]');
+    });
+  }
+  /** نمایش/جمع‌شدن و دکمه‌ی جمع‌کردن یک کارت */
+  function dkDecorate(el) {
+    var k = el.dataset.dk; if (DK_KEYS.indexOf(k) < 0) return;
+    var col = dkCollapsed(k);
+    el.classList.toggle('dk-off', !dkOn(k));
+    var head = el.querySelector(':scope > .card-head');
+    if (!head) return;
+    if (!el.id) el.id = 'd-c-' + k;
+    var b = head.querySelector(':scope > .dk-col');
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn ghost sm icon dk-col'; b.dataset.dkcol = k;
+      b.innerHTML = UI.icon('chevron-down');
+      head.appendChild(b);
+    }
+    b.setAttribute('aria-expanded', String(!col));
+    b.setAttribute('aria-controls', el.id);
+    b.setAttribute('aria-label', (col ? 'باز کردن کارت «' : 'جمع کردن کارت «') + DK_TITLE[k] + '»');
+    b.title = col ? 'باز کردن کارت' : 'جمع کردن کارت';
+    el.classList.toggle('dk-collapsed', col);
+  }
+  function dkVisible(el) { return !el.hidden && !el.classList.contains('dk-off'); }
+  /** چیدن کارت‌های d-body به ترتیب کاربر (فقط جابه‌جایی لازم، تا فوکوس و نمودارها بمانند) */
+  function dkLayout() {
+    var body = $('#d-body'); if (!body) return;
+    var p = dkPrefs(), seq = [], rangeAt = null;
+    var range = body.querySelector(':scope > [data-dk="range"]'), state = body.querySelector(':scope > [data-dk="state"]');
+    p.order.forEach(function (k) {
+      var el = body.querySelector(':scope > [data-dk="' + k + '"]'); if (!el) return;
+      // فیلتر بازه بالای اولین کارتِ نمایان از «روند فاکتورها» / «سهم شعب»
+      if (range && !rangeAt && (k === 'invtrend' || k === 'share') && dkOn(k)) { seq.push(range); rangeAt = k; }
+      seq.push(el);
+      if (k === 'kpis' && state) seq.push(state);
+    });
+    if (state && seq.indexOf(state) < 0) seq.unshift(state);
+    if (range && !rangeAt) seq.push(range);
+    seq.forEach(function (el, i) { if (body.children[i] !== el) body.insertBefore(el, body.children[i] || null); });
+    seq.forEach(dkDecorate);
+    if (range) range.classList.toggle('dk-off', !rangeAt);
+    // کارت نیم‌عرض تک (تعداد فرد) تمام ردیف را می‌گیرد تا خانه‌ی خالی نماند؛ ورود پله‌ای مثل بقیه‌ی صفحه‌ها
+    var vis = seq.filter(dkVisible), halves = vis.filter(function (el) { return DK_HALF.indexOf(el.dataset.dk) >= 0; });
+    seq.forEach(function (el) { el.classList.remove('dk-wide'); });
+    if (halves.length % 2) halves[halves.length - 1].classList.add('dk-wide');
+    vis.forEach(function (el, i) { el.style.setProperty('--i', Math.min(i, 8)); });
+  }
+  /** بعد از نمایان شدن یا باز شدن کارت: کارت فروش/بها داده‌اش را تازه می‌خواند، کارت ساخته‌نشده ساخته می‌شود، نمودارها با عرض واقعی */
+  function dkShown(k) {
+    if (!$('#v-dashboard').classList.contains('on')) return;
+    if (k === 'sales') loadDashSales();
+    else if (k === 'cost') loadDashCost();
+    else if (k) dashRenderOne(k);
+    window.dispatchEvent(new Event('resize'));
+  }
+  function dkPanel() {
+    if ($('#dk-panel').hidden) return;
+    var av = dkAvail(), p = dkPrefs();
+    $('#dk-list').innerHTML = av.map(function (k, i) {
+      var t = esc(DK_TITLE[k]), tmp = DK.temp[k] && !p.show[k];
+      return '<li><label><input type="checkbox" data-dkshow="' + k + '"' + (p.show[k] ? ' checked' : '') + '>' + t +
+        (tmp ? ' <small class="muted">(موقت — فقط همین بار نمایش داده شده)</small>' : '') + '</label>' +
+        '<button type="button" class="btn ghost sm icon" data-dkmv="' + k + '" data-d="-1" aria-label="بالا بردن «' + t + '»" title="بالاتر"' + (i ? '' : ' disabled') + '>' + UI.icon('arrow-up') + '<span class="ifb">↑</span></button>' +
+        '<button type="button" class="btn ghost sm icon" data-dkmv="' + k + '" data-d="1" aria-label="پایین بردن «' + t + '»" title="پایین‌تر"' + (i < av.length - 1 ? '' : ' disabled') + '>' + UI.icon('arrow-down') + '<span class="ifb">↓</span></button></li>';
+    }).join('');
+  }
+  function dkSetShow(k, on) {
+    var p = dkPrefs();
+    p.show[k] = on; delete DK.temp[k];
+    dkSave(); dkLayout(); dkPanel();
+    if (on) dkShown(k);
+  }
+  function dkMove(k, d) {
+    var p = dkPrefs(), av = dkAvail(), i = av.indexOf(k), j = i + d;
+    if (i < 0 || j < 0 || j >= av.length) return;
+    var a = p.order.indexOf(k), b = p.order.indexOf(av[j]);
+    p.order[a] = av[j]; p.order[b] = k;
+    dkSave(); dkLayout(); dkPanel();
+    var f = $('#dk-list [data-dkmv="' + k + '"][data-d="' + d + '"]');
+    if (!f || f.disabled) f = $('#dk-list [data-dkmv="' + k + '"]:not([disabled])');
+    if (f) f.focus();
+  }
+  function dkReset() {
+    var before = DK_KEYS.filter(dkOn);
+    uiDel(dkStoreKey()); DK.p = null; DK.temp = {};
+    dkLayout(); dkPanel();
+    DK_KEYS.filter(function (k) { return dkOn(k) && before.indexOf(k) < 0; }).forEach(dkShown);
+    toast('داشبورد به چیدمان پیش‌فرض برگشت');
+  }
+  function dkOpenPanel(open) {
+    $('#dk-panel').hidden = !open;
+    $('#dk-open').setAttribute('aria-expanded', String(open));
+    if (open) { dkPanel(); var f = $('#dk-list input'); if (f) f.focus(); }
+  }
+  function dkWire() {
+    $('#dk-open').addEventListener('click', function () { dkOpenPanel($('#dk-panel').hidden); });
+    $('#dk-close').addEventListener('click', function () { dkOpenPanel(false); $('#dk-open').focus(); });
+    $('#dk-reset').addEventListener('click', dkReset);
+    $('#dk-panel').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); dkOpenPanel(false); $('#dk-open').focus(); } });
+    $('#dk-list').addEventListener('change', function (e) { var c = e.target.closest('[data-dkshow]'); if (c) dkSetShow(c.dataset.dkshow, c.checked); });
+    $('#dk-list').addEventListener('click', function (e) { var b = e.target.closest('[data-dkmv]'); if (b && !b.disabled) dkMove(b.dataset.dkmv, +b.dataset.d); });
+    $('#d-body').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-dkcol]'); if (!b) return;
+      var k = b.dataset.dkcol, el = b.closest('[data-dk]'), col = !dkCollapsed(k);
+      if (DK.temp[k]) DK.temp[k].col = col; // کارت موقت: فقط در حافظه
+      else { dkPrefs().collapsed[k] = col; dkSave(); }
+      if (el) dkDecorate(el);
+      if (!col) dkShown(''); // باز شدن: فقط رسم دوباره‌ی نمودارها
+      b.focus();
+    });
+  }
+  /** کارت‌های ساخته‌شده از api/dashboard را جایگزین می‌کند (کارت‌های ثابت فروش/بها و کاشی‌ها دست نمی‌خورند) */
+  function dashSetGen(html) {
+    var body = $('#d-body');
+    $$('#d-body > [data-dgen]').forEach(function (el) { body.removeChild(el); });
+    var t = document.createElement('template'); t.innerHTML = html;
+    body.appendChild(t.content);
+    dkLayout();
+    dkPanel();
+  }
+
   /* ================= wiring ================= */
   $('#d-body').addEventListener('change', dashRangeChange); // فیلتر بازه‌ی داشبورد (ماه / از‌ـ‌تا)
   document.addEventListener('click', function (e) {
@@ -3806,6 +4209,7 @@
     var go = e.target.closest('[data-goto]');
     if (go) { if ($('#side').classList.contains('open')) $('#scrim').click(); return show(go.dataset.goto); }
     if (e.target.closest('#top-bell')) {
+      dkReveal('warn'); // «آخرین هشدارها» حتی اگر کاربر پنهانش کرده باشد این بار نمایش داده می‌شود (ذخیره نمی‌شود)
       show('dashboard');
       // بعد از رندر داشبورد (نه با تأخیر ثابت)
       Promise.resolve(DASH.loading).then(function () {
@@ -3835,7 +4239,7 @@
     }
     var kd = e.target.closest('#k-body tr[data-kday]'); if (kd) return openKardexDay(+kd.dataset.kday);
     var km = e.target.closest('#drawer-in [data-kmeth]'); if (km) { KX.method = km.dataset.kmeth; return openKardexDay(KX.dayIdx); }
-    var n = e.target.closest('#nav button'); if (n) return show(n.dataset.v);
+    var n = e.target.closest('#nav button[data-v]'); if (n) return show(n.dataset.v);
     var tri = e.target.closest('[data-trissue]'); if (tri) return issueTransfers(TRP[tri.dataset.pg] || TRP.t, false, [Number(tri.dataset.trissue)]);
     var mt = e.target.closest('[data-mtab]'); if (mt) return openMeals(mt.dataset.mtab);
     if (e.target.closest('#mk-apply')) return mkApplyAll();
@@ -4100,6 +4504,10 @@
       else el.style.borderColor = '';
     });
   });
+
+  navInit();
+  hxInit();
+  dkWire();
 
   (async function init() {
     applyRole();

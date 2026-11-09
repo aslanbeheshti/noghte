@@ -91,11 +91,6 @@ input.mk-in.bad{border-color:var(--danger)}
 .hero .d3{width:46px;height:46px;left:140px;top:22px;border-radius:14px;background:rgba(255,255,255,.1);animation:floaty 5s ease-in-out infinite}
 .hero .d4{width:16px;height:16px;left:330px;top:30px;background:rgba(255,255,255,.35);animation:floaty 4s ease-in-out infinite .6s}
 .hero .px{transition:translate .5s var(--ease)}
-.dash-row{display:grid;gap:22px;margin-bottom:22px;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-.dash-row.three{grid-template-columns:repeat(3,minmax(0,1fr))}
-.dash-row.one{grid-template-columns:minmax(0,1fr)}
-.dash-row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-.dash-row > .card{min-width:0}
 .dash .card-head .muted{font-weight:500}
 .dash-empty{padding:28px 12px}
 .dash-more{display:flex;justify-content:flex-start;margin-top:10px}
@@ -108,8 +103,8 @@ input.mk-in.bad{border-color:var(--danger)}
 .dash-range select,.dash-range input{width:100%}
 .dash-range .status:empty{display:none}
 .dash-range .status{margin-top:8px}
-#d-inv-row[aria-busy="true"]{opacity:.6;transition:opacity .2s}
 .dash-sk .sk.tall{height:320px}
+.dk-sk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
 .drawer .tree{min-width:520px}
 .tree{font-size:13px}
 .tree .node{display:grid;grid-template-columns:1fr 110px 130px 130px;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line-2);align-items:center}
@@ -255,15 +250,10 @@ table.roles{min-width:560px}
 table.roles td.c{text-align:center}
 table.roles .yes{color:var(--ok);font-weight:800}
 table.roles .no{color:var(--ink-4)}
-@media (max-width:1180px){
-  .dash-row,.dash-row.three,.dash-row.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .dash-row.three > :last-child{grid-column:1 / -1}
-  .dash-row > .wide{grid-column:1 / -1}
-}
 @media (max-width:860px){
   /* همان ترتیب قبل از جدا شدن davur.css: .card موبایل (۱۶px) روی .flow-card هم اعمال می‌شود */
   .flow-card{padding:16px}
-  .dash-row,.dash-row.three,.dash-row.two{grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:14px}
+  .dk-sk{grid-template-columns:minmax(0,1fr);gap:14px}
   .dash-range{margin-bottom:14px}
   .dash-range .field,.dash-range .dr-month{flex:1 1 140px}
   .dash-range .dr-month{flex-basis:100%}
@@ -576,3 +566,150 @@ table.sz-maps{min-width:0}
 .zc-bom{font-size:11px;padding:0 8px;border-radius:var(--r-pill);background:var(--warn-tint);color:var(--warn-ink)}
 .zc-x{border:0;background:transparent;color:var(--ink-3);cursor:pointer;padding:0 2px;font-size:13px;line-height:1}
 .zc-x:hover,.zc-x:focus-visible{color:var(--danger)}
+
+/* =====================================================================
+   کم‌شلوغ‌کردن پنل مرکزی (فقط همین SPA؛ ماژول شعبه nav-gh / nav-items / dk-* / hx-* ندارد)
+   ===================================================================== */
+/* ---------- منوی کناری: گروه‌های تاشو ---------- */
+#nav .nav-group[hidden],#nav .nav-group:not(:has(button[data-v]:not([hidden]))){display:none}
+#nav .nav-gh{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:34px;padding:12px 14px 4px;border-radius:10px;background:none;border:0;cursor:pointer;font-family:inherit;font-size:11px;font-weight:700;letter-spacing:.2px;color:var(--ink-3);text-align:right;overflow:visible}
+#nav .nav-gh:hover{color:var(--primary-ink);background:none}
+#nav .nav-gh:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+#nav .nav-gh .nav-chev{font-size:14px;color:var(--ink-3);transition:transform .2s var(--ease)}
+#nav .nav-gh:hover .nav-chev{transform:none;color:var(--primary)}
+#nav .nav-gh[aria-expanded="false"] .nav-chev,#nav .nav-gh[aria-expanded="false"]:hover .nav-chev{transform:rotate(90deg)}
+#nav .nav-items{display:flex;flex-direction:column;gap:2px}
+#nav .nav-items[hidden]{display:none}
+#nav .nav-top{margin-bottom:2px}
+/* دکمه‌ی «جمع کردن منو» */
+.side-compact{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 14px;border:0;border-radius:10px;background:none;color:var(--ink-3);font:inherit;font-size:12px;cursor:pointer;text-align:right}
+.side-compact .ti{font-size:19px}
+.side-compact:hover{color:var(--primary-ink);background:var(--primary-tint-2)}
+.side-compact:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+@media (max-width:860px){.side-compact{display:none}}
+/* منوی فقط‌آیکن (فقط صفحه‌های عریض؛ در موبایل همان منوی کشویی) */
+@media (min-width:861px){
+  html.nav-compact{--side-w:84px}
+  html.nav-compact .side{padding-left:12px;padding-right:16px}
+  html.nav-compact .brand{padding:0 0 18px;justify-content:center}
+  html.nav-compact .brand .bt{display:none}
+  html.nav-compact .brand .mark{width:42px;height:42px}
+  html.nav-compact #nav .nav-gh{display:none}
+  html.nav-compact #nav .nav-items[hidden]{display:flex}
+  html.nav-compact #nav .nav-group + .nav-group{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+  html.nav-compact #nav button[data-v]{justify-content:center;padding:10px 0;gap:0}
+  html.nav-compact #nav button[data-v] > span{position:absolute!important;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  html.nav-compact .side-compact{justify-content:center;padding:6px 0}
+  html.nav-compact .side-compact span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  html.nav-compact .side-compact .ti{transform:scaleX(-1)}
+  html.nav-compact .conn{justify-content:center;padding:8px 0}
+  html.nav-compact .conn span{display:none}
+  html.nav-compact .conn i{margin-top:0}
+}
+
+/* ---------- راهنماهای تاشو («؟») ---------- */
+.hx-p:not(.hx-open){display:none!important}
+.hx-line{display:flex;align-items:baseline;gap:6px}
+.hx-line:empty{display:none}
+.hx-line.hx-open:not(:has(.hx-t)){display:none}
+.hx-line:has(+ .hx-p[hidden]){display:none}
+.hx-line.hx-open .hx-sum{display:none}
+.hx-sum{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hx-t{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;padding:0;border-radius:50%;border:1px solid var(--line-2,var(--line));background:var(--surface);color:var(--ink-3);font-family:inherit;font-weight:700;font-size:12px;line-height:1;cursor:pointer;vertical-align:middle;margin-inline-start:8px;transition:background-color .2s,color .2s}
+.hx-t:hover{background:var(--primary-tint-2);color:var(--primary-ink)}
+.hx-t[aria-expanded="true"]{background:var(--primary-tint);color:var(--primary-ink);border-color:var(--primary-tint)}
+.hx-t:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+.hx-line > .hx-t{margin-inline-start:0}
+.topbar .ibtn.hx-all[aria-pressed="true"]{background:rgba(255,255,255,.34)}
+@media (max-width:420px){.tb-actions .ibtn.hx-all{display:none}}
+
+/* ---------- داشبورد قابل سفارشی‌سازی ---------- */
+.dk-bar{display:flex;justify-content:flex-end;margin-bottom:12px}
+.dk-panel{margin-bottom:22px}
+.dk-note{margin:0 0 10px;font-size:12px}
+.dk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.dk-list li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-sm);background:var(--surface-2)}
+.dk-list li label{flex:1;display:flex;align-items:center;gap:8px;cursor:pointer;min-width:0}
+.dk-list li .btn.icon{width:34px;min-height:32px}
+.dk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense;gap:22px;margin-bottom:22px;align-items:start}
+.dk-grid > *{grid-column:1 / -1;min-width:0;margin:0}
+.dk-grid > [data-dk="share"],.dk-grid > [data-dk="prices"],.dk-grid > [data-dk="recent"],.dk-grid > [data-dk="warn"]{grid-column:auto}
+.dk-grid > [data-dk].dk-wide{grid-column:1 / -1}
+.dk-grid > .dk-off{display:none!important}
+/* ورود پله‌ای مثل .view.on > .card (davur)؛ کارت‌های reveal‌دار انیمیشن خودشان را دارند */
+#v-dashboard.on > #d-body > :not(.reveal){animation:fade-up .55s var(--ease) backwards;animation-delay:calc(var(--i,0) * 70ms)}
+.dk-grid > .dk-collapsed > :not(.card-head){display:none!important}
+.dk-grid > .dk-collapsed > .card-head{margin-bottom:0}
+.dk-grid > .dk-collapsed > .card-head > :not(h2):not(.dk-col){display:none!important}
+.dk-grid > [aria-busy="true"]{opacity:.6;transition:opacity .2s}
+.card-head .dk-col{margin-inline-start:auto}
+.card-head .dk-col .ti{transition:transform .2s var(--ease)}
+.card-head .dk-col[aria-expanded="false"] .ti{transform:rotate(90deg)}
+@media (max-width:860px){
+  .dk-grid{grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:14px}
+  .dk-grid > *{grid-column:1 / -1!important}
+}
+
+/* ---------- منوی کناری تیره (فقط پنل مرکزی؛ ماژول شعبه دست نمی‌خورد): گرادیان سرمه‌ای عمودی، متن روشن (#e8ecf5 روی #2a3553…#1e2740 ≈ ۱۰:۱)،
+   سرگروه با آیکن + برچسب درشت + فلش، زیرصفحه‌ها ریزتر با تورفتگی و نقطه؛ فعال = پس‌زمینه‌ی نیمه‌شفاف + نوار رنگ اصلی در لبه‌ی راست.
+   حالت فقط‌آیکن و کشوی موبایل هم همین. هدر بالا همان گرادیان نیلی خودش را دارد. ---------- */
+#side{
+  --sb-top:#2a3553; --sb-bottom:#1e2740; --sb-ink:#e8ecf5; --sb-muted:rgba(232,236,245,.62);
+  --sb-hover:rgba(255,255,255,.06); --sb-active:rgba(255,255,255,.10); --sb-accent:var(--primary);
+  background:linear-gradient(180deg, var(--sb-top) 0%, var(--sb-bottom) 100%);
+  color:var(--sb-ink);
+  border-radius:22px 0 0 22px;
+  box-shadow:-2px 0 0 rgba(30,39,64,.04), 10px 0 32px rgba(30,39,64,.22);
+}
+#side .brand b{color:#fff}
+#side .brand span{color:var(--sb-muted)}
+#side .x-close{color:var(--sb-ink);background:rgba(255,255,255,.08);border-color:transparent}
+#side :focus-visible{outline:2px solid #fff;outline-offset:-2px;box-shadow:none}
+/* سرگروه: آیکن + برچسب درشت پررنگ + فلش (باز = رو به پایین) */
+#nav .nav-gh{gap:10px;justify-content:flex-start;font-size:15px;font-weight:700;letter-spacing:0;color:var(--sb-ink);min-height:44px;padding:10px 14px;margin-top:6px}
+#nav .nav-gh .nl-t{flex:1;min-width:0}
+#nav .nav-gh .nav-gi{font-size:20px;color:var(--sb-ink)}
+#nav .nav-gh:hover{color:#fff;background:var(--sb-hover)}
+#nav .nav-gh:hover .nav-gi{transform:none}
+#nav .nav-gh .nav-chev,#nav .nav-gh:hover .nav-chev{color:var(--sb-muted)}
+/* صفحه‌ها */
+#nav button[data-v]{color:var(--sb-ink)}
+#nav button[data-v] .ti{color:var(--sb-ink)}
+#nav button[data-v]:hover{color:#fff;background:var(--sb-hover)}
+#nav button[data-v]:hover .ti{color:#fff}
+#nav button[data-v].on,#nav button[data-v].on:hover{color:#fff;font-weight:700;background:transparent}
+#nav button[data-v].on .ti{color:#fff}
+html:not(.ind-ok) #nav button[data-v].on{background:var(--sb-active)}
+#nav .nav-ind{background:var(--sb-active)}
+#nav .nav-ind::before{background:var(--sb-accent);right:-16px;width:4px}
+/* زیرصفحه‌های گروه: ریزتر، تورفته، با نقطه (فعال: پر و سفید؛ بقیه: توخالی و کم‌رنگ) */
+#nav .nav-items button[data-v]{font-size:13px;font-weight:500;min-height:38px;padding:7px 46px 7px 14px;gap:10px;color:rgba(232,236,245,.86)}
+#nav .nav-items button[data-v] > .ti{display:none}
+#nav .nav-items button[data-v]::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--sb-muted);box-sizing:border-box}
+#nav .nav-items button[data-v]:hover::before{border-color:var(--sb-ink)}
+#nav .nav-items button[data-v].on{color:#fff}
+#nav .nav-items button[data-v].on::before{background:#fff;border-color:#fff}
+#side .side-compact{color:var(--sb-muted)}
+#side .side-compact:hover{color:#fff;background:var(--sb-hover)}
+#side .conn{background:rgba(255,255,255,.07);color:var(--sb-ink)}
+@media (min-width:861px){
+  html.nav-compact #nav .nav-group + .nav-group{border-top-color:rgba(232,236,245,.16)}
+  /* فقط‌آیکن: آیکن صفحه‌ها برمی‌گردد، نقطه نه */
+  html.nav-compact #nav .nav-items button[data-v]{padding:10px 0}
+  html.nav-compact #nav .nav-items button[data-v] > .ti{display:inline-block;font-size:21px}
+  html.nav-compact #nav .nav-items button[data-v]::before{display:none}
+}
+@media (max-width:860px){
+  #side{border-radius:24px 0 0 24px}
+}
+/* ---------- نوار بالا بدون اسکرول افقی در عرض‌های میانی (۸۶۱ تا ۱۱۰۰px): جستجو کوچک‌شونده، برچسب ERP و تاریخ پنهان ---------- */
+.topbar .tb-search{min-width:0;flex:1 1 140px}
+@media (min-width:861px) and (max-width:1100px){
+  .topbar{padding-left:20px;padding-right:20px;gap:10px}
+  .topbar .tb-actions{gap:8px}
+  .topbar .tb-date{display:none}
+  .topbar .erp-chip span{display:none}
+  .topbar .erp-chip{padding:6px 10px}
+  .topbar .ibtn{width:40px;height:40px}
+  .topbar .tb-user{padding-inline-start:8px;margin-inline-start:0}
+}

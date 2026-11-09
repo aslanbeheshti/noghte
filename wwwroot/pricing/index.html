@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/assistant.css">
 <script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='pricing')location.replace('/');</script>
+<!-- منوی فقط‌آیکن (ui.nav.compact.<username>، با کلید قدیمی سراسری به‌عنوان پیش‌فرض) پیش از اولین رسم اعمال شود تا پرش نداشته باشد -->
+<script>try{var c=localStorage.getItem('ui.nav.compact.'+(localStorage.getItem('username')||'_'));if(c==null)c=localStorage.getItem('ui.nav.compact');if(c==='1')document.documentElement.classList.add('nav-compact');}catch(e){}</script>
 </head>
 <body>
 <div class="app">
@@ -22,34 +24,43 @@
       <button type="button" class="btn sm icon x-close" id="side-close" aria-label="بستن منو"><i class="ti ti-x" aria-hidden="true"></i><span class="ifb">×</span></button>
     </div>
     <nav id="nav">
-      <div class="nav-group">
-        <div class="nav-label">نمای کلی</div>
+      <!-- گروه‌های تاشو (ui.nav.groups): باز/بسته‌ی هر گروه در همین مرورگر به خاطر سپرده می‌شود؛ «داده‌های پایه و تنظیمات» پیش‌فرض بسته.
+           data-v / data-roles و ترتیب ویژگی‌های دکمه‌ها همان قبلی است؛ فقط جای گروه‌ها عوض شد. -->
+      <div class="nav-group nav-top">
         <button data-v="dashboard" data-roles="Admin,Finance,Warehouse,Viewer" hidden><i class="ti ti-layout-dashboard" aria-hidden="true"></i><span>داشبورد</span></button>
       </div>
-      <div class="nav-group">
-        <div class="nav-label">قیمت‌ها</div>
-        <button data-v="pricing" data-roles="Admin,Finance" hidden><i class="ti ti-calculator" aria-hidden="true"></i><span>قیمت‌گذاری روز</span></button>
-        <button data-v="hifo" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-stack-2" aria-hidden="true"></i><span>بهای تمام‌شده HIFO</span></button>
-        <button data-v="openings" data-roles="Admin,Finance" hidden><i class="ti ti-clipboard-list" aria-hidden="true"></i><span>فی انبارگردانی</span></button>
-        <button data-v="manualprices" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-edit-circle" aria-hidden="true"></i><span>قیمت دستی</span></button>
+      <div class="nav-group" data-ng="prices">
+        <button type="button" class="nav-label nav-gh" id="ng-prices-h" aria-expanded="true" aria-controls="ng-prices"><i class="ti ti-tag nav-gi" aria-hidden="true"></i><span class="nl-t">قیمت‌ها</span><i class="ti ti-chevron-down nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-items" id="ng-prices" role="group" aria-labelledby="ng-prices-h">
+          <button data-v="pricing" data-roles="Admin,Finance" hidden><i class="ti ti-calculator" aria-hidden="true"></i><span>قیمت‌گذاری روز</span></button>
+          <button data-v="hifo" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-stack-2" aria-hidden="true"></i><span>بهای تمام‌شده HIFO</span></button>
+        </div>
       </div>
-      <div class="nav-group">
-        <div class="nav-label">فاکتور شعب</div>
-        <button data-v="transfers" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-truck-delivery" aria-hidden="true"></i><span>حواله انتقال و صدور فاکتور</span></button>
-        <button data-v="meals" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i><span>غذای پرسنلی</span></button>
-        <button data-v="invoice" data-roles="Admin,Warehouse" hidden><i class="ti ti-file-plus" aria-hidden="true"></i><span>فاکتور دستی</span></button>
-        <button data-v="invoices" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-file-invoice" aria-hidden="true"></i><span>فاکتورهای صادرشده</span></button>
+      <div class="nav-group" data-ng="invoices">
+        <button type="button" class="nav-label nav-gh" id="ng-invoices-h" aria-expanded="true" aria-controls="ng-invoices"><i class="ti ti-receipt nav-gi" aria-hidden="true"></i><span class="nl-t">فاکتور شعب</span><i class="ti ti-chevron-down nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-items" id="ng-invoices" role="group" aria-labelledby="ng-invoices-h">
+          <button data-v="transfers" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-truck-delivery" aria-hidden="true"></i><span>حواله انتقال و صدور فاکتور</span></button>
+          <button data-v="meals" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i><span>غذای پرسنلی</span></button>
+          <button data-v="invoice" data-roles="Admin,Warehouse" hidden><i class="ti ti-file-plus" aria-hidden="true"></i><span>فاکتور دستی</span></button>
+          <button data-v="invoices" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-file-invoice" aria-hidden="true"></i><span>فاکتورهای صادرشده</span></button>
+        </div>
       </div>
-      <div class="nav-group">
-        <div class="nav-label">گزارش</div>
-        <button data-v="history" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-history" aria-hidden="true"></i><span>سابقه قیمت‌ها</span></button>
-        <button data-v="kardex" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-list-search" aria-hidden="true"></i><span>کاردکس قیمت کالا</span></button>
-        <button data-v="sales" data-roles="Admin,Finance" hidden><i class="ti ti-chart-arrows-vertical" aria-hidden="true"></i><span>مقایسه فروش و بهای ارسالی</span></button>
+      <div class="nav-group" data-ng="reports">
+        <button type="button" class="nav-label nav-gh" id="ng-reports-h" aria-expanded="true" aria-controls="ng-reports"><i class="ti ti-chart-bar nav-gi" aria-hidden="true"></i><span class="nl-t">گزارش‌ها</span><i class="ti ti-chevron-down nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-items" id="ng-reports" role="group" aria-labelledby="ng-reports-h">
+          <button data-v="history" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-history" aria-hidden="true"></i><span>سابقه قیمت‌ها</span></button>
+          <button data-v="kardex" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-list-search" aria-hidden="true"></i><span>کاردکس قیمت کالا</span></button>
+          <button data-v="sales" data-roles="Admin,Finance" hidden><i class="ti ti-chart-arrows-vertical" aria-hidden="true"></i><span>مقایسه فروش و بهای ارسالی</span></button>
+        </div>
       </div>
-      <div class="nav-group">
-        <div class="nav-label">مدیریت</div>
-        <button data-v="settings" data-roles="Admin" hidden><i class="ti ti-settings" aria-hidden="true"></i><span>تنظیمات و اتصال</span></button>
-        <button data-v="users" data-roles="Admin" hidden><i class="ti ti-users" aria-hidden="true"></i><span>کاربران</span></button>
+      <div class="nav-group" data-ng="base">
+        <button type="button" class="nav-label nav-gh" id="ng-base-h" aria-expanded="false" aria-controls="ng-base"><i class="ti ti-database nav-gi" aria-hidden="true"></i><span class="nl-t">داده‌های پایه و تنظیمات</span><i class="ti ti-chevron-down nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-items" id="ng-base" role="group" aria-labelledby="ng-base-h" hidden>
+          <button data-v="openings" data-roles="Admin,Finance" hidden><i class="ti ti-clipboard-list" aria-hidden="true"></i><span>فی انبارگردانی</span></button>
+          <button data-v="manualprices" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-edit-circle" aria-hidden="true"></i><span>قیمت دستی</span></button>
+          <button data-v="settings" data-roles="Admin" hidden><i class="ti ti-settings" aria-hidden="true"></i><span>تنظیمات و اتصال</span></button>
+          <button data-v="users" data-roles="Admin" hidden><i class="ti ti-users" aria-hidden="true"></i><span>کاربران</span></button>
+        </div>
       </div>
       <!-- «راهنما» از منوی کناری برداشته شد؛ دکمه‌ی «?» هدر هنوز آن را باز می‌کند (دکمه می‌ماند تا allowedViews آن را بشناسد) -->
       <div class="nav-group" style="display:none">
@@ -58,6 +69,7 @@
       </div>
     </nav>
     <div class="side-foot">
+      <button type="button" class="side-compact" id="side-compact" title="جمع کردن منو (فقط آیکن)"><i class="ti ti-layout-sidebar-right-collapse" aria-hidden="true"></i><span>جمع کردن منو</span></button>
       <div class="conn" id="conn"><i></i><span>…</span></div>
     </div>
   </aside>
@@ -79,6 +91,7 @@
       </div>
       <div class="tb-actions">
         <button type="button" class="erp-chip checking" id="erp-chip" title="وضعیت اتصال ERP" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="erp-chip-t">در حال اتصال به ERP…</span></button>
+        <button type="button" class="ibtn hx-all" id="top-hints" aria-pressed="false" aria-label="نمایش همه‌ی راهنماها" title="نمایش همه‌ی راهنماها"><i class="ti ti-bulb" aria-hidden="true"></i><span class="ifb">؟</span></button>
         <button type="button" class="ibtn" id="top-help" aria-label="راهنمای استفاده" title="راهنمای استفاده"><i class="ti ti-help" aria-hidden="true"></i><span class="ifb">?</span></button>
         <button type="button" class="ibtn tone-p" id="top-bell" aria-label="هشدارها" title="هشدارها"><i class="ti ti-bell" aria-hidden="true"></i><span class="ifb">!</span><span class="cnt" id="top-bell-n" hidden></span></button>
         <button type="button" class="ibtn tone-b" id="top-msg" aria-label="فاکتورهای امروز" title="فاکتورهای امروز" hidden><i class="ti ti-message-2" aria-hidden="true"></i><span class="ifb">✉</span><span class="cnt" id="top-msg-n" hidden></span></button>
@@ -105,10 +118,26 @@
         </div>
         <div class="hero-act" id="d-hero-act"></div>
       </div>
-      <div class="kpis" id="d-kpis"></div>
-      <div id="d-body"></div>
+      <!-- سفارشی‌سازی داشبورد (ui.dash.<username>): نمایش/پنهان و ترتیب کارت‌ها برای هر کاربر؛ کارت پنهان داده‌اش را نمی‌خواند -->
+      <div class="dk-bar">
+        <button type="button" class="btn ghost sm" id="dk-open" aria-expanded="false" aria-controls="dk-panel"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>سفارشی‌سازی داشبورد</button>
+      </div>
+      <div class="card dk-panel" id="dk-panel" hidden>
+        <div class="card-head">
+          <h2 id="dk-title"><i class="ti ti-layout-grid" aria-hidden="true"></i>سفارشی‌سازی داشبورد</h2>
+          <div class="btn-row">
+            <button type="button" class="btn ghost sm" id="dk-reset"><i class="ti ti-restore" aria-hidden="true"></i>بازگشت به پیش‌فرض</button>
+            <button type="button" class="btn ghost sm icon" id="dk-close" aria-label="بستن سفارشی‌سازی"><i class="ti ti-x" aria-hidden="true"></i><span class="ifb">×</span></button>
+          </div>
+        </div>
+        <p class="muted dk-note">تیک هر کارت آن را نمایش می‌دهد و دکمه‌های بالا/پایین ترتیبش را عوض می‌کنند. تنظیمات فقط برای حساب شما و در همین مرورگر ذخیره می‌شود.</p>
+        <ul class="dk-list" id="dk-list" aria-labelledby="dk-title"></ul>
+      </div>
+      <!-- همه‌ی کارت‌های داشبورد فرزند مستقیم d-body با data-dk‌اند؛ ترتیب و نمایش از app.js (dkLayout) -->
+      <div id="d-body" class="dk-grid">
+      <div class="kpis" data-dk="kpis" id="d-kpis"></div>
       <!-- فروش شعب (سپیدز) در برابر مواد ارسالی از مرکز — همان api/sales-comparison صفحه‌ی «مقایسه فروش و بهای ارسالی»؛ فقط نقش‌هایی که آن صفحه را می‌بینند -->
-      <div class="card ds-card" id="d-sales" hidden>
+      <div class="card ds-card" data-dk="sales" id="d-sales" hidden>
         <div class="card-head">
           <h2><i class="ti ti-chart-histogram" aria-hidden="true"></i>فروش شعب در برابر مواد ارسالی از مرکز</h2>
           <div class="btn-row ds-act">
@@ -149,7 +178,7 @@
         </div>
       </div>
       <!-- بهای تمام‌شده و فودکاست — api/hifo/cost-trend (قیمت فروش، بهای HIFO واحد، فودکاست ٪ مدل اول و دوم)؛ Admin، Finance و Viewer (نه Warehouse) -->
-      <div class="card ds-card dc-card" id="d-cost" hidden>
+      <div class="card ds-card dc-card" data-dk="cost" id="d-cost" hidden>
         <div class="card-head">
           <h2><i class="ti ti-chart-dots-3" aria-hidden="true"></i>بهای تمام‌شده و فودکاست</h2>
           <div class="btn-row ds-act">
@@ -200,6 +229,7 @@
           <p class="hint" id="dc-hint"></p>
         </div>
       </div>
+      </div><!-- /d-body -->
       <!-- صحنه‌ی تزئینی: وانت فرش‌باکس از انبار مرکزی بار می‌گیرد و به شعبه باغ فردوس می‌برد (فقط صفحه‌های عریض) -->
       <aside class="dash-scene card" aria-label="نمایش متحرک ارسال کالا از انبار مرکزی به شعبه">
         <svg class="scene" viewBox="0 0 480 330" role="img" aria-label="وانت فرش‌باکس مواد اولیه را از انبار مرکزی به شعبه باغ فردوس می‌برد">
@@ -671,7 +701,7 @@
           <div class="field" style="flex:1;min-width:160px"><label for="mp-note">توضیح (اختیاری)</label><input id="mp-note" maxlength="500" autocomplete="off"></div>
           <button class="btn primary" id="mp-add"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره</button>
         </div>
-        <p class="hint" id="mp-sel">کالایی انتخاب نشده.</p>
+        <p class="hint" id="mp-sel" data-nohint>کالایی انتخاب نشده.</p>
         <div class="status" id="mp-status" role="status"></div>
       </div>
       <div class="gap"></div>
