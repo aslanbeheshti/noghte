@@ -41,6 +41,17 @@ namespace NSSemroonBranchApp.Application.Services
             _ => "سایر (کد " + code.ToString(CultureInfo.InvariantCulture) + ")"
         };
 
+        /// <summary>
+        /// همه‌ی صفحه‌های product-feature-applicabilities?ProductType={code} (فقط GET؛ succeeded=false = فهرست ناقص، نه خطا).
+        /// مشترک بین ReadAsync و کاتالوگ «لات سایز کالاها» (ItemLotSizeService).
+        /// </summary>
+        public static Task<ErpPagedReader.Result> ReadTypeRowsAsync(IErpClient erp, int code)
+            => ErpPagedReader.ReadAllAsync(
+                erp,
+                "product-feature-applicabilities?ProductType=" + code.ToString(CultureInfo.InvariantCulture),
+                ErpPagedReader.KeyOf("id"),
+                new ErpPagedReader.Options { PageSize = PageSize, MaxPages = MaxPagesPerType, ThrowOnFailure = false });
+
         /// <summary>خطای ERP همین‌جا بالا می‌رود؛ فراخواننده تصمیم می‌گیرد (ثبت در لاگ و ادامه بدون نوع).</summary>
         public static async Task<Result> ReadAsync(IErpClient erp, IMemoryCache? cache)
         {
@@ -51,11 +62,7 @@ namespace NSSemroonBranchApp.Application.Services
             var ambiguous = new HashSet<int>();
             foreach (var code in KnownTypes)
             {
-                var read = await ErpPagedReader.ReadAllAsync(
-                    erp,
-                    "product-feature-applicabilities?ProductType=" + code.ToString(CultureInfo.InvariantCulture),
-                    ErpPagedReader.KeyOf("id"),
-                    new ErpPagedReader.Options { PageSize = PageSize, MaxPages = MaxPagesPerType, ThrowOnFailure = false });
+                var read = await ReadTypeRowsAsync(erp, code);
                 if (!read.Complete)
                 {
                     result.Complete = false;

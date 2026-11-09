@@ -134,7 +134,11 @@ namespace NSSemroonBranchApp.Controllers
             }
             catch (BranchOrderException ex)
             {
-                return new ObjectResult(new { message = ex.Message, code = ex.Code, erpReferenceNo = ex.ErpReferenceNo }) { StatusCode = ex.StatusCode };
+                // جزئیات (مثلاً کالاهای ردشده‌ی لات سایز) فقط وقتی هست اضافه می‌شود؛ بقیه‌ی پاسخ‌ها همان شکل قبلی
+                object body = ex.Details == null
+                    ? new { message = ex.Message, code = ex.Code, erpReferenceNo = ex.ErpReferenceNo }
+                    : new { message = ex.Message, code = ex.Code, erpReferenceNo = ex.ErpReferenceNo, items = ex.Details };
+                return new ObjectResult(body) { StatusCode = ex.StatusCode };
             }
             catch (ErpWriteOutcomeUnknownException ex)
             {

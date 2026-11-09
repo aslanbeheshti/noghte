@@ -121,3 +121,6 @@
 - source_plan: none
   summary: Staff meal — let a branch edit an existing day's order (change quantities) and update the same draft issuance in ERP.
   evidence: User request 2026-11-07 (option ب). Blocked: the codebase only uses POST issuances, PUT issuances/{id}/status/accept and GETs; there is no known ERP endpoint to edit (or delete) a draft issuance's items, and the ERP API has no public docs (swagger 404). Needs the ERP team to confirm the path and body before building.
+- source_plan: `_bmad-output/plan-ns-shemroon-branch-order-lot-size.md`
+  summary: Lot sizes — store the unit with each lot and flag a mismatch when the ERP order unit changes; keep a history of lot changes (who/when/old value) for disputes.
+  evidence: Review pass 1 findings 5 and 12.

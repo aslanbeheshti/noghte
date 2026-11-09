@@ -35,6 +35,11 @@ namespace NSSemroonBranchApp.Application.Common
         /// <summary>true = همین درخواست لیست را برای اولین بار از انبار ERP شعبه پر کرد</summary>
         public bool SeededNow { get; set; }
         public List<BranchOrderItemDto> Items { get; set; } = new();
+        /// <summary>
+        /// «لات سایز» (افزوده‌ی ۲۰۲۶-۱۱-۰۹): itemId → لات، فقط برای کالاهای این لیست که لات دارند؛ مقدار سفارش فقط مضرب آن.
+        /// نبودن کالا = بدون محدودیت. (جدا از BranchOrderItemDto تا شکل ردیف‌ها عوض نشود.)
+        /// </summary>
+        public Dictionary<int, decimal> LotSizes { get; set; } = new();
     }
 
     public class CentralItemsDto
@@ -46,6 +51,8 @@ namespace NSSemroonBranchApp.Application.Common
         /// </summary>
         public bool Partial { get; set; }
         public List<BranchOrderItemDto> Items { get; set; } = new();
+        /// <summary>«لات سایز» (افزوده‌ی ۲۰۲۶-۱۱-۰۹): itemId → لات برای کالاهای همین فهرست که لات دارند (مثل BranchOrderItemListDto.LotSizes).</summary>
+        public Dictionary<int, decimal> LotSizes { get; set; } = new();
     }
 
     /// <summary>ادمین کل: افزودن کالا (از کالاهای فعال انبار مرکزی) به لیست یک شعبه یا حذف از آن.</summary>
@@ -103,6 +110,8 @@ namespace NSSemroonBranchApp.Application.Common
         public int LineCount { get; set; }
         public decimal TotalQty { get; set; }
         public List<BranchOrderLineDto> Lines { get; set; } = new();
+        /// <summary>«لات سایز» (افزوده‌ی ۲۰۲۶-۱۱-۰۹): itemId → لات برای کالاهای ردیف‌های همین سفارش که لات دارند.</summary>
+        public Dictionary<int, decimal> LotSizes { get; set; } = new();
     }
 
     public class BranchOrderActionResultDto

@@ -42,6 +42,8 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
         public DbSet<StaffMealOrder> StaffMealOrders => Set<StaffMealOrder>();
         public DbSet<StaffMealOrderLine> StaffMealOrderLines => Set<StaffMealOrderLine>();
 
+        public DbSet<ItemLotSize> ItemLotSizes => Set<ItemLotSize>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -259,6 +261,15 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
                 entity.Property(l => l.ItemName).HasMaxLength(300);
                 entity.Property(l => l.UnitTitle).HasMaxLength(100);
                 entity.Property(l => l.Qty).HasColumnType("decimal(18,3)");
+            });
+
+            // «لات سایز کالاها» (۲۰۲۶-۱۱-۰۹): یک لات برای هر کالا در همه‌ی شعب؛ سفارش شعبه فقط مضرب آن
+            modelBuilder.Entity<ItemLotSize>(entity =>
+            {
+                entity.ToTable("ItemLotSizes", t => t.HasCheckConstraint("CK_ItemLotSizes_LotSize_Positive", "[LotSize] > 0"));
+                entity.HasKey(l => l.ItemId);
+                entity.Property(l => l.ItemId).ValueGeneratedNever();
+                entity.Property(l => l.LotSize).HasColumnType("decimal(18,3)");
             });
         }
     }

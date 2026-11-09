@@ -82,6 +82,8 @@ namespace NSSemroonBranchApp
             services.AddScoped<IBranchOrderService, BranchOrderService>();
             // «سفارش غذای پرسنلی» (۲۰۲۶-۱۱-۰۷): انبار مبدأ از تنظیم قیمت‌گذاری StaffMealFacilityId (ISettingsService)
             services.AddScoped<IStaffMealService, StaffMealService>();
+            // «لات سایز کالاها» (۲۰۲۶-۱۱-۰۹): کاتالوگ فقط‌خواندنی ERP + لات هر کالا (فقط ادمین کل)
+            services.AddScoped<IItemLotSizeService, ItemLotSizeService>();
             // داشبورد شعبه: بخش دیتابیس (فوری) و بخش ERP (کش ۵ دقیقه‌ای هر شعبه در IMemoryCache)
             services.AddMemoryCache();
             services.AddScoped(sp => new BranchDashboardService(sp.GetRequiredService<BranchDbContext>()));

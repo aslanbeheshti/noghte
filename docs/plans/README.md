@@ -18,3 +18,4 @@
 | 2026-11-07 | تکرار منوی هفته تا آخر سال | `plan-ns-shemroon-staff-meal-repeat-week.md` |
 | 2026-11-07 | سفارش تکمیلی غذای پرسنلی | `plan-ns-shemroon-staff-meal-supplementary-orders.md` |
 | 2026-11-09 | خلوت‌سازی رابط «پنل مرکزی» | `plan-ns-shemroon-pricing-ui-declutter.md` |
+| 2026-11-09 | لات سایز کالاها (سفارش شعبه فقط مضرب لات) | `plan-ns-shemroon-branch-order-lot-size.md` |

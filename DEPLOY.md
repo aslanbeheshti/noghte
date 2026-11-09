@@ -51,6 +51,24 @@
 - رمز ERP کاربر شعبه فقط نوشتنی است و هرگز نمایش داده نمی‌شود (خالی گذاشتن = بدون تغییر).
 - «ورود به جای کاربر» (impersonation) فقط داخل ماژول شعبه است و نام ادمین ثبت می‌شود.
 
+## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۰۷ (برای بسته‌ی بعدی): «لات سایز کالاها»
+
+> **نکته‌ی مهم ارتقا:** یک migration تازه در `branch` (`20261109134024_ItemLotSizes`؛ جدول جدید `branch.ItemLotSizes`). **پیش از جایگزینی `app/`، `db/schema.sql` بسته را اجرا کنید.** بدون این جدول، سفارش‌گذاری شعبه از کار می‌افتد (۵۰۰)، چون خواندن لیست کالای سفارش، کالاهای انبار مرکزی، باز کردن/ثبت موقت/تأیید/ارسال سفارش همه این جدول را می‌خوانند.
+
+- **کار:** ادمین کل برای هر کالا یک «لات سایز» (عدد مثبت، به واحد سفارش کالا، برای همه‌ی شعب) تعیین می‌کند. در «سفارش‌گذاری» (سفارش از لیست شعبه و از انبار مرکزی؛ نه غذای پرسنلی) مقدار فقط مضرب لات است: صفحه «لات N» را نشان می‌دهد و مقدار نامضرب را به مضرب بالاتر گرد می‌کند (۷ با لات ۵ = ۱۰)؛ سرور مقدار نامضرب را در ثبت موقت، تأیید و ارسال با ۴۰۰ `not_lot_multiple` رد می‌کند و چیزی ذخیره یا به ERP فرستاده نمی‌شود. کالای بدون لات مثل قبل است. ERP فقط خوانده می‌شود.
+- **صفحه‌ی جدید:** `/branch/lotsize.html` «لات سایز کالاها» (منوی «مدیریت»، فقط ادمین کل): کاتالوگ کالاهای ERP (`product-feature-applicabilities?ProductType=1|2|3`، فقط GET، کش ۱۰ دقیقه)، جستجو و فیلتر، ویرایش در جا، خروجی و ورود اکسل (حداکثر ۵ مگابایت؛ خانه‌ی خالی = بدون تغییر، «حذف» = برداشتن لات).
+- **API جدید (`/api/branch/ItemLotSize`، فقط ادمین کل؛ کاربر شعبه ۴۰۳):**
+
+| مسیر | توضیح |
+|---|---|
+| `GET /api/branch/ItemLotSize?refresh=` | کاتالوگ ERP + لات هر کالا |
+| `POST /api/branch/ItemLotSize` | `{itemId, lotSize}`؛ `lotSize: null` = پاک کردن |
+| `GET /api/branch/ItemLotSize/excel` | خروجی اکسل |
+| `POST /api/branch/ItemLotSize/import-excel` | ورود اکسل (multipart `file`) |
+
+- **فیلدهای افزودنی JSON:** `lotSizes` (itemId → لات) در پاسخ `GET /api/branch/BranchOrder/items`، `central-order-items`، `central-items` و در هر سفارش (`orders`، `orders/{id}` و پاسخ ثبت/تأیید/ارسال). خطای `not_lot_multiple` فیلد `items` (`itemId`، `itemName`، `qty`، `lotSize`، `suggestedQty`) دارد.
+- **دیتابیس:** `20261109134024_ItemLotSizes` — جدول `branch.ItemLotSizes` (`ItemId` کلید، `LotSize decimal(18,3)` با قید `CK_ItemLotSizes_LotSize_Positive` (> ۰)، `UpdatedByUserId`، `UpdatedAt`). بعد از اجرای `schema.sql`: `SELECT OBJECT_ID(N'branch.ItemLotSizes');` نباید NULL باشد. طرح: `docs/plans/plan-ns-shemroon-branch-order-lot-size.md`.
+
 ## تغییرات از بسته‌ی ۲۰۲۶-۱۰-۳۱
 
 > **نکته‌ی مهم ارتقا:** این نسخه ۳ migration تازه در `branch` دارد (جدول بند ۷). **پیش از جایگزینی `app/`، `db/schema.sql` همین بسته را اجرا کنید** (بند ۹). بدون آن، «سفارش‌گذاری» (ستون `Source`) و «سفارش غذای پرسنلی» (جدول‌ها و ستون `Seq`) خطای ۵۰۰ می‌دهند.

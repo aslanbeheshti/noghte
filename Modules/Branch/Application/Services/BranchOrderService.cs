@@ -16,6 +16,8 @@ namespace NSSemroonBranchApp.Application.Services
         public int StatusCode { get; }
         public string Code { get; }
         public string? ErpReferenceNo { get; }
+        /// <summary>جزئیات اختیاری برای پاسخ (مثلاً کالاهای ردشده‌ی لات سایز)؛ null = بدون جزئیات</summary>
+        public object? Details { get; init; }
 
         public BranchOrderException(int statusCode, string code, string message, string? erpReferenceNo = null) : base(message)
         {
@@ -249,7 +251,7 @@ namespace NSSemroonBranchApp.Application.Services
             EnsureFacility(user, facilityId);
             EnsureCentralConfigured();
             var (items, _) = await ReadCentralItemsAsync(user, facilityId);
-            return new CentralItemsDto
+            var dto = new CentralItemsDto
             {
                 CentralFacilityId = FacilityIds.CentralWarehouse,
                 Items = items.Select(i => new BranchOrderItemDto
@@ -259,6 +261,8 @@ namespace NSSemroonBranchApp.Application.Services
                     })
                     .OrderBy(i => i.ItemName, StringComparer.Ordinal).ThenBy(i => i.ItemId).ToList()
             };
+            dto.LotSizes = await LotSizesForAsync(dto.Items);
+            return dto;
         }
 
         /// <summary>
@@ -277,7 +281,7 @@ namespace NSSemroonBranchApp.Application.Services
                     .Select(e => e.ItemId)
                     .ToListAsync())
                 .ToHashSet();
-            return new CentralItemsDto
+            var dto = new CentralItemsDto
             {
                 CentralFacilityId = FacilityIds.CentralWarehouse,
                 Partial = !complete,
@@ -289,6 +293,8 @@ namespace NSSemroonBranchApp.Application.Services
                     })
                     .OrderBy(i => i.ItemName, StringComparer.Ordinal).ThenBy(i => i.ItemId).ToList()
             };
+            dto.LotSizes = await LotSizesForAsync(dto.Items);
+            return dto;
         }
 
         public async Task<BranchOrderItemListDto> AdjustItemListAsync(CurrentUserInfo user, AdjustBranchOrderItemsRequest request)
@@ -397,11 +403,17 @@ namespace NSSemroonBranchApp.Application.Services
                 .Include(o => o.Lines)
                 .Where(o => o.FacilityId == facilityId)
                 .ToListAsync();
-            return orders.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).Select(ToDto).ToList();
+            var lots = await LotSizesForAsync(orders.SelectMany(o => o.Lines).Select(l => l.ItemId));
+            return orders.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).Select(o =>
+            {
+                var dto = ToDto(o);
+                dto.LotSizes = o.Lines.Where(l => lots.ContainsKey(l.ItemId)).GroupBy(l => l.ItemId).ToDictionary(g => g.Key, g => lots[g.Key]);
+                return dto;
+            }).ToList();
         }
 
         public async Task<BranchOrderDto> GetOrderAsync(CurrentUserInfo user, int orderId)
-            => ToDto(await LoadOrderAsync(user, orderId));
+            => await ToDtoWithLotsAsync(await LoadOrderAsync(user, orderId));
 
         public async Task<BranchOrderActionResultDto> SaveDraftAsync(CurrentUserInfo user, SaveBranchOrderRequest request)
         {
@@ -487,6 +499,12 @@ namespace NSSemroonBranchApp.Application.Services
                 foreach (var e in list.Values) source[e.ItemId] = (e.ItemName, e.UnitId, e.UnitTitle);
             }
 
+            // لات سایز (۲۰۲۶-۱۱-۰۹): همه‌ی ردیف‌های این ذخیره (تازه و قبلی) مضرب لات کالا؛ وگرنه ۴۰۰ و هیچ چیز ذخیره نمی‌شود
+            await EnsureLotMultiplesAsync(positive.Select(l =>
+                (l.ItemId,
+                 existingLines.TryGetValue(l.ItemId, out var p) ? p.ItemName : source.TryGetValue(l.ItemId, out var e) ? e.Name : string.Empty,
+                 l.Qty)));
+
             order.Lines.RemoveAll(l => true);
             foreach (var l in positive)
             {
@@ -503,7 +521,7 @@ namespace NSSemroonBranchApp.Application.Services
             }
 
             await _db.SaveChangesAsync();
-            return new BranchOrderActionResultDto { Message = "سفارش ثبت موقت شد.", Order = ToDto(order) };
+            return new BranchOrderActionResultDto { Message = "سفارش ثبت موقت شد.", Order = await ToDtoWithLotsAsync(order) };
         }
 
         public async Task<BranchOrderActionResultDto> ApproveAsync(CurrentUserInfo user, int orderId)
@@ -513,11 +531,13 @@ namespace NSSemroonBranchApp.Application.Services
             EnsureBranchUserOf(user, order.FacilityId);
             if (order.Status != BranchOrderStatus.Draft)
                 throw new BranchOrderException(400, "not_draft", NotDraftMessage, order.ErpReferenceNo);
+            // پیش‌نویس قدیمی (ذخیره‌شده قبل از تعیین لات) با تأیید از قاعده رد نمی‌شود
+            await EnsureLotMultiplesAsync(order.Lines.Select(l => (l.ItemId, l.ItemName, l.Qty)));
             order.Status = BranchOrderStatus.Approved;
             order.ApprovedByUserId = user.UserId;
             order.ApprovedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
-            return new BranchOrderActionResultDto { Message = "سفارش تأیید شد.", Order = ToDto(order) };
+            return new BranchOrderActionResultDto { Message = "سفارش تأیید شد.", Order = await ToDtoWithLotsAsync(order) };
         }
 
         public async Task<BranchOrderActionResultDto> ReturnToDraftAsync(CurrentUserInfo user, int orderId)
@@ -531,7 +551,7 @@ namespace NSSemroonBranchApp.Application.Services
             order.ApprovedByUserId = null;
             order.ApprovedAt = null;
             await _db.SaveChangesAsync();
-            return new BranchOrderActionResultDto { Message = "سفارش به پیش‌نویس برگشت.", Order = ToDto(order) };
+            return new BranchOrderActionResultDto { Message = "سفارش به پیش‌نویس برگشت.", Order = await ToDtoWithLotsAsync(order) };
         }
 
         public async Task<BranchOrderActionResultDto> SendAsync(CurrentUserInfo user, int orderId)
@@ -551,6 +571,8 @@ namespace NSSemroonBranchApp.Application.Services
                 var lines = order.Lines.Where(l => l.Qty > 0).ToList();
                 if (lines.Count == 0)
                     throw new BranchOrderException(400, "nothing_to_send", NothingToSendMessage);
+                // لات سایز: سفارش تأییدشده‌ی قدیمی هم قبل از هر تماس ERP دوباره بررسی می‌شود
+                await EnsureLotMultiplesAsync(lines.Select(l => (l.ItemId, l.ItemName, l.Qty)));
 
                 // همان گاردهای MRP، قبل از ساختن کلاینت ERP و هر تماس ERP
                 if (FacilityIds.CentralWarehouse <= 0)
@@ -645,7 +667,7 @@ namespace NSSemroonBranchApp.Application.Services
                         order.ErpReferenceNo);
                 }
 
-                return new BranchOrderActionResultDto { Message = "حواله در ERP ثبت شد. شماره سند: " + order.ErpReferenceNo, Order = ToDto(order), AddedToListCount = addedToList };
+                return new BranchOrderActionResultDto { Message = "حواله در ERP ثبت شد. شماره سند: " + order.ErpReferenceNo, Order = await ToDtoWithLotsAsync(order), AddedToListCount = addedToList };
             }
             finally
             {
@@ -801,8 +823,42 @@ namespace NSSemroonBranchApp.Application.Services
                         CategoryId = e.CategoryId, CategoryTitle = e.CategoryTitle, ProductType = e.ProductType, ProductTypeTitle = e.ProductTypeTitle,
                         IsPinned = e.IsPinned, PinOrder = e.IsPinned ? e.PinOrder : null
                     })
-                    .ToList()
+                    .ToList(),
+                LotSizes = await LotSizesForAsync(entries.Select(e => e.ItemId))
             };
+        }
+
+        private Task<Dictionary<int, decimal>> LotSizesForAsync(IEnumerable<BranchOrderItemDto> items)
+            => LotSizesForAsync(items.Select(i => i.ItemId));
+
+        /// <summary>لات کالاهای یک فهرست (فقط آن‌هایی که لات دارند)؛ فقط همین شناسه‌ها از دیتابیس خوانده می‌شوند، بدون ERP.</summary>
+        private Task<Dictionary<int, decimal>> LotSizesForAsync(IEnumerable<int> itemIds)
+            => ItemLotSizeRules.LoadAsync(_db, itemIds);
+
+        /// <summary>
+        /// DTO سفارش + لات کالاهای ردیف‌هایش (افزوده‌ی ۲۰۲۶-۱۱-۰۹): ردیف پیش‌نویسی که کالایش دیگر در لیست شعبه/فهرست مرکزی
+        /// نیست هم لاتش به صفحه می‌رسد.
+        /// </summary>
+        private async Task<BranchOrderDto> ToDtoWithLotsAsync(BranchOrder order)
+        {
+            var dto = ToDto(order);
+            dto.LotSizes = await LotSizesForAsync(order.Lines.Select(l => l.ItemId));
+            return dto;
+        }
+
+        /// <summary>
+        /// «لات سایز»: هر ردیف مقدار &gt; ۰ باید مضرب لات کالایش باشد (کالای بدون لات آزاد است).
+        /// ردشده‌ها = ۴۰۰ not_lot_multiple با نام کالا و لات (و فهرست در Details). فقط دیتابیس، بدون ERP.
+        /// </summary>
+        private async Task EnsureLotMultiplesAsync(IEnumerable<(int ItemId, string ItemName, decimal Qty)> lines)
+        {
+            var list = lines.Where(l => l.Qty > 0).ToList();
+            if (list.Count == 0) return;
+            var lots = await ItemLotSizeRules.LoadAsync(_db, list.Select(l => l.ItemId));
+            if (lots.Count == 0) return;
+            var violations = ItemLotSizeRules.FindViolations(list, lots);
+            if (violations.Count > 0)
+                throw new BranchOrderException(400, ItemLotSizeRules.NotMultipleCode, ItemLotSizeRules.ViolationMessage(violations)) { Details = violations };
         }
 
         private static string FacilityName(int facilityId)

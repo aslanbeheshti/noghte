@@ -430,6 +430,28 @@ namespace NSShemroonPricingApp.Migrations.Branch
                     b.ToTable("InventoryCountEntries", "branch");
                 });
 
+            modelBuilder.Entity("NSSemroonBranchApp.Domain.Entities.ItemLotSize", b =>
+                {
+                    b.Property<int>("ItemId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("LotSize")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ItemId");
+
+                    b.ToTable("ItemLotSizes", "branch", t =>
+                        {
+                            t.HasCheckConstraint("CK_ItemLotSizes_LotSize_Positive", "[LotSize] > 0");
+                        });
+                });
+
             modelBuilder.Entity("NSSemroonBranchApp.Domain.Entities.MonthlyConfirmationLog", b =>
                 {
                     b.Property<int>("Id")

@@ -188,6 +188,24 @@ public class EndpointTableTests
             Assert.Equal(new[] { "SuperAdmin" }, RolesOf(staffMeal, a));
         foreach (var a in new[] { "Week", "Order" })
             Assert.Empty(RolesOf(staffMeal, a));
+        // «لات سایز کالاها»: همه‌ی actionها فقط ادمین کل (کاربر شعبه ۴۰۳)
+        var lot = types.Single(t => t.Name == "ItemLotSizeController");
+        foreach (var a in new[] { "Catalog", "Set", "Excel", "ImportExcel" })
+            Assert.Equal(new[] { "SuperAdmin" }, RolesOf(lot, a));
+    }
+
+    [Fact]
+    public void ItemLotSize_Routes()
+    {
+        var routes = Table.Value.Where(e => e.Route.StartsWith("/api/branch/itemlotsize", StringComparison.OrdinalIgnoreCase))
+            .Select(e => e.Verb + " " + Normalize(e.Route)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        Assert.Equal(new[]
+        {
+            "GET /api/branch/itemlotsize",
+            "GET /api/branch/itemlotsize/excel",
+            "POST /api/branch/itemlotsize",
+            "POST /api/branch/itemlotsize/import-excel"
+        }, routes);
     }
 
     [Fact]
