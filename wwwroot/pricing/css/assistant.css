@@ -7,7 +7,7 @@
 }
 
 /* ---------- دکمه‌ی شناور (ماسکوت) ---------- */
-.as-fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:35;width:68px;height:68px;padding:4px;border:0;border-radius:50%;
+.as-fab{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:35;width:68px;height:68px;padding:4px;border:0;border-radius:50%;
   background:var(--as-fab-bg);box-shadow:0 10px 26px -6px rgba(35,37,126,.55);cursor:pointer;display:grid;place-items:center;transition:transform .25s var(--ease),box-shadow .25s}
 .as-fab:hover{transform:translateY(-2px) scale(1.04)}
 /* حلقه‌ی فوکوس دولایه (سفید + بنفش) تا هم روی دکمه‌ی بنفش و هم روی پس‌زمینه‌ی روشن دیده شود */
@@ -26,7 +26,7 @@
 @keyframes as-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 
 /* ---------- پنل گفتگو ---------- */
-.as-panel{position:fixed;right:20px;bottom:calc(100px + env(safe-area-inset-bottom,0px));z-index:36;width:min(390px,calc(100vw - 40px));
+.as-panel{position:fixed;left:20px;bottom:calc(100px + env(safe-area-inset-bottom,0px));z-index:36;width:min(390px,calc(100vw - 40px));
   height:min(580px,calc(100vh - 130px));display:flex;flex-direction:column;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow-lg);
   overflow:hidden;animation:as-in .25s var(--ease) backwards}
 .as-panel[hidden]{display:none}
@@ -65,7 +65,7 @@
 
 /* ---------- موبایل: پنل تمام‌عرض پایین صفحه ---------- */
 @media (max-width:599px){
-  .as-fab{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:58px;height:58px}
+  .as-fab{left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:58px;height:58px}
   .as-panel{right:0;left:0;bottom:0;width:100%;height:min(82vh,calc(100vh - 40px));border-radius:var(--r) var(--r) 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
   .as-panel:not([hidden]) ~ .as-fab{display:none}
 }

@@ -654,9 +654,9 @@ table.sz-maps{min-width:0}
    سرگروه با آیکن + برچسب درشت + فلش، زیرصفحه‌ها ریزتر با تورفتگی و نقطه؛ فعال = پس‌زمینه‌ی نیمه‌شفاف + نوار رنگ اصلی در لبه‌ی راست.
    حالت فقط‌آیکن و کشوی موبایل هم همین. هدر بالا همان گرادیان نیلی خودش را دارد. ---------- */
 #side{
-  --sb-top:#2B2D8A; --sb-bottom:#1A1C5A; --sb-ink:#e8ecf5; --sb-muted:rgba(232,236,245,.62);
-  --sb-hover:rgba(255,255,255,.06); --sb-active:rgba(255,255,255,.10); --sb-accent:var(--primary);
-  background:linear-gradient(180deg, var(--sb-top) 0%, var(--sb-bottom) 100%);
+  --sb-top:#5F55EC; --sb-mid:#4440C6; --sb-bottom:#33309E; --sb-ink:#ffffff; --sb-muted:rgba(232,236,245,.62);
+  --sb-hover:rgba(255,255,255,.10); --sb-active:rgba(255,255,255,.18); --sb-accent:#ffffff;
+  background:linear-gradient(180deg, var(--sb-top) 0%, var(--sb-mid) 50%, var(--sb-bottom) 100%);
   color:var(--sb-ink);
   border-radius:22px 0 0 22px;
   box-shadow:-2px 0 0 rgba(30,39,64,.04), 10px 0 32px rgba(30,39,64,.22);
