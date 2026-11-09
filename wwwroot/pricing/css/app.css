@@ -654,7 +654,7 @@ table.sz-maps{min-width:0}
    سرگروه با آیکن + برچسب درشت + فلش، زیرصفحه‌ها ریزتر با تورفتگی و نقطه؛ فعال = پس‌زمینه‌ی نیمه‌شفاف + نوار رنگ اصلی در لبه‌ی راست.
    حالت فقط‌آیکن و کشوی موبایل هم همین. هدر بالا همان گرادیان نیلی خودش را دارد. ---------- */
 #side{
-  --sb-top:#2a3553; --sb-bottom:#1e2740; --sb-ink:#e8ecf5; --sb-muted:rgba(232,236,245,.62);
+  --sb-top:#2B2D8A; --sb-bottom:#1A1C5A; --sb-ink:#e8ecf5; --sb-muted:rgba(232,236,245,.62);
   --sb-hover:rgba(255,255,255,.06); --sb-active:rgba(255,255,255,.10); --sb-accent:var(--primary);
   background:linear-gradient(180deg, var(--sb-top) 0%, var(--sb-bottom) 100%);
   color:var(--sb-ink);
@@ -666,14 +666,14 @@ table.sz-maps{min-width:0}
 #side .x-close{color:var(--sb-ink);background:rgba(255,255,255,.08);border-color:transparent}
 #side :focus-visible{outline:2px solid #fff;outline-offset:-2px;box-shadow:none}
 /* سرگروه: آیکن + برچسب درشت پررنگ + فلش (باز = رو به پایین) */
-#nav .nav-gh{gap:10px;justify-content:flex-start;font-size:15px;font-weight:700;letter-spacing:0;color:var(--sb-ink);min-height:44px;padding:10px 14px;margin-top:6px}
+#nav .nav-gh{gap:10px;justify-content:flex-start;font-size:16px;font-weight:700;letter-spacing:0;color:var(--sb-ink);min-height:44px;padding:10px 14px;margin-top:6px}
 #nav .nav-gh .nl-t{flex:1;min-width:0}
 #nav .nav-gh .nav-gi{font-size:20px;color:var(--sb-ink)}
 #nav .nav-gh:hover{color:#fff;background:var(--sb-hover)}
 #nav .nav-gh:hover .nav-gi{transform:none}
 #nav .nav-gh .nav-chev,#nav .nav-gh:hover .nav-chev{color:var(--sb-muted)}
 /* صفحه‌ها */
-#nav button[data-v]{color:var(--sb-ink)}
+#nav button[data-v]{color:var(--sb-ink);font-size:15.5px}
 #nav button[data-v] .ti{color:var(--sb-ink)}
 #nav button[data-v]:hover{color:#fff;background:var(--sb-hover)}
 #nav button[data-v]:hover .ti{color:#fff}
@@ -683,7 +683,7 @@ html:not(.ind-ok) #nav button[data-v].on{background:var(--sb-active)}
 #nav .nav-ind{background:var(--sb-active)}
 #nav .nav-ind::before{background:var(--sb-accent);right:-16px;width:4px}
 /* زیرصفحه‌های گروه: ریزتر، تورفته، با نقطه (فعال: پر و سفید؛ بقیه: توخالی و کم‌رنگ) */
-#nav .nav-items button[data-v]{font-size:13px;font-weight:500;min-height:38px;padding:7px 46px 7px 14px;gap:10px;color:rgba(232,236,245,.86)}
+#nav .nav-items button[data-v]{font-size:14px;font-weight:500;min-height:38px;padding:7px 46px 7px 14px;gap:10px;color:rgba(232,236,245,.86)}
 #nav .nav-items button[data-v] > .ti{display:none}
 #nav .nav-items button[data-v]::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--sb-muted);box-sizing:border-box}
 #nav .nav-items button[data-v]:hover::before{border-color:var(--sb-ink)}
