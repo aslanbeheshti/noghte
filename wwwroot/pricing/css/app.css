@@ -665,14 +665,14 @@ table.sz-maps{min-width:0}
 #side .x-close{color:var(--sb-ink);background:var(--sb-active);border-color:transparent}
 #side :focus-visible{outline:2px solid var(--sb-accent);outline-offset:-2px;box-shadow:none}
 /* سرگروه: آیکن + برچسب درشت پررنگ + فلش (باز = رو به پایین) */
-#nav .nav-gh{gap:10px;justify-content:flex-start;font-size:16px;font-weight:700;letter-spacing:0;color:var(--sb-ink);min-height:44px;padding:10px 14px;margin-top:6px}
+#nav .nav-gh{gap:10px;justify-content:flex-start;font-size:15px;font-weight:700;letter-spacing:0;color:var(--sb-ink);min-height:44px;padding:10px 14px;margin-top:6px}
 #nav .nav-gh .nl-t{flex:1;min-width:0}
 #nav .nav-gh .nav-gi{font-size:20px;color:var(--sb-ink)}
 #nav .nav-gh:hover{color:var(--sb-ink);background:var(--sb-hover)}
 #nav .nav-gh:hover .nav-gi{transform:none}
 #nav .nav-gh .nav-chev,#nav .nav-gh:hover .nav-chev{color:var(--sb-muted)}
 /* صفحه‌ها */
-#nav button[data-v]{color:var(--sb-ink);font-size:15.5px}
+#nav button[data-v]{color:var(--sb-ink);font-size:14.5px}
 #nav button[data-v] .ti{color:var(--sb-muted)}
 #nav button[data-v]:hover{color:var(--sb-ink);background:var(--sb-hover)}
 #nav button[data-v]:hover .ti{color:var(--sb-ink)}
@@ -682,7 +682,7 @@ html:not(.ind-ok) #nav button[data-v].on{background:var(--sb-active)}
 #nav .nav-ind{background:var(--sb-active)}
 #nav .nav-ind::before{background:var(--sb-accent);right:-16px;width:4px}
 /* زیرصفحه‌های گروه: ریزتر، تورفته، با نقطه (فعال: پر و بنفش؛ بقیه: توخالی و خاکستری) */
-#nav .nav-items button[data-v]{font-size:14px;font-weight:500;min-height:38px;padding:7px 46px 7px 14px;gap:10px;color:var(--sb-muted)}
+#nav .nav-items button[data-v]{font-size:13px;font-weight:500;min-height:38px;padding:7px 46px 7px 14px;gap:10px;color:var(--sb-muted)}
 #nav .nav-items button[data-v] > .ti{display:none}
 #nav .nav-items button[data-v]::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--sb-muted);box-sizing:border-box}
 #nav .nav-items button[data-v]:hover{color:var(--sb-ink)}
