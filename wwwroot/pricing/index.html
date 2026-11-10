@@ -708,7 +708,8 @@
         <p class="hint">مقدار بیشتر از موجودی مجاز است و فقط با رنگ مشخص می‌شود. قیمت و جمع نهایی هنگام ذخیره روی سرور محاسبه می‌شود.</p>
         <div class="btn-row">
           <button class="btn ghost" id="i-preview"><i class="ti ti-eye" aria-hidden="true"></i>پیش‌نمایش چاپ</button>
-          <button class="btn" id="i-saveprint"><i class="ti ti-printer" aria-hidden="true"></i>ذخیره و چاپ A5</button>
+          <select class="paper-sel" data-paper aria-label="اندازه‌ی کاغذ چاپ"><option value="A5">A5</option><option value="A4">A4</option></select>
+          <button class="btn" id="i-saveprint"><i class="ti ti-printer" aria-hidden="true"></i>ذخیره و چاپ <span data-paper-lbl>A5</span></button>
           <button class="btn primary" id="i-save"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره فاکتور</button>
         </div>
       </div>

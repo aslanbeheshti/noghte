@@ -185,6 +185,10 @@ table.kardex td .warn{max-width:260px}
   body.print-inv .app,body.print-inv .drawer,body.print-inv .toasts,body.print-inv .jdp,body.print-inv dialog{display:none!important}
   body.print-inv #print-area{display:block}
   body.print-inv #print-area .inv{border:0;margin:0;width:148mm;height:210mm;page-break-after:always;box-shadow:none}
+  /* A4: همان چیدمان، بزرگ‌تر (۲۱۰×۲۹۷ میلی‌متر) */
+  body.print-inv.print-a4 #print-area .inv{width:210mm;height:297mm;padding:13mm 12mm;font-size:12pt}
+  body.print-inv.print-a4 #print-area .inv .co b{font-size:14pt}
+  body.print-inv.print-a4 #print-area .inv .ttl{font-size:16pt}
 }
 /* =====================================================================
    راهنمای استفاده (guide): flow diagram + stepper + roles table
@@ -646,3 +650,6 @@ html:not(.ind-ok) #nav button[data-v].on{background:var(--sb-active)}
   .topbar .ibtn{width:40px;height:40px}
   .topbar .tb-user{padding-inline-start:8px;margin-inline-start:0}
 }
+
+/* انتخاب اندازه‌ی کاغذ چاپ فاکتور (A5 / A4) */
+.paper-sel{width:auto;min-width:72px;height:auto;padding:8px 10px;border-radius:var(--r-sm)}

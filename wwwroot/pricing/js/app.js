@@ -2324,18 +2324,28 @@
   function invoiceNote(n) {
     return String(n || '').replace(/\s*[—–-]?\s*سند\s*سپیدار\s*:?\s*[0-9۰-۹٠-٩]+/g, '').trim().replace(/[—–-]+$/, '').trim();
   }
-  /** چاپ A5: قواعد چاپ فقط با کلاس body.print-inv و @page تزریقی فعال‌اند و بعد از چاپ (afterprint) پاک می‌شوند. */
+  /** اندازه‌ی کاغذ چاپ فاکتور (A5 پیش‌فرض یا A4)؛ انتخاب هر کاربر در همین مرورگر می‌ماند. */
+  var PAPER_KEY = 'ui.print.paper';
+  function paperSize() { try { return localStorage.getItem(PAPER_KEY) === 'A4' ? 'A4' : 'A5'; } catch (e) { return 'A5'; } }
+  function setPaperSize(s) { try { localStorage.setItem(PAPER_KEY, s === 'A4' ? 'A4' : 'A5'); } catch (e) { } syncPaperUi(); }
+  function paperSelectHtml() { var p = paperSize(); return '<select class="paper-sel" data-paper aria-label="اندازه‌ی کاغذ چاپ"><option value="A5"' + (p === 'A5' ? ' selected' : '') + '>A5</option><option value="A4"' + (p === 'A4' ? ' selected' : '') + '>A4</option></select>'; }
+  function syncPaperUi() { var p = paperSize(); $$('[data-paper]').forEach(function (s) { s.value = p; }); $$('[data-paper-lbl]').forEach(function (e) { e.textContent = p; }); }
+  document.addEventListener('change', function (e) { if (e.target && e.target.matches && e.target.matches('[data-paper]')) setPaperSize(e.target.value); });
+  syncPaperUi();
+  /** چاپ فاکتور (A5 یا A4): قواعد چاپ فقط با کلاس body.print-inv و @page تزریقی فعال‌اند و بعد از چاپ (afterprint) پاک می‌شوند. */
   function printInvoice(v) {
+    var size = paperSize();
     $('#print-area').innerHTML = invoiceHtml(v);
     var st = document.getElementById('inv-page');
     if (!st) { st = document.createElement('style'); st.id = 'inv-page'; document.head.appendChild(st); }
-    st.textContent = '@page{size:A5 portrait;margin:0}';
+    st.textContent = '@page{size:' + size + ' portrait;margin:0}';
+    document.body.classList.toggle('print-a4', size === 'A4');
     document.body.classList.add('print-inv');
     setTimeout(function () { window.print(); }, 120);
   }
   window.addEventListener('afterprint', function () {
     if (!document.body.classList.contains('print-inv')) return;
-    document.body.classList.remove('print-inv');
+    document.body.classList.remove('print-inv', 'print-a4');
     $('#print-area').innerHTML = '';
     var st = document.getElementById('inv-page'); if (st) st.remove();
   });
@@ -2351,7 +2361,7 @@
       (v.erpStatusDrift ? ' — <span class="warn">حواله در ERP تغییر کرده (' + esc(v.erpStatusDrift) + ')</span>' : '') + (v.status === 'Cancelled' ? ' — باطل‌شده توسط ' + esc(v.cancelledBy || '') + (v.cancelReason ? ' (' + esc(v.cancelReason) + ')' : '') : '') + '</p>' +
       // داخلی (در چاپ و اکسل شعبه نمی‌آید): روش و مبنای قیمت
       '<p class="sub muted">روش: ' + esc(v.methodLabel || methodLabel[v.method] || '') + ' — مبنای قیمت: ' + J.isoToJ(v.priceDate) + (v.priceWarning ? ' — ' + esc(v.priceWarning) : '') + '</p>' + invoiceManualHtml(v) + '</div>' +
-      '<div class="page-actions" style="width:auto"><button class="btn primary" data-dprint="' + v.id + '"><i class="ti ti-printer" aria-hidden="true"></i>چاپ A5</button>' +
+      '<div class="page-actions" style="width:auto">' + paperSelectHtml() + '<button class="btn primary" data-dprint="' + v.id + '"><i class="ti ti-printer" aria-hidden="true"></i>چاپ <span data-paper-lbl>' + paperSize() + '</span></button>' +
       '<button class="btn ghost" data-dxls="' + v.id + '" data-dnum="' + esc(v.number || '') + '"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button><button class="btn" id="dclose"><i class="ti ti-x" aria-hidden="true"></i>بستن</button></div></div>' +
       '<div style="overflow-x:auto">' + invoiceHtml(v) + '</div>' + invoiceMarkupHtml(v);
     openDrawerShell();
