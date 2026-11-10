@@ -60,11 +60,33 @@
 .login .fac-retry[hidden]{display:none}
 
 /* ---------- صحنه‌ی متحرک پایین صفحه‌ی ورود: ارسال از انبار مرکزی به شعبه، کل صحنه از راست به چپ حرکت می‌کند ---------- */
-.login-scene{position:absolute;left:0;right:0;bottom:0;height:200px;overflow:hidden;pointer-events:none;z-index:-1;opacity:.95}
-.login-scene .ls-track{position:absolute;bottom:0;right:0;width:300px;animation:ls-move 30s linear infinite}
-@keyframes ls-move{from{transform:translateX(100%)}to{transform:translateX(calc(-100vw - 10px))}}
-@media (max-height:720px),(max-width:600px){.login-scene{height:140px}.login-scene .ls-track{width:210px}}
-@media (prefers-reduced-motion:reduce){.login-scene .ls-track{animation:none;right:24px}}
+.login-scene{position:absolute;left:0;right:0;bottom:0;height:196px;pointer-events:none;z-index:-1;--wh:150px;--shop:150px;--tw:104px}
+.login-scene svg{display:block;overflow:visible}
+.login-scene g{transform-box:fill-box;transform-origin:center}
+.login-scene .sc-t{font-family:var(--f);font-weight:800;text-anchor:middle}
+.ls-defs{position:absolute;width:0;height:0}
+.ls-hills{position:absolute;left:0;right:0;bottom:40px;width:100%;height:70px}
+/* خیابان سرتاسری با خط‌چین وسط */
+.ls-road{position:absolute;left:0;right:0;bottom:0;height:42px;background:#3A3650}
+.ls-road::after{content:"";position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;opacity:.75;background:repeating-linear-gradient(90deg,#fff 0 16px,transparent 16px 30px)}
+/* انبار مرکزی ثابت سمت راست، شعبه ثابت سمت چپ */
+.ls-wh{position:absolute;right:8px;bottom:40px;width:var(--wh);height:auto}
+.ls-shop{position:absolute;left:8px;bottom:40px;width:var(--shop);height:auto}
+/* وانت: از جلوی انبار (راست) تا جلوی شعبه (چپ)، تخلیه، خروج از چپ و برگشت از راست */
+.ls-truck{position:absolute;left:0;bottom:4px;width:var(--tw);animation:ls-truck 20s infinite}
+.ls-truck svg{width:100%;height:auto}
+@keyframes ls-truck{
+  0%,22%{transform:translateX(calc(100vw - var(--wh) - var(--tw) + 24px));animation-timing-function:ease-in-out}
+  45%,65%{transform:translateX(calc(var(--shop) - 18px));animation-timing-function:ease-in}
+  78%{transform:translateX(calc(-1 * var(--tw) - 30px))}
+  78.01%{transform:translateX(calc(100vw + 30px));animation-timing-function:ease-out}
+  100%{transform:translateX(calc(100vw - var(--wh) - var(--tw) + 24px))}
+}
+.login-scene .sc-wh{animation:ls-wheel 20s infinite}
+@keyframes ls-wheel{0%,22%{transform:rotate(0);animation-timing-function:ease-in-out}45%,65%{transform:rotate(-4320deg);animation-timing-function:ease-in}78%,78.01%{transform:rotate(-5400deg);animation-timing-function:ease-out}100%{transform:rotate(-6480deg)}}
+.login-scene .sc-c,.login-scene .sc-shutter,.login-scene .sc-shelf,.login-scene .sc-done,.login-scene .sc-cash g{animation-duration:20s}
+@media (max-width:600px),(max-height:720px){.login-scene{height:150px;--wh:108px;--shop:108px;--tw:78px}.ls-hills{height:50px}.ls-road{height:34px}.ls-hills,.ls-wh,.ls-shop{bottom:32px}}
+@media (prefers-reduced-motion:reduce){.ls-truck{animation:none;transform:translateX(calc(100vw - var(--wh) - var(--tw) + 24px))}}
 .scene{display:block;width:100%;height:auto;border-radius:var(--r-md);overflow:hidden}
 .scene .sc-t{font-family:var(--f);font-weight:800;text-anchor:middle}
 .scene g{transform-box:fill-box;transform-origin:center}
