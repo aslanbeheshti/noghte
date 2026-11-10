@@ -58,3 +58,79 @@
 /* «تلاش دوباره» زیر دراپ‌داون شعبه وقتی فهرست بارگذاری نشد */
 .login .fac-retry{display:inline-block;margin-top:6px;padding:0;border:0;background:none;color:var(--primary);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline}
 .login .fac-retry[hidden]{display:none}
+
+/* ---------- صحنه‌ی متحرک پایین صفحه‌ی ورود: ارسال از انبار مرکزی به شعبه، کل صحنه از راست به چپ حرکت می‌کند ---------- */
+.login-scene{position:absolute;left:0;right:0;bottom:0;height:200px;overflow:hidden;pointer-events:none;z-index:-1;opacity:.95}
+.login-scene .ls-track{position:absolute;bottom:0;right:0;width:300px;animation:ls-move 30s linear infinite}
+@keyframes ls-move{from{transform:translateX(100%)}to{transform:translateX(calc(-100vw - 10px))}}
+@media (max-height:720px),(max-width:600px){.login-scene{height:140px}.login-scene .ls-track{width:210px}}
+@media (prefers-reduced-motion:reduce){.login-scene .ls-track{animation:none;right:24px}}
+.scene{display:block;width:100%;height:auto;border-radius:var(--r-md);overflow:hidden}
+.scene .sc-t{font-family:var(--f);font-weight:800;text-anchor:middle}
+.scene g{transform-box:fill-box;transform-origin:center}
+.sc-rays{animation:sc-spin 24s linear infinite}
+.sc-gear{animation:sc-spin 4s linear infinite}
+.sc-cloud.c1{animation:sc-drift 18s ease-in-out infinite alternate}
+.sc-cloud.c2{animation:sc-drift 24s ease-in-out infinite alternate-reverse}
+.sc-birds{animation:sc-birds 14s ease-in-out infinite alternate}
+.sc-smoke circle{fill:#DAD6F2;transform-box:fill-box;transform-origin:center;animation:sc-smoke 3s ease-out infinite}
+.sc-smoke circle:nth-child(2){animation-delay:1s}
+.sc-smoke circle:nth-child(3){animation-delay:2s}
+.sc-win rect{fill:#FFE29A;animation:sc-blink 2.4s ease-in-out infinite}
+.sc-win rect:nth-child(2){animation-delay:.8s}
+.sc-win rect:nth-child(3){animation-delay:1.6s}
+.sc-plant{transform-origin:bottom center;animation:sc-sway 3s ease-in-out infinite alternate}
+/* چرخه‌ی ۱۴ ثانیه‌ای: بارگیری (۰–۲۲٪) ← حرکت به شعبه (۲۲–۴۵٪) ← تخلیه (۴۵–۶۵٪) ← خروج و بازگشت (۶۵–۱۰۰٪) */
+.sc-truck{transform:translate(282px,228px);animation:sc-truck 14s infinite}
+.sc-bob{animation:sc-bob .35s ease-in-out infinite alternate}
+.sc-wh{animation:sc-wheel 14s infinite}
+.sc-c{opacity:0}
+.sc-c.c1{animation:sc-c1 14s infinite}
+.sc-c.c2{animation:sc-c2 14s infinite}
+.sc-c.c3{animation:sc-c3 14s infinite}
+.sc-shutter{transform-origin:top center;animation:sc-shutter 14s infinite}
+.sc-shelf{opacity:0}
+.sc-shelf.s1{animation:sc-shelf1 14s infinite}
+.sc-shelf.s2{animation:sc-shelf2 14s infinite}
+.sc-done{opacity:0;animation:sc-done 14s infinite}
+.sc-fl{animation:sc-float 4s ease-in-out infinite alternate}
+.sc-fl.f2{animation-duration:5s;animation-delay:-1.5s}
+.sc-fl.f3{animation-duration:3.6s;animation-delay:-2.4s}
+.sc-fl.f4{animation-duration:4.6s;animation-delay:-.8s}
+.sc-flip{animation:sc-flip 1.4s linear infinite}
+.sc-cash g{opacity:0;animation:sc-cash 14s infinite}
+.sc-cash .k2{animation-delay:.35s}
+.sc-cash .k3{animation-delay:.7s}
+@keyframes sc-spin{to{transform:rotate(360deg)}}
+@keyframes sc-drift{from{transform:translateX(-24px)}to{transform:translateX(34px)}}
+@keyframes sc-birds{from{transform:translate(-30px,6px)}to{transform:translate(70px,-8px)}}
+@keyframes sc-smoke{from{opacity:.9;transform:translate(0,0) scale(.6)}to{opacity:0;transform:translate(-16px,-50px) scale(2.3)}}
+@keyframes sc-blink{50%{fill:#FFF6D6}}
+@keyframes sc-float{from{transform:translateY(-4px) rotate(-8deg)}to{transform:translateY(4px) rotate(8deg)}}
+@keyframes sc-flip{50%{transform:scaleX(.15)}}
+@keyframes sc-cash{0%,60%{opacity:0;transform:none}64%{opacity:1}84%,100%{opacity:0;transform:translateY(-46px)}}
+@keyframes sc-sway{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+@keyframes sc-bob{to{transform:translateY(-1.2px)}}
+@keyframes sc-truck{
+  0%,22%{transform:translate(282px,228px);animation-timing-function:ease-in-out}
+  45%,65%{transform:translate(30px,228px);animation-timing-function:ease-in}
+  78%{transform:translate(-130px,228px)}
+  78.01%{transform:translate(500px,228px);animation-timing-function:ease-out}
+  100%{transform:translate(282px,228px)}
+}
+@keyframes sc-wheel{
+  0%,22%{transform:rotate(0);animation-timing-function:ease-in-out}
+  45%,65%{transform:rotate(-1080deg);animation-timing-function:ease-in}
+  78%,78.01%{transform:rotate(-1980deg);animation-timing-function:ease-out}
+  100%{transform:rotate(-2880deg)}
+}
+@keyframes sc-c1{0%,5%{opacity:0;transform:translate(30px,-28px)}9%,57%{opacity:1;transform:none}61%,100%{opacity:0;transform:translate(-34px,-22px)}}
+@keyframes sc-c2{0%,9%{opacity:0;transform:translate(30px,-28px)}13%,53%{opacity:1;transform:none}57%,100%{opacity:0;transform:translate(-34px,-22px)}}
+@keyframes sc-c3{0%,13%{opacity:0;transform:translate(30px,-28px)}17%,49%{opacity:1;transform:none}53%,100%{opacity:0;transform:translate(-34px,-22px)}}
+@keyframes sc-shutter{0%{transform:scaleY(1)}4%,20%{transform:scaleY(.12)}25%,100%{transform:scaleY(1)}}
+@keyframes sc-shelf1{0%,57%{opacity:0}61%,94%{opacity:1}98%,100%{opacity:0}}
+@keyframes sc-shelf2{0%,61%{opacity:0}65%,94%{opacity:1}98%,100%{opacity:0}}
+@keyframes sc-done{0%,56%{opacity:0;transform:translateY(8px) scale(.6)}60%,82%{opacity:1;transform:none}86%,100%{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){
+  .sc-c{opacity:1}
+}
