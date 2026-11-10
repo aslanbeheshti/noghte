@@ -30,11 +30,15 @@ namespace NSShemroonPricingApp.Controllers
         private readonly ISettingsService _settings;
         private readonly AppDbContext _db;
 
-        public InvoicesController(IInvoiceService invoices, ISettingsService settings, AppDbContext db)
+        private readonly IConsolidatedInvoiceService _consolidated;
+
+        /// <param name="consolidated">«فاکتور تجمیعی» (برای نشان «تجمیع‌شده در …» فهرست)؛ نبودنش (تست‌های قدیمی) = سرویس روی همین db</param>
+        public InvoicesController(IInvoiceService invoices, ISettingsService settings, AppDbContext db, IConsolidatedInvoiceService? consolidated = null)
         {
             _invoices = invoices;
             _settings = settings;
             _db = db;
+            _consolidated = consolidated ?? new ConsolidatedInvoiceService(db);
         }
 
         /// <summary>POST /api/invoices — صدور فاکتور (Warehouse، Admin).</summary>
@@ -77,6 +81,9 @@ namespace NSShemroonPricingApp.Controllers
                 })
                 .ToListAsync(ct);
 
+            // افزودنی: «تجمیع‌شده در TJ-…» — فاکتور تجمیعیِ فعالی که فاکتور در آن است (فاکتور خودش تغییر نمی‌کند)
+            var consolidatedOf = await _consolidated.ActiveMembershipAsync(rows.Select(i => i.Id).ToList(), ct);
+
             return Ok(new
             {
                 total,
@@ -108,7 +115,9 @@ namespace NSShemroonPricingApp.Controllers
                     i.ErpIssuanceId,
                     i.ErpReferenceNo,
                     i.PriceWarning,
-                    i.ErpStatusDrift
+                    i.ErpStatusDrift,
+                    consolidatedId = consolidatedOf.TryGetValue(i.Id, out var cj) ? cj.Id : (int?)null,
+                    consolidatedNumber = consolidatedOf.TryGetValue(i.Id, out var cn) ? cn.Number : null
                 })
             });
         }
@@ -238,6 +247,7 @@ namespace NSShemroonPricingApp.Controllers
                 return Error(ex);
             }
         }
+
 
         private ObjectResult Error(InvoiceException ex) => StatusCode(ex.StatusCode, new { message = ex.Message });
 

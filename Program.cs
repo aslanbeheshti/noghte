@@ -53,6 +53,7 @@ builder.Services.AddScoped<IOpeningBalanceService, OpeningBalanceService>();
 builder.Services.AddScoped<IPurchaseInvoiceCacheService, PurchaseInvoiceCacheService>();
 builder.Services.AddScoped<ICentralStockService, CentralStockService>();
 builder.Services.AddScoped<IInvoiceService, InvoiceService>();
+builder.Services.AddScoped<IConsolidatedInvoiceService, ConsolidatedInvoiceService>();
 builder.Services.AddScoped<ITransferInvoiceService, TransferInvoiceService>();
 builder.Services.AddScoped<IManualPriceService, ManualPriceService>();
 builder.Services.AddScoped<IItemKardexService, ItemKardexService>();

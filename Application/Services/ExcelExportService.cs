@@ -239,6 +239,139 @@ namespace NSShemroonPricingApp.Application.Services
             return Save(wb);
         }
 
+        /// <summary>عنوان سند «فاکتور تجمیعی» (چاپ و اکسل)؛ هم‌سو با consolidatedTitle در app.js</summary>
+        public static string ConsolidatedTitle(string? kind)
+            => kind == Domain.Entities.InvoiceKinds.StaffMeal ? "فاکتور تجمیعی غذای پرسنلی" : "فاکتور تجمیعی";
+
+        /// <summary>
+        /// اکسل یک «فاکتور تجمیعی» — همان محتوای چاپ: سربرگ، شعبه، دوره، اقلام ادغام‌شده، جمع و فهرست فاکتورهای مبدأ
+        /// (برگه‌ی دوم با تاریخ ارسال و جمع هر فاکتور). مثل اکسل فاکتور شعبه، بهای پایه و ٪ افزایش نمی‌آیند.
+        /// cancelledMembers: فاکتورهای مبدأیی که بعد از صدور باطل شده‌اند (هشدار؛ مبالغ تغییر نمی‌کنند).
+        /// </summary>
+        public static byte[] BuildConsolidatedInvoiceSheet(Domain.Entities.ConsolidatedInvoice v, IReadOnlyCollection<string> cancelledMembers, string currency, string companyName)
+        {
+            var divisor = CurrencyDivisor(currency);
+            decimal Money(decimal x) => Math.Round(x / divisor, 0, MidpointRounding.AwayFromZero);
+            var cancelledSet = new HashSet<string>(cancelledMembers ?? Array.Empty<string>());
+
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("فاکتور تجمیعی");
+            ws.RightToLeft = true;
+
+            ws.Cell(1, 1).Value = companyName;
+            ws.Cell(1, 1).Style.Font.Bold = true;
+            ws.Cell(1, 1).Style.Font.FontSize = 14;
+            ws.Cell(1, 4).Value = ConsolidatedTitle(v.Kind);
+            ws.Cell(1, 4).Style.Font.Bold = true;
+            ws.Cell(1, 4).Style.Font.FontSize = 14;
+            if (v.Status == Domain.Entities.InvoiceStatuses.Cancelled)
+            {
+                ws.Cell(1, 7).Value = "باطل شده" + (string.IsNullOrWhiteSpace(v.CancelReason) ? "" : " — " + v.CancelReason);
+                ws.Cell(1, 7).Style.Font.FontColor = XLColor.FromHtml("#D92D3A");
+                ws.Cell(1, 7).Style.Font.Bold = true;
+            }
+
+            var period = v.PeriodFrom == v.PeriodTo
+                ? TehranTime.ToJalali(v.PeriodFrom)
+                : TehranTime.ToJalali(v.PeriodFrom) + " تا " + TehranTime.ToJalali(v.PeriodTo);
+            var info = new (string Label, string Value)[]
+            {
+                ("شماره", v.Number),
+                ("تاریخ صدور", TehranTime.ToJalali(v.IssueDate)),
+                ("شعبه گیرنده", v.BranchTitle),
+                ("دوره (" + Domain.Entities.ConsolidatedPeriodTypes.Label(v.PeriodType) + ")", period),
+                ("نوع", Domain.Entities.InvoiceKinds.Label(v.Kind)),
+                ("تعداد فاکتورها", v.InvoiceCount.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            };
+            var r = 3;
+            for (var i = 0; i < info.Length; i += 2, r++)
+            {
+                for (var j = 0; j < 2 && i + j < info.Length; j++)
+                {
+                    var col = 1 + j * 4;
+                    ws.Cell(r, col).Value = info[i + j].Label + ":";
+                    ws.Cell(r, col).Style.Font.FontColor = XLColor.FromHtml("#55536B");
+                    ws.Cell(r, col + 1).Value = info[i + j].Value;
+                    ws.Cell(r, col + 1).Style.Font.Bold = true;
+                    ws.Cell(r, col + 1).Style.NumberFormat.Format = "@";
+                }
+            }
+
+            r++;
+            var headers = new[] { "ردیف", "کد", "شرح کالا", "واحد", "مقدار", "بهای واحد (" + currency + ")", "بهای کل (" + currency + ")" };
+            for (var c = 0; c < headers.Length; c++) ws.Cell(r, c + 1).Value = headers[c];
+            var head = ws.Range(r, 1, r, headers.Length);
+            head.Style.Font.Bold = true;
+            head.Style.Font.FontColor = XLColor.White;
+            head.Style.Fill.BackgroundColor = XLColor.FromHtml("#5B4CF0");
+            var first = ++r;
+            foreach (var l in v.Lines.OrderBy(x => x.RowNo))
+            {
+                ws.Cell(r, 1).Value = l.RowNo;
+                ws.Cell(r, 2).Value = l.Code;
+                ws.Cell(r, 2).Style.NumberFormat.Format = "@";
+                ws.Cell(r, 3).Value = l.Title;
+                ws.Cell(r, 4).Value = l.Unit;
+                ws.Cell(r, 5).Value = l.Qty;
+                ws.Cell(r, 6).Value = Money(l.UnitPrice);
+                ws.Cell(r, 7).Value = Money(l.LineTotal);
+                r++;
+            }
+            ws.Cell(r, 1).Value = "جمع کل (" + currency + ")";
+            ws.Range(r, 1, r, 6).Merge();
+            ws.Cell(r, 7).Value = Money(v.Total);
+            ws.Range(r, 1, r, 7).Style.Font.Bold = true;
+            ws.Range(r, 1, r, 7).Style.Fill.BackgroundColor = XLColor.FromHtml("#EEEBFF");
+            var table = ws.Range(first - 1, 1, r, 7);
+            table.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            table.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            ws.Range(first, 5, r, 5).Style.NumberFormat.Format = "#,##0.###";
+            ws.Range(first, 6, r, 7).Style.NumberFormat.Format = "#,##0";
+
+            var members = v.Members.OrderBy(m => m.SendDate).ThenBy(m => m.InvoiceNumber, StringComparer.Ordinal).ToList();
+            r += 2;
+            ws.Cell(r, 1).Value = "فاکتورهای مبدأ: " + string.Join("، ", members.Select(m => m.InvoiceNumber));
+            ws.Range(r, 1, r, 7).Merge();
+            ws.Cell(r, 1).Style.Alignment.WrapText = true;
+            foreach (var n in members.Where(m => cancelledSet.Contains(m.InvoiceNumber)).Select(m => m.InvoiceNumber))
+            {
+                r++;
+                ws.Cell(r, 1).Value = Invoices.ConsolidatedInvoiceService.CancelledMemberWarning(n);
+                ws.Cell(r, 1).Style.Font.FontColor = XLColor.FromHtml("#D92D3A");
+                ws.Range(r, 1, r, 7).Merge();
+            }
+
+            ws.Columns(1, 7).AdjustToContents();
+            ws.Column(1).Width = Math.Min(Math.Max(ws.Column(1).Width, 6), 10);
+            ws.Column(3).Width = Math.Max(ws.Column(3).Width, 32);
+            ws.PageSetup.PaperSize = XLPaperSize.A5Paper;
+            ws.PageSetup.FitToPages(1, 0);
+
+            // برگه‌ی دوم: فاکتورهای مبدأ (همان مبالغ لحظه‌ی صدور)
+            var src = wb.Worksheets.Add("فاکتورهای مبدأ");
+            src.RightToLeft = true;
+            WriteHeader(src, new[] { "ردیف", "شماره فاکتور", "تاریخ ارسال", "شماره حواله ERP", "مبلغ (" + currency + ")", "هشدار" });
+            r = 2;
+            foreach (var m in members)
+            {
+                src.Cell(r, 1).Value = r - 1;
+                src.Cell(r, 2).Value = m.InvoiceNumber;
+                src.Cell(r, 2).Style.NumberFormat.Format = "@";
+                src.Cell(r, 3).Value = TehranTime.ToJalali(m.SendDate);
+                src.Cell(r, 4).Value = m.ErpReferenceNo ?? "";
+                src.Cell(r, 5).Value = Money(m.InvoiceTotal);
+                if (cancelledSet.Contains(m.InvoiceNumber)) src.Cell(r, 6).Value = Invoices.ConsolidatedInvoiceService.CancelledMemberWarning(m.InvoiceNumber);
+                r++;
+            }
+            src.Cell(r, 1).Value = "جمع";
+            src.Cell(r, 5).Value = Money(members.Sum(m => m.InvoiceTotal));
+            src.Range(r, 1, r, 6).Style.Font.Bold = true;
+            src.Column(5).Style.NumberFormat.Format = "#,##0";
+            src.Columns(1, 6).AdjustToContents();
+            src.SheetView.FreezeRows(1);
+            return Save(wb);
+        }
+
         /// <summary>
         /// خروجی اکسل فاکتورهای شعب: برگه‌ی «خلاصه فاکتورها» (یک ردیف به ازای هر فاکتور) و برگه‌ی «اقلام» (یک ردیف به ازای هر قلم)،
         /// با تاریخ شمسی و مبالغ به واحد پول تنظیمات (تومان = ریال ÷ ۱۰). فاکتورها باید اقلامشان را Include کرده باشند.

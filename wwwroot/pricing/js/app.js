@@ -2333,9 +2333,11 @@
   document.addEventListener('change', function (e) { if (e.target && e.target.matches && e.target.matches('[data-paper]')) setPaperSize(e.target.value); });
   syncPaperUi();
   /** چاپ فاکتور (A5 یا A4): قواعد چاپ فقط با کلاس body.print-inv و @page تزریقی فعال‌اند و بعد از چاپ (afterprint) پاک می‌شوند. */
-  function printInvoice(v) {
+  function printInvoice(v) { printDoc(invoiceHtml(v)); }
+  /** چاپ یک سند با چیدمان فاکتور (فاکتور و «فاکتور تجمیعی»)، با همان انتخاب A5/A4 */
+  function printDoc(html) {
     var size = paperSize();
-    $('#print-area').innerHTML = invoiceHtml(v);
+    $('#print-area').innerHTML = html;
     var st = document.getElementById('inv-page');
     if (!st) { st = document.createElement('style'); st.id = 'inv-page'; document.head.appendChild(st); }
     st.textContent = '@page{size:' + size + ' portrait;margin:0}';
@@ -2388,11 +2390,13 @@
       }).join('') + '</tbody></table></div><p class="muted">مبالغ به ' + esc(cur()) + '.</p></div>';
   }
   async function printInvoiceById(id) { var v = await fetchInvoice(id); if (v) printInvoice(v); }
-  async function cancelInvoice(id, number, listKey) {
+  async function cancelInvoice(id, number, listKey, cjNumber) {
     var L = LISTS[listKey] || LISTS.l;
     var reason = await UI.prompt({
       title: 'ابطال فاکتور ' + toFa(number),
-      message: 'فاکتور باطل‌شده با همین شماره در فهرست می‌ماند و ویرایش نمی‌شود.',
+      message: 'فاکتور باطل‌شده با همین شماره در فهرست می‌ماند و ویرایش نمی‌شود.' +
+        // هشدار «فاکتور تجمیعی» (ابطال مسدود نمی‌شود)
+        (cjNumber ? ' این فاکتور در ' + toFa(cjNumber) + ' تجمیع شده است؛ بعد از لغو، فاکتور تجمیعی را لغو و دوباره صادر کنید.' : ''),
       input: { label: 'دلیل ابطال (اختیاری)', value: '', maxlength: 500 }, // InvoiceService.MaxReasonLength
       confirmText: 'ابطال فاکتور', cancelText: 'انصراف', danger: true, icon: 'ban'
     });
@@ -2426,6 +2430,7 @@
   async function listInvoices(L) {
     L = L && L.p ? L : LISTS.l;
     var seq = ++L.seq, body = lel(L, 'body');
+    if (L.p === 'l') listConsolidated(); // «فاکتورهای تجمیعی» با همان فیلترها
     lel(L, 'status-txt').textContent = 'در حال دریافت…';
     UI.skeleton(body, 11, 6);
     var r = await App.get('/api/invoices?' + invoicesQuery(L));
@@ -2460,9 +2465,9 @@
         (x.erpStatusDrift && !cancelled ? '<div class="warn" title="' + esc(x.erpStatusDrift) + '">حواله در ERP تغییر کرده</div>' : '') +
         (x.priceWarning ? '<div class="muted" title="' + esc(x.priceWarning) + '">⚠ قیمت روز قبل‌تر</div>' : '') + '</td>' +
         '<td class="n">' + fa(x.lineCount) + '</td><td class="n strike">' + moneyU(x.total) + '</td>' +
-        '<td><span class="st ' + x.status + '" title="' + esc(cancelled ? ('توسط ' + (x.cancelledBy || '') + (x.cancelReason ? ' — ' + x.cancelReason : '')) : ('صادرکننده: ' + x.createdBy)) + '">' + (cancelled ? 'باطل شده' : 'فعال') + '</span></td>' +
+        '<td><span class="st ' + x.status + '" title="' + esc(cancelled ? ('توسط ' + (x.cancelledBy || '') + (x.cancelReason ? ' — ' + x.cancelReason : '')) : ('صادرکننده: ' + x.createdBy)) + '">' + (cancelled ? 'باطل شده' : 'فعال') + '</span>' + cjBadge(x) + '</td>' +
         '<td><button class="btn ghost sm" data-iview="' + x.id + '"><i class="ti ti-eye" aria-hidden="true"></i>مشاهده</button> <button class="btn ghost sm" data-iprint="' + x.id + '"><i class="ti ti-printer" aria-hidden="true"></i>چاپ</button>' +
-        (canCancel && !cancelled ? ' <button class="btn danger sm" data-icancel="' + x.id + '" data-inum="' + esc(x.number) + '" data-ilist="' + L.p + '"><i class="ti ti-ban" aria-hidden="true"></i>ابطال</button>' : '') + '</td></tr>';
+        (canCancel && !cancelled ? ' <button class="btn danger sm" data-icancel="' + x.id + '" data-inum="' + esc(x.number) + '" data-ilist="' + L.p + '"' + (x.consolidatedNumber ? ' data-icj="' + esc(x.consolidatedNumber) + '"' : '') + '><i class="ti ti-ban" aria-hidden="true"></i>ابطال</button>' : '') + '</td></tr>';
     }).join('') || UI.emptyRow(11, L.p === 'sd'
       ? { icon: 'file-off', title: 'سندی در این بازه نیست', hint: 'بازه را تغییر دهید یا از تب‌های «ارسال به شعب» و «مصرف پرسنلی مرکز» سند صادر کنید.' }
       : { icon: 'file-off', title: 'فاکتوری در این بازه نیست', hint: ME.role === 'Finance' ? 'بازه‌ی تاریخ یا فیلترها را تغییر دهید.' : 'بازه را تغییر دهید یا از «حواله انتقال و صدور فاکتور» (موارد استثنا: «فاکتور دستی») فاکتور صادر کنید.' });
@@ -2473,6 +2478,202 @@
   /** نشان منبع فاکتور: «حواله» (از حواله‌ی ERP) یا «دستی». */
   function srcBadge(x) {
     return x.source === 'transfer' ? '<span class="src transfer">حواله</span>' : '<span class="src manual">دستی</span>';
+  }
+
+  /* ================= «فاکتور تجمیعی»: فاکتورهای یک شعبه و یک نوع در یک روز یا هفته‌ی شمسی (شنبه تا جمعه) در یک سند جدا =================
+     فاکتورهای مبدأ فعال و بدون تغییر می‌مانند (فقط نشان «تجمیع‌شده در …»)؛ گزارش‌ها همچنان فقط فاکتورها را می‌شمارند. */
+  var CJ = { prev: null, pseq: 0, lseq: 0, viewId: null };
+  /** عنوان سند (هم‌سو با ExcelExportService.ConsolidatedTitle) */
+  function consolidatedTitle(k) { return k === 'staff_meal' ? 'فاکتور تجمیعی غذای پرسنلی' : 'فاکتور تجمیعی'; }
+  function cjPeriodText(from, to) { return from === to ? J.isoToJ(from) : J.isoToJ(from) + ' تا ' + J.isoToJ(to); }
+  function cjCanCancel() { return ME.role === 'Admin' || ME.role === 'Finance'; }
+  /** نشان ردیف فهرست فاکتورها (افزودنی؛ فاکتور خودش تغییر نمی‌کند) */
+  function cjBadge(x) {
+    return x.consolidatedNumber ? '<button type="button" class="cj-tag" data-cjview="' + x.consolidatedId + '" title="مشاهده‌ی فاکتور تجمیعی">تجمیع‌شده در <bdi dir="ltr">' + esc(toFa(x.consolidatedNumber)) + '</bdi></button>' : '';
+  }
+  /** چیدمان چاپ فاکتور (A5/A4) با عنوان «فاکتور تجمیعی»، دوره و فهرست شماره‌ی فاکتورهای مبدأ */
+  function consolidatedHtml(v) {
+    var c = esc(cur()), members = v.members || [];
+    return '<div class="inv">' +
+      (v.status === 'Cancelled' ? '<div class="void"><span>باطل شده' + (v.cancelReason ? '<small>' + esc(v.cancelReason) + '</small>' : '') + '</span></div>' : '') +
+      '<div class="ih"><div class="co"><b>' + esc(PUB.companyName || 'نگین سلامت شمرون') + '</b><span>واحد تولید و توزیع</span></div>' +
+      '<div class="ttl">' + esc(consolidatedTitle(v.kind)) + '<small>' + esc(v.periodLabel || '') + ' — ' + fa(v.invoiceCount) + ' فاکتور</small></div>' +
+      '<div class="meta"><div><span>شماره:</span><b dir="ltr">' + toFa(v.number) + '</b></div><div><span>تاریخ صدور:</span><b>' + J.isoToJ(v.issueDate) + '</b></div></div></div>' +
+      '<div class="info"><div><em>شعبه گیرنده:</em><b>' + esc(v.branchTitle || '') + '</b></div><div><em>دوره:</em><b>' + cjPeriodText(v.periodFrom, v.periodTo) + '</b></div>' +
+      '<div><em>نوع:</em>' + esc(v.kindLabel || invKindLabel[v.kind] || '') + '</div><div><em>تعداد فاکتورها:</em><b>' + fa(v.invoiceCount) + '</b></div></div>' +
+      '<table><thead><tr><th style="width:7mm">ردیف</th><th style="width:15mm">کد</th><th>شرح کالا</th><th style="width:13mm">واحد</th><th style="width:14mm">مقدار</th><th style="width:21mm">بهای واحد</th><th style="width:24mm">بهای کل</th></tr></thead>' +
+      '<tbody>' + (v.lines || []).map(function (l, i) {
+        return '<tr><td>' + fa(l.rowNo || i + 1) + '</td><td>' + esc(l.code) + '</td><td>' + esc(l.title) + '</td><td>' + esc(l.unit) + '</td>' +
+          '<td class="n">' + fa2(l.qty) + '</td><td class="n">' + money(l.unitPrice) + '</td><td class="n">' + money(l.lineTotal) + '</td></tr>';
+      }).join('') + '</tbody>' +
+      '<tfoot><tr><td colspan="6">جمع کل (' + c + ')</td><td class="n">' + money(v.total) + '</td></tr></tfoot></table>' +
+      '<div class="words">مبلغ به حروف: ' + numToWords(inCur(v.total)) + ' ' + c + '</div>' +
+      '<div class="note">فاکتورهای مبدأ: ' + members.map(function (m) { return '<bdi dir="ltr">' + esc(toFa(m.number)) + '</bdi>'; }).join('، ') +
+      ((v.warnings || []).length ? '<br>' + v.warnings.map(esc).join('، ') : '') + '</div>' +
+      '<div class="sign"><div>صادرکننده</div><div>' + (v.kind === 'staff_meal' ? 'تحویل‌دهنده (انبار غذای پرسنلی)' : 'تحویل‌دهنده (انبار مرکزی)') + '</div><div>تحویل‌گیرنده (شعبه)</div></div></div>';
+  }
+  async function fetchConsolidated(id) {
+    var r = await App.get('/api/consolidated-invoices/' + id);
+    if (!r.ok) { toast((r.data && r.data.message) || 'فاکتور تجمیعی دریافت نشد.', 1); return null; }
+    return r.data;
+  }
+  async function printConsolidatedById(id) { var v = await fetchConsolidated(id); if (v) printDoc(consolidatedHtml(v)); }
+  async function viewConsolidated(id) { var v = await fetchConsolidated(id); if (v) renderConsolidated(v); }
+  function renderConsolidated(v) {
+    CJ.viewId = v.id;
+    var cancelled = v.status === 'Cancelled';
+    var lines = v.lines || [];
+    // داخلی (فقط Admin/Finance؛ سرور برای بقیه baseUnitPrice نمی‌فرستد): بهای پایه و ٪ افزایش؛ null = اقلام ادغام‌شده یکسان نبودند
+    var mk = canMarkup() && lines.length && lines[0].baseUnitPrice !== undefined
+      ? '<div class="mk-int"><h2><i class="ti ti-percentage" aria-hidden="true"></i>٪ افزایش قیمت (داخلی — در چاپ نمی‌آید)</h2><div class="tbl-wrap"><table><thead><tr><th>#</th><th>کد</th><th>کالا</th><th class="n">مقدار</th><th class="n">بهای واحد پایه</th><th class="n">٪ افزایش</th><th class="n">بهای واحد نهایی</th><th class="n">بهای کل</th></tr></thead><tbody>' +
+        lines.map(function (l) {
+          return '<tr><td>' + fa(l.rowNo) + '</td><td>' + esc(l.code) + '</td><td>' + esc(l.title) + '</td><td class="n">' + fa2(l.qty) + '</td>' +
+            '<td class="n">' + (l.baseUnitPrice == null ? '<span class="muted" title="اقلام ادغام‌شده بهای پایه‌ی یکسان نداشتند">متفاوت</span>' : moneyU(l.baseUnitPrice)) + '</td>' +
+            '<td class="n">' + (l.markupPct == null ? '<span class="muted">متفاوت</span>' : fa2(l.markupPct) + '٪') + '</td><td class="n">' + moneyU(l.unitPrice) + '</td><td class="n">' + moneyU(l.lineTotal) + '</td></tr>';
+        }).join('') + '</tbody></table></div></div>'
+      : '';
+    var members = '<div class="mk-int"><h2><i class="ti ti-files" aria-hidden="true"></i>فاکتورهای مبدأ (' + fa((v.members || []).length) + ')</h2><div class="tbl-wrap"><table><thead><tr><th>شماره</th><th>تاریخ ارسال</th><th>شماره حواله ERP</th><th class="n">مبلغ</th><th></th></tr></thead><tbody>' +
+      (v.members || []).map(function (m) {
+        return '<tr class="' + (m.cancelled ? 'cancelled' : '') + '"><td dir="ltr" style="text-align:right">' + esc(toFa(m.number)) + '</td><td>' + J.isoToJ(m.sendDate) + '</td>' +
+          '<td dir="ltr" style="text-align:right">' + (m.erpReferenceNo ? esc(toFa(m.erpReferenceNo)) : '—') + '</td><td class="n">' + moneyU(m.total) + '</td>' +
+          '<td>' + (m.cancelled ? '<span class="warn">لغو شده</span> ' : '') + '<button type="button" class="btn ghost sm" data-iview="' + m.invoiceId + '">مشاهده</button></td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+    $('#drawer-in').innerHTML = '<div class="d-head"><div><h1 id="d-title" dir="ltr" style="text-align:right">' + toFa(v.number) + '</h1>' +
+      '<p class="sub">' + kindBadge(v.kind) + ' ' + esc(consolidatedTitle(v.kind)) + ' ' + esc(v.periodLabel) + ' — ' + esc(v.branchTitle) + ' — ' + cjPeriodText(v.periodFrom, v.periodTo) +
+      ' — صادرکننده: ' + esc(v.createdBy) + (cancelled ? ' — باطل‌شده توسط ' + esc(v.cancelledBy || '') + (v.cancelReason ? ' (' + esc(v.cancelReason) + ')' : '') : '') + '</p>' +
+      ((v.warnings || []).length ? '<p class="sub warn" role="status"><i class="ti ti-alert-triangle" aria-hidden="true"></i> ' + v.warnings.map(esc).join('، ') + ' — مبالغ فاکتور تجمیعی تغییر نکرده است.</p>' : '') + '</div>' +
+      '<div class="page-actions" style="width:auto">' + paperSelectHtml() + '<button class="btn primary" data-cjprint="' + v.id + '"><i class="ti ti-printer" aria-hidden="true"></i>چاپ <span data-paper-lbl>' + paperSize() + '</span></button>' +
+      '<button class="btn ghost" data-cjxls="' + v.id + '" data-cjnum="' + esc(v.number) + '"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>' +
+      (cjCanCancel() && !cancelled ? '<button class="btn danger" data-cjcancel="' + v.id + '" data-cjnum="' + esc(v.number) + '"><i class="ti ti-ban" aria-hidden="true"></i>ابطال</button>' : '') +
+      '<button class="btn" id="dclose"><i class="ti ti-x" aria-hidden="true"></i>بستن</button></div></div>' +
+      '<div style="overflow-x:auto">' + consolidatedHtml(v) + '</div>' + members + mk;
+    openDrawerShell();
+  }
+  async function cancelConsolidated(id, number) {
+    var reason = await UI.prompt({
+      title: 'ابطال فاکتور تجمیعی ' + toFa(number),
+      message: 'فاکتورهای مبدأ تغییر نمی‌کنند و برای فاکتور تجمیعی جدید آزاد می‌شوند. فاکتور تجمیعی باطل‌شده با همین شماره در فهرست می‌ماند.',
+      input: { label: 'دلیل ابطال (اختیاری)', value: '', maxlength: 500 },
+      confirmText: 'ابطال فاکتور تجمیعی', cancelText: 'انصراف', danger: true, icon: 'ban'
+    });
+    if (reason === null) return;
+    var r = await App.post('/api/consolidated-invoices/' + id + '/cancel', { reason: reason });
+    if (!r.ok) toast((r.data && r.data.message) || 'ابطال ناموفق بود.', 1);
+    else { toast('فاکتور تجمیعی ' + toFa(number) + ' باطل شد'); if (CJ.viewId === r.data.id && $('#drawer').classList.contains('open')) renderConsolidated(r.data); }
+    listInvoices(LISTS.l);
+  }
+
+  /** فرم «فاکتور تجمیعی» در کشو: شعبه، نوع، روزانه/هفتگی، تاریخ → پیش‌نمایش با تیک → صدور */
+  function openConsolidate() {
+    CJ.prev = null; CJ.viewId = null;
+    var active = (INV.branches || []).filter(function (b) { return b.isActive; });
+    var lb = $('#l-branch').value, lk = $('#l-kind').value;
+    $('#drawer-in').innerHTML = '<div class="d-head"><div><h1 id="d-title">فاکتور تجمیعی</h1>' +
+      '<p class="sub">فاکتورهای فعال یک شعبه و یک نوع در یک روز یا یک هفته (شنبه تا جمعه) در یک فاکتور جمع می‌شوند. فاکتورهای مبدأ تغییر نمی‌کنند و گزارش‌ها همان می‌مانند.</p></div>' +
+      '<button class="btn" id="dclose"><i class="ti ti-x" aria-hidden="true"></i>بستن</button></div>' +
+      '<div class="filters cj-form">' +
+      '<div class="field grow"><label for="cj-branch">شعبه</label><select id="cj-branch"><option value="">— انتخاب شعبه —</option>' +
+      active.map(function (b) { return '<option value="' + b.id + '"' + (String(b.id) === lb ? ' selected' : '') + '>' + esc(b.title) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label for="cj-kind">نوع</label><select id="cj-kind"><option value="goods">کالا</option><option value="staff_meal"' + (lk === 'staff_meal' ? ' selected' : '') + '>غذای پرسنلی</option></select></div>' +
+      '<div class="field"><label for="cj-period">دوره</label><select id="cj-period"><option value="day">روزانه</option><option value="week">هفتگی (شنبه تا جمعه)</option></select></div>' +
+      '<div class="field"><label for="cj-date">تاریخ ارسال</label><input id="cj-date" class="jdate" autocomplete="off"></div>' +
+      '<button class="btn primary" id="cj-preview"><i class="ti ti-eye" aria-hidden="true"></i>پیش‌نمایش</button></div>' +
+      '<div id="cj-prev" aria-live="polite"></div>';
+    J.setJ($('#cj-date'), PUB.todayTehran || J.todayTehran());
+    openDrawerShell();
+  }
+  function cjForm() {
+    var b = $('#cj-branch').value, d = J.jval($('#cj-date'));
+    if (!b) { toast('شعبه را انتخاب کنید', 1); return null; }
+    if (!d) { toast('تاریخ را به شکل ۱۴۰۵/۰۸/۱۹ وارد کنید', 1); return null; }
+    return { branchId: Number(b), kind: $('#cj-kind').value, periodType: $('#cj-period').value, date: d };
+  }
+  /** q0 = پرس‌وجوی قبلی (بعد از ۴۰۹/پیش‌نمایش کهنه)؛ keep = فقط این شناسه‌ها تیک بخورند (اگر هنوز آزادند)؛ note = پیام سرور بالای جدول */
+  async function cjPreview(q0, keep, note) {
+    var q = q0 || cjForm(); if (!q) return;
+    var seq = ++CJ.pseq, box = $('#cj-prev');
+    CJ.prev = null;
+    box.innerHTML = '<p class="muted">در حال دریافت فاکتورها…</p>';
+    var r = await App.get('/api/consolidated-invoices/preview?branchId=' + q.branchId + '&kind=' + q.kind + '&periodType=' + q.periodType + '&date=' + q.date);
+    if (seq !== CJ.pseq || !$('#cj-prev')) return;
+    if (!r.ok) { box.innerHTML = '<p class="warn">' + esc((r.data && r.data.message) || 'پیش‌نمایش ناموفق بود.') + '</p>'; return; }
+    var p = r.data; CJ.prev = { q: q, data: p };
+    var head = (note ? '<p class="warn" role="alert">' + esc(note) + '</p>' : '') +
+      '<p class="sub"><b>' + esc(p.branchTitle) + '</b> — ' + esc(p.kindLabel) + ' — ' + esc(p.periodLabel) + ': ' + cjPeriodText(p.from, p.to) + '</p>';
+    if (!p.freeCount) {
+      box.innerHTML = head + '<div class="empty-note"><i class="ti ti-file-off" aria-hidden="true"></i> فاکتوری برای تجمیع نیست' +
+        (p.invoices.length ? ' (همه‌ی ' + fa(p.invoices.length) + ' فاکتور این دوره قبلاً تجمیع شده‌اند)' : '') + '.</div>' + cjPrevTable(p);
+      return;
+    }
+    box.innerHTML = head + cjPrevTable(p) +
+      '<div class="cj-foot"><span id="cj-sum" role="status"></span><button class="btn primary" id="cj-issue"><i class="ti ti-files" aria-hidden="true"></i>صدور فاکتور تجمیعی</button></div>';
+    // بعد از ۴۰۹: تیک فقط برای فاکتورهایی که کاربر قبلاً انتخاب کرده بود و هنوز آزادند (برداشته‌ها دوباره انتخاب نمی‌شوند)
+    if (keep) $$('#cj-prev input[data-cjinv]').forEach(function (c) { c.checked = keep.indexOf(Number(c.value)) >= 0; });
+    cjSum();
+  }
+  function cjPrevTable(p) {
+    if (!p.invoices.length) return '';
+    return '<div class="tbl-wrap"><table class="cj-prev"><thead><tr><th><span class="sr-only">انتخاب</span></th><th>شماره</th><th>تاریخ ارسال</th><th>منبع</th><th class="n">اقلام</th><th class="n">مبلغ</th></tr></thead><tbody>' +
+      p.invoices.map(function (x) {
+        var free = x.selectable;
+        return '<tr class="' + (free ? '' : 'cj-taken') + '"><td>' + (free
+          ? '<input type="checkbox" data-cjinv value="' + x.id + '" checked aria-label="انتخاب فاکتور ' + esc(toFa(x.number)) + '">'
+          : '<input type="checkbox" disabled aria-label="تجمیع‌شده">') + '</td>' +
+          '<td dir="ltr" style="text-align:right">' + esc(toFa(x.number)) + (free ? '' : '<div class="muted" dir="rtl">تجمیع‌شده در <bdi dir="ltr">' + esc(toFa(x.consolidatedNumber)) + '</bdi></div>') + '</td>' +
+          '<td>' + J.isoToJ(x.sendDate) + '</td><td>' + srcBadge(x) + '</td><td class="n">' + fa(x.lineCount) + '</td><td class="n">' + moneyU(x.total) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function cjChecked() { return $$('#cj-prev input[data-cjinv]:checked').map(function (c) { return Number(c.value); }); }
+  function cjSum() {
+    var el = $('#cj-sum'); if (!el || !CJ.prev) return;
+    var ids = cjChecked(), total = CJ.prev.data.invoices.filter(function (x) { return ids.indexOf(x.id) >= 0; }).reduce(function (s, x) { return s + x.total; }, 0);
+    el.textContent = fa(ids.length) + ' فاکتور انتخاب شد — جمع: ' + moneyT(total);
+    $('#cj-issue').disabled = !ids.length;
+  }
+  async function cjIssue() {
+    if (!CJ.prev) return;
+    var ids = cjChecked();
+    if (!ids.length) return toast('فاکتوری برای تجمیع نیست', 1);
+    var btn = $('#cj-issue'); btn.disabled = true;
+    var pq = CJ.prev.q, body = Object.assign({}, pq, { invoiceIds: ids });
+    var r = await App.post('/api/consolidated-invoices', body);
+    if (!r.ok) {
+      btn.disabled = false;
+      var msg = (r.data && r.data.message) || 'صدور فاکتور تجمیعی ناموفق بود.';
+      toast(msg, 1);
+      // فاکتوری هم‌زمان تجمیع/باطل شد (۴۰۹) یا پیش‌نمایش کهنه است (۴۰۰): همان پرس‌وجوی قبلی، با تیک‌های قبلی
+      if ((r.status === 409 || (r.status === 400 && msg.indexOf('پیش‌نمایش') >= 0)) && $('#cj-prev')) cjPreview(pq, ids, msg);
+      return;
+    }
+    toast('فاکتور تجمیعی ' + toFa(r.data.number) + ' صادر شد');
+    renderConsolidated(r.data);
+    listInvoices(LISTS.l);
+  }
+
+  /** فهرست «فاکتورهای تجمیعی» زیر فاکتورهای صادرشده (همان فیلترهای بازه، شعبه، وضعیت و نوع؛ دوره‌ی هم‌پوشان با بازه) */
+  async function listConsolidated() {
+    var body = $('#cj-body'); if (!body) return;
+    var seq = ++CJ.lseq, k = $('#l-kind').value;
+    var p = new URLSearchParams(), f = J.jval($('#l-from')), t = J.jval($('#l-to')), b = $('#l-branch').value, s = $('#l-status').value;
+    if (f) p.set('from', f); if (t) p.set('to', t); if (b) p.set('branchId', b); if (s) p.set('status', s);
+    if (k === 'center_consumption') { body.innerHTML = UI.emptyRow(9, { icon: 'file-off', title: 'برآورد مصرف مرکز فاکتور تجمیعی ندارد' }); $('#cj-status-txt').textContent = ''; return; }
+    if (k) p.set('kind', k);
+    $('#cj-status-txt').textContent = 'در حال دریافت…';
+    var r = await App.get('/api/consolidated-invoices?' + p.toString());
+    if (seq !== CJ.lseq) return;
+    if (!r.ok) { $('#cj-status-txt').textContent = ''; body.innerHTML = UI.emptyRow(9, { icon: 'alert-circle', title: 'دریافت فاکتورهای تجمیعی ناموفق بود' }); return; }
+    var rows = r.data.rows || [], canCancel = cjCanCancel();
+    body.innerHTML = rows.map(function (x) {
+      var cancelled = x.status === 'Cancelled';
+      return '<tr class="' + (cancelled ? 'cancelled' : '') + '"><td dir="ltr" style="text-align:right" class="strike">' + toFa(x.number) + '</td><td>' + J.isoToJ(x.issueDate) + '</td>' +
+        '<td>' + esc(x.periodLabel) + '<div class="muted">' + cjPeriodText(x.periodFrom, x.periodTo) + '</div></td><td>' + esc(x.branchTitle) + '</td><td>' + kindBadge(x.kind) + '</td>' +
+        '<td class="n">' + fa(x.invoiceCount) + '</td><td class="n strike">' + moneyU(x.total) + '</td>' +
+        '<td><span class="st ' + x.status + '" title="' + esc(cancelled ? ('توسط ' + (x.cancelledBy || '') + (x.cancelReason ? ' — ' + x.cancelReason : '')) : ('صادرکننده: ' + x.createdBy)) + '">' + (cancelled ? 'باطل شده' : 'فعال') + '</span></td>' +
+        '<td><button class="btn ghost sm" data-cjview="' + x.id + '"><i class="ti ti-eye" aria-hidden="true"></i>مشاهده</button> <button class="btn ghost sm" data-cjprint="' + x.id + '"><i class="ti ti-printer" aria-hidden="true"></i>چاپ</button>' +
+        ' <button class="btn ghost sm" data-cjxls="' + x.id + '" data-cjnum="' + esc(x.number) + '"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>اکسل</button>' +
+        (canCancel && !cancelled ? ' <button class="btn danger sm" data-cjcancel="' + x.id + '" data-cjnum="' + esc(x.number) + '"><i class="ti ti-ban" aria-hidden="true"></i>ابطال</button>' : '') + '</td></tr>';
+    }).join('') || UI.emptyRow(9, { icon: 'file-off', title: 'فاکتور تجمیعی‌ای در این بازه نیست', hint: 'با دکمه‌ی «فاکتور تجمیعی» بالای صفحه، فاکتورهای یک روز یا یک هفته را جمع کنید.' });
+    $('#cj-status-txt').textContent = fa(r.data.total) + ' فاکتور تجمیعی' + (r.data.truncated ? ' — فقط ' + fa(rows.length) + ' ردیف نمایش داده شد' : '');
   }
 
   /* ================= حواله‌های ERP: «حواله انتقال و صدور فاکتور» (کالا) و «غذای پرسنلی» (ارسال به شعب، مصرف مرکز) =================
@@ -4334,6 +4535,18 @@
     var hr = e.target.closest('#h-body tr[data-item]'); if (hr) return openHistoryDetail(hr.dataset.item);
     if (e.target.id === 'drawer') return closeDrawer();
     if (e.target.dataset && e.target.dataset.obdel) return deleteOpening(e.target.dataset.obdel, e.target.dataset.obname);
+    // «فاکتور تجمیعی»
+    var cjb = e.target.closest('[data-cjview],[data-cjprint],[data-cjxls],[data-cjcancel],#cj-preview,#cj-issue,#l-cj');
+    if (cjb) {
+      var cd = cjb.dataset;
+      if (cjb.id === 'l-cj') return openConsolidate();
+      if (cjb.id === 'cj-preview') return cjPreview();
+      if (cjb.id === 'cj-issue') return cjIssue();
+      if (cd.cjview) return viewConsolidated(cd.cjview);
+      if (cd.cjprint) return printConsolidatedById(cd.cjprint);
+      if (cd.cjxls) return busyDownload(cjb, '/api/consolidated-invoices/' + cd.cjxls + '/excel', 'consolidated-invoice-' + (cd.cjnum || cd.cjxls) + '.xlsx');
+      if (cd.cjcancel) return cancelConsolidated(cd.cjcancel, cd.cjnum);
+    }
     var d = e.target.dataset || {};
     if (d.pick) return addLine(d.pick);
     if (d.ldel != null) { INV.lines.splice(+d.ldel, 1); return renderLines(); }
@@ -4341,7 +4554,7 @@
     if (d.iprint) return printInvoiceById(d.iprint);
     if (d.dprint) return printInvoiceById(d.dprint);
     if (d.dxls) return busyDownload(e.target.closest('[data-dxls]'), '/api/invoices/' + d.dxls + '/excel', 'invoice-' + (d.dnum || d.dxls) + '.xlsx');
-    if (d.icancel) return cancelInvoice(d.icancel, d.inum, d.ilist);
+    if (d.icancel) return cancelInvoice(d.icancel, d.inum, d.ilist, d.icj);
     if (d.bsave) return saveBranch(d.bsave);
     if (d.trview) return trViewLines(TRP[d.pg] || TRP.t, d.trview);
   });
@@ -4507,6 +4720,11 @@
   $('#i-lines').addEventListener('input', onLineMarkupInput);
   $('#i-mk-all').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyManualMarkupAll(); } });
   $('#drawer-in').addEventListener('input', onMkLineInput);
+  // «فاکتور تجمیعی»: تیک فاکتورها → جمع انتخاب؛ تغییر فرم → پیش‌نمایش قبلی کنار می‌رود
+  $('#drawer-in').addEventListener('change', function (e) {
+    if (e.target.matches('#cj-prev input[data-cjinv]')) return cjSum();
+    if (e.target.matches('#cj-branch,#cj-kind,#cj-period,#cj-date')) { CJ.prev = null; CJ.pseq++; var b = $('#cj-prev'); if (b) b.innerHTML = '<p class="muted">برای دیدن فاکتورها «پیش‌نمایش» را بزنید.</p>'; }
+  });
   $('#drawer-in').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'mk-all') { e.preventDefault(); mkApplyAll(); } });
   $('#i-save').onclick = function () { saveInvoice(); };
   $('#i-saveprint').onclick = async function () { var v = await saveInvoice(); if (v) printInvoice(v); };

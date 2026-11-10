@@ -925,6 +925,7 @@
           <p class="sub">مشاهده، چاپ دوباره، ابطال و خروجی اکسل فاکتورهای شعب. فاکتور ذخیره‌شده ویرایش نمی‌شود؛ برای اصلاح، باطل و دوباره صادر کنید.</p></div>
         </div>
         <div class="page-actions">
+          <button class="btn primary" id="l-cj" type="button"><i class="ti ti-files" aria-hidden="true"></i>فاکتور تجمیعی</button>
           <button class="btn" id="l-xls"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
         </div>
       </div>
@@ -953,6 +954,14 @@
         <div class="tbl-wrap"><table>
           <thead><tr><th>شماره</th><th>تاریخ صدور</th><th>تاریخ ارسال</th><th>شعبه / گیرنده</th><th>نوع</th><th>روش</th><th>منبع</th><th class="n">تعداد اقلام</th><th class="n">مبلغ کل</th><th>وضعیت</th><th></th></tr></thead>
           <tbody id="l-body"></tbody></table></div>
+      </div>
+      <div class="gap"></div>
+      <!-- «فاکتورهای تجمیعی»: سند جدا؛ فاکتورهای بالا تغییر نمی‌کنند و گزارش‌ها فقط آن‌ها را می‌شمارند -->
+      <div class="card" id="cj-card">
+        <div class="card-head"><h2><i class="ti ti-files" aria-hidden="true"></i>فاکتورهای تجمیعی</h2><div class="muted" id="cj-status-txt" role="status"></div></div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>شماره</th><th>تاریخ صدور</th><th>دوره</th><th>شعبه</th><th>نوع</th><th class="n">تعداد فاکتور</th><th class="n">مبلغ کل</th><th>وضعیت</th><th></th></tr></thead>
+          <tbody id="cj-body"></tbody></table></div>
       </div>
     </section>
 

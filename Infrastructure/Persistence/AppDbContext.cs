@@ -32,6 +32,9 @@ namespace NSShemroonPricingApp.Infrastructure.Persistence
         public DbSet<HifoMenuAssignment> HifoMenuAssignments => Set<HifoMenuAssignment>();
         public DbSet<InvoicePeriodApproval> InvoicePeriodApprovals => Set<InvoicePeriodApproval>();
         public DbSet<InvoicePeriodApprovalLog> InvoicePeriodApprovalLogs => Set<InvoicePeriodApprovalLog>();
+        public DbSet<ConsolidatedInvoice> ConsolidatedInvoices => Set<ConsolidatedInvoice>();
+        public DbSet<ConsolidatedInvoiceLine> ConsolidatedInvoiceLines => Set<ConsolidatedInvoiceLine>();
+        public DbSet<ConsolidatedInvoiceMember> ConsolidatedInvoiceMembers => Set<ConsolidatedInvoiceMember>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -169,6 +172,54 @@ namespace NSShemroonPricingApp.Infrastructure.Persistence
                 entity.Property(l => l.LineTotal).HasPrecision(18, 2);
                 entity.Property(l => l.StockAtIssue).HasPrecision(18, 3);
                 entity.Property(l => l.PriceSource).HasMaxLength(20);
+            });
+
+            // «فاکتور تجمیعی»: سند جدا (افزودنی)؛ Invoices دست نمی‌خورد و گزارش‌ها این جدول‌ها را نمی‌خوانند
+            modelBuilder.Entity<ConsolidatedInvoice>(entity =>
+            {
+                entity.HasKey(c => c.Id);
+                entity.HasIndex(c => c.Number).IsUnique();
+                entity.HasIndex(c => new { c.BranchId, c.PeriodFrom });
+                entity.Property(c => c.Number).HasMaxLength(20).IsRequired();
+                entity.Property(c => c.BranchTitle).HasMaxLength(200);
+                entity.Property(c => c.Kind).HasMaxLength(20).IsRequired();
+                entity.Property(c => c.PeriodType).HasMaxLength(10).IsRequired();
+                entity.Property(c => c.Total).HasPrecision(18, 2);
+                entity.Property(c => c.Status).HasMaxLength(20).IsRequired();
+                entity.Property(c => c.CreatedBy).HasMaxLength(100);
+                entity.Property(c => c.CancelledBy).HasMaxLength(100);
+                entity.Property(c => c.CancelReason).HasMaxLength(500);
+                entity.HasOne<Branch>().WithMany().HasForeignKey(c => c.BranchId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasMany(c => c.Lines).WithOne().HasForeignKey(l => l.ConsolidatedInvoiceId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasMany(c => c.Members).WithOne().HasForeignKey(m => m.ConsolidatedInvoiceId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ConsolidatedInvoiceLine>(entity =>
+            {
+                entity.HasKey(l => l.Id);
+                entity.Property(l => l.Code).HasMaxLength(100);
+                entity.Property(l => l.Title).HasMaxLength(300);
+                entity.Property(l => l.Kind).HasMaxLength(10);
+                entity.Property(l => l.Unit).HasMaxLength(100);
+                entity.Property(l => l.Qty).HasPrecision(18, 3);
+                entity.Property(l => l.UnitPrice).HasPrecision(18, 2);
+                entity.Property(l => l.LineTotal).HasPrecision(18, 2);
+                entity.Property(l => l.BaseUnitPrice).HasPrecision(18, 2);
+                entity.Property(l => l.MarkupPct).HasPrecision(9, 3);
+            });
+
+            modelBuilder.Entity<ConsolidatedInvoiceMember>(entity =>
+            {
+                entity.HasKey(m => m.Id);
+                entity.Property(m => m.InvoiceNumber).HasMaxLength(20);
+                entity.Property(m => m.InvoiceTotal).HasPrecision(18, 2);
+                entity.Property(m => m.ErpReferenceNo).HasMaxLength(100);
+                // هر فاکتور حداکثر در یک فاکتور تجمیعیِ فعال (دو صدور هم‌زمان: دومی 409)؛ بعد از ابطال تجمیعی دوباره آزاد است
+                entity.HasIndex(m => m.InvoiceId).IsUnique()
+                    .HasFilter("[IsActive] = 1")
+                    .HasDatabaseName("IX_ConsolidatedInvoiceMembers_InvoiceId_Active");
+                entity.HasIndex(m => m.ConsolidatedInvoiceId);
+                entity.HasOne<Invoice>().WithMany().HasForeignKey(m => m.InvoiceId).OnDelete(DeleteBehavior.Restrict);
             });
 
             // «قیمت دستی» کالا: فقط افزودنی؛ تغییر = ردیف جدید، حذف = غیرفعال (بدون کلید خارجی)

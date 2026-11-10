@@ -134,3 +134,6 @@
 - source_plan: `plan-ns-shemroon-brand-foodcost-redline.md`
   summary: The brand/menu and model 2 Excel exports do not include the brand food cost redline or an over-redline marker.
   evidence: HifoBrandMenuExcel and the model 2 export were not changed by the redline feature.
+- source_plan: `plan-ns-shemroon-consolidated-invoices.md`
+  summary: The branch-invoice list Excel export (/api/invoices/excel) does not include the «تجمیع‌شده در TJ-…» column that the list screen shows.
+  evidence: Only the JSON list gained consolidatedNumber; ExcelExportService.BuildInvoices was not changed.

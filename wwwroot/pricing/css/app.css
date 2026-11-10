@@ -658,3 +658,12 @@ html:not(.ind-ok) #nav button[data-v].on{background:var(--sb-active)}
 
 /* انتخاب اندازه‌ی کاغذ چاپ فاکتور (A5 / A4) */
 .paper-sel{width:auto;min-width:72px;height:auto;padding:8px 10px;border-radius:var(--r-sm)}
+
+/* «فاکتور تجمیعی»: نشان «تجمیع‌شده در …» در فهرست فاکتورها، پیش‌نمایش با تیک و پایین فرم */
+.cj-tag{display:inline-flex;align-items:center;gap:4px;margin-top:4px;font:inherit;font-size:11px;padding:1px 10px;border-radius:var(--r-pill);border:0;cursor:pointer;background:var(--info-tint);color:var(--info);white-space:nowrap}
+.cj-tag:hover{text-decoration:underline}
+.cj-form{margin:12px 0}
+table.cj-prev tr.cj-taken td{color:var(--ink-3,#8a8a99);background:var(--surface-2,#f6f6f9)}
+table.cj-prev input[type=checkbox]{width:18px;height:18px}
+.cj-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
+.empty-note{padding:12px 14px;border-radius:var(--r-sm);background:var(--surface-3);color:var(--ink-2);margin:8px 0}
