@@ -209,6 +209,33 @@ public class EndpointTableTests
     }
 
     [Fact]
+    public void SalesShipped_And_InvoicePeriodApprovals_Routes()
+    {
+        // داشبورد شعبه «فروش در برابر مواد ارسالی از مرکز»: هر کاربر شعبه (فقط شعبه‌ی خودش، FacilityScope)
+        var branch = Table.Value.Where(e => e.Route.StartsWith("/api/branch/salesshipped", StringComparison.OrdinalIgnoreCase))
+            .Select(e => e.Verb + " " + Normalize(e.Route)).ToList();
+        Assert.Equal(new[] { "GET /api/branch/salesshipped" }, branch);
+        var ep = Table.Value.Single(x => x.Route.Equals("/api/branch/SalesShipped", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(ep.Descriptor.FilterDescriptors, f => f.Filter is FacilityScopeAttribute);
+        Assert.Empty(((BranchAuthorizeAttribute)ep.Descriptor.EndpointMetadata.Single(m => m is BranchAuthorizeAttribute)).AllowedRoles);
+
+        // «تأیید نهایی فاکتورها»: فقط Admin و Finance
+        var routes = Table.Value.Where(x => x.Controller == typeof(InvoicePeriodApprovalsController).FullName)
+            .Select(x => x.Verb + " " + Normalize(x.Route)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        Assert.Equal(new[]
+        {
+            "GET /api/invoice-period-approvals",
+            "POST /api/invoice-period-approvals/approve",
+            "POST /api/invoice-period-approvals/withdraw"
+        }, routes);
+        var attr = (RoleAuthorizeAttribute)typeof(InvoicePeriodApprovalsController).GetCustomAttributes(typeof(RoleAuthorizeAttribute), false).Single();
+        var field = typeof(RoleAuthorizeAttribute).GetField("_roles", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Assert.Equal(new[] { "Admin", "Finance" }, (string[])field.GetValue(attr)!);
+        foreach (var a in new[] { "Grid", "Approve", "Withdraw" })
+            Assert.Empty(typeof(InvoicePeriodApprovalsController).GetMethod(a)!.GetCustomAttributes(typeof(RoleAuthorizeAttribute), false));
+    }
+
+    [Fact]
     public void StaffMeal_Routes()
     {
         var routes = Table.Value.Where(e => e.Route.StartsWith("/api/branch/staffmeal", StringComparison.OrdinalIgnoreCase))

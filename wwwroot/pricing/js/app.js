@@ -3012,7 +3012,83 @@
     }
     loadSales();
     saResumeJob();
+    var apOk = apCan();
+    $('#ap-card').hidden = !apOk;
+    if (apOk) apLoad();
   }
+
+  /* ================= «تأیید نهایی فاکتورها» (شعبه × ماه شمسی) =================
+     api/invoice-period-approvals (Admin و Finance). داشبورد شعبه فقط عدد ماه‌های تأییدشده را نشان می‌دهد.
+     «تغییر بعد از تأیید» = جمع‌های زنده با جمع‌های لحظه‌ی تأیید فرق دارد؛ «تأیید دوباره» جمع‌های ذخیره‌شده را تازه می‌کند. */
+  var AP = { data: null, seq: 0, year: null, busy: false };
+  function apCan() { return ME.role === 'Admin' || ME.role === 'Finance'; }
+  /** زمان UTC سرور (گاهی بدون Z) → تاریخ و ساعت شمسی تهران */
+  function apWhen(s) {
+    if (!s) return '';
+    var iso = /[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + 'Z';
+    var d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleDateString('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran' }) + ' ' + d.toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' });
+  }
+  function apLast(c) {
+    if (!c.lastAction) return '';
+    return ' آخرین اقدام: ' + (c.lastAction === 'withdraw' ? 'لغو تأیید' : 'تأیید') + ' توسط ' + (c.lastBy || '') + ' — ' + apWhen(c.lastAt) + '.';
+  }
+  async function apLoad() {
+    if (!apCan()) return;
+    var seq = ++AP.seq;
+    $('#ap-status').className = 'status'; $('#ap-status').textContent = AP.data ? '' : 'در حال دریافت…';
+    var r = await App.get('/api/invoice-period-approvals' + (AP.year ? '?year=' + AP.year : ''));
+    if (seq !== AP.seq) return;
+    if (!r.ok) {
+      $('#ap-status').className = 'status is-err';
+      $('#ap-status').textContent = (r.data && r.data.message) || 'دریافت وضعیت تأیید نهایی ناموفق بود.';
+      return;
+    }
+    $('#ap-status').textContent = '';
+    AP.data = r.data; AP.year = r.data.year;
+    apRender();
+  }
+  function apRender() {
+    var d = AP.data, JM = J.JM;
+    $('#ap-year').innerHTML = d.years.map(function (y) { return '<option value="' + y + '">' + faDigits(y) + '</option>'; }).join('');
+    $('#ap-year').value = String(d.year);
+    $('#ap-thead').innerHTML = '<tr><th scope="col">شعبه</th>' + JM.map(function (m) { return '<th scope="col">' + esc(m) + '</th>'; }).join('') + '</tr>';
+    $('#ap-tbody').innerHTML = d.branches.map(function (b) {
+      return '<tr><th scope="row">' + esc(b.title) + (b.isActive ? '' : ' <span class="muted">(غیرفعال)</span>') + '</th>' + b.months.map(function (c) {
+        var lbl = b.title + '، ' + JM[c.month - 1] + ' ' + faDigits(d.year);
+        if (c.approved) {
+          var when = apWhen(c.approvedAt);
+          var who = 'تأیید نهایی: ' + (c.approvedBy || '') + (when ? ' — ' + when : '') + '.' + apLast(c) + ' برای لغو بزنید.';
+          var changed = c.changedSinceApproval
+            ? '<button type="button" class="btn sm ap-c ap-chg" data-apb="' + b.branchId + '" data-apm="' + c.month + '" data-re="1" title="جمع فروش یا مواد ارسالی این ماه بعد از تأیید عوض شده؛ برای تأیید دوباره با عددهای تازه بزنید." aria-label="' + esc(lbl + ': تغییر بعد از تأیید؛ تأیید دوباره') + '">' + UI.icon('alert-triangle') + 'تغییر بعد از تأیید</button>' : '';
+          return '<td><button type="button" class="btn sm ap-c on" data-apb="' + b.branchId + '" data-apm="' + c.month + '" data-on="1" title="' + esc(who) + '" aria-label="' + esc(lbl + ': تأییدشده؛ لغو تأیید') + '">' + UI.icon('check') + 'تأییدشده</button>' + changed + '</td>';
+        }
+        if (c.isFuture) return '<td><span class="ap-f" title="ماه هنوز شروع نشده">—</span></td>';
+        return '<td><button type="button" class="btn ghost sm ap-c" data-apb="' + b.branchId + '" data-apm="' + c.month + '"' + (c.lastAction ? ' title="' + esc(apLast(c).trim()) + '"' : '') + ' aria-label="' + esc(lbl + ': تأیید نهایی') + '">تأیید</button></td>';
+      }).join('') + '</tr>';
+    }).join('') || UI.emptyRow(13, { icon: 'building-store', title: 'شعبه‌ای تعریف نشده' });
+  }
+  async function apToggle(btn) {
+    if (AP.busy) return;
+    var on = btn.dataset.on === '1', re = btn.dataset.re === '1', bid = +btn.dataset.apb, m = +btn.dataset.apm;
+    var b = AP.data.branches.filter(function (x) { return x.branchId === bid; })[0];
+    var label = (b ? b.title : '') + ' — ' + J.JM[m - 1] + ' ' + faDigits(AP.data.year);
+    var ok = await UI.confirm(on
+      ? { title: 'لغو تأیید نهایی', message: 'تأیید نهایی ' + label + ' لغو شود؟ این ماه دیگر در داشبورد شعبه دیده نمی‌شود.', confirmText: 'لغو تأیید', danger: true, icon: 'arrow-back-up' }
+      : re
+        ? { title: 'تأیید دوباره', message: 'جمع فروش یا مواد ارسالی ' + label + ' بعد از تأیید عوض شده است. با عددهای تازه دوباره تأیید شود؟', confirmText: 'تأیید دوباره', icon: 'rosette-discount-check' }
+        : { title: 'تأیید نهایی فاکتورها', message: 'فاکتورهای ' + label + ' به‌طور نهایی تأیید شود؟ شعبه فروش و مواد ارسالی این ماه را در داشبورد خودش می‌بیند.', confirmText: 'تأیید نهایی', icon: 'rosette-discount-check' });
+    if (!ok) return;
+    AP.busy = true; btn.disabled = true;
+    var r = await App.post('/api/invoice-period-approvals/' + (on ? 'withdraw' : 'approve'), { branchId: bid, year: AP.data.year, month: m });
+    AP.busy = false;
+    if (!r.ok) { btn.disabled = false; return toast((r.data && r.data.message) || 'ثبت ناموفق بود.', 1); }
+    toast(on ? 'تأیید نهایی ' + label + ' لغو شد.' : label + (re ? ' دوباره' : '') + ' تأیید نهایی شد.');
+    apLoad();
+  }
+  $('#ap-year').addEventListener('change', function () { AP.year = +this.value || null; apLoad(); });
+  $('#ap-tbody').addEventListener('click', function (e) { var b = e.target.closest('button[data-apb]'); if (b) apToggle(b); });
   function saFetchDefaults() {
     var t = PUB.todayTehran || J.todayTehran();
     var y = new Date(t + 'T12:00:00Z'); y.setUTCDate(y.getUTCDate() - 1);

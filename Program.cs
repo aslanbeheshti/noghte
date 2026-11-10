@@ -97,6 +97,8 @@ builder.Services.AddScoped<NSShemroonPricingApp.Application.Sepidz.ISepidzSalesS
     sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<NSShemroonPricingApp.Application.Sepidz.ISepidzSettingsService>(),
     sp.GetRequiredService<NSShemroonPricingApp.Application.Sepidz.ISepidzClientFactory>()));
 builder.Services.AddScoped<NSShemroonPricingApp.Application.Sepidz.ISalesComparisonService, NSShemroonPricingApp.Application.Sepidz.SalesComparisonService>();
+// «تأیید نهایی فاکتورها» (شعبه × ماه شمسی) — داشبورد شعبه فقط ماه‌های تأییدشده را نشان می‌دهد
+builder.Services.AddScoped<NSShemroonPricingApp.Application.Sepidz.IInvoicePeriodApprovalService, NSShemroonPricingApp.Application.Sepidz.InvoicePeriodApprovalService>();
 // یک نمونه‌ی SepidzFetchRunner (یک قفل سراسری) برای فروش شعب و فروش کالا (فودکاست HIFO)
 builder.Services.AddSingleton<NSShemroonPricingApp.Application.Sepidz.SepidzFetchRunner>();
 builder.Services.AddSingleton<NSShemroonPricingApp.Application.Sepidz.ISepidzFetchRunner>(sp => sp.GetRequiredService<NSShemroonPricingApp.Application.Sepidz.SepidzFetchRunner>());

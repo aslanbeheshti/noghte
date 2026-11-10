@@ -12,54 +12,36 @@
 <link rel="stylesheet" href="css/branch.css">
 <script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
 <style>
-  /* داشبورد شعبه: شبکه‌ی کارت‌ها، میله‌های افقی با راهنما، فهرست نزدیک به اتمام، جدول مقایسه‌ی شعب */
-  .dash-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:22px;margin-bottom:22px}
-  .dash-grid > .card{grid-column:span 12;min-width:0;animation:fade-up .55s var(--ease) backwards;animation-delay:calc(var(--i,0) * 80ms + 120ms)}
-  .dash-grid > .card.s7{grid-column:span 7}
-  .dash-grid > .card.s5{grid-column:span 5}
-  .dash-grid > .card.s6{grid-column:span 6}
-  @media (max-width:1180px){.dash-grid > .card.s7,.dash-grid > .card.s5,.dash-grid > .card.s6{grid-column:span 12}}
+  /* داشبورد شعبه (۲۰۲۶-۱۱-۰۹): یک کارت «فروش در برابر مواد ارسالی از مرکز».
+     کارت‌های قبلی (روند فروش، مصرف مواد، نزدیک به اتمام، مقایسه‌ی شعب) از صفحه برداشته شده‌اند؛
+     endpointهای /api/branch/Dashboard و سرویس‌هایشان برای برگرداندن بعدی سر جایشان مانده‌اند. */
   .card-head h2{display:flex;align-items:center;gap:10px;font-size:15.5px}
-  .card-sub{margin:-8px 0 12px;font-size:12.5px;color:var(--ink-3)}
-  .chart-box{position:relative;min-height:220px}
-  .chart-box > .sk.blk{height:220px}
-  .chart-box .empty-st,.bar-host .empty-st,.so-host .empty-st{padding:30px 8px;text-align:center}
-  .empty-st a.btn{text-decoration:none}
-  .bar-host{position:relative;min-height:120px}
-  .bar-host .hbars li{border-radius:10px;outline:none;cursor:default}
-  .bar-host .hbars li:hover,.bar-host .hbars li:focus-visible,.bar-host .hbars li.act{background:var(--surface-2)}
-  .bar-host .hbars li:focus-visible{box-shadow:0 0 0 2px var(--primary)}
-  .bar-host .hbars .hb-v small{font-weight:500;color:var(--ink-3);font-size:11px;margin-right:3px}
-  .bar-host .ch-tip{white-space:normal;max-width:260px}
-  .sk-rows{display:flex;flex-direction:column;gap:14px;padding:6px 0}
-  .sk-rows .sk{height:14px}
-  /* نزدیک به اتمام */
-  .so-host .li-t .meter{display:block;height:6px;margin-top:7px;border-radius:6px;background:var(--surface-3);overflow:hidden}
-  .so-host .li-t .meter i{display:block;height:100%;border-radius:6px;background:var(--c,var(--primary));width:var(--w,0%)}
-  .so-host .li-ic.ok{background:var(--ok-tint);color:var(--ok)}
-  .so-host .li-v{min-width:64px}
-  .so-host .tag.gone{display:inline;background:var(--surface-3);color:var(--ink-3);font-size:10.5px;margin-inline-start:6px;padding:0 8px;border-radius:var(--r-pill);font-weight:600}
-  /* وضعیت بسته/باز */
-  .st.ok{background:var(--ok-tint);color:var(--ok)}
-  .st.open{background:var(--warn-tint);color:var(--warn-ink)}
-  .chg{font-weight:700;font-size:12px;font-variant-numeric:tabular-nums}
-  .chg.up{color:var(--ok)}
-  .chg.dn{color:var(--danger)}
-  .chg.eq{color:var(--ink-3)}
-  #cmpTable td,#cmpTable th[scope=row]{vertical-align:middle}
-  #cmpTable th[scope=row]{text-align:right;font-weight:700}
-  #cmpTable td .spark{display:block}
-  .note{display:flex;gap:8px;align-items:flex-start;margin:12px 2px 0;font-size:12px;color:var(--ink-3);line-height:1.8}
-  .note .ti{font-size:16px;flex:none;margin-top:2px}
-  .legend-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-  .legend-row .ch-legend{margin-top:0}
+  .ss-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:4px 0 6px}
+  .ss-ctl .pills{flex-wrap:wrap}
+  .ss-ctl .chk{min-height:36px}
+  .ss-fac{min-width:200px;margin:0}
+  .ss-range{margin:2px 0 12px;font-size:12.5px;color:var(--ink-3)}
+  #ssKpis{margin-bottom:14px}
+  #ssKpis:empty{display:none}
+  .ss-note{display:flex;gap:8px;align-items:flex-start;margin:0 2px 12px;font-size:12.5px;color:var(--ink-2);line-height:1.8}
+  .ss-note .ti{font-size:16px;flex:none;margin-top:3px}
+  .ss-note.warn{color:var(--warn-ink)}
+  .ss-notice{text-align:center;padding:30px 12px}
+  .chart-box{position:relative;min-height:260px}
+  .chart-box > .sk.blk{height:260px}
+  .ss-tbl{min-width:0}
+  .ss-tbl td,.ss-tbl th{white-space:nowrap}
+  .ss-tbl td.pend{color:var(--ink-3);font-style:normal}
+  .st-pend{display:inline-block;background:var(--warn-tint);color:var(--warn-ink);border-radius:var(--r-pill);padding:1px 10px;font-size:11.5px;font-weight:600}
+  .st-fut{display:inline-block;background:var(--surface-3);color:var(--ink-3);border-radius:var(--r-pill);padding:1px 10px;font-size:11.5px;font-weight:600}
+  .st-part{display:inline-block;background:var(--surface-3);color:var(--ink-2);border-radius:var(--r-pill);padding:1px 10px;font-size:11px;font-weight:600;margin-inline-start:6px}
+  .ss-hint{margin:10px 2px 0;font-size:12px;color:var(--ink-3);line-height:1.8}
   .err-card{text-align:center;padding:36px 16px;margin-bottom:22px}
-  @media (max-width:860px){
-    .dash-grid{gap:14px;margin-bottom:14px}
-  }
-  @media (max-width:420px){
-    .card-head h2{font-size:14.5px}
-    .so-host .li-ic{display:none}
+  @media (max-width:560px){
+    .ss-ctl{gap:8px 12px}
+    .ss-ctl .pills button{padding:5px 11px}
+    .ss-fac{min-width:0;width:100%}
+    .ss-tbl td,.ss-tbl th{padding-inline:8px;font-size:12px}
   }
 </style>
 </head>
@@ -81,7 +63,7 @@
             <span class="ph-ic" aria-hidden="true"><i class="ti ti-layout-dashboard"></i></span>
             <div>
               <h1>داشبورد</h1>
-              <p class="sub" id="dashSub">فرایندهای عملیاتی شعبه در یک نگاه.</p>
+              <p class="sub" id="dashSub">فروش شعبه در برابر مواد ارسالی از مرکز.</p>
             </div>
           </div>
           <div class="page-actions">
@@ -89,76 +71,34 @@
           </div>
         </div>
 
-        <div class="kpis" id="dashKpis"></div>
-        <div id="dashError" hidden></div>
-
-        <div id="dashCharts">
-          <!-- نمای یک شعبه -->
-          <div class="dash-grid" id="dashFacility">
-            <div class="card" style="--i:0">
-              <div class="card-head legend-row">
-                <h2><i class="ti ti-chart-area-line" aria-hidden="true"></i>روند فروش ۳۰ روز اخیر</h2>
-                <div class="ch-legend" id="trendLegend"></div>
-              </div>
-              <p class="card-sub">جمع تعداد فروش واقعی همه‌ی کالاها در هر روز تا دیروز (تعداد، نه مبلغ).</p>
-              <div class="chart chart-box" id="trendChart"><span class="sk blk" aria-hidden="true"></span></div>
-            </div>
-            <div class="card s7" style="--i:1">
-              <div class="card-head">
-                <h2><i class="ti ti-flask" aria-hidden="true"></i>پرمصرف‌ترین مواد اولیه</h2>
-                <div class="pills" role="tablist" aria-label="بازه‌ی مصرف" id="consPills">
-                  <button type="button" role="tab" aria-selected="true" aria-controls="consChart" data-days="7">۷ روز</button>
-                  <button type="button" role="tab" aria-selected="false" aria-controls="consChart" data-days="30" tabindex="-1">۳۰ روز</button>
-                </div>
-              </div>
-              <p class="card-sub" id="consSub">۱۰ ماده‌ی اولیه با بیشترین مصرف (شکست BOM فروش واقعی).</p>
-              <div class="bar-host" id="consChart" role="tabpanel" aria-label="پرمصرف‌ترین مواد اولیه"></div>
-            </div>
-            <div class="card s5" style="--i:2">
-              <div class="card-head">
-                <h2><i class="ti ti-battery-2" aria-hidden="true"></i>۵ کالای نزدیک به اتمام</h2>
-                <a class="btn ghost sm" href="mrp.html">MRP<i class="ti ti-arrow-left" aria-hidden="true"></i></a>
-              </div>
-              <p class="card-sub">کمترین نسبت موجودی ERP به Safety Stock.</p>
-              <div class="so-host" id="stockoutList"></div>
-            </div>
+        <!-- «فروش در برابر مواد ارسالی از مرکز» — GET /api/branch/SalesShipped؛ فقط ماه‌های «تأیید نهایی»شده در پنل مرکزی عدد دارند -->
+        <div class="card" id="ssCard">
+          <div class="card-head">
+            <h2><i class="ti ti-chart-histogram" aria-hidden="true"></i>فروش در برابر مواد ارسالی از مرکز</h2>
+            <div class="field ss-fac" id="ssFacWrap" hidden><label for="ssFac" class="sr-only">شعبه</label><select id="ssFac"></select></div>
           </div>
-
-          <!-- مقایسه‌ی شعب (ادمین کل بدون شعبه) -->
-          <div id="dashCompare" hidden>
-            <div class="dash-grid">
-              <div class="card s6" style="--i:0">
-                <div class="card-head"><h2><i class="ti ti-building-store" aria-hidden="true"></i>فروش دیروز هر شعبه</h2></div>
-                <p class="card-sub" id="cmpYSub">جمع تعداد فروش واقعی (نه مبلغ).</p>
-                <div class="bar-host" id="cmpYesterday"></div>
-              </div>
-              <div class="card s6" style="--i:1">
-                <div class="card-head"><h2><i class="ti ti-calendar-stats" aria-hidden="true"></i>فروش ۳۰ روز اخیر هر شعبه</h2></div>
-                <p class="card-sub">جمع ۳۰ روز تا دیروز؛ روند روزانه‌ی هر شعبه در جدول پایین.</p>
-                <div class="bar-host" id="cmp30"></div>
-              </div>
-              <div class="card" style="--i:2">
-                <div class="card-head legend-row">
-                  <h2><i class="ti ti-chart-area-line" aria-hidden="true"></i>روند فروش همه‌ی شعب</h2>
-                  <div class="ch-legend" id="cmpTrendLegend"></div>
-                </div>
-                <div class="chart chart-box" id="cmpTrend"></div>
-              </div>
-              <div class="card" style="--i:3">
-                <div class="card-head"><h2><i class="ti ti-list-check" aria-hidden="true"></i>وضعیت شعب</h2></div>
-                <div class="tbl-wrap">
-                  <table id="cmpTable">
-                    <thead><tr>
-                      <th scope="col">شعبه</th><th scope="col" class="n">فروش دیروز</th><th scope="col">تغییر هفتگی</th>
-                      <th scope="col">روند ۳۰ روز</th><th scope="col">بستن دیروز</th><th scope="col">بستن امروز</th>
-                      <th scope="col" class="n">Safety</th><th scope="col" class="n">زیر Safety</th><th scope="col" class="n">حواله در انتظار</th>
-                    </tr></thead>
-                    <tbody id="cmpBody"></tbody>
-                  </table>
-                </div>
-                <p class="note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>«زیر Safety» از آخرین snapshot شبانه‌ی موجودی (کاردکس روزانه‌ی ۷ روز اخیر) حساب می‌شود، نه از ERP زنده. «حواله در انتظار» فقط با حساب ERP خود شعبه خوانده می‌شود؛ برای دیدنش از صفحه‌ی کاربران به‌جای آن شعبه وارد شوید.</span></p>
-              </div>
+          <div class="ss-ctl">
+            <div class="pills" role="tablist" aria-label="بازه‌ی گزارش" id="ssPer">
+              <button type="button" role="tab" data-p="week" aria-selected="false" tabindex="-1">هفته جاری</button>
+              <button type="button" role="tab" data-p="month" aria-selected="true">ماه جاری</button>
+              <button type="button" role="tab" data-p="year" aria-selected="false" tabindex="-1">سال جاری</button>
+              <button type="button" role="tab" data-p="all" aria-selected="false" tabindex="-1">سالانه</button>
             </div>
+            <label class="chk"><input type="checkbox" id="ssCredit" checked> شامل فروش اعتباری</label>
+            <label class="chk"><input type="checkbox" id="ssMeal"> شامل غذای پرسنلی</label>
+          </div>
+          <p class="ss-range" id="ssRange"></p>
+          <div class="kpis" id="ssKpis"></div>
+          <div id="ssNotes"></div>
+          <div id="ssNotice"></div>
+          <div id="ssBody">
+            <div class="chart chart-box" id="ssChart"><span class="sk blk" aria-hidden="true"></span></div>
+            <div class="ch-legend" id="ssLegend"></div>
+            <div class="tbl-wrap" style="margin-top:14px"><table class="ss-tbl">
+              <thead><tr><th scope="col" id="ssTh">دوره</th><th scope="col" class="n">فروش</th><th scope="col" class="n">مواد ارسالی از مرکز</th><th scope="col" class="n">درصد</th></tr></thead>
+              <tbody id="ssTbody"></tbody>
+            </table></div>
+            <p class="ss-hint" id="ssHint"></p>
           </div>
         </div>
       </section>
@@ -185,400 +125,213 @@
         }
     }
 
-    /* ================= داشبورد =================
-       ۱) GET /api/branch/Dashboard فقط از دیتابیس (فوری): فروش، پیش‌بینی، مصرف، بستن روز.
-       ۲) بعد از رندر، GET /api/branch/Dashboard/erp (کش ۵ دقیقه‌ای سرور): زیر Safety، نزدیک به اتمام، حواله‌های در انتظار.
-          تا رسیدن، کاشی‌ها شیمر دارند؛ بدون اعتبار ERP یا ERP خاموش → «—» با دلیل در راهنما. هیچ‌وقت صفحه را خراب نمی‌کند.
-       همه‌ی اعداد فروش/مصرف «تعداد/مقدار» هستند، نه مبلغ. */
-    var DASH = null, ERP = null, consDays = 7, loadSeq = 0;
+    /* ================= «فروش در برابر مواد ارسالی از مرکز» =================
+       GET /api/branch/SalesShipped?period=week|month|year|all&credit&meal[&facilityId] — همان فرمول گزارش مرکزی
+       (فروش خالص سپیدز در برابر فاکتورهای فعال ارسالی به شعبه). فقط ماه‌هایی که مرکز «تأیید نهایی» کرده عدد دارند؛
+       بقیه «در انتظار تأیید نهایی» بدون عدد. محور: هفته → روزها، ماه → هفته‌ها، سال → ماه‌ها، سالانه → سال‌ها. */
+    var SS = { per: 'month', data: null, seq: 0, fac: 0 };
+    var NAMES = ['فروش', 'مواد ارسالی از مرکز', 'درصد (مواد ÷ فروش)'], COLORS = ['--chart-1', '--chart-3', '--chart-2'];
+    var PENDING = 'در انتظار تأیید نهایی', PENDING_SHORT = 'در انتظار تأیید', FUTURE = 'هنوز نیامده';
+    /** دوره‌ی بی‌عدد: «در انتظار تأیید نهایی» یا «هنوز نیامده» (روزهای بعد از امروز)؛ وگرنه null */
+    function noNum(b) { return b.status === 'pending' ? PENDING : b.status === 'future' ? FUTURE : null; }
 
     function $id(id) { return document.getElementById(id); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function ic(n) { return '<i class="ti ti-' + n + '" aria-hidden="true"></i>'; }
+    function faDigits(s) { return String(s == null ? '' : s).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); }
+    function storePref(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
+    function loadPref(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
-    var FA_DM = null, FA_WD = null;
-    try {
-        FA_DM = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long' });
-        FA_WD = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long' });
-    } catch (e) { }
-    function toDate(iso) { var p = String(iso || '').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-    function dm(iso) { try { return FA_DM ? FA_DM.format(toDate(iso)) : String(iso); } catch (e) { return String(iso); } }
-    function wd(iso) { try { return FA_WD ? FA_WD.format(toDate(iso)) : ''; } catch (e) { return ''; } }
-    function addDays(iso, n) { var d = toDate(iso); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-
-    /** مقدار (تعداد/وزن): ارقام فارسی، اعشار فقط برای عدد کوچک؛ بزرگ → فشرده (K/M/B مثل قیمت‌گذاری). */
-    function qty(v) {
-        if (v == null || !isFinite(v)) return '—';
-        var a = Math.abs(v);
-        if (a >= 1e6) return UI.compactNum(v);
-        return Number(v).toLocaleString('fa-IR', { maximumFractionDigits: a < 10 ? 2 : a < 1000 ? 1 : 0 });
+    function cur() { return SS.data ? SS.data.currency || 'ریال' : 'ریال'; }
+    function inCur(v) { return v == null ? null : v / ((SS.data && SS.data.currencyDivisor) || 1); }
+    function money(v) { return v == null ? '—' : Math.round(inCur(v)).toLocaleString('fa-IR') + ' ' + cur(); }
+    function pctF(v) { return v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString('fa-IR') + '٪'; }
+    function jdate(iso) {
+        try { return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(iso + 'T12:00:00')); }
+        catch (e) { return iso; }
     }
-    function faInt(n) { return Math.round(n).toLocaleString('fa-IR'); }
-    function pct(v) { return (v > 0 ? '+' : '') + Number(Math.round(v * 10) / 10).toLocaleString('fa-IR') + '٪'; }
-
-    /** حالت خالی با راهنما و پیوند. o: {icon, title, hint, href, cta} */
     function emptyHtml(o) {
-        return '<div class="empty-st"><span class="ei">' + ic(o.icon || 'inbox') + '</span><b>' + esc(o.title) + '</b>' +
-            (o.hint ? '<span>' + esc(o.hint) + '</span>' : '') +
-            (o.href ? '<div class="btn-row"><a class="btn soft sm" href="' + esc(o.href) + '">' + esc(o.cta || 'رفتن') + ic('arrow-left') + '</a></div>' : '') + '</div>';
-    }
-    function skRows(n) {
-        var w = [88, 72, 60, 48, 36], h = '<div class="sk-rows" aria-hidden="true">';
-        for (var i = 0; i < n; i++) h += '<span class="sk" style="width:' + w[i % w.length] + '%"></span>';
-        return h + '</div>';
+        return '<div class="empty-st ss-notice"><span class="ei">' + ic(o.icon || 'inbox') + '</span><b>' + esc(o.title) + '</b>' +
+            (o.hint ? '<span>' + esc(o.hint) + '</span>' : '') + '</div>';
     }
 
-    /* ---------- راهنمای میله‌ها (hover و focus) ---------- */
-    function bindBarTips(host) {
-        if (host._tips) return;
-        host._tips = true;
-        function hide() {
-            var t = host.querySelector('.ch-tip'); if (t) t.classList.remove('on');
-            Array.prototype.forEach.call(host.querySelectorAll('li.act'), function (x) { x.classList.remove('act'); });
-        }
-        function show(li) {
-            hide();
-            var t = host.querySelector('.ch-tip');
-            if (!t) { t = document.createElement('div'); t.className = 'ch-tip'; t.setAttribute('aria-hidden', 'true'); host.appendChild(t); }
-            t.innerHTML = li.getAttribute('data-tip');
-            var bar = li.querySelector('.hb-t') || li, hr = host.getBoundingClientRect(), br = bar.getBoundingClientRect();
-            var x = br.left + br.width / 2 - hr.left;
-            t.style.left = Math.max(90, Math.min(host.clientWidth - 90, x)) + 'px';
-            t.style.top = (br.top - hr.top) + 'px';
-            t.classList.add('on');
-            li.classList.add('act');
-        }
-        host.addEventListener('pointerover', function (e) { var li = e.target.closest('li[data-tip]'); if (li) show(li); });
-        host.addEventListener('pointerleave', hide);
-        host.addEventListener('focusin', function (e) { var li = e.target.closest('li[data-tip]'); if (li) show(li); });
-        host.addEventListener('focusout', hide);
-    }
-    /** میله‌های افقی (کلاس‌های .hbars Davur) با راهنما. items: [{label, value, text, unit, tip}] */
-    function hbars(host, items, ariaLabel, empty) {
-        items = (items || []).filter(function (x) { return x.value > 0; });
-        if (!items.length) { host.innerHTML = emptyHtml(empty); return; }
-        var mx = Math.max.apply(null, items.map(function (x) { return x.value; })), pal = UI.palette();
-        host.innerHTML = '<ul class="hbars" aria-label="' + esc(ariaLabel) + '">' + items.map(function (x, i) {
-            var full = x.label + ': ' + x.text + (x.unit ? ' ' + x.unit : '');
-            return '<li style="--i:' + i + '" tabindex="0" aria-label="' + esc(full) + '" data-tip="' + esc(x.tip || ('<b>' + esc(x.label) + '</b><br>' + esc(x.text + (x.unit ? ' ' + x.unit : '')))) + '">' +
-                '<span class="hb-l" aria-hidden="true">' + esc(x.label) + '</span>' +
-                '<span class="hb-t" aria-hidden="true"><i style="width:' + (x.value / mx * 100).toFixed(1) + '%;--c:' + (x.color || pal[i % pal.length]) + '"></i></span>' +
-                '<span class="hb-v" aria-hidden="true">' + esc(x.text) + (x.unit ? '<small>' + esc(x.unit) + '</small>' : '') + '</span></li>';
-        }).join('') + '</ul>';
-        bindBarTips(host);
+    function query() {
+        var p = new URLSearchParams();
+        p.set('period', SS.per);
+        p.set('credit', $id('ssCredit').checked ? 'true' : 'false');
+        p.set('meal', $id('ssMeal').checked ? 'true' : 'false');
+        if (SS.fac > 0) p.set('facilityId', String(SS.fac));
+        return p.toString();
     }
 
-    /* ---------- نمودار روند (ناحیه‌ای، با سری پیش‌بینی) ---------- */
-    function trendChart(host, legendHost, trend, hasForecast, label, empty) {
-        var anyActual = trend.some(function (p) { return p.actual != null; });
-        if (!anyActual && !hasForecast) { host.innerHTML = emptyHtml(empty); legendHost.innerHTML = ''; return; }
-        var c1 = UI.color('--chart-1'), c2 = UI.color('--chart-3');
-        // روز بدون فروش ثبت‌شده = شکاف در خط (نه صفر) و «ثبت نشده» در راهنما؛ روز تنها (بی‌همسایه) با نقطه دیده می‌شود
-        var actual = trend.map(function (p) { return p.actual; });
-        var series = [{ name: 'فروش واقعی', color: c1, area: true, values: actual }];
-        if (hasForecast) series.push({ name: 'پیش‌بینی', color: c2, area: false, values: trend.map(function (p) { return p.forecast; }) });
-        legendHost.innerHTML = '<span style="--c:' + c1 + '">فروش واقعی</span>' + (hasForecast ? '<span style="--c:' + c2 + '">پیش‌بینی فروش</span>' : '');
+    function showSkeleton() {
+        UI.kpis($id('ssKpis'), [
+            { label: 'جمع فروش', icon: 'cash', loading: true },
+            { label: 'جمع مواد ارسالی از مرکز', icon: 'truck-delivery', loading: true },
+            { label: 'درصد (مواد ÷ فروش)', icon: 'percentage', loading: true }
+        ]);
+        $id('ssNotes').innerHTML = ''; $id('ssNotice').innerHTML = '';
+        $id('ssBody').hidden = false;
+        $id('ssChart').innerHTML = '<span class="sk blk" aria-hidden="true"></span>';
+        $id('ssLegend').innerHTML = ''; $id('ssTbody').innerHTML = ''; $id('ssHint').textContent = '';
+    }
+
+    async function loadSS() {
+        var seq = ++SS.seq;
+        $id('ssCard').setAttribute('aria-busy', 'true');
+        showSkeleton();
+        var r = await apiGet('/api/branch/SalesShipped?' + query());
+        if (seq !== SS.seq || r == null) return; // null = 401 → صفحه‌ی ورود
+        $id('ssCard').removeAttribute('aria-busy');
+        if (apiFailed(r) && SS.fac > 0 && (r.status === 403 || r.status === 404)) {
+            // شعبه‌ی به‌خاطرسپرده‌ی این مرورگر دیگر مجاز نیست (کاربر دیگر/دسترسی تغییرکرده): بی‌انتخاب دوباره.
+            // خطای دیگر (شبکه، ۵xx) انتخاب را پاک نمی‌کند.
+            SS.fac = 0; storePref('ssFacility', null);
+            return loadSS();
+        }
+        if (apiFailed(r)) {
+            SS.data = null;
+            $id('ssKpis').innerHTML = ''; $id('ssBody').hidden = true; $id('ssRange').textContent = '';
+            $id('ssNotice').innerHTML = '<div class="err-card">' + emptyHtml({ icon: 'cloud-off', title: 'گزارش بارگذاری نشد', hint: apiErrorMessage(r, 'خطا در خواندن گزارش.') }) +
+                '<div class="btn-row" style="justify-content:center;margin-top:10px"><button type="button" class="btn soft sm" id="ssRetry">' + ic('refresh') + 'تلاش دوباره</button></div></div>';
+            $id('ssRetry').onclick = loadSS;
+            return;
+        }
+        SS.data = r;
+        render();
+    }
+
+    function facilityOptions(r) {
+        var wrap = $id('ssFacWrap'), sel = $id('ssFac'), list = r.facilities || [];
+        if (!list.length) { wrap.hidden = true; return; }
+        wrap.hidden = false;
+        sel.innerHTML = '<option value="0">انتخاب شعبه…</option>' + list.map(function (f) { return '<option value="' + f.facilityId + '">' + esc(f.title) + '</option>'; }).join('');
+        sel.value = String(r.facilityId || 0);
+    }
+
+    function render() {
+        var r = SS.data, d = r.data;
+        facilityOptions(r);
+        var who = d ? 'شعبه‌ی ' + d.branchTitle : (Session.get('facilityName') ? 'شعبه‌ی ' + Session.get('facilityName') : '');
+        $id('dashSub').textContent = (who ? who + ' · ' : '') + 'فروش در برابر مواد ارسالی از مرکز، فقط برای ماه‌های تأیید نهایی‌شده.';
+        $id('ssRange').textContent = d ? jdate(d.from) + ' تا ' + jdate(d.to) : '';
+
+        if (r.needsFacility) { stop({ icon: 'building-store', title: 'یک شعبه انتخاب کنید', hint: 'گزارش هر شعبه جداست؛ شعبه را از فهرست بالای کارت انتخاب کنید.' }); return; }
+        if (!r.hasBranch || !d) { stop({ icon: 'building-off', title: 'این شعبه در پنل مرکزی تعریف نشده', hint: 'فاکتورهای ارسالی مرکز به این شعبه هنوز به هیچ شعبه‌ای در «پنل مرکزی» وصل نیست؛ از مدیر سیستم بخواهید آن را اضافه کند.' }); return; }
+
+        if (!d.anyApproved) {
+            // هیچ دوره‌ی تأییدشده‌ای نیست: فقط همین پیام (بدون کاشی، یادداشت یا خط تاریخ)
+            $id('ssRange').textContent = '';
+            stop({ icon: 'hourglass', title: PENDING, hint: 'فاکتورهای این دوره هنوز در پنل مرکزی تأیید نهایی نشده‌اند؛ بعد از تأیید، فروش و مواد ارسالی اینجا دیده می‌شود.' });
+            return;
+        }
+
+        var t = d.totals || {};
+        var noSepidz = !d.hasSepidzMapping;
+        UI.kpis($id('ssKpis'), [
+            noSepidz
+                ? { label: 'جمع فروش', icon: 'cash', value: '—', hint: 'فروش سپیدز برای این شعبه وصل نیست', title: 'فروش سپیدز برای این شعبه وصل نیست' }
+                : { label: 'جمع فروش', icon: 'cash', accent: true, amount: inCur(t.netSales || 0), unit: cur(), hint: d.includeCredit ? 'فروش خالص سپیدز (شامل اعتباری)' : 'فروش خالص سپیدز (بدون اعتباری)' },
+            { label: 'جمع مواد ارسالی از مرکز', icon: 'truck-delivery', amount: inCur(t.shipped || 0), unit: cur(), hint: d.includeStaffMeal ? 'فاکتورهای فعال: کالا + غذای پرسنلی' : 'فاکتورهای فعال کالا' },
+            noSepidz
+                ? { label: 'درصد (مواد ÷ فروش)', icon: 'percentage', value: '—', hint: 'فروش سپیدز برای این شعبه وصل نیست', title: 'بدون فروش سپیدز درصد حساب نمی‌شود' }
+                : { label: 'درصد (مواد ÷ فروش)', icon: 'percentage', value: pctF(t.foodCostPct), hint: t.foodCostPct == null ? 'فروشی در دوره‌های تأییدشده نیست' : 'فقط ماه‌های تأیید نهایی‌شده' }
+        ]);
+
+        var notes = [];
+        if (noSepidz) notes.push('<p class="ss-note warn">' + ic('plug-off') + '<span>فروش سپیدز برای این شعبه وصل نیست؛ فقط مواد ارسالی نمایش داده می‌شود. از مدیر سیستم بخواهید نگاشت شعبه‌ی سپیدز را در «پنل مرکزی» تنظیم کند.</span></p>');
+        if (d.buckets.some(function (b) { return b.status === 'pending' || b.status === 'partial'; }))
+            notes.push('<p class="ss-note">' + ic('info-circle') + '<span>ماه‌های تأییدشده: ' + esc(faDigits(d.approvedMonths.join('، '))) + '. بقیه‌ی دوره‌ها «' + PENDING + '»اند و عددی ندارند.</span></p>');
+        if (d.earlierPending) notes.push('<p class="ss-note">' + ic('history') + '<span>قبل از آن: ' + PENDING_SHORT + '.</span></p>');
+        $id('ssNotes').innerHTML = notes.join('');
+
+        $id('ssNotice').innerHTML = '';
+        $id('ssBody').hidden = false;
+        chart(d);
+        table(d);
+    }
+
+    function stop(o) {
+        $id('ssKpis').innerHTML = ''; $id('ssNotes').innerHTML = ''; $id('ssBody').hidden = true;
+        $id('ssNotice').innerHTML = emptyHtml(o);
+    }
+
+    function bucketLabel(b) { return faDigits(b.label) + (b.status === 'partial' ? ' (بخشی تأییدشده)' : ''); }
+
+    function chart(d) {
+        var bs = d.buckets, host = $id('ssChart');
+        var axis = { daily: 'روزهای هفته', weekly: 'هفته‌های ماه', monthly: 'ماه‌های سال', yearly: 'سال‌ها' }[d.granularity] || '';
         host.innerHTML = '';
-        UI.areaChart(host, {
-            labels: trend.map(function (p) { return p.date; }),
-            series: series,
-            height: 250,
-            ariaLabel: label,
-            fmtX: function (i) { return dm(trend[i].date); },
-            ariaPoint: function (i) {
-                var p = trend[i];
-                return wd(p.date) + ' ' + dm(p.date) + '، فروش واقعی ' + (p.actual == null ? 'ثبت نشده' : qty(p.actual)) +
-                    (hasForecast ? '، پیش‌بینی ' + (p.forecast == null ? 'ندارد' : qty(p.forecast)) : '');
-            },
+        UI.comboChart(host, {
+            labels: bs.map(function (b) { return faDigits(b.short) + (noNum(b) ? '…' : ''); }), unit: cur(), height: 280,
+            bars: [
+                { name: NAMES[0], color: 'var(' + COLORS[0] + ')', values: bs.map(function (b) { return inCur(b.netSales); }) },
+                { name: NAMES[1], color: 'var(' + COLORS[1] + ')', values: bs.map(function (b) { return inCur(b.shipped); }) }
+            ],
+            line: { name: NAMES[2], color: 'var(' + COLORS[2] + ')', values: bs.map(function (b) { return b.foodCostPct; }) },
+            lineLabels: bs.length <= 16,
             tip: function (i) {
-                var p = trend[i];
-                return '<b>' + esc(wd(p.date) + ' ' + dm(p.date)) + '</b><br>' +
-                    '<i style="background:' + c1 + '"></i>فروش واقعی: ' + (p.actual == null ? 'ثبت نشده' : '<b>' + esc(qty(p.actual)) + '</b>') +
-                    (hasForecast ? '<br><i style="background:' + c2 + '"></i>پیش‌بینی: ' + (p.forecast == null ? '—' : '<b>' + esc(qty(p.forecast)) + '</b>') : '');
-            }
-        });
-        markIsolated(host, actual, c1);
-    }
-
-    /** نقطه برای روزهای تنها (هر دو همسایه بی‌مقدار) که خط ندارند؛ بعد از رسم دوباره‌ی نمودار در تغییر اندازه هم. */
-    function markIsolated(host, values, color) {
-        function apply() {
-            var svg = host.querySelector('svg');
-            if (!svg || svg.querySelector('.iso')) return;
-            var pts = svg.querySelector('.pts');
-            values.forEach(function (v, i) {
-                if (v == null || (i > 0 && values[i - 1] != null) || (i < values.length - 1 && values[i + 1] != null)) return;
-                var c = svg.querySelector('.pt[data-i="' + i + '"] circle.dot');
-                if (!c) return;
-                var m = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-                m.setAttribute('class', 'iso');
-                m.setAttribute('cx', c.getAttribute('cx'));
-                m.setAttribute('cy', c.getAttribute('cy'));
-                m.setAttribute('r', '4');
-                m.setAttribute('fill', color);
-                m.setAttribute('pointer-events', 'none');
-                svg.insertBefore(m, pts);
-            });
-        }
-        if (host._isoObs) host._isoObs.disconnect();
-        apply();
-        host._isoObs = new MutationObserver(apply);
-        host._isoObs.observe(host, { childList: true });
-    }
-
-    /* ---------- KPI ---------- */
-    /** کاشی بخش ERP: شیمر تا رسیدن؛ «—» با دلیل در راهنما (title) اگر در دسترس نیست. */
-    function erpTile(base, okFn) {
-        if (!ERP) return Object.assign(base, { loading: true, hint: 'در حال خواندن از ERP…', go: null });
-        if (ERP.code || ERP._reason) {
-            var why = ERP.reason || ERP._reason || 'ERP در دسترس نیست.';
-            return Object.assign(base, { value: '—', title: why, hint: ERP.code === 'no_erp_credentials' ? 'اعتبار ERP تنظیم نشده' : 'ERP در دسترس نیست' });
-        }
-        return okFn(base);
-    }
-
-    function facilityKpis() {
-        var d = DASH, s = d ? d.sales : null, lw = d ? addDays(d.yesterday, -7) : null;
-        var tiles = [];
-
-        tiles.push(erpTile({ id: 'safety', label: 'کالاهای زیر Safety Stock', icon: 'alert-triangle', go: 'mrp.html' }, function (k) {
-            if (ERP.stockReason) return Object.assign(k, { value: '—', title: ERP.stockReason, hint: 'ERP در دسترس نیست' });
-            if (!ERP.safetyCount) return Object.assign(k, { value: '—', title: 'برای این شعبه هنوز Safety Stock ذخیره نشده است.', hint: 'هنوز Safety Stock تعریف نشده' });
-            return Object.assign(k, {
-                value: faInt(ERP.underSafetyCount), unit: 'کالا', accent: ERP.underSafetyCount > 0,
-                title: 'از ' + faInt(ERP.safetyCount) + ' کالای دارای Safety، با موجودی زنده‌ی ERP' + (ERP.cached ? ' (حداکثر ۵ دقیقه پیش)' : ''),
-                hint: 'از ' + faInt(ERP.safetyCount) + ' کالای دارای Safety'
-            });
-        }));
-
-        tiles.push(erpTile({ id: 'transfers', label: 'حواله‌های دریافتی در انتظار تأیید', icon: 'truck-delivery', go: 'transfer.html' }, function (k) {
-            if (ERP.transfersReason) return Object.assign(k, { value: '—', title: ERP.transfersReason, hint: 'ERP در دسترس نیست' });
-            return Object.assign(k, {
-                value: faInt(ERP.pendingTransfers), unit: 'حواله',
-                title: 'حواله‌های انتقال ناتمام که هنوز رسید نشده‌اند (ERP)',
-                hint: ERP.pendingTransfers ? 'مشاهده و دریافت' : 'حواله‌ی در انتظاری نیست'
-            });
-        }));
-
-        var sale = { id: 'sales', label: 'فروش دیروز', icon: 'shopping-cart', go: 'saleschanges.html' };
-        if (!d) { sale.loading = true; sale.go = null; }
-        else if (s.yesterdayQty == null) {
-            sale.value = '—';
-            sale.hint = s.hasAnySales ? 'برای دیروز فروشی ثبت نشده' : 'هنوز فروش واقعی ثبت نشده';
-            sale.title = s.lastSaleDate ? 'آخرین فروش ثبت‌شده: ' + wd(s.lastSaleDate) + ' ' + dm(s.lastSaleDate) : 'فروش واقعی را در «محاسبات فروش» وارد کنید.';
-        } else {
-            sale.value = qty(s.yesterdayQty);
-            sale.unit = 'عدد';
-            sale.trend = s.changePct;
-            sale.trendHint = 'نسبت به ' + wd(lw) + ' هفته‌ی قبل (' + dm(lw) + ')';
-            sale.title = 'جمع تعداد فروش واقعی همه‌ی کالاها در ' + wd(d.yesterday) + ' ' + dm(d.yesterday) + ' (تعداد، نه مبلغ)';
-            sale.hint = s.lastWeekQty != null ? wd(lw) + ' قبل: ' + qty(s.lastWeekQty) : wd(lw) + ' قبل ثبت نشده';
-        }
-        tiles.push(sale);
-
-        var cl = { id: 'closure', label: 'وضعیت بستن روز', icon: 'lock', go: 'saleschanges.html' };
-        if (!d) { cl.loading = true; cl.go = null; }
-        else {
-            var y = d.closure.yesterday, t = d.closure.today;
-            cl.icon = y.isClosed ? 'lock' : 'lock-open';
-            cl.value = y.isClosed ? 'دیروز بسته' : 'دیروز باز';
-            cl.hint = dm(y.date) + ' · امروز ' + (t.isClosed ? 'بسته' : 'باز');
-            cl.title = 'دیروز (' + dm(y.date) + '): ' + (y.isClosed ? 'بسته شده' : 'باز') + ' — امروز (' + dm(t.date) + '): ' + (t.isClosed ? 'بسته شده' : 'باز');
-        }
-        tiles.push(cl);
-        return tiles;
-    }
-
-    function compareKpis() {
-        var d = DASH, f = d.facilities;
-        var under = f.filter(function (x) { return x.underSafety != null; });
-        var closed = f.filter(function (x) { return x.yesterdayClosed; }).length;
-        var lw = addDays(d.yesterday, -7);
-        return [
-            { id: 'branches', label: 'شعب در دسترس شما', icon: 'building-store', value: faInt(f.length), unit: 'شعبه', hint: 'طبق دسترسی ادمین' },
-            {
-                id: 'sales', label: 'فروش دیروز همه‌ی شعب', icon: 'shopping-cart', go: 'saleschanges.html',
-                value: d.sales.yesterdayQty == null ? '—' : qty(d.sales.yesterdayQty), unit: d.sales.yesterdayQty == null ? '' : 'عدد',
-                trend: d.sales.changePct, trendHint: 'نسبت به ' + wd(lw) + ' هفته‌ی قبل',
-                title: 'جمع تعداد فروش واقعی شعب در دسترس (تعداد، نه مبلغ)',
-                hint: d.sales.yesterdayQty == null ? (d.sales.hasAnySales ? 'برای دیروز فروشی ثبت نشده' : 'هنوز فروش واقعی ثبت نشده') : 'محاسبات فروش'
+                var b = bs[i];
+                if (noNum(b)) return '<div>' + esc(bucketLabel(b)) + '</div><div class="tip-sub">' + noNum(b) + '</div>';
+                return '<div>' + esc(bucketLabel(b)) + '</div>' +
+                    '<div><i style="background:var(--chart-1)"></i>فروش: <b>' + esc(money(b.netSales)) + '</b></div>' +
+                    '<div><i style="background:var(--chart-3)"></i>مواد ارسالی: <b>' + esc(money(b.shipped)) + '</b></div>' +
+                    '<div><i style="background:var(--chart-2)"></i>درصد: <b>' + esc(pctF(b.foodCostPct)) + '</b></div>';
             },
-            { id: 'closed', label: 'شعب با روزِ بسته‌شده (دیروز)', icon: 'lock', value: faInt(closed) + ' از ' + faInt(f.length), hint: dm(d.yesterday), go: 'saleschanges.html' },
-            {
-                id: 'under', label: 'کالاهای زیر Safety (snapshot)', icon: 'alert-triangle',
-                value: under.length ? faInt(under.reduce(function (a, x) { return a + x.underSafety; }, 0)) : '—', unit: under.length ? 'کالا' : '',
-                title: 'از آخرین snapshot شبانه‌ی موجودی هر شعبه (نه ERP زنده)',
-                hint: under.length ? 'در ' + faInt(under.length) + ' شعبه با snapshot' : 'snapshot اخیری نیست'
-            }
-        ];
+            ariaPoint: function (i) {
+                var b = bs[i];
+                return bucketLabel(b) + ': ' + (noNum(b) ? noNum(b) : 'فروش ' + money(b.netSales) + '، مواد ارسالی ' + money(b.shipped) + '، ' + pctF(b.foodCostPct));
+            },
+            ariaLabel: 'فروش و مواد ارسالی از مرکز به تفکیک ' + axis + '، با درصد مواد به فروش'
+        });
+        $id('ssLegend').innerHTML = NAMES.map(function (n, i) { return '<span style="--c:var(' + COLORS[i] + ')">' + esc(n) + (i === 2 ? ' — محور چپ' : '') + '</span>'; }).join('') +
+            (bs.some(noNum) ? '<span class="muted" style="--c:transparent">«…» = ' + [PENDING, FUTURE].filter(function (s) { return bs.some(function (b) { return noNum(b) === s; }); }).join(' یا ') + '</span>' : '');
     }
 
-    function renderKpis() {
-        UI.kpis($id('dashKpis'), DASH && DASH.mode === 'compare' ? compareKpis() : facilityKpis());
-    }
-
-    /* ---------- نمای شعبه ---------- */
-    function renderConsumption() {
-        var host = $id('consChart');
-        if (!DASH) { host.innerHTML = skRows(4); return; }
-        var n = consDays === 7 ? '۷' : '۳۰';
-        var list = consDays === 7 ? DASH.topConsumption7 : DASH.topConsumption30;
-        var other = consDays === 7 ? DASH.topConsumption30 : DASH.topConsumption7;
-        $id('consSub').textContent = '۱۰ ماده‌ی اولیه با بیشترین مصرف در ' + n + ' روز تا ' + dm(DASH.yesterday) + ' (شکست BOM فروش واقعی).';
-        hbars(host, list.map(function (c) {
-            return {
-                label: c.itemName, value: c.qty, text: qty(c.qty), unit: c.unitTitle,
-                tip: '<b>' + esc(c.itemName) + '</b><br>مصرف ' + n + ' روز: <b>' + esc(qty(c.qty)) + '</b> ' + esc(c.unitTitle || '')
-            };
-        }), 'پرمصرف‌ترین مواد اولیه در ' + n + ' روز', other.length && consDays === 7
-            ? { icon: 'flask-off', title: 'در ۷ روز اخیر مصرفی محاسبه نشده', hint: 'بازه‌ی ۳۰ روز را ببینید یا مصرف روزهای اخیر را در «محاسبات فروش» حساب کنید.', href: 'saleschanges.html', cta: 'محاسبات فروش' }
-            : { icon: 'flask-off', title: 'هنوز مصرف مواد اولیه محاسبه نشده', hint: 'بعد از ورود فروش واقعی، مصرف (شکست BOM) را در «محاسبات فروش» اجرا کنید.', href: 'saleschanges.html', cta: 'محاسبات فروش' });
-    }
-
-    function renderStockout() {
-        var host = $id('stockoutList');
-        if (!ERP) { host.innerHTML = skRows(5); host.setAttribute('aria-busy', 'true'); return; }
-        host.removeAttribute('aria-busy');
-        if (ERP.code === 'no_erp_credentials') { host.innerHTML = emptyHtml({ icon: 'key-off', title: 'اعتبار ERP برای حساب شما تنظیم نشده', hint: ERP.reason }); return; }
-        if (ERP.code || ERP._reason || ERP.stockReason) { host.innerHTML = emptyHtml({ icon: 'plug-connected-x', title: 'موجودی ERP در دسترس نیست', hint: ERP.stockReason || ERP.reason || ERP._reason, href: 'mrp.html', cta: 'MRP' }); return; }
-        if (!ERP.safetyCount) { host.innerHTML = emptyHtml({ icon: 'adjustments-off', title: 'هنوز Safety Stock تعریف نشده', hint: 'حداقل موجودی کالاها را در MRP تعیین کنید تا کالاهای نزدیک به اتمام اینجا دیده شوند.', href: 'mrp.html', cta: 'تنظیم Safety در MRP' }); return; }
-        if (!ERP.nearStockout.length) { host.innerHTML = emptyHtml({ icon: 'mood-check', title: 'کالای نزدیک به اتمامی نیست', hint: 'هیچ Safety بزرگ‌تر از صفر تعریف نشده است.', href: 'mrp.html', cta: 'MRP' }); return; }
-        var red = UI.color('--danger'), warn = UI.color('--warn-chart'), ok = UI.color('--ok');
-        host.innerHTML = '<ul class="dlist">' + ERP.nearStockout.map(function (r, i) {
-            var ratio = Math.max(0, r.ratio), p = Math.min(100, ratio * 100), short = Math.max(0, r.safetyStockQty - r.onHandQty);
-            var cls = ratio <= 0 ? 'd' : ratio < 1 ? 'w' : 'ok', col = ratio <= 0 ? red : ratio < 1 ? warn : ok;
-            var unit = r.unitTitle ? ' ' + r.unitTitle : '';
-            return '<li style="--i:' + i + '"><span class="li-ic ' + cls + '">' + ic(ratio <= 0 ? 'battery-off' : ratio < 1 ? 'battery-2' : 'battery-4') + '</span>' +
-                '<span class="li-t"><b title="' + esc(r.itemName) + '">' + esc(r.itemName) + (r.inErp ? '' : '<span class="tag gone">در ERP نیست</span>') + '</b>' +
-                '<span>موجودی ' + esc(qty(r.onHandQty)) + ' از Safety ' + esc(qty(r.safetyStockQty)) + esc(unit) + '</span>' +
-                '<span class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(p) + '" aria-label="' + esc('موجودی ' + faInt(p) + ' درصد Safety') + '"><i style="--w:' + p.toFixed(1) + '%;--c:' + col + '"></i></span></span>' +
-                '<span class="li-v">' + esc(faInt(ratio * 100)) + '٪<small>' + (short > 0 ? 'کمبود ' + esc(qty(short)) : 'بدون کمبود') + '</small></span></li>';
-        }).join('') + '</ul>' +
-            (ERP.cached ? '<p class="note">' + ic('clock') + '<span>موجودی حداکثر ۵ دقیقه پیش از ERP خوانده شده است.</span></p>' : '');
-    }
-
-    function renderFacility() {
-        $id('dashFacility').hidden = false;
-        $id('dashCompare').hidden = true;
-        if (!DASH) {
-            $id('trendChart').innerHTML = '<span class="sk blk" aria-hidden="true"></span>';
-            $id('trendLegend').innerHTML = '';
-            renderConsumption();
-            return;
-        }
-        var s = DASH.sales;
-        trendChart($id('trendChart'), $id('trendLegend'), DASH.trend, DASH.hasForecast, 'روند فروش ۳۰ روز اخیر',
-            s.hasAnySales
-                ? { icon: 'chart-line', title: 'در ۳۰ روز اخیر فروشی ثبت نشده', hint: s.lastSaleDate ? 'آخرین فروش ثبت‌شده: ' + dm(s.lastSaleDate) : '', href: 'saleschanges.html', cta: 'ورود فروش واقعی' }
-                : { icon: 'chart-line', title: 'هنوز فروش واقعی ثبت نشده', hint: 'فایل فروش روزانه را در «محاسبات فروش» وارد کنید تا روند اینجا دیده شود.', href: 'saleschanges.html', cta: 'ورود فروش واقعی' });
-        renderConsumption();
-    }
-
-    /* ---------- مقایسه‌ی شعب ---------- */
-    function closedPill(b) { return b ? '<span class="st ok">بسته</span>' : '<span class="st open">باز</span>'; }
-
-    function renderCompare() {
-        $id('dashFacility').hidden = true;
-        $id('dashCompare').hidden = false;
-        var d = DASH, f = d.facilities;
-        $id('cmpYSub').textContent = 'جمع تعداد فروش واقعی ' + wd(d.yesterday) + ' ' + dm(d.yesterday) + ' (نه مبلغ).';
-        if (!f.length) {
-            var none = emptyHtml({ icon: 'building-off', title: 'به هیچ شعبه‌ای دسترسی ندارید', hint: 'دسترسی شعب ادمین را در صفحه‌ی کاربران تنظیم کنید.', href: '/users.html', cta: 'مدیریت کاربران' });
-            $id('cmpYesterday').innerHTML = none; $id('cmp30').innerHTML = none; $id('cmpTrend').innerHTML = none; $id('cmpTrendLegend').innerHTML = '';
-            $id('cmpBody').innerHTML = UI.emptyRow(9, { icon: 'building-off', title: 'شعبه‌ای نیست' });
-            return;
-        }
-        var noSales = { icon: 'chart-bar-off', title: 'هنوز فروش واقعی ثبت نشده', hint: 'فروش روزانه‌ی شعب در «محاسبات فروش» وارد می‌شود.', href: 'saleschanges.html', cta: 'محاسبات فروش' };
-        hbars($id('cmpYesterday'), f.map(function (x) {
-            return { label: x.facilityName, value: x.yesterdayQty || 0, text: qty(x.yesterdayQty), tip: '<b>' + esc(x.facilityName) + '</b><br>فروش دیروز: <b>' + esc(qty(x.yesterdayQty)) + '</b>' + (x.changePct != null ? '<br>نسبت به هفته‌ی قبل: ' + esc(pct(x.changePct)) : '') };
-        }).sort(function (a, b) { return b.value - a.value; }), 'فروش دیروز هر شعبه',
-            d.sales.hasAnySales ? { icon: 'chart-bar-off', title: 'برای دیروز فروشی ثبت نشده', hint: 'هیچ شعبه‌ای فروش ' + dm(d.yesterday) + ' را وارد نکرده است.', href: 'saleschanges.html', cta: 'محاسبات فروش' } : noSales);
-        hbars($id('cmp30'), f.map(function (x) {
-            var days = x.trend.filter(function (v) { return v != null; }).length;
-            return { label: x.facilityName, value: x.total30, text: qty(x.total30), tip: '<b>' + esc(x.facilityName) + '</b><br>جمع ۳۰ روز: <b>' + esc(qty(x.total30)) + '</b><br>روزهای ثبت‌شده: ' + faInt(days) + ' از ۳۰' };
-        }).sort(function (a, b) { return b.value - a.value; }), 'فروش ۳۰ روز اخیر هر شعبه', noSales);
-        trendChart($id('cmpTrend'), $id('cmpTrendLegend'), d.trend, d.hasForecast, 'روند فروش همه‌ی شعب در ۳۰ روز اخیر', noSales);
-
-        var c1 = UI.color('--chart-1');
-        $id('cmpBody').innerHTML = f.map(function (x) {
-            var ch = x.changePct == null ? '<span class="chg eq" title="یکی از دو روز ثبت نشده یا هفته‌ی قبل صفر است">—</span>'
-                : '<span class="chg ' + (x.changePct > 0.05 ? 'up' : x.changePct < -0.05 ? 'dn' : 'eq') + '">' + esc(pct(x.changePct)) + '</span>';
-            var under = x.underSafety == null
-                ? '<span class="muted" title="' + esc(x.safetyCount ? 'snapshot شبانه‌ی ۷ روز اخیر برای این شعبه نیست' : 'Safety Stock تعریف نشده') + '">—</span>'
-                : '<span title="' + esc('snapshot ' + dm(x.underSafetyAsOf)) + '"' + (x.underSafety > 0 ? ' class="chg dn"' : '') + '>' + faInt(x.underSafety) + '</span>';
-            var label = 'روند فروش ۳۰ روز ' + x.facilityName + '، جمع ' + qty(x.total30);
-            return '<tr><th scope="row">' + esc(x.facilityName) + '</th>' +
-                '<td class="n">' + esc(qty(x.yesterdayQty)) + '</td><td>' + ch + '</td>' +
-                '<td>' + (x.total30 > 0 ? UI.sparkline(x.trend.map(function (v) { return v == null ? 0 : v; }), c1, label) : '<span class="muted">بدون فروش</span>') + '</td>' +
-                '<td>' + closedPill(x.yesterdayClosed) + '</td><td>' + closedPill(x.todayClosed) + '</td>' +
-                '<td class="n">' + (x.safetyCount ? faInt(x.safetyCount) : '<span class="muted">—</span>') + '</td>' +
-                '<td class="n">' + under + '</td>' +
-                '<td class="n"><span class="muted" title="نیاز به حساب ERP همان شعبه؛ برای دیدن، به‌جای شعبه وارد شوید">—</span></td></tr>';
+    function table(d) {
+        $id('ssTh').textContent = { daily: 'روز', weekly: 'هفته', monthly: 'ماه', yearly: 'سال' }[d.granularity] || 'دوره';
+        $id('ssTbody').innerHTML = d.buckets.map(function (b) {
+            var name = '<th scope="row">' + esc(faDigits(b.label)) + (b.status === 'partial' ? '<span class="st-part">بخشی تأییدشده</span>' : '') + '</th>';
+            if (noNum(b)) return '<tr>' + name + '<td class="pend" colspan="3"><span class="' + (b.status === 'future' ? 'st-fut' : 'st-pend') + '">' + noNum(b) + '</span></td></tr>';
+            return '<tr>' + name + '<td class="n">' + esc(money(b.netSales)) + '</td><td class="n">' + esc(money(b.shipped)) + '</td><td class="n">' + esc(pctF(b.foodCostPct)) + '</td></tr>';
         }).join('');
-        UI.sparkDraw($id('cmpBody'));
+        $id('ssHint').textContent = 'مبالغ به ' + cur() + '. فروش = جمع قابل پرداخت − مالیات − کرایه + تخفیف (سپیدز)' + (d.includeCredit ? '' : '، بدون فروش اعتباری') +
+            '؛ مواد ارسالی = جمع فاکتورهای فعال ارسالی از مرکز' + (d.includeStaffMeal ? ' (کالا + غذای پرسنلی)' : ' (کالا)') +
+            '؛ درصد = مواد ÷ فروش × ۱۰۰. فقط ماه‌هایی که مرکز «تأیید نهایی» کرده عدد دارند.';
     }
 
-    /* ---------- بارگذاری ---------- */
-    function showLoadError(msg) {
-        $id('dashKpis').innerHTML = '';
-        $id('dashCharts').hidden = true;
-        var box = $id('dashError');
-        box.hidden = false;
-        box.innerHTML = '<div class="card err-card">' + emptyHtml({ icon: 'cloud-off', title: 'داشبورد بارگذاری نشد', hint: msg }) +
-            '<div class="btn-row" style="justify-content:center;margin-top:10px"><button type="button" class="btn soft sm" id="dashRetry">' + ic('refresh') + 'تلاش دوباره</button></div></div>';
-        $id('dashRetry').onclick = load;
-    }
-
-    async function loadErp(seq) {
-        var r = await apiGet('/api/branch/Dashboard/erp');
-        if (seq !== loadSeq || r == null) return; // null = 401 → صفحه‌ی ورود
-        ERP = apiFailed(r) ? { _reason: apiErrorMessage(r, 'ERP در دسترس نیست.'), nearStockout: [] } : r;
-        renderKpis();
-        renderStockout();
-    }
-
-    async function load() {
-        var seq = ++loadSeq;
-        DASH = null; ERP = null;
-        $id('dashError').hidden = true;
-        $id('dashCharts').hidden = false;
-        renderKpis();
-        renderFacility();
-        renderStockout();
-        var d = await apiGet('/api/branch/Dashboard');
-        if (seq !== loadSeq || d == null) return;
-        if (apiFailed(d)) { showLoadError(apiErrorMessage(d, 'خطا در خواندن داشبورد.')); return; }
-        DASH = d;
-        var who = d.mode === 'compare' ? 'مقایسه‌ی شعب در دسترس شما' : 'شعبه‌ی ' + (d.facilityName || Session.get('facilityName') || '');
-        $id('dashSub').textContent = who + ' · امروز ' + wd(d.today) + ' ' + dm(d.today);
-        renderKpis();
-        if (d.mode === 'compare') renderCompare();
-        else { renderFacility(); loadErp(seq); }
-    }
-
-    // پیوند کاشی‌ها (دکمه‌ی data-goto در UI.kpis)
-    document.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-goto]');
-        if (b && /^[a-z-]+\.html$/.test(b.getAttribute('data-goto'))) window.location.href = b.getAttribute('data-goto');
-    });
-    function selectCons(b) {
-        consDays = +b.getAttribute('data-days');
-        Array.prototype.forEach.call($id('consPills').querySelectorAll('button'), function (x) {
+    function selectPer(b) {
+        SS.per = b.getAttribute('data-p');
+        Array.prototype.forEach.call($id('ssPer').querySelectorAll('button'), function (x) {
             x.setAttribute('aria-selected', String(x === b));
             x.tabIndex = x === b ? 0 : -1;
         });
-        renderConsumption();
+        storePref('ssPer', SS.per);
+        loadSS();
     }
-    $id('consPills').addEventListener('click', function (e) { var b = e.target.closest('button[data-days]'); if (b) selectCons(b); });
-    $id('consPills').addEventListener('keydown', function (e) {
+    $id('ssPer').addEventListener('click', function (e) { var b = e.target.closest('button[data-p]'); if (b) selectPer(b); });
+    $id('ssPer').addEventListener('keydown', function (e) {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        var bs = this.querySelectorAll('button'), cur = Array.prototype.indexOf.call(bs, document.activeElement);
-        if (cur < 0) return;
-        var nx = bs[(cur + 1) % bs.length]; nx.focus(); selectCons(nx); e.preventDefault();
+        var bs = this.querySelectorAll('button'), i = Array.prototype.indexOf.call(bs, document.activeElement);
+        if (i < 0) return;
+        var nx = bs[(i + (e.key === 'ArrowLeft' ? 1 : bs.length - 1)) % bs.length]; nx.focus(); selectPer(nx); e.preventDefault();
     });
-    $id('dashRefresh').addEventListener('click', load);
+    $id('ssCredit').addEventListener('change', loadSS);
+    $id('ssMeal').addEventListener('change', loadSS);
+    $id('ssFac').addEventListener('change', function () { SS.fac = +this.value || 0; storePref('ssFacility', SS.fac ? String(SS.fac) : null); loadSS(); });
+    $id('dashRefresh').addEventListener('click', loadSS);
 
-    load();
+    // بازه و شعبه‌ی انتخابی (ادمین کل) فقط برای راحتی همین مرورگر به خاطر سپرده می‌شود
+    (function () {
+        var p = loadPref('ssPer'), b = p && $id('ssPer').querySelector('button[data-p="' + p + '"]');
+        if (b) {
+            SS.per = p;
+            Array.prototype.forEach.call($id('ssPer').querySelectorAll('button'), function (x) { x.setAttribute('aria-selected', String(x === b)); x.tabIndex = x === b ? 0 : -1; });
+        }
+        var f = +(loadPref('ssFacility') || 0);
+        if (f > 0) SS.fac = f;
+    })();
+    loadSS();
 </script>
 </body>
 </html>

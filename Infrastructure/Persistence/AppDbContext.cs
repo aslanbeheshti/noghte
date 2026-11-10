@@ -30,6 +30,8 @@ namespace NSShemroonPricingApp.Infrastructure.Persistence
         public DbSet<HifoBrand> HifoBrands => Set<HifoBrand>();
         public DbSet<HifoMenu> HifoMenus => Set<HifoMenu>();
         public DbSet<HifoMenuAssignment> HifoMenuAssignments => Set<HifoMenuAssignment>();
+        public DbSet<InvoicePeriodApproval> InvoicePeriodApprovals => Set<InvoicePeriodApproval>();
+        public DbSet<InvoicePeriodApprovalLog> InvoicePeriodApprovalLogs => Set<InvoicePeriodApprovalLog>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -289,6 +291,31 @@ namespace NSShemroonPricingApp.Infrastructure.Persistence
                 entity.HasIndex(a => a.MenuId);
                 entity.Property(a => a.CreatedBy).HasMaxLength(100);
                 entity.HasOne<HifoMenu>().WithMany().HasForeignKey(a => a.MenuId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // «تأیید نهایی فاکتورها»: هر شعبه × ماه شمسی یک ردیف
+            modelBuilder.Entity<InvoicePeriodApproval>(entity =>
+            {
+                entity.HasKey(a => a.Id);
+                entity.HasIndex(a => new { a.BranchId, a.JalaliYear, a.JalaliMonth }).IsUnique();
+                entity.Property(a => a.ApprovedBy).HasMaxLength(100).IsRequired();
+                entity.Property(a => a.ApprovedNetSales).HasPrecision(18, 2);
+                entity.Property(a => a.ApprovedShippedGoods).HasPrecision(18, 2);
+                entity.Property(a => a.ApprovedShippedStaffMeal).HasPrecision(18, 2);
+                entity.HasOne<Branch>().WithMany().HasForeignKey(a => a.BranchId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // سابقه‌ی تأیید/لغو تأیید نهایی (هرگز حذف نمی‌شود)
+            modelBuilder.Entity<InvoicePeriodApprovalLog>(entity =>
+            {
+                entity.HasKey(a => a.Id);
+                entity.HasIndex(a => new { a.BranchId, a.JalaliYear, a.JalaliMonth });
+                entity.Property(a => a.Action).HasMaxLength(20).IsRequired();
+                entity.Property(a => a.By).HasMaxLength(100).IsRequired();
+                entity.Property(a => a.NetSales).HasPrecision(18, 2);
+                entity.Property(a => a.ShippedGoods).HasPrecision(18, 2);
+                entity.Property(a => a.ShippedStaffMeal).HasPrecision(18, 2);
+                entity.HasOne<Branch>().WithMany().HasForeignKey(a => a.BranchId).OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<SepidzBranchMap>(entity =>

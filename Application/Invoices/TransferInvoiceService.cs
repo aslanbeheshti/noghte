@@ -679,7 +679,8 @@ namespace NSShemroonPricingApp.Application.Invoices
                 .GroupBy(i => i.ErpIssuanceId!.Value).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.CreatedAt).First().Number);
 
             var branches = await _db.Branches.AsNoTracking().Where(b => b.ErpFacilityId != null).ToListAsync(ct);
-            var branchByFacility = branches.GroupBy(b => b.ErpFacilityId!.Value).ToDictionary(g => g.Key, g => g.First());
+            // همان نگاشت داشبورد شعبه: ردیف فعال مقدم، سپس کوچک‌ترین Id
+            var branchByFacility = BranchFacilityMap.Build(branches);
 
             var rows = new List<TransferRow>();
             var toPrice = new List<TransferRow>();

@@ -124,3 +124,6 @@
 - source_plan: `_bmad-output/plan-ns-shemroon-branch-order-lot-size.md`
   summary: Lot sizes — store the unit with each lot and flag a mismatch when the ERP order unit changes; keep a history of lot changes (who/when/old value) for disputes.
   evidence: Review pass 1 findings 5 and 12.
+- source_plan: `_bmad-output/plan-ns-shemroon-branch-dashboard-sales-vs-shipped.md`
+  summary: The old branch dashboard cards (30-day sales trend, top materials, near-stock-out items, safety-stock/transfer KPIs, SuperAdmin cross-branch comparison) are off the page; their endpoints remain. Decide whether any should return (e.g. as a second tab).
+  evidence: User asked to remove everything from the branch dashboard on 2026-11-09; review pass 1 finding 17.

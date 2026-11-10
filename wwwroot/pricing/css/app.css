@@ -355,6 +355,16 @@ table.roles .no{color:var(--ink-4)}
 .sa-fetch .hint{margin:10px 0 0}
 .sa-chb select{min-width:200px;max-width:100%}
 .sa-tbl tr.sel td{background:var(--primary-tint)}
+/* «تأیید نهایی فاکتورها»: شعبه × ماه شمسی */
+.ap-year{min-width:120px;margin:0}
+.ap-tbl{min-width:900px}
+.ap-tbl th,.ap-tbl td{text-align:center;white-space:nowrap;padding-inline:6px}
+.ap-tbl th[scope=row]{text-align:right;font-weight:700;position:sticky;right:0;background:var(--white);z-index:1}
+.ap-tbl .ap-c{min-height:30px;padding:3px 8px;font-size:11.5px}
+.ap-tbl .ap-c.on{background:var(--ok-tint);color:var(--ok);border-color:transparent}
+.ap-tbl .ap-c.on:hover,.ap-tbl .ap-c.on:focus-visible{background:var(--danger-tint,var(--surface-3));color:var(--danger)}
+.ap-tbl .ap-f{color:var(--ink-3);font-size:11px}
+.ap-tbl .ap-chg{margin-inline-start:4px;background:var(--warn-tint);color:var(--warn-ink);border-color:transparent}
 .sa-tbl tfoot th{text-align:right}
 .sa-tbl tfoot th.n{text-align:left}
 @media (max-width:600px){

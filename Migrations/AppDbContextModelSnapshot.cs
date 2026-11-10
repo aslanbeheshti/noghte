@@ -578,6 +578,100 @@ namespace NSShemroonPricingApp.Migrations
                     b.ToTable("InvoiceLines");
                 });
 
+            modelBuilder.Entity("NSShemroonPricingApp.Domain.Entities.InvoicePeriodApproval", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ApprovedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("ApprovedNetSales")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ApprovedShippedGoods")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ApprovedShippedStaffMeal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("JalaliMonth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("JalaliYear")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "JalaliYear", "JalaliMonth")
+                        .IsUnique();
+
+                    b.ToTable("InvoicePeriodApprovals");
+                });
+
+            modelBuilder.Entity("NSShemroonPricingApp.Domain.Entities.InvoicePeriodApprovalLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("By")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("JalaliMonth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("JalaliYear")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("NetSales")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ShippedGoods")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ShippedStaffMeal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "JalaliYear", "JalaliMonth");
+
+                    b.ToTable("InvoicePeriodApprovalLogs");
+                });
+
             modelBuilder.Entity("NSShemroonPricingApp.Domain.Entities.ManualItemPrice", b =>
                 {
                     b.Property<int>("Id")
@@ -1197,6 +1291,24 @@ namespace NSShemroonPricingApp.Migrations
                         .WithMany("Lines")
                         .HasForeignKey("InvoiceId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NSShemroonPricingApp.Domain.Entities.InvoicePeriodApproval", b =>
+                {
+                    b.HasOne("NSShemroonPricingApp.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NSShemroonPricingApp.Domain.Entities.InvoicePeriodApprovalLog", b =>
+                {
+                    b.HasOne("NSShemroonPricingApp.Domain.Entities.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

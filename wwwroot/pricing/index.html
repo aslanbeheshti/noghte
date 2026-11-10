@@ -1168,6 +1168,19 @@
           <p class="hint">برای دیدن نمودار یک شعبه، روی ردیف آن بزنید. فاکتورهای باطل‌شده و «برآورد مصرف پرسنلی مرکز» هرگز در بهای ارسالی نیستند.</p>
         </div>
       </div>
+      <!-- «تأیید نهایی فاکتورها» — api/invoice-period-approvals (Admin و Finance): شعبه × ماه شمسی؛ داشبورد شعبه فقط ماه‌های تأییدشده را می‌بیند -->
+      <div class="gap"></div>
+      <div class="card" id="ap-card" hidden>
+        <div class="card-head">
+          <h2><i class="ti ti-rosette-discount-check" aria-hidden="true"></i>تأیید نهایی فاکتورها</h2>
+          <div class="field ap-year"><label for="ap-year" class="sr-only">سال</label><select id="ap-year"></select></div>
+        </div>
+        <p class="hint">با تأیید نهایی یک ماه برای یک شعبه، آن شعبه در داشبورد خودش «فروش در برابر مواد ارسالی از مرکز» همان ماه را می‌بیند. ماه‌های تأییدنشده برای شعبه «در انتظار تأیید نهایی»اند. با «لغو تأیید» ماه دوباره از دید شعبه پنهان می‌شود.</p>
+        <div class="status" id="ap-status" role="status"></div>
+        <div class="tbl-wrap"><table class="ap-tbl" id="ap-grid">
+          <thead id="ap-thead"></thead>
+          <tbody id="ap-tbody"></tbody></table></div>
+      </div>
     </section>
 
     <!-- SETTINGS -->

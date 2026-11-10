@@ -13,14 +13,17 @@ namespace NSShemroonPricingApp.Application.Sepidz
         public const string Daily = "daily";
         public const string Weekly = "weekly";
         public const string Monthly = "monthly";
+        /// <summary>سالانه (سال شمسی) — فقط نمای شعبه (داشبورد شعبه، «سالانه»)؛ گزارش مرکزی آن را نمی‌پذیرد.</summary>
+        public const string Yearly = "yearly";
 
+        /// <summary>دوره‌های گزارش مرکزی (api/sales-comparison) — بدون تغییر.</summary>
         public static bool IsValid(string? g) => g is Daily or Weekly or Monthly;
 
-        public static string Label(string? g) => g switch { Weekly => "هفتگی", Monthly => "ماهانه", _ => "روزانه" };
+        public static string Label(string? g) => g switch { Weekly => "هفتگی", Monthly => "ماهانه", Yearly => "سالانه", _ => "روزانه" };
 
         private static readonly PersianCalendar Persian = new();
 
-        /// <summary>شروع دوره: روز خودش، شنبه‌ی همان هفته (هفته‌ی ایرانی)، یا اول ماه شمسی.</summary>
+        /// <summary>شروع دوره: روز خودش، شنبه‌ی همان هفته (هفته‌ی ایرانی)، اول ماه شمسی، یا اول سال شمسی.</summary>
         public static DateOnly Start(DateOnly d, string g)
         {
             if (g == Weekly) return d.AddDays(-(((int)d.DayOfWeek + 1) % 7)); // شنبه = ۰
@@ -29,8 +32,22 @@ namespace NSShemroonPricingApp.Application.Sepidz
                 var dt = d.ToDateTime(TimeOnly.MinValue);
                 return DateOnly.FromDateTime(Persian.ToDateTime(Persian.GetYear(dt), Persian.GetMonth(dt), 1, 0, 0, 0, 0));
             }
+            if (g == Yearly)
+            {
+                var dt = d.ToDateTime(TimeOnly.MinValue);
+                return DateOnly.FromDateTime(Persian.ToDateTime(Persian.GetYear(dt), 1, 1, 0, 0, 0, 0));
+            }
             return d;
         }
+
+        /// <summary>شروع دوره‌ی بعدی.</summary>
+        public static DateOnly Next(DateOnly start, string g) => g switch
+        {
+            Weekly => start.AddDays(7),
+            Monthly => Start(start.AddDays(32), Monthly),
+            Yearly => Start(start.AddDays(367), Yearly),
+            _ => start.AddDays(1)
+        };
     }
 
     public class SalesComparisonQuery
@@ -44,6 +61,14 @@ namespace NSShemroonPricingApp.Application.Sepidz
         public bool IncludeStaffMeal { get; set; }
         /// <summary>«شامل فروش اعتباری (بدهکاری)» (پیش‌فرض روشن)</summary>
         public bool IncludeCredit { get; set; } = true;
+
+        /// <summary>
+        /// فقط نمای شعبه (GetBranchViewAsync): فروش و فاکتورها از همان ابتدا به BranchId محدود می‌شوند
+        /// (هشدار نگاشت‌نشده‌ها ساخته نمی‌شود) و فقط روزهایی که DayFilter می‌پذیرد جمع زده می‌شوند.
+        /// گزارش مرکزی هیچ‌کدام را تنظیم نمی‌کند، پس رفتارش دست نمی‌خورد.
+        /// </summary>
+        internal bool BranchScoped { get; set; }
+        internal Func<DateOnly, bool>? DayFilter { get; set; }
     }
 
     /// <summary>یک دوره (روز/هفته/ماه) یا یک روز × شعبه.</summary>
@@ -159,13 +184,16 @@ namespace NSShemroonPricingApp.Application.Sepidz
     {
         /// <returns>نتیجه یا پیام خطا</returns>
         Task<(SalesComparisonResult? Result, string? Error)> GetAsync(SalesComparisonQuery q, CancellationToken ct = default);
+
+        /// <summary>نمای یک شعبه برای داشبورد شعبه: فقط ماه‌های «تأیید نهایی»شده عدد دارند (بقیه «در انتظار تأیید نهایی»).</summary>
+        Task<(BranchSalesShippedResult? Result, string? Error)> GetBranchViewAsync(BranchSalesShippedQuery q, CancellationToken ct = default);
     }
 
     /// <summary>
     /// «مقایسه فروش و بهای ارسالی»: فروش خالص شعب از سپیدز (ذخیره‌شده) در برابر جمع فاکتورهای فعال ارسالی به همان شعبه
     /// (بر اساس تاریخ ارسال؛ نوع «کالا» و در صورت کلید «غذای پرسنلی»؛ «مصرف مرکز» هرگز). فقط خواندن از دیتابیس اپ.
     /// </summary>
-    public class SalesComparisonService : ISalesComparisonService
+    public partial class SalesComparisonService : ISalesComparisonService
     {
         public const int MaxRangeDays = 400;
 
@@ -191,23 +219,36 @@ namespace NSShemroonPricingApp.Application.Sepidz
             if (q.From > q.To) return (null, "«از تاریخ» بعد از «تا تاریخ» است.");
             if (q.To.DayNumber - q.From.DayNumber + 1 > MaxRangeDays) return (null, "حداکثر " + MaxRangeDays + " روز در هر گزارش.");
             if (!SalesGranularity.IsValid(q.Granularity)) return (null, "دوره‌ی نمودار باید روزانه، هفتگی یا ماهانه باشد.");
+            return await ComputeAsync(q, ct);
+        }
 
+        /// <summary>محاسبه‌ی مشترک گزارش مرکزی و نمای شعبه (اعتبارسنجی بازه/دوره با فراخواننده است).</summary>
+        private async Task<(SalesComparisonResult? Result, string? Error)> ComputeAsync(SalesComparisonQuery q, CancellationToken ct)
+        {
             var settings = await _settings.GetAsync(ct);
             var branches = await _db.Branches.AsNoTracking().OrderBy(b => b.Title).ToListAsync(ct);
             if (q.BranchId != null && branches.All(b => b.Id != q.BranchId)) return (null, "شعبه‌ی انتخاب‌شده پیدا نشد.");
 
-            var sales = await _db.SepidzDailySales.AsNoTracking()
-                .Where(s => s.SaleDate >= q.From && s.SaleDate <= q.To)
-                .ToListAsync(ct);
+            var salesQuery = _db.SepidzDailySales.AsNoTracking().Where(s => s.SaleDate >= q.From && s.SaleDate <= q.To);
+            if (q.BranchScoped) salesQuery = salesQuery.Where(s => s.BranchId == q.BranchId);
+            var sales = await salesQuery.ToListAsync(ct);
             var maps = await _db.SepidzBranchMaps.AsNoTracking().ToListAsync(ct);
 
             // فاکتورهای فعال شعبه (کالا و غذای پرسنلی)؛ «مصرف مرکز» هرگز. جمع در حافظه (SQLite جمع decimal ندارد).
             var kinds = new[] { InvoiceKinds.Goods, InvoiceKinds.StaffMeal };
-            var invoices = await _db.Invoices.AsNoTracking()
+            var invoiceQuery = _db.Invoices.AsNoTracking()
                 .Where(i => i.Status == InvoiceStatuses.Active && i.BranchId != null && kinds.Contains(i.Kind) &&
-                            i.SendDate >= q.From && i.SendDate <= q.To)
+                            i.SendDate >= q.From && i.SendDate <= q.To);
+            if (q.BranchScoped) invoiceQuery = invoiceQuery.Where(i => i.BranchId == q.BranchId);
+            var invoices = await invoiceQuery
                 .Select(i => new { i.Id, i.Number, BranchId = i.BranchId!.Value, i.SendDate, i.Kind, i.Source, i.Total })
                 .ToListAsync(ct);
+            if (q.DayFilter != null)
+            {
+                // نمای شعبه: فقط روزهای ماه‌های تأییدشده (عدد ماه تأییدنشده هرگز جمع نمی‌شود)
+                sales = sales.Where(s => q.DayFilter(s.SaleDate)).ToList();
+                invoices = invoices.Where(i => q.DayFilter(i.SendDate)).ToList();
+            }
 
             var res = new SalesComparisonResult
             {
@@ -288,12 +329,7 @@ namespace NSShemroonPricingApp.Application.Sepidz
             for (var d = q.From; d <= q.To;)
             {
                 var start = SalesGranularity.Start(d, q.Granularity);
-                var next = q.Granularity switch
-                {
-                    SalesGranularity.Weekly => start.AddDays(7),
-                    SalesGranularity.Monthly => SalesGranularity.Start(start.AddDays(32), SalesGranularity.Monthly),
-                    _ => start.AddDays(1)
-                };
+                var next = SalesGranularity.Next(start, q.Granularity);
                 var end = next.AddDays(-1);
                 buckets.Add((d, end < q.To ? end : q.To));
                 d = next;
@@ -356,6 +392,7 @@ namespace NSShemroonPricingApp.Application.Sepidz
         public static string BucketLabel(DateOnly start, DateOnly end, string g) => g switch
         {
             SalesGranularity.Monthly => TehranTime.JalaliMonthLabel(start),
+            SalesGranularity.Yearly => "سال " + JalaliPeriod.Of(start).Year.ToString(CultureInfo.InvariantCulture),
             SalesGranularity.Weekly => TehranTime.ToJalali(start) + " تا " + TehranTime.ToJalali(end),
             _ => TehranTime.ToJalali(start)
         };
