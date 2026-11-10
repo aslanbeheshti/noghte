@@ -66,7 +66,13 @@ namespace NSSemroonBranchApp.Application.Common
     public class SaveBranchOrderLineRequest
     {
         public int ItemId { get; set; }
+        /// <summary>«مقدار سفارش»: مقدار نهایی، گردشده به لات سایز کالا</summary>
         public decimal Qty { get; set; }
+        /// <summary>
+        /// اختیاری (افزوده‌ی ۲۰۲۶-۱۱-۱۰): «مقدار سفارش شعبه»، مقدار واردشده پیش از گرد شدن. اگر فرستاده شود Qty باید دقیقاً
+        /// RoundUp(RequestedQty, لات) باشد (وگرنه ۴۰۰ qty_mismatch)؛ نبودنش (کلاینت قدیمی) = برابر Qty.
+        /// </summary>
+        public decimal? RequestedQty { get; set; }
     }
 
     /// <summary>ثبت موقت: OrderId خالی = سفارش تازه؛ وگرنه ویرایش همان پیش‌نویس. RequiredDate الزامی.</summary>
@@ -89,7 +95,22 @@ namespace NSSemroonBranchApp.Application.Common
         public string ItemName { get; set; } = string.Empty;
         public int UnitId { get; set; }
         public string UnitTitle { get; set; } = string.Empty;
+        /// <summary>«مقدار سفارش»: مقدار نهایی (گردشده به لات)؛ حواله همین است</summary>
         public decimal Qty { get; set; }
+        /// <summary>«مقدار سفارش شعبه» (افزوده‌ی ۲۰۲۶-۱۱-۱۰): مقدار واردشده‌ی شعبه؛ ردیف‌های قدیمی = Qty</summary>
+        public decimal RequestedQty { get; set; }
+    }
+
+    /// <summary>جزئیات خطای qty_mismatch (افزوده‌ی ۲۰۲۶-۱۱-۱۰): ردیفی که Qty آن با گرد شدن RequestedQty به لات نمی‌خواند.</summary>
+    public class QtyMismatchDto
+    {
+        public int ItemId { get; set; }
+        public string ItemName { get; set; } = string.Empty;
+        public decimal RequestedQty { get; set; }
+        public decimal Qty { get; set; }
+        public decimal ExpectedQty { get; set; }
+        /// <summary>null = کالا لات ندارد</summary>
+        public decimal? LotSize { get; set; }
     }
 
     public class BranchOrderDto

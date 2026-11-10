@@ -422,7 +422,7 @@ namespace NSSemroonBranchApp.Application.Services
             if (request.RequiredDate == null)
                 throw new BranchOrderException(400, "required_date_missing", RequiredDateMissingMessage);
             var lines = request.Lines ?? new List<SaveBranchOrderLineRequest>();
-            if (lines.Any(l => l.Qty < 0))
+            if (lines.Any(l => l.Qty < 0 || l.RequestedQty < 0))
                 throw new BranchOrderException(400, "negative_qty", NegativeQtyMessage);
             if (lines.GroupBy(l => l.ItemId).Any(g => g.Count() > 1))
                 throw new BranchOrderException(400, "duplicate_item", "هر کالا فقط یک بار در سفارش می‌آید.");
@@ -465,8 +465,20 @@ namespace NSSemroonBranchApp.Application.Services
 
             // ردیف‌های مقدار ۰ ذخیره نمی‌شوند؛ نام و واحد از لیست فعلی شعبه کپی می‌شوند (snapshot)
             // گرد کردن قبل از فیلتر: مقدار کمتر از ۰٫۰۰۰۵ صفر حساب می‌شود و ذخیره نمی‌شود
-            var positive = lines.Select(l => new SaveBranchOrderLineRequest { ItemId = l.ItemId, Qty = Math.Round(l.Qty, 3) })
-                .Where(l => l.Qty > 0).ToList();
+            // «مقدار سفارش شعبه» (۲۰۲۶-۱۱-۱۰): RequestedQty نیامده (کلاینت قدیمی) = همان Qty
+            // سقف decimal(18,3) پیش از هر محاسبه (وگرنه ×۱۰۰۰ سرریز و ۵۰۰)
+            var tooLarge = lines.Where(l => l.Qty > ItemLotSizeRules.MaxLotSize || l.RequestedQty > ItemLotSizeRules.MaxLotSize)
+                .Select(l => l.ItemId).ToList();
+            if (tooLarge.Count > 0)
+                throw new BranchOrderException(400, QtyTooLargeCode, QtyTooLargeMessage + string.Join("، ", tooLarge));
+            // گرد ۳ رقمی مثل ItemLotSizeRules و صفحه (AwayFromZero، نه گرد بانکی)
+            var normalized = lines.Select(l => new SaveBranchOrderLineRequest
+            {
+                ItemId = l.ItemId,
+                Qty = Math.Round(l.Qty, 3, MidpointRounding.AwayFromZero),
+                RequestedQty = l.RequestedQty is decimal r ? Math.Round(r, 3, MidpointRounding.AwayFromZero) : null
+            }).ToList();
+            var positive = normalized.Where(l => l.Qty > 0).ToList();
             var existingLines = order.Lines.ToDictionary(l => l.ItemId);
             // نام/واحد ردیف‌های تازه: سفارش عادی از لیست فعال شعبه، سفارش مرکزی از کالاهای فعال انبار مرکزی (همین لحظه)
             var source = new Dictionary<int, (string Name, int UnitId, string UnitTitle)>();
@@ -499,11 +511,18 @@ namespace NSSemroonBranchApp.Application.Services
                 foreach (var e in list.Values) source[e.ItemId] = (e.ItemName, e.UnitId, e.UnitTitle);
             }
 
+            string LineName(int itemId)
+                => existingLines.TryGetValue(itemId, out var p) ? p.ItemName : source.TryGetValue(itemId, out var e) ? e.Name : string.Empty;
+
+            // «مقدار سفارش شعبه» (۲۰۲۶-۱۱-۱۰): Qty باید دقیقاً RoundUp(RequestedQty, لات) باشد (بدون لات = خود RequestedQty)؛
+            // همه‌ی ردیف‌هایی که RequestedQty دارند سنجیده می‌شوند (حتی Qty صفر با درخواست مثبت)، تا کلاینت نتواند مقدار ناهمخوان بفرستد؛
+            // ردیف تمام‌صفر سنجیده نمی‌شود. لات‌ها یک بار خوانده می‌شوند و برای هر دو بررسی به کار می‌روند.
+            var lots = await ItemLotSizeRules.LoadAsync(_db, normalized.Select(l => l.ItemId));
+            EnsureRequestedMatches(normalized.Where(l => l.RequestedQty != null && !(l.Qty == 0 && l.RequestedQty == 0))
+                .Select(l => (l.ItemId, LineName(l.ItemId), l.RequestedQty!.Value, l.Qty)), lots);
+
             // لات سایز (۲۰۲۶-۱۱-۰۹): همه‌ی ردیف‌های این ذخیره (تازه و قبلی) مضرب لات کالا؛ وگرنه ۴۰۰ و هیچ چیز ذخیره نمی‌شود
-            await EnsureLotMultiplesAsync(positive.Select(l =>
-                (l.ItemId,
-                 existingLines.TryGetValue(l.ItemId, out var p) ? p.ItemName : source.TryGetValue(l.ItemId, out var e) ? e.Name : string.Empty,
-                 l.Qty)));
+            EnsureLotMultiples(positive.Select(l => (l.ItemId, LineName(l.ItemId), l.Qty)), lots);
 
             order.Lines.RemoveAll(l => true);
             foreach (var l in positive)
@@ -511,7 +530,13 @@ namespace NSSemroonBranchApp.Application.Services
                 string name, unitTitle; int unitId;
                 if (existingLines.TryGetValue(l.ItemId, out var prev)) { name = prev.ItemName; unitId = prev.UnitId; unitTitle = prev.UnitTitle; }
                 else { var e = source[l.ItemId]; name = Trim(e.Name, 300); unitId = e.UnitId; unitTitle = Trim(e.UnitTitle, 100); }
-                order.Lines.Add(new BranchOrderLine { ItemId = l.ItemId, ItemName = name, UnitId = unitId, UnitTitle = unitTitle, Qty = Math.Round(l.Qty, 3) });
+                order.Lines.Add(new BranchOrderLine
+                {
+                    ItemId = l.ItemId, ItemName = name, UnitId = unitId, UnitTitle = unitTitle, Qty = l.Qty,
+                    // کلاینت قدیمی (بدون requestedQty) با همان Qty قبلی: «مقدار سفارش شعبه»ی ذخیره‌شده نگه داشته می‌شود
+                    RequestedQty = l.RequestedQty
+                        ?? (prev != null && prev.Qty == l.Qty && prev.RequestedQty != null ? prev.RequestedQty : l.Qty)
+                });
             }
             order.RequiredDate = request.RequiredDate.Value;
             if (request.OrderId != null)
@@ -531,8 +556,8 @@ namespace NSSemroonBranchApp.Application.Services
             EnsureBranchUserOf(user, order.FacilityId);
             if (order.Status != BranchOrderStatus.Draft)
                 throw new BranchOrderException(400, "not_draft", NotDraftMessage, order.ErpReferenceNo);
-            // پیش‌نویس قدیمی (ذخیره‌شده قبل از تعیین لات) با تأیید از قاعده رد نمی‌شود
-            await EnsureLotMultiplesAsync(order.Lines.Select(l => (l.ItemId, l.ItemName, l.Qty)));
+            // پیش‌نویس قدیمی (ذخیره‌شده قبل از تعیین لات) با تأیید از قاعده رد نمی‌شود؛ «مقدار سفارش» هم باید با لات فعلی بخواند
+            await EnsureStoredLinesValidAsync(order.Lines);
             order.Status = BranchOrderStatus.Approved;
             order.ApprovedByUserId = user.UserId;
             order.ApprovedAt = DateTime.UtcNow;
@@ -572,7 +597,7 @@ namespace NSSemroonBranchApp.Application.Services
                 if (lines.Count == 0)
                     throw new BranchOrderException(400, "nothing_to_send", NothingToSendMessage);
                 // لات سایز: سفارش تأییدشده‌ی قدیمی هم قبل از هر تماس ERP دوباره بررسی می‌شود
-                await EnsureLotMultiplesAsync(lines.Select(l => (l.ItemId, l.ItemName, l.Qty)));
+                await EnsureStoredLinesValidAsync(lines);
 
                 // همان گاردهای MRP، قبل از ساختن کلاینت ERP و هر تماس ERP
                 if (FacilityIds.CentralWarehouse <= 0)
@@ -850,16 +875,57 @@ namespace NSSemroonBranchApp.Application.Services
         /// «لات سایز»: هر ردیف مقدار &gt; ۰ باید مضرب لات کالایش باشد (کالای بدون لات آزاد است).
         /// ردشده‌ها = ۴۰۰ not_lot_multiple با نام کالا و لات (و فهرست در Details). فقط دیتابیس، بدون ERP.
         /// </summary>
-        private async Task EnsureLotMultiplesAsync(IEnumerable<(int ItemId, string ItemName, decimal Qty)> lines)
+        private static void EnsureLotMultiples(IEnumerable<(int ItemId, string ItemName, decimal Qty)> lines, IReadOnlyDictionary<int, decimal> lots)
         {
             var list = lines.Where(l => l.Qty > 0).ToList();
-            if (list.Count == 0) return;
-            var lots = await ItemLotSizeRules.LoadAsync(_db, list.Select(l => l.ItemId));
-            if (lots.Count == 0) return;
+            if (list.Count == 0 || lots.Count == 0) return;
             var violations = ItemLotSizeRules.FindViolations(list, lots);
             if (violations.Count > 0)
                 throw new BranchOrderException(400, ItemLotSizeRules.NotMultipleCode, ItemLotSizeRules.ViolationMessage(violations)) { Details = violations };
         }
+
+        /// <summary>
+        /// تأیید و ارسال (۲۰۲۶-۱۱-۱۰): ردیف‌های ذخیره‌شده با لات فعلی — اول مضرب لات (not_lot_multiple، مثل قبل)، بعد
+        /// «مقدار سفارش» = RoundUp(RequestedQty, لات فعلی) (qty_mismatch؛ مثلاً لات ۵→۲ روی ۷→۱۰ که ۱۰ هنوز مضرب است ولی باید ۸ باشد).
+        /// ردیف‌های قدیمی بدون RequestedQty فقط بررسی اول را دارند. لات‌ها یک بار خوانده می‌شوند.
+        /// </summary>
+        private async Task EnsureStoredLinesValidAsync(IEnumerable<BranchOrderLine> lines)
+        {
+            var list = lines.Where(l => l.Qty > 0).ToList();
+            if (list.Count == 0) return;
+            var lots = await ItemLotSizeRules.LoadAsync(_db, list.Select(l => l.ItemId));
+            EnsureLotMultiples(list.Select(l => (l.ItemId, l.ItemName, l.Qty)), lots);
+            EnsureRequestedMatches(list.Where(l => l.RequestedQty != null)
+                .Select(l => (l.ItemId, l.ItemName, l.RequestedQty!.Value, l.Qty)), lots);
+        }
+
+        /// <summary>
+        /// «مقدار سفارش شعبه» (۲۰۲۶-۱۱-۱۰): Qty هر ردیف باید RoundUp(RequestedQty, لات) باشد (کالای بدون لات: Qty == RequestedQty).
+        /// ناهمخوان = ۴۰۰ qty_mismatch با مقدار مورد انتظار (و فهرست در Details). فقط دیتابیس، بدون ERP.
+        /// </summary>
+        private static void EnsureRequestedMatches(IEnumerable<(int ItemId, string ItemName, decimal RequestedQty, decimal Qty)> lines, IReadOnlyDictionary<int, decimal> lots)
+        {
+            var list = lines.ToList();
+            if (list.Count == 0) return;
+            var mismatches = new List<QtyMismatchDto>();
+            foreach (var (itemId, name, requested, qty) in list)
+            {
+                decimal? lot = lots.TryGetValue(itemId, out var v) && v > 0 ? v : null;
+                var expected = lot is decimal l ? ItemLotSizeRules.RoundUp(requested, l) : requested;
+                if (qty == expected) continue;
+                mismatches.Add(new QtyMismatchDto { ItemId = itemId, ItemName = name, RequestedQty = requested, Qty = qty, ExpectedQty = expected, LotSize = lot });
+            }
+            if (mismatches.Count > 0)
+                throw new BranchOrderException(400, QtyMismatchCode, QtyMismatchMessagePrefix + string.Join("، ", mismatches.Select(m =>
+                    (string.IsNullOrWhiteSpace(m.ItemName) ? m.ItemId.ToString(System.Globalization.CultureInfo.InvariantCulture) : m.ItemName)
+                    + " (مقدار شعبه " + ItemLotSizeRules.Num(m.RequestedQty) + "، مقدار سفارش " + ItemLotSizeRules.Num(m.Qty)
+                    + "، باید " + ItemLotSizeRules.Num(m.ExpectedQty) + ")")) + ".") { Details = mismatches };
+        }
+
+        public const string QtyMismatchCode = "qty_mismatch";
+        public const string QtyTooLargeCode = "qty_too_large";
+        public const string QtyTooLargeMessage = "مقدار سفارش بیش از حد بزرگ است. کالا: ";
+        public const string QtyMismatchMessagePrefix = "«مقدار سفارش» با گرد شدن «مقدار سفارش شعبه» به لات سایز نمی‌خواند: ";
 
         private static string FacilityName(int facilityId)
             => Facility.All.FirstOrDefault(f => f.Id == facilityId)?.Name ?? facilityId.ToString();
@@ -888,7 +954,11 @@ namespace NSSemroonBranchApp.Application.Services
             LineCount = o.Lines.Count,
             TotalQty = o.Lines.Sum(l => l.Qty),
             Lines = o.Lines.OrderBy(l => l.ItemName, StringComparer.Ordinal).ThenBy(l => l.ItemId)
-                .Select(l => new BranchOrderLineDto { ItemId = l.ItemId, ItemName = l.ItemName, UnitId = l.UnitId, UnitTitle = l.UnitTitle, Qty = l.Qty })
+                .Select(l => new BranchOrderLineDto
+                {
+                    ItemId = l.ItemId, ItemName = l.ItemName, UnitId = l.UnitId, UnitTitle = l.UnitTitle, Qty = l.Qty,
+                    RequestedQty = l.RequestedQty ?? l.Qty
+                })
                 .ToList()
         };
 

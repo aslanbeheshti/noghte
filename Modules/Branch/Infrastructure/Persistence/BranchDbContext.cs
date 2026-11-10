@@ -228,6 +228,7 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
                 entity.Property(l => l.ItemName).HasMaxLength(300);
                 entity.Property(l => l.UnitTitle).HasMaxLength(100);
                 entity.Property(l => l.Qty).HasColumnType("decimal(18,3)");
+                entity.Property(l => l.RequestedQty).HasColumnType("decimal(18,3)");
             });
 
             // «سفارش غذای پرسنلی» (۲۰۲۶-۱۱-۰۷): تقویم هفتگی غذا + سفارش هر شعبه برای هر روز (یک حواله‌ی پیش‌نویس)

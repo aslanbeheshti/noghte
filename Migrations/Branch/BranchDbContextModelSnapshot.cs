@@ -193,6 +193,9 @@ namespace NSShemroonPricingApp.Migrations.Branch
                     b.Property<decimal>("Qty")
                         .HasColumnType("decimal(18,3)");
 
+                    b.Property<decimal?>("RequestedQty")
+                        .HasColumnType("decimal(18,3)");
+
                     b.Property<int>("UnitId")
                         .HasColumnType("int");
 

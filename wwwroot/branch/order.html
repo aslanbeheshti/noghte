@@ -79,8 +79,14 @@
   #centralHint{margin:0 0 10px}
   /* «لات سایز» (۲۰۲۶-۱۱-۰۹): مقدار فقط مضرب لات کالا */
   .lot-tag{display:inline-block;margin-inline-start:6px;font-size:11.5px;line-height:1.7;padding:0 8px;border-radius:999px;background:#FFF3D6;color:var(--ink);white-space:nowrap;vertical-align:middle;font-variant-numeric:tabular-nums}
+  /* «مقدار سفارش شعبه» (ورودی) و «مقدار سفارش» (گردشده به لات، فقط‌خواندنی) — ۲۰۲۶-۱۱-۱۰ */
+  .tbl-wrap td.fin{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:center;font-weight:700}
+  .tbl-wrap td.fin .none{color:var(--ink-3);font-weight:400}
+  .tbl-wrap td.fin .up{display:inline-block;margin-inline-start:6px;font-size:11.5px;line-height:1.7;padding:0 8px;border-radius:999px;background:#FFF3D6;color:var(--ink);font-weight:400}
+  .tbl-wrap td.fin .up.warn{background:var(--danger-tint);color:var(--danger)}
   @media (max-width:560px){
     .lot-tag{margin:4px 0 0}
+    #itTable td.fin{text-align:right;align-self:start}
     .mode-tabs{flex:1 1 100%}
     .tools .chipset{flex:1 1 100%}
     #itTable td.pin{grid-column:1/-1;order:-3;width:auto;padding:0}
@@ -102,7 +108,8 @@
     #itTable td.code{grid-column:1/3;order:-1;font-size:12px}
     #itTable td.unit{order:-1;font-size:12px;text-align:left}
     #itTable td.meta{grid-column:1/-1;order:-1;max-width:none;min-width:0}
-    #itTable td.qty{grid-column:1/-1}
+    #itTable td.qty{grid-column:1/3}
+    #itTable td.fin{grid-column:3/4}
     #itTable td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:3px}
     #itTable tr.has-qty{background:var(--primary-tint-2);border-color:var(--primary)}
   }
@@ -199,10 +206,12 @@
             <div id="itemsState"></div>
             <div class="tbl-wrap" id="itemsWrap">
               <table id="itTable">
-                <thead><tr><th scope="col" class="rn">ردیف</th><th scope="col" class="pin-h"><span class="sr-only">ستاره‌دار / اولویت نمایش</span><span aria-hidden="true">★</span></th><th scope="col">کد کالا</th><th scope="col">نام کالا</th><th scope="col">واحد</th><th scope="col">نوع / گروه</th><th scope="col">مقدار سفارش</th></tr></thead>
+                <thead><tr><th scope="col" class="rn">ردیف</th><th scope="col" class="pin-h"><span class="sr-only">ستاره‌دار / اولویت نمایش</span><span aria-hidden="true">★</span></th><th scope="col">کد کالا</th><th scope="col">نام کالا</th><th scope="col">واحد</th><th scope="col">نوع / گروه</th><th scope="col">مقدار سفارش شعبه</th><th scope="col" title="مقدار سفارش شعبه، گردشده به مضرب لات سایز؛ حواله با همین مقدار صادر می‌شود">مقدار سفارش</th></tr></thead>
                 <tbody id="itemsBody"></tbody>
               </table>
             </div>
+            <!-- یک ناحیه‌ی وضعیت برای اعلام گرد شدن «مقدار سفارش» بعد از خروج از خانه (نه با هر کلید) -->
+            <div id="finLive" class="sr-only" role="status" aria-live="polite"></div>
             <div class="pager" id="itemsPager" hidden>
               <button type="button" class="btn sm" id="prevBtn"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>
               <span id="pageInfo" class="muted" aria-live="polite"></span>
@@ -299,7 +308,9 @@
         facilityId: null,
         items: [],        // لیست کالای شعبه {itemId, itemName, unitId, unitTitle}
         order: null,      // سفارش باز (null = سفارش جدید)
-        qty: {},          // itemId → مقدار (فقط > ۰)
+        qty: {},          // itemId → «مقدار سفارش شعبه» (مقدار واردشده، فقط > ۰)؛ «مقدار سفارش» = finalQty (گردشده به لات)
+        saved: {},        // itemId → Qty ذخیره‌شده‌ی سفارش باز (سفارش قفل همین را نشان می‌دهد، نه گرد دوباره با لات امروز)
+        forced: {},       // itemId → {req, qty}: expectedQty رد qty_mismatch وقتی محاسبه‌ی صفحه با آن نمی‌خواند
         invalid: {},      // itemId → متن نامعتبر
         dirty: false,
         rows: [], view: [], page: 0,
@@ -344,12 +355,17 @@
     function jDate(iso) { return iso ? JalaliDate.isoToJalaliDisplay(String(iso).substring(0, 10)) : '—'; }
 
     /* ---------------- «لات سایز» (۲۰۲۶-۱۱-۰۹) ----------------
-       ادمین کل برای بعضی کالاها لات تعیین می‌کند؛ مقدار سفارش فقط مضرب لات است (همان قاعده‌ی سرور: qty/lot با تلورانس ۰٫۰۰۰۵ صحیح).
-       مقدار نامضرب بعد از تایپ (change/blur) و پیش از ثبت به مضرب بالاتر گرد می‌شود؛ سرور هم نامضرب را رد می‌کند. */
+       ادمین کل برای بعضی کالاها لات تعیین می‌کند؛ مقدار سفارش فقط مضرب لات است (همان قاعده‌ی سرور: مضرب دقیق در هزارم).
+       از ۲۰۲۶-۱۱-۱۰ ورودی دست نمی‌خورد: شعبه هر مقداری را در «مقدار سفارش شعبه» می‌نویسد و ستون فقط‌خواندنی «مقدار سفارش»
+       همان را گردشده به مضرب بالاتر لات نشان می‌دهد (۷ با لات ۵ = ۱۰). هر دو ذخیره می‌شوند و حواله با «مقدار سفارش» صادر می‌شود؛
+       سرور هم Qty ≠ RoundUp(requestedQty, لات) را با qty_mismatch رد می‌کند. */
     /* لات یک کالا برای همه‌ی شعب یکی است: از lotSizes لیست شعبه یا فهرست انبار مرکزی */
-    /* منابع: لیست شعبه، فهرست مرکزی، ردیف‌های سفارش باز (کالایی که دیگر در هیچ فهرستی نیست) و پاسخ رد سرور */
+    /* منابع: لیست شعبه، فهرست مرکزی، ردیف‌های سفارش باز (کالایی که دیگر در هیچ فهرستی نیست) و پاسخ رد سرور.
+       ردیف‌های سفارش باز: lotSizes همان سفارش (تازه‌تر از لیست صفحه) مقدم است؛ نبودن کالا در آن = بدون لات. */
     function lotFor(id) {
-        var l = Number((S.lots || {})[id] || (S.cLots || {})[id] || ((S.order && S.order.lotSizes) || {})[id] || (S.errLots || {})[id]);
+        var l = S.order && S.saved[id] != null
+            ? Number(((S.order.lotSizes) || {})[id])
+            : Number((S.lots || {})[id] || (S.cLots || {})[id] || (S.errLots || {})[id]);
         return l > 0 ? l : null;
     }
     /* همان قاعده‌ی سرور: مضرب دقیق در هزارم (round(qty×1000) بخش‌پذیر بر round(lot×1000)) */
@@ -360,29 +376,39 @@
         var l3 = milli(lot);
         return Math.ceil(milli(q) / l3) * l3 / 1000;
     }
-    function lotTag(lot) { return lot ? '<span class="lot-tag" title="مقدار سفارش فقط مضرب این عدد">لات ' + faPlain(lot) + '</span>' : ''; }
-    function nameFor(id) {
-        var r = (S.rows || []).filter(function (x) { return x.itemId === id; })[0];
-        return r && r.itemName ? r.itemName : String(id);
+    function lotTag(lot) { return lot ? '<span class="lot-tag" title="«مقدار سفارش» به مضرب این عدد گرد می‌شود">لات ' + faPlain(lot) + '</span>' : ''; }
+    /* «مقدار سفارش» یک کالا = «مقدار سفارش شعبه» گردشده به لات؛ سفارش قفل (تأییدشده/ارسال‌شده) همان Qty ذخیره‌شده را نشان می‌دهد */
+    function finalQty(id) {
+        var q = S.qty[id] || 0;
+        if (!(q > 0)) return 0;
+        if (!editable() && S.order && S.saved[id] != null) return S.saved[id];
+        // رد qty_mismatch که محاسبه‌ی صفحه هنوز با آن نمی‌خواند: مقدار مورد انتظار سرور (تا کاربر گیر نکند)
+        var fx = S.forced[id];
+        if (fx && fx.req === q) return fx.qty;
+        return lotRoundUp(q, lotFor(id));
     }
-    /* همه‌ی مقدارهای فعلی را به مضرب لات گرد می‌کند؛ خروجی = فهرست تغییرها */
-    function roundAllToLots() {
-        var changed = [];
-        Object.keys(S.qty).forEach(function (k) {
-            var id = Number(k), lot = lotFor(id), q = S.qty[k];
-            if (!lot) return;
-            var r = lotRoundUp(q, lot);
-            if (r !== q) { S.qty[k] = r; changed.push({ id: id, from: q, to: r, lot: lot }); }
-        });
-        return changed;
+    /* ادمین کل (مشاهده‌ی پیش‌نویس شعبه): Qty ذخیره‌شده با گرد «مقدار سفارش شعبه» به لات فعلی نمی‌خواند → تأیید/ارسال رد می‌شود */
+    function staleSaved(id) {
+        if (!IS_ADMIN || !S.order || S.order.status !== 'Draft' || S.saved[id] == null) return false;
+        return lotRoundUp(S.qty[id] || 0, lotFor(id)) !== S.saved[id];
     }
-    function roundNotice(changed) {
-        if (!changed.length) return '';
-        if (changed.length === 1) {
-            var c = changed[0];
-            return 'مقدار «' + nameFor(c.id) + '» از ' + faPlain(c.from) + ' به ' + faPlain(c.to) + ' (مضرب لات ' + faPlain(c.lot) + ') گرد شد.';
-        }
-        return 'مقدار ' + fa(changed.length) + ' کالا به مضرب لات سایزشان گرد شد.';
+    function finHtml(id) {
+        if (S.invalid[id] != null) return '<span class="none">—</span>';
+        var q = S.qty[id] || 0, f = finalQty(id);
+        if (!(f > 0)) return '<span class="none">—</span>';
+        return faPlain(f) + (f !== q ? '<span class="up" title="گردشده به مضرب لات سایز">گرد شد</span>' : '') +
+            (staleSaved(id) ? '<span class="up warn" title="با لات سایز فعلی باید ' + faPlain(lotRoundUp(q, lotFor(id))) + ' باشد؛ شعبه باید دوباره ثبت موقت کند">⚠ لات عوض شده</span>' : '');
+    }
+    /* ردیف‌هایی که «مقدار سفارش» محاسبه‌شده‌شان با Qty ذخیره‌شده‌ی سفارش باز فرق دارد (مثلاً لات بعد از ثبت عوض شده) */
+    function changedFromSaved() {
+        return Object.keys(S.qty).filter(function (k) { return S.saved[k] == null || finalQty(Number(k)) !== S.saved[k]; }).length +
+            Object.keys(S.saved).filter(function (k) { return S.qty[k] == null; }).length;
+    }
+    /* لات تازه‌ی یک کالا از پاسخ رد سرور: در همه‌ی منبع‌های لات نوشته می‌شود تا محاسبه‌ی «مقدار سفارش» فوراً درست شود */
+    function setFreshLot(id, lot) {
+        [S.lots, S.cLots, S.order && S.order.lotSizes].forEach(function (m) { if (m) { if (lot > 0) m[id] = lot; else delete m[id]; } });
+        S.errLots = S.errLots || {};
+        if (lot > 0) S.errLots[id] = lot; else delete S.errLots[id];
     }
     // ادمین کل فقط مشاهده می‌کند (ثبت، تأیید و ارسال با کاربر شعبه است)
     function editable() { return !IS_ADMIN && (!S.order || S.order.status === 'Draft'); }
@@ -612,15 +638,15 @@
 
     function renderItems() {
         var body = $('itemsBody'), ro = !editable();
-        if (S.mode === 'central' && S.cLoading) { UI.skeleton(body, 6, 7); $('itemsPager').hidden = true; return; }
+        if (S.mode === 'central' && S.cLoading) { UI.skeleton(body, 6, 8); $('itemsPager').hidden = true; return; }
         if (!S.rows.length) {
             body.innerHTML = S.mode === 'central'
-                ? UI.emptyRow(7, { icon: 'building-warehouse', title: S.cItems ? 'کالای تازه‌ای در انبار مرکزی نیست؛ همه‌ی کالاهای فعال انبار مرکزی در لیست این شعبه هستند.' : 'کالاهای انبار مرکزی هنوز خوانده نشده است.' })
-                : UI.emptyRow(7, { icon: 'packages', title: 'لیست کالای این شعبه خالی است.', hint: IS_ADMIN ? 'از بخش «ویرایش لیست کالا» کالا اضافه کنید.' : '' });
+                ? UI.emptyRow(8, { icon: 'building-warehouse', title: S.cItems ? 'کالای تازه‌ای در انبار مرکزی نیست؛ همه‌ی کالاهای فعال انبار مرکزی در لیست این شعبه هستند.' : 'کالاهای انبار مرکزی هنوز خوانده نشده است.' })
+                : UI.emptyRow(8, { icon: 'packages', title: 'لیست کالای این شعبه خالی است.', hint: IS_ADMIN ? 'از بخش «ویرایش لیست کالا» کالا اضافه کنید.' : '' });
             $('itemsPager').hidden = true; return;
         }
         if (!S.view.length) {
-            body.innerHTML = UI.emptyRow(7, { icon: 'search', title: S.pinOnly && !S.pins.length ? 'هنوز کالایی ستاره‌دار نشده؛ «ایجاد لیست ستاره‌دار» را بزنید و با ☆ کالاها را اضافه کنید.' : 'کالایی با این جستجو/فیلتر پیدا نشد.' });
+            body.innerHTML = UI.emptyRow(8, { icon: 'search', title: S.pinOnly && !S.pins.length ? 'هنوز کالایی ستاره‌دار نشده؛ «ایجاد لیست ستاره‌دار» را بزنید و با ☆ کالاها را اضافه کنید.' : 'کالایی با این جستجو/فیلتر پیدا نشد.' });
             $('itemsPager').hidden = true; return;
         }
         var start = S.page * PAGE_SIZE;
@@ -630,8 +656,9 @@
             var pi = pinIndex(r.itemId), cls = ((q > 0 ? 'has-qty' : '') + (pi >= 0 ? ' pinned' : '')).trim();
             return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' + rnCell(start + ix) + pinCell(r, pi) + '<td class="code">' + esc(r.itemId) + '</td><td class="name">' + esc(r.itemName || '—') + '</td><td class="unit">' + esc(r.unitTitle || '—') + '</td>' +
                 '<td class="meta">' + metaHtml(r) + '</td>' +
-                '<td class="qty" data-label="مقدار سفارش"><input type="text" inputmode="decimal" class="qty-input" data-id="' + r.itemId + '" value="' + esc(val) + '" placeholder="۰" aria-label="مقدار سفارش ' + esc(r.itemName) + (lot ? '، فقط مضرب ' + faPlain(lot) : '') + '"' +
-                (bad != null ? ' aria-invalid="true"' : '') + (ro ? ' disabled' : '') + '>' + lotTag(lot) + '</td></tr>';
+                '<td class="qty" data-label="مقدار سفارش شعبه"><input type="text" inputmode="decimal" class="qty-input" data-id="' + r.itemId + '" value="' + esc(val) + '" placeholder="۰" aria-label="مقدار سفارش شعبه ' + esc(r.itemName) + (lot ? '، به مضرب ' + faPlain(lot) + ' گرد می‌شود' : '') + '"' +
+                (bad != null ? ' aria-invalid="true"' : '') + (ro ? ' disabled' : '') + '>' + lotTag(lot) + '</td>' +
+                '<td class="fin" data-label="مقدار سفارش" data-fin="' + r.itemId + '">' + finHtml(r.itemId) + '</td></tr>';
         }).join('');
         setPager(['itemsPager', 'pageInfo', 'prevBtn', 'nextBtn'], S.page, S.view.length, 'کالا');
     }
@@ -776,20 +803,23 @@
             !(await confirmDialog({ title: 'تکرار سفارش', message: 'مقدارهای فعلی با مقدارهای سفارش شماره‌ی ' + fa(last.id) + ' (' + jDate(last.requiredDate) + ') جایگزین شوند؟', confirmText: 'جایگزین کن' }))) return;
         $('repPanel').hidden = true;
         var inList = {}; S.items.forEach(function (i) { inList[i.itemId] = true; });
-        var filled = 0, skipped = 0;
-        S.qty = {}; S.invalid = {};
+        var filled = 0, skipped = 0, differ = 0;
+        S.qty = {}; S.forced = {}; S.invalid = {};
+        // «مقدار سفارش شعبه» کپی می‌شود (ردیف‌های قدیمی بدون آن = Qty)؛ «مقدار سفارش» با لات امروز دوباره محاسبه می‌شود
         (last.lines || []).forEach(function (l) {
             if (!(Number(l.qty) > 0)) return;
-            if (inList[l.itemId]) { S.qty[l.itemId] = Number(l.qty); filled++; } else skipped++;
+            var req = Number(l.requestedQty) > 0 ? Number(l.requestedQty) : Number(l.qty);
+            if (inList[l.itemId]) {
+                S.qty[l.itemId] = req; filled++;
+                if (finalQty(l.itemId) !== Number(l.qty)) differ++; // لات از آن سفارش تا امروز عوض شده
+            } else skipped++;
         });
-        // سفارش قدیمی ممکن است قبل از تعیین لات ثبت شده باشد
-        var rounded = roundAllToLots();
         S.dirty = true;
         S.page = 0;
         renderAll();
         showMsg(true, fa(filled) + ' ردیف از سفارش شماره‌ی ' + fa(last.id) + ' (' + jDate(last.requiredDate) + ') پر شد' +
             (skipped ? '؛ ' + fa(skipped) + ' ردیف چون دیگر در لیست کالای شعبه نیست کنار گذاشته شد' : '') + '. تاریخ نیاز را بررسی و «ثبت موقت» کنید.' +
-            (rounded.length ? ' ' + roundNotice(rounded) : ''));
+            (differ ? ' «مقدار سفارش» ' + fa(differ) + ' ردیف با لات سایز فعلی با سفارش شماره‌ی ' + fa(last.id) + ' فرق دارد.' : ''));
     }
 
     function onQtyInput(inp) {
@@ -800,20 +830,20 @@
             if (v > 0) S.qty[id] = v; else delete S.qty[id];
             inp.closest('tr').classList.toggle('has-qty', v > 0);
         }
+        delete S.forced[id];
+        // «مقدار سفارش» همان لحظه دوباره محاسبه می‌شود (ورودی خود شعبه دست نمی‌خورد)
+        var fin = inp.closest('tr').querySelector('[data-fin]');
+        if (fin) fin.innerHTML = finHtml(id);
         S.dirty = true;
         renderActions();
     }
 
-    /* بعد از تایپ (change = خروج از خانه یا Enter): مقدار نامضرب لات به مضرب بالاتر گرد می‌شود (۷ با لات ۵ = ۱۰) */
-    function onQtyCommit(inp) {
-        var id = Number(inp.getAttribute('data-id')), v = parseQty(inp.value), lot = lotFor(id);
-        if (v === undefined || !(v > 0) || !lot || isLotMultiple(v, lot)) return;
-        var r = lotRoundUp(v, lot);
-        S.qty[id] = r;
-        inp.value = faPlain(r);
-        S.dirty = true;
-        renderActions();
-        notify(roundNotice([{ id: id, from: v, to: r, lot: lot }]));
+    /* بعد از خروج از خانه (change): اگر گرد شد، یک بار در ناحیه‌ی وضعیت اعلام می‌شود (ورودی دست نمی‌خورد) */
+    function announceFinal(inp) {
+        var id = Number(inp.getAttribute('data-id')), q = S.qty[id] || 0, f = finalQty(id);
+        $('finLive').textContent = S.invalid[id] == null && q > 0 && f !== q
+            ? 'مقدار سفارش ' + inp.closest('tr').querySelector('td.name').textContent + ': ' + faPlain(f) + ' (گردشده به مضرب لات ' + faPlain(lotFor(id)) + ')'
+            : '';
     }
 
     /* ---------------- وضعیت و دکمه‌ها ---------------- */
@@ -864,7 +894,7 @@
     }
 
     function resetOrder() {
-        S.order = null; S.qty = {}; S.invalid = {}; S.dirty = false;
+        S.order = null; S.qty = {}; S.saved = {}; S.forced = {}; S.invalid = {}; S.dirty = false;
         $('actMsg').innerHTML = '';
         $('flt').value = 'all';
         // تاریخ امروز به وقت محلی (toISOString = UTC و بین ۰۰:۰۰ تا ۰۳:۳۰ تهران دیروز می‌شود)
@@ -882,13 +912,22 @@
         if (mode !== S.mode) { S.mode = mode; S.pinOnly = false; $('repPanel').hidden = true; }
         // پیش‌نویس مرکزی قابل ویرایش است: فهرست کالاهای مرکزی برای افزودن ردیف لازم است (سفارش قفل فقط ردیف‌های خودش را نشان می‌دهد)
         if (mode === 'central' && o.status === 'Draft' && !IS_ADMIN && !S.cItems && !S.cLoading) loadCentralOrderItems();
-        S.order = o; S.qty = {}; S.invalid = {}; S.dirty = false;
-        o.lines.forEach(function (l) { if (l.qty > 0) S.qty[l.itemId] = Number(l.qty); });
+        S.order = o; S.qty = {}; S.saved = {}; S.forced = {}; S.invalid = {}; S.dirty = false;
+        // ورودی = «مقدار سفارش شعبه» (ردیف‌های قدیمی بدون آن = Qty)؛ Qty ذخیره‌شده جدا نگه داشته می‌شود
+        o.lines.forEach(function (l) {
+            if (!(l.qty > 0)) return;
+            S.saved[l.itemId] = Number(l.qty);
+            S.qty[l.itemId] = Number(l.requestedQty) > 0 ? Number(l.requestedQty) : Number(l.qty);
+        });
         $('actMsg').innerHTML = '';
         $('flt').value = o.status === 'Draft' ? 'all' : 'qty';
         setDate(o.requiredDate);
         S.page = 0;
+        // پیش‌نویسی که لات کالایش بعد از ثبت عوض شده: «مقدار سفارش» با لات امروز دوباره محاسبه می‌شود و باید دوباره ثبت شود
+        var recomputed = editable() ? changedFromSaved() : 0;
+        if (recomputed) S.dirty = true;
         renderAll();
+        if (recomputed) showMsg(false, '«مقدار سفارش» ' + fa(recomputed) + ' کالا با لات سایز فعلی دوباره محاسبه شد و با مقدار ثبت‌شده فرق دارد؛ «ثبت موقت» کنید.');
         $('orderPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
         return true;
     }
@@ -905,7 +944,7 @@
         if (!res) return false;
         if (apiFailed(res)) {
             showMsg(false, apiErrorMessage(res, fallback));
-            if (res.code === 'not_lot_multiple') { applyLotRejection(res); return false; }
+            if (res.code === 'not_lot_multiple' || res.code === 'qty_mismatch') { applyLotRejection(res); return false; }
             if (res.code === 'not_in_central') {
                 notify(apiErrorMessage(res, fallback), true);
                 if (S.mode === 'central') loadCentralOrderItems(); // فهرست مرکزی کهنه است
@@ -916,16 +955,22 @@
         return true;
     }
 
-    /* رد «لات سایز» از سرور (پیام فقط یک بار، در actMsg): لات‌ها شاید بعد از باز شدن صفحه عوض شده باشند.
-       پیشنهاد سرور (suggestedQty) روی ردیف‌ها می‌نشیند، بقیه گرد می‌شوند، سفارش «تغییر ثبت‌نشده» می‌شود و هر دو منبع لات دوباره خوانده می‌شوند. */
+    /* رد «لات سایز» از سرور (not_lot_multiple یا qty_mismatch؛ پیام فقط یک بار، در actMsg): لات‌ها شاید بعد از باز شدن صفحه
+       عوض شده باشند. لات تازه‌ی ردیف‌های ردشده نوشته می‌شود («مقدار سفارش شعبه» دست نمی‌خورد و «مقدار سفارش» دوباره محاسبه می‌شود)،
+       سفارش «تغییر ثبت‌نشده» می‌شود و هر دو منبع لات دوباره خوانده می‌شوند. */
     function applyLotRejection(res) {
         if (editable()) {
-            S.errLots = S.errLots || {};
+            var mismatch = res.code === 'qty_mismatch';
             (res.items || []).forEach(function (it) {
-                if (it.lotSize > 0) S.errLots[it.itemId] = Number(it.lotSize);
-                if (it.suggestedQty > 0 && S.qty[it.itemId] != null) S.qty[it.itemId] = Number(it.suggestedQty);
+                // qty_mismatch: lotSize خالی = کالا دیگر لات ندارد؛ not_lot_multiple همیشه لات دارد
+                if (mismatch || it.lotSize > 0) setFreshLot(it.itemId, Number(it.lotSize) || 0);
+                // اگر محاسبه‌ی صفحه هنوز با مقدار مورد انتظار سرور نمی‌خواند، همان expectedQty به کار می‌رود (کاربر گیر نمی‌کند)
+                if (mismatch && S.qty[it.itemId] != null && Number(it.requestedQty) === S.qty[it.itemId]) {
+                    delete S.forced[it.itemId];
+                    var exp = Number(it.expectedQty);
+                    if (finalQty(it.itemId) !== exp) S.forced[it.itemId] = { req: S.qty[it.itemId], qty: exp };
+                }
             });
-            roundAllToLots();
             S.dirty = true;
             renderAll();
         }
@@ -937,11 +982,9 @@
         if (Object.keys(S.invalid).length) { notify('ابتدا ورودی‌های نامعتبر را اصلاح کنید.', true); return; }
         var date = $('requiredDate').value;
         if (!date) { notify('تاریخ نیاز را وارد کنید.', true); return; }
-        // پیش از ثبت، هر مقدار نامضرب لات گرد می‌شود (سرور نامضرب را رد می‌کند)
-        var rounded = roundAllToLots();
-        if (rounded.length) { S.dirty = true; renderItems(); notify(roundNotice(rounded)); }
         await act(async function () {
-            var lines = Object.keys(S.qty).map(function (id) { return { itemId: Number(id), qty: S.qty[id] }; });
+            // qty = «مقدار سفارش» (گردشده به لات؛ حواله همین است)، requestedQty = «مقدار سفارش شعبه»
+            var lines = Object.keys(S.qty).map(function (id) { return { itemId: Number(id), qty: finalQty(Number(id)), requestedQty: S.qty[id] }; });
             // source فقط برای سفارش تازه اثر دارد؛ ویرایش، نوع خود سفارش را نگه می‌دارد
             var res = await apiPost(API + '/orders', { facilityId: S.facilityId, orderId: S.order ? S.order.id : null, requiredDate: date, lines: lines, source: S.mode === 'central' ? 'central' : 'list' });
             if (!handleResult(res, 'ثبت موقت ناموفق بود.')) return;
@@ -1062,7 +1105,7 @@
     $('prevBtn').addEventListener('click', function () { if (S.page > 0) { S.page--; renderItems(); } });
     $('nextBtn').addEventListener('click', function () { if ((S.page + 1) * PAGE_SIZE < S.view.length) { S.page++; renderItems(); } });
     $('itemsBody').addEventListener('input', function (e) { if (e.target.classList.contains('qty-input')) onQtyInput(e.target); });
-    $('itemsBody').addEventListener('change', function (e) { if (e.target.classList.contains('qty-input') && editable()) onQtyCommit(e.target); });
+    $('itemsBody').addEventListener('change', function (e) { if (e.target.classList.contains('qty-input')) announceFinal(e.target); });
     $('itemsBody').addEventListener('keydown', function (e) {
         if (e.key !== 'Enter' || !e.target.classList.contains('qty-input')) return;
         // Enter هیچ‌وقت ثبت/ذخیره نمی‌کند؛ فقط جابه‌جایی بین ردیف‌ها (و صفحه‌ها)

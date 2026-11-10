@@ -58,11 +58,13 @@ public class ItemLotSizeTests : IDisposable
         public readonly Queue<Func<string>> PostResults = new();
         public readonly List<string> Gets = new();
         public readonly List<string> Posts = new();
+        public readonly List<string> Bodies = new();
 
         public Task<string> GetAsync(string path) { Gets.Add(path); return Task.FromResult(Get(path)); }
         public Task<string> PostAsync(string path, object body)
         {
             Posts.Add(path);
+            Bodies.Add(JsonSerializer.Serialize(body));
             if (PostResults.Count == 0) throw new InvalidOperationException("unexpected POST: " + path);
             return Task.FromResult(PostResults.Dequeue()());
         }
@@ -178,6 +180,14 @@ public class ItemLotSizeTests : IDisposable
     {
         var r = new SaveBranchOrderRequest { FacilityId = 11, RequiredDate = new DateOnly(2026, 11, 10) };
         foreach (var (item, qty) in lines) r.Lines.Add(new SaveBranchOrderLineRequest { ItemId = item, Qty = qty });
+        return r;
+    }
+
+    /// <summary>درخواست با «مقدار سفارش شعبه» (requestedQty) و «مقدار سفارش» (qty، گردشده)</summary>
+    private static SaveBranchOrderRequest ReqR(params (int Item, decimal Requested, decimal Qty)[] lines)
+    {
+        var r = new SaveBranchOrderRequest { FacilityId = 11, RequiredDate = new DateOnly(2026, 11, 10) };
+        foreach (var (item, requested, qty) in lines) r.Lines.Add(new SaveBranchOrderLineRequest { ItemId = item, Qty = qty, RequestedQty = requested });
         return r;
     }
 
@@ -440,6 +450,254 @@ public class ItemLotSizeTests : IDisposable
             Assert.Equal("central", r.Order.Source);
             Assert.Equal(6m, r.Order.Lines.Single().Qty);
         }
+    }
+
+    // ------------------------------------------------------------------ «مقدار سفارش شعبه» و «مقدار سفارش» (۲۰۲۶-۱۱-۱۰)
+
+    [Fact]
+    public async Task Requested7Lot5_SavesQty10Requested7_ReopenShowsBoth_SendIssues10()
+    {
+        await SeedList();
+        await SetLot(5, 5m);
+        int id;
+        using (var db = NewDb())
+        {
+            var r = await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, 7m, 10m)));
+            id = r.Order.Id;
+            var l = r.Order.Lines.Single();
+            Assert.Equal(10m, l.Qty);
+            Assert.Equal(7m, l.RequestedQty);
+        }
+        var row = NewDb().BranchOrderLines.Single();
+        Assert.Equal(10m, row.Qty);
+        Assert.Equal(7m, row.RequestedQty);
+
+        // باز کردن دوباره‌ی پیش‌نویس و سابقه: هر دو مقدار
+        using (var db = NewDb())
+        {
+            var o = await Orders(db, new FakeErp()).GetOrderAsync(Clerk(), id);
+            Assert.Equal((7m, 10m), (o.Lines.Single().RequestedQty, o.Lines.Single().Qty));
+            var hist = (await Orders(db, new FakeErp()).ListOrdersAsync(Clerk(), 11)).Single();
+            Assert.Equal((7m, 10m), (hist.Lines.Single().RequestedQty, hist.Lines.Single().Qty));
+        }
+
+        // تأیید و ارسال با مقدار گردشده؛ بدنه‌ی حواله دقیقاً همان شکل قبلی با qty = 10
+        using (var db = NewDb()) await Orders(db, new FakeErp()).ApproveAsync(Clerk(), id);
+        var erp = new FakeErp();
+        erp.PostResults.Enqueue(PostOk("REF-7"));
+        using (var db = NewDb()) Assert.Equal("Sent", (await Orders(db, erp).SendAsync(Clerk(), id)).Order.Status);
+        var body = Assert.Single(erp.Bodies);
+        Assert.Contains("\"items\":[{\"productFeatureApplicabilityId\":5,\"unitId\":3,\"qty\":10}]", body);
+        Assert.DoesNotContain("requested", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Requested_ExactMultiple_And_NoLot_BothEqual()
+    {
+        await SeedList();
+        await SetLot(5, 5m);
+        using var db = NewDb();
+        var r = await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, 10m, 10m), (6, 7m, 7m)));
+        var five = r.Order.Lines.Single(l => l.ItemId == 5);
+        var six = r.Order.Lines.Single(l => l.ItemId == 6);
+        Assert.Equal((10m, 10m), (five.RequestedQty, five.Qty));
+        Assert.Equal((7m, 7m), (six.RequestedQty, six.Qty));
+    }
+
+    [Fact]
+    public async Task OldClient_QtyOnly_RequestedEqualsQty()
+    {
+        await SeedList();
+        await SetLot(5, 5m);
+        using (var db = NewDb()) await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), Req((5, 15m)));
+        var row = NewDb().BranchOrderLines.Single();
+        Assert.Equal(15m, row.Qty);
+        Assert.Equal(15m, row.RequestedQty);
+    }
+
+    [Fact]
+    public async Task LegacyRowWithoutRequested_DtoFallsBackToQty()
+    {
+        await SeedList();
+        int id;
+        using (var db = NewDb()) id = (await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), Req((6, 4m)))).Order.Id;
+        using (var db = NewDb())
+        {
+            db.BranchOrderLines.Single().RequestedQty = null; // ردیف ثبت‌شده پیش از این افزوده
+            await db.SaveChangesAsync();
+        }
+        using (var db = NewDb())
+        {
+            var o = await Orders(db, new FakeErp()).GetOrderAsync(Clerk(), id);
+            Assert.Equal(4m, o.Lines.Single().RequestedQty);
+        }
+    }
+
+    [Fact]
+    public async Task Mismatch_Requested7Qty15Lot5_400WithExpected10_NothingSaved()
+    {
+        await SeedList();
+        await SetLot(5, 5m);
+        using (var db = NewDb())
+        {
+            var ex = await Refuses(() => Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, 7m, 15m))), 400, BranchOrderService.QtyMismatchCode);
+            Assert.Contains("برنج", ex.Message);
+            Assert.Contains("باید 10", ex.Message);
+            var m = Assert.Single(Assert.IsType<List<QtyMismatchDto>>(ex.Details));
+            Assert.Equal((5, 7m, 15m, 10m, (decimal?)5m), (m.ItemId, m.RequestedQty, m.Qty, m.ExpectedQty, m.LotSize));
+        }
+        Assert.Empty(NewDb().BranchOrders);
+
+        // بدون لات: Qty باید خود RequestedQty باشد؛ Qty صفر با RequestedQty مثبت هم ناهمخوان است
+        using (var db = NewDb())
+        {
+            var ex = await Refuses(() => Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((6, 7m, 8m))), 400, "qty_mismatch");
+            Assert.Null(Assert.Single(Assert.IsType<List<QtyMismatchDto>>(ex.Details)).LotSize);
+        }
+        using (var db = NewDb()) await Refuses(() => Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, 7m, 0m))), 400, "qty_mismatch");
+        Assert.Empty(NewDb().BranchOrders);
+
+        // از مسیر کنترلر: ۴۰۰ با items
+        var r = await WithUser(new BranchOrderController(Orders(NewDb(), new FakeErp())), Clerk()).SaveDraft(ReqR((5, 7m, 15m)));
+        Assert.Equal(400, StatusOf(r));
+        Assert.Equal("qty_mismatch", Prop(r, "code"));
+        var items = (r as ObjectResult)!.Value!.GetType().GetProperty("items")!.GetValue((r as ObjectResult)!.Value);
+        Assert.Single(Assert.IsType<List<QtyMismatchDto>>(items));
+    }
+
+    [Fact]
+    public async Task Requested_ZeroNotSaved_NegativeRefused()
+    {
+        await SeedList();
+        await SetLot(5, 5m);
+        using (var db = NewDb())
+        {
+            var r = await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, 0m, 0m), (6, 2m, 2m)));
+            Assert.Equal(6, r.Order.Lines.Single().ItemId);
+        }
+        Assert.Single(NewDb().BranchOrderLines);
+        using (var db = NewDb()) await Refuses(() => Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, -1m, 0m))), 400, "negative_qty");
+    }
+
+    [Fact]
+    public async Task LotChangesAfterDraft_ApproveRefused_ResaveStores12()
+    {
+        await SeedList();
+        await SetLot(5, 5m);
+        int id;
+        using (var db = NewDb()) id = (await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, 7m, 10m)))).Order.Id;
+        await SetLot(5, 6m);
+
+        // پیش‌نویس دست‌نخورده با قاعده‌ی موجود در تأیید رد می‌شود
+        using (var db = NewDb()) await Refuses(() => Orders(db, new FakeErp()).ApproveAsync(Clerk(), id), 400, "not_lot_multiple");
+        // صفحه با لات قدیمی (۱۰) بفرستد = ناهمخوان با لات فعلی
+        var stale = ReqR((5, 7m, 10m)); stale.OrderId = id;
+        using (var db = NewDb())
+        {
+            var ex = await Refuses(() => Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), stale), 400, "qty_mismatch");
+            Assert.Equal(12m, Assert.Single(Assert.IsType<List<QtyMismatchDto>>(ex.Details)).ExpectedQty);
+        }
+        // صفحه دوباره محاسبه می‌کند: ۷ → ۱۲
+        var fresh = ReqR((5, 7m, 12m)); fresh.OrderId = id;
+        using (var db = NewDb()) await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), fresh);
+        var row = NewDb().BranchOrderLines.Single();
+        Assert.Equal((12m, (decimal?)7m), (row.Qty, row.RequestedQty));
+        using (var db = NewDb()) Assert.Equal("Approved", (await Orders(db, new FakeErp()).ApproveAsync(Clerk(), id)).Order.Status);
+    }
+
+    [Fact]
+    public async Task LotChangeStillDividingQty_ApproveAndSendRefusedWithQtyMismatch()
+    {
+        await SeedList();
+        await SetLot(5, 5m);
+        int draftId, approvedId;
+        using (var db = NewDb()) draftId = (await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, 7m, 10m)))).Order.Id;
+        using (var db = NewDb())
+        {
+            var svc = Orders(db, new FakeErp());
+            approvedId = (await svc.SaveDraftAsync(Clerk(), ReqR((5, 7m, 10m)))).Order.Id;
+            await svc.ApproveAsync(Clerk(), approvedId);
+        }
+        await SetLot(5, 2m); // ۱۰ هنوز مضرب ۲ است ولی ۷ → ۸
+
+        using (var db = NewDb())
+        {
+            var ex = await Refuses(() => Orders(db, new FakeErp()).ApproveAsync(Clerk(), draftId), 400, "qty_mismatch");
+            Assert.Equal(8m, Assert.Single(Assert.IsType<List<QtyMismatchDto>>(ex.Details)).ExpectedQty);
+        }
+        Assert.Equal(BranchOrderStatus.Draft, NewDb().BranchOrders.Single(o => o.Id == draftId).Status);
+
+        var erp = new FakeErp();
+        using (var db = NewDb()) await Refuses(() => Orders(db, erp).SendAsync(Clerk(), approvedId), 400, "qty_mismatch");
+        Assert.Empty(erp.Posts);
+        Assert.Empty(erp.Gets);
+        Assert.Equal(BranchOrderStatus.Approved, NewDb().BranchOrders.Single(o => o.Id == approvedId).Status);
+    }
+
+    [Fact]
+    public async Task OldCachedPage_QtyOnly_SameQty_KeepsStoredRequested()
+    {
+        await SeedList();
+        await SetLot(5, 5m);
+        int id;
+        using (var db = NewDb()) id = (await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, 7m, 10m)))).Order.Id;
+        var same = Req((5, 10m)); same.OrderId = id;
+        using (var db = NewDb()) await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), same);
+        var row = NewDb().BranchOrderLines.Single();
+        Assert.Equal((10m, (decimal?)7m), (row.Qty, row.RequestedQty));
+        // Qty عوض شود = مقدار تازه‌ی شعبه همان Qty
+        var changed = Req((5, 15m)); changed.OrderId = id;
+        using (var db = NewDb()) await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), changed);
+        Assert.Equal(15m, NewDb().BranchOrderLines.Single().RequestedQty);
+    }
+
+    [Fact]
+    public async Task Rounding_AwayFromZero_FourDecimals_And_FractionalLot()
+    {
+        await SeedList();
+        using (var db = NewDb())
+        {
+            // ۱٫۰۰۰۵ → ۱٫۰۰۱ (گرد بانکی ۱٫۰۰۰ می‌داد)؛ ۲٫۰۰۰۴ → ۲
+            var r = await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((6, 1.0005m, 1.0005m), (5, 2.0004m, 2m)));
+            var six = r.Order.Lines.Single(l => l.ItemId == 6);
+            Assert.Equal((1.001m, 1.001m), (six.RequestedQty, six.Qty));
+            var five = r.Order.Lines.Single(l => l.ItemId == 5);
+            Assert.Equal((2m, 2m), (five.RequestedQty, five.Qty));
+        }
+        await SetLot(6, 0.25m);
+        using (var db = NewDb())
+        {
+            var r = await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((6, 1.1m, 1.25m)));
+            Assert.Equal((1.1m, 1.25m), (r.Order.Lines.Single().RequestedQty, r.Order.Lines.Single().Qty));
+        }
+        using (var db = NewDb()) await Refuses(() => Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((6, 1.1m, 1.5m))), 400, "qty_mismatch");
+    }
+
+    [Fact]
+    public async Task HugeQty_400QtyTooLarge_NotServerError()
+    {
+        await SeedList();
+        await SetLot(5, 5m);
+        using (var db = NewDb()) await Refuses(() => Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, decimal.MaxValue, 10m))), 400, "qty_too_large");
+        using (var db = NewDb()) await Refuses(() => Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), ReqR((5, 7m, decimal.MaxValue))), 400, "qty_too_large");
+        using (var db = NewDb()) await Refuses(() => Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), Req((6, 1_000_000_000_000_000m))), 400, "qty_too_large");
+        Assert.Empty(NewDb().BranchOrders);
+    }
+
+    [Fact]
+    public async Task CentralOrder_Requested4Lot6_SavesQty6Requested4()
+    {
+        await SeedList();
+        await SetLot(7, 6m);
+        var req = ReqR((7, 4m, 6m)); req.Source = BranchOrderSources.Central;
+        using (var db = NewDb())
+        {
+            var r = await Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), req);
+            Assert.Equal("central", r.Order.Source);
+            Assert.Equal((4m, 6m), (r.Order.Lines.Single().RequestedQty, r.Order.Lines.Single().Qty));
+        }
+        var bad = ReqR((7, 4m, 4m)); bad.Source = BranchOrderSources.Central;
+        using (var db = NewDb()) await Refuses(() => Orders(db, new FakeErp()).SaveDraftAsync(Clerk(), bad), 400, "qty_mismatch");
     }
 
     [Fact]
@@ -837,10 +1095,23 @@ public class ItemLotSizeTests : IDisposable
         var order = File.ReadAllText(Path.Combine(SourceRoot(), "wwwroot", "branch", "order.html"));
         Assert.Contains("function lotRoundUp(", order);
         Assert.Contains("لات ' + faPlain(lot)", order);
-        Assert.Contains("addEventListener('change'", order);
-        Assert.Contains("roundAllToLots()", order);
         Assert.Contains("res.lotSizes", order);
         Assert.Contains("'not_lot_multiple'", order);
+        // ۲۰۲۶-۱۱-۱۰: دو ستون؛ ورودی شعبه دست نمی‌خورد و «مقدار سفارش» فقط‌خواندنی و گردشده است؛ هر دو فرستاده می‌شوند
+        Assert.Contains("<th scope=\"col\">مقدار سفارش شعبه</th>", order);
+        Assert.Contains("data-fin=\"", order);
+        Assert.Contains("return lotRoundUp(q, lotFor(id));", order);
+        Assert.Contains("qty: finalQty(Number(id)), requestedQty: S.qty[id]", order);
+        Assert.Contains("l.requestedQty", order);
+        Assert.Contains("'qty_mismatch'", order);
+        Assert.DoesNotContain("roundAllToLots", order);
+        Assert.DoesNotContain("onQtyCommit", order);
+        // یک ناحیه‌ی وضعیت برای اعلام گرد شدن (نه aria-live روی هر خانه)؛ expectedQty سرور؛ هشدار ادمین؛ پیام تکرار سفارش
+        Assert.Contains("id=\"finLive\"", order);
+        Assert.DoesNotContain("data-fin=\"' + r.itemId + '\" aria-live", order);
+        Assert.Contains("it.expectedQty", order);
+        Assert.Contains("function staleSaved(", order);
+        Assert.Contains("differ ? ", order);
 
         var page = File.ReadAllText(Path.Combine(SourceRoot(), "wwwroot", "branch", "lotsize.html"));
         Assert.Contains("/api/branch/ItemLotSize", page);

@@ -129,7 +129,14 @@ namespace NSSemroonBranchApp.Domain.Entities
 
         public string UnitTitle { get; set; } = string.Empty;
 
+        /// <summary>«مقدار سفارش»: مقدار نهایی (گردشده به لات سایز)؛ تأیید، ارسال و حواله‌ی ERP همین را به کار می‌برند.</summary>
         public decimal Qty { get; set; }
+
+        /// <summary>
+        /// «مقدار سفارش شعبه» (افزوده‌ی ۲۰۲۶-۱۱-۱۰): مقداری که شعبه وارد کرد، پیش از گرد شدن به لات (۷ با لات ۵ → Qty ۱۰).
+        /// فقط برای نمایش؛ null = ردیف‌های پیش از این افزوده (برابر Qty حساب می‌شود).
+        /// </summary>
+        public decimal? RequestedQty { get; set; }
     }
 
     public enum BranchOrderStatus
