@@ -761,6 +761,207 @@ public class HifoBrandMenuTests : IDisposable
         Assert.Equal(HifoBrandMenuService.ConcurrentMessage, e.Message);
     }
 
+    // ======================= ردلاین فودکاست برند =======================
+
+    private async Task<HifoBrand> BrandRow(int id)
+    {
+        using var db = Db();
+        return await db.HifoBrands.AsNoTracking().SingleAsync(b => b.Id == id);
+    }
+
+    [Fact]
+    public async Task Redline_AddWithRedline_TreeShowsIt()
+    {
+        int id;
+        using (var db = Db())
+        {
+            var (b, e) = await Svc(db).CreateBrandAsync(new BrandSaveRequest { Title = "فرشباکس", FoodCostRedlinePct = 32m }, "fin");
+            Assert.Null(e);
+            id = b!.Id;
+        }
+        Assert.Equal(32m, (await BrandRow(id)).FoodCostRedlinePct);
+        using var db2 = Db();
+        Assert.Equal(32m, Assert.Single(await Svc(db2).GetTreeAsync()).FoodCostRedlinePct);
+        // بدون ردلاین → null
+        var other = await Brand("برند بدون ردلاین");
+        Assert.Null((await BrandRow(other)).FoodCostRedlinePct);
+    }
+
+    [Fact]
+    public async Task Redline_Edit_Clear_OldClientUnchanged()
+    {
+        var id = await Brand("فرشباکس");
+        using (var db = Db())
+            Assert.Null((await Svc(db).UpdateBrandAsync(id, new BrandSaveRequest { FoodCostRedlinePct = 30m }, "fin")).Error);
+        Assert.Equal(30m, (await BrandRow(id)).FoodCostRedlinePct);
+
+        // کلاینت قدیمی: فقط عنوان → ردلاین بدون تغییر
+        using (var db = Db())
+            Assert.Null((await Svc(db).UpdateBrandAsync(id, new BrandSaveRequest { Title = "فرش باکس" }, "fin")).Error);
+        var row = await BrandRow(id);
+        Assert.Equal("فرش باکس", row.Title);
+        Assert.Equal(30m, row.FoodCostRedlinePct);
+
+        // فعال/غیرفعال هم ردلاین را دست نمی‌زند
+        using (var db = Db())
+            Assert.Null((await Svc(db).UpdateBrandAsync(id, new BrandSaveRequest { IsActive = false }, "fin")).Error);
+        Assert.Equal(30m, (await BrandRow(id)).FoodCostRedlinePct);
+
+        // پاک کردن → NULL
+        using (var db = Db())
+            Assert.Null((await Svc(db).UpdateBrandAsync(id, new BrandSaveRequest { ClearRedline = true }, "fin")).Error);
+        Assert.Null((await BrandRow(id)).FoodCostRedlinePct);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-5")]
+    [InlineData("150")]
+    [InlineData("100.01")]
+    [InlineData("32.123")]
+    public async Task Redline_Invalid_Is400_PersianMessage_NothingSaved(string value)
+    {
+        var v = decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+        var id = await Brand("فرشباکس");
+        using (var db = Db())
+            Assert.Null((await Svc(db).UpdateBrandAsync(id, new BrandSaveRequest { FoodCostRedlinePct = 30m }, "fin")).Error);
+        using (var db = Db())
+        {
+            var (_, e) = await Svc(db).UpdateBrandAsync(id, new BrandSaveRequest { Title = "عنوان تازه", FoodCostRedlinePct = v }, "fin");
+            Assert.Equal(400, e!.Status);
+            Assert.Contains("ردلاین", e.Message);
+            var (b, ce) = await Svc(db).CreateBrandAsync(new BrandSaveRequest { Title = "برند تازه", FoodCostRedlinePct = v }, "fin");
+            Assert.Null(b);
+            Assert.Equal(400, ce!.Status);
+        }
+        var row = await BrandRow(id);
+        Assert.Equal("فرشباکس", row.Title);
+        Assert.Equal(30m, row.FoodCostRedlinePct);
+        using var db2 = Db();
+        Assert.Equal(1, await db2.HifoBrands.CountAsync());
+    }
+
+    [Fact]
+    public async Task Redline_Boundaries_100And2Decimals_Accepted()
+    {
+        using var db = Db();
+        var (b1, e1) = await Svc(db).CreateBrandAsync(new BrandSaveRequest { Title = "الف", FoodCostRedlinePct = 100m }, "fin");
+        Assert.Null(e1);
+        var (b2, e2) = await Svc(db).CreateBrandAsync(new BrandSaveRequest { Title = "ب", FoodCostRedlinePct = 0.01m }, "fin");
+        Assert.Null(e2);
+        var (b3, e3) = await Svc(db).CreateBrandAsync(new BrandSaveRequest { Title = "ج", FoodCostRedlinePct = 32.50m }, "fin");
+        Assert.Null(e3);
+        Assert.Equal(new decimal?[] { 100m, 0.01m, 32.5m }, new[] { b1!.FoodCostRedlinePct, b2!.FoodCostRedlinePct, b3!.FoodCostRedlinePct });
+    }
+
+    [Fact]
+    public void Redline_Json_LenientParsing()
+    {
+        var o = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        BrandSaveRequest P(string json) => JsonSerializer.Deserialize<BrandSaveRequest>(json, o)!;
+        Assert.Equal(32m, P("{\"foodCostRedlinePct\":32}").FoodCostRedlinePct);
+        Assert.Equal(32.5m, P("{\"foodCostRedlinePct\":\"۳۲٫۵\"}").FoodCostRedlinePct);
+        Assert.Null(P("{\"foodCostRedlinePct\":\"\"}").FoodCostRedlinePct);
+        Assert.Null(P("{\"foodCostRedlinePct\":null}").FoodCostRedlinePct);
+        Assert.Null(P("{\"title\":\"x\"}").FoodCostRedlinePct);
+        Assert.Equal(LenientRedlineConverter.Invalid, P("{\"foodCostRedlinePct\":\"abc\"}").FoodCostRedlinePct);
+        Assert.Equal(LenientRedlineConverter.Invalid, P("{\"foodCostRedlinePct\":true}").FoodCostRedlinePct);
+        Assert.True(P("{\"clearRedline\":true}").ClearRedline);
+        // جداکننده‌ی هزارگان پذیرفته نمی‌شود (۳٬۲ ≠ ۳۲)
+        Assert.Equal(LenientRedlineConverter.Invalid, P("{\"foodCostRedlinePct\":\"3,2\"}").FoodCostRedlinePct);
+        Assert.Equal(LenientRedlineConverter.Invalid, P("{\"foodCostRedlinePct\":\"1,00\"}").FoodCostRedlinePct);
+        Assert.Equal(LenientRedlineConverter.Invalid, P("{\"foodCostRedlinePct\":\"۳٬۲\"}").FoodCostRedlinePct);
+        Assert.Equal(32.5m, P("{\"foodCostRedlinePct\":\" 32.5 \"}").FoodCostRedlinePct);
+    }
+
+    [Fact]
+    public async Task Redline_ClearWithInvalidValue_Is400_NothingChanged()
+    {
+        var id = await Brand("فرشباکس");
+        using (var db = Db())
+            Assert.Null((await Svc(db).UpdateBrandAsync(id, new BrandSaveRequest { FoodCostRedlinePct = 30m }, "fin")).Error);
+        var req = JsonSerializer.Deserialize<BrandSaveRequest>("{\"foodCostRedlinePct\":\"abc\",\"clearRedline\":true}", new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        using (var db = Db())
+        {
+            var (_, e) = await Svc(db).UpdateBrandAsync(id, req, "fin");
+            Assert.Equal(400, e!.Status);
+            var (b, ce) = await Svc(db).CreateBrandAsync(new BrandSaveRequest { Title = "تازه", FoodCostRedlinePct = LenientRedlineConverter.Invalid, ClearRedline = true }, "fin");
+            Assert.Null(b);
+            Assert.Equal(400, ce!.Status);
+        }
+        Assert.Equal(30m, (await BrandRow(id)).FoodCostRedlinePct);
+    }
+
+    [Fact]
+    public async Task Redline_Controller_AbcIs400_PersianMessage()
+    {
+        var id = await Brand("فرشباکس");
+        var req = JsonSerializer.Deserialize<BrandSaveRequest>("{\"foodCostRedlinePct\":\"abc\"}", new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        using var db = Db();
+        var c = Controller(db);
+        var res = Assert.IsType<ObjectResult>(await c.UpdateBrand(id, req, default));
+        Assert.Equal(400, res.StatusCode);
+        Assert.Contains("ردلاین باید بین ۰ و ۱۰۰ باشد", JsonSerializer.Serialize(res.Value, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        var bad = Assert.IsType<ObjectResult>(await c.CreateBrand(new BrandSaveRequest { Title = "تازه", FoodCostRedlinePct = 150m }, default));
+        Assert.Equal(400, bad.StatusCode);
+        Assert.IsType<OkObjectResult>(await c.CreateBrand(new BrandSaveRequest { Title = "تازه", FoodCostRedlinePct = 32m }, default));
+    }
+
+    [Fact]
+    public async Task Redline_Report_BrandAndMenuGroupsCarryIt_AboveRedline()
+    {
+        // برند «فرشباکس» با ردلاین ۳۲ و فودکاست ۳۵٪ (معیار پذیرش)
+        SeedRun(D0801, F(Kabab, 350_000m), F(Pasta, 200_000m));
+        Link(1, Kabab); Link(2, Pasta);
+        Sale(D0801, 2, 1, 10, 10_000_000m);
+        Sale(D0801, 2, 2, 10, 10_000_000m);
+        int brand;
+        using (var db = Db())
+        {
+            var (b, e) = await Svc(db).CreateBrandAsync(new BrandSaveRequest { Title = "فرشباکس", FoodCostRedlinePct = 32m }, "fin");
+            Assert.Null(e);
+            brand = b!.Id;
+        }
+        var m = await Menu(brand, "منوی اصلی");
+        await Assign(m, D0801, Kabab);
+        var other = await Menu(await Brand("بدون ردلاین"), "M");
+        await Assign(other, D0801, Pasta);
+
+        var r = await Report(D0801, D0801);
+        var fb = r.Brands.Single(x => x.Id == brand);
+        Assert.Equal(35.00m, fb.FoodCostPct);
+        Assert.Equal(32m, fb.FoodCostRedlinePct);
+        Assert.True(fb.FoodCostPct > fb.FoodCostRedlinePct);
+        Assert.Equal(32m, MenuG(r, m).FoodCostRedlinePct);
+        Assert.Null(r.Brands.Single(x => x.Id != brand).FoodCostRedlinePct);
+        Assert.Null(MenuG(r, other).FoodCostRedlinePct);
+        Assert.Null(r.Unassigned.FoodCostRedlinePct);
+
+        // پاک کردن → گزارش بدون ردلاین (رنگ‌بندی ۳۰/۴۰)؛ فرمول فودکاست بی‌تغییر
+        using (var db = Db())
+            Assert.Null((await Svc(db).UpdateBrandAsync(brand, new BrandSaveRequest { ClearRedline = true }, "fin")).Error);
+        var r2 = await Report(D0801, D0801);
+        Assert.Null(r2.Brands.Single(x => x.Id == brand).FoodCostRedlinePct);
+        Assert.Equal(35.00m, r2.Brands.Single(x => x.Id == brand).FoodCostPct);
+    }
+
+    [Fact]
+    public void FrontEnd_RedlineInputs_ChartAndHighlight()
+    {
+        var root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ThisFile())!, "..", ".."));
+        var html = File.ReadAllText(Path.Combine(root, "wwwroot", "pricing", "index.html"));
+        var js = File.ReadAllText(Path.Combine(root, "wwwroot", "pricing", "js", "hifo.js"));
+        var ui = File.ReadAllText(Path.Combine(root, "wwwroot", "shared", "js", "ui.js"));
+        Assert.Contains("id=\"bm-newredline\"", html);
+        Assert.Contains("id=\"bm-chart\"", html);
+        Assert.Contains("id=\"m2-chart\"", html);
+        Assert.Contains("refLines", js);
+        Assert.Contains("clearRedline", js);
+        Assert.Contains("foodCostRedlinePct", js);
+        Assert.Contains("cfg.refLines", ui);
+        Assert.Contains("opts.inputs", ui);
+    }
+
     // ======================= کنترلر، اکسل و نقش‌ها =======================
 
     private HifoBrandMenuController Controller(AppDbContext db)

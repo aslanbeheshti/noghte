@@ -36,6 +36,62 @@
     return '<div class="warn" title="' + esc(ws.join('\n')) + '">' + esc(head) + (ws.length > 1 ? ' (+' + fa(ws.length - 1) + ' هشدار)' : '') + '</div>';
   }
 
+  /* ---------- ردلاین فودکاست برند (اختیاری؛ بدون ردلاین = رنگ‌بندی ثابت ۳۰/۴۰) ---------- */
+  // همان پیام‌های سرور (HifoBrandMenuService.RedlineRangeMessage / RedlineDecimalsMessage)
+  var RL_MSG = 'ردلاین باید بین ۰ و ۱۰۰ باشد (بیشتر از ۰ و حداکثر ۱۰۰).';
+  var RL_DEC_MSG = 'ردلاین حداکثر ۲ رقم اعشار دارد.';
+  /** متن کاربر → {empty:true} | {value:n} | {error:msg}؛ ارقام فارسی/عربی و ممیز «٫» پذیرفته می‌شوند («.5» و «32.» هم). */
+  function rlParse(s) {
+    var t = String(s == null ? '' : s).trim()
+      .replace(/[۰-۹]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c); })
+      .replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); })
+      .replace(/[٫]/g, '.').replace(/[٪%]/g, '').trim();
+    if (!t) return { empty: true };
+    if (!/^(\d+\.?\d*|\.\d+)$/.test(t)) return { error: RL_MSG };
+    var v = parseFloat(t);
+    if (!(v > 0 && v <= 100)) return { error: RL_MSG };
+    var dot = t.indexOf('.');
+    if (dot >= 0 && t.length - dot - 1 > 2) return { error: RL_DEC_MSG };
+    return { value: v };
+  }
+  function rlTxt(v) { return Number(v).toLocaleString('fa-IR', { maximumFractionDigits: 2 }) + '٪'; }
+  /** کلاس رنگ فودکاست: با ردلاین → بالاتر قرمز (در دقت نمایش، یک رقم اعشار)، وگرنه سبز؛ بدون ردلاین → ۳۰/۴۰ */
+  function fcCls(p, rl) {
+    if (rl != null) return Math.round(p * 10) / 10 > rl ? 'hi over' : 'lo';
+    return p <= 30 ? 'lo' : p <= 40 ? 'mid' : 'hi';
+  }
+  /**
+   * نمودار ستونی «فودکاست ٪ برندها»: یک ستون برای هر برند و ردلاین هر برند خط‌چین قرمز روی همان ستون.
+   * pre = پیشوند شناسه‌ها (bm / m2): #pre-chartbox، #pre-chart، #pre-chlegend.
+   */
+  function brandFcChart(pre, brands, pctFmt) {
+    var box = $('#' + pre + '-chartbox'), host = $('#' + pre + '-chart'), leg = $('#' + pre + '-chlegend');
+    if (!box) return;
+    var rows = (brands || []).filter(function (b) { return b.foodCostPct != null || b.foodCostRedlinePct != null; });
+    if (!rows.length) { box.hidden = true; host.innerHTML = ''; leg.innerHTML = ''; return; }
+    box.hidden = false;
+    var anyRl = rows.some(function (b) { return b.foodCostRedlinePct != null; });
+    UI.comboChart(host, {
+      labels: rows.map(function (b) { return b.title; }), unit: '٪', height: 240,
+      bars: [{ name: 'فودکاست ٪', color: 'var(--chart-1)', values: rows.map(function (b) { return b.foodCostPct; }) }],
+      refLines: rows.map(function (b, i) { return b.foodCostRedlinePct == null ? null : { value: b.foodCostRedlinePct, index: i, label: 'ردلاین' }; }).filter(Boolean),
+      tip: function (i) {
+        var b = rows[i], rl = b.foodCostRedlinePct, over = rl != null && b.foodCostPct != null && b.foodCostPct > rl;
+        return '<div>' + esc(b.title) + '</div>' +
+          '<div><i style="background:var(--chart-1)"></i>فودکاست: <b>' + (b.foodCostPct != null ? esc(pctFmt(b.foodCostPct)) : '—') + '</b></div>' +
+          '<div><i style="background:var(--danger-chart,#FF4A55)"></i>ردلاین: <b>' + (rl != null ? esc(rlTxt(rl)) : 'تعریف نشده') + '</b></div>' +
+          (over ? '<div class="tip-sub">بالاتر از ردلاین</div>' : '');
+      },
+      ariaPoint: function (i) {
+        var b = rows[i];
+        return b.title + ': فودکاست ' + (b.foodCostPct != null ? pctFmt(b.foodCostPct) : 'ندارد') + (b.foodCostRedlinePct != null ? '، ردلاین ' + rlTxt(b.foodCostRedlinePct) : '');
+      },
+      ariaLabel: 'فودکاست ٪ هر برند با ردلاین فودکاست آن برند (خط‌چین قرمز)'
+    });
+    leg.innerHTML = '<span style="--c:var(--chart-1)">فودکاست ٪ برند</span>' +
+      (anyRl ? '<span class="rl">ردلاین فودکاست برند (خط‌چین قرمز)</span>' : '<span class="muted">هیچ برندی ردلاین ندارد؛ ردلاین را در «برند و منو» با مداد برند تنظیم کنید.</span>');
+  }
+
   /* ---------- نقش و ابزار ---------- */
   function applyRole() {
     $$('#v-hifo [data-hfw]').forEach(function (el) { el.hidden = !canWrite(); });
@@ -866,10 +922,10 @@
   var BM = (function () {
     var B = { inited: false, tree: null, dishes: null, sel: {}, menuFilter: null, page: { d: 1, r: 1 }, data: null, seq: 0, treeSeq: 0, dishSeq: 0, open: {}, lastQs: null, expandAll: false };
     function pctTxt(p) { return Number(p).toLocaleString('fa-IR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '٪'; }
-    function pctCls(p) { return p <= 30 ? 'lo' : p <= 40 ? 'mid' : 'hi'; }
-    function pctCell(p, why) {
+    function pctCls(p, rl) { return fcCls(p, rl); }
+    function pctCell(p, why, rl) {
       if (p == null) return '<span class="muted">—</span>' + (why ? '<span class="fc-why">' + esc(why) + '</span>' : '');
-      return '<span class="fc-pct ' + pctCls(p) + '">' + pctTxt(p) + '</span>';
+      return '<span class="fc-pct ' + pctCls(p, rl) + '"' + (rl != null ? ' title="ردلاین برند: ' + rlTxt(rl) + '"' : '') + '>' + pctTxt(p) + '</span>';
     }
     function isoAdd(iso, days) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
     function today() { return H.today || J.todayTehran(); }
@@ -913,11 +969,12 @@
         var menus = b.menus.filter(function (m) { return showOff || m.isActive; });
         var bAct = w ? '<span class="bm-acts">' +
           '<button type="button" class="btn ghost sm" data-bmaddmenu="' + b.id + '" title="افزودن منو">' + UI.icon('plus') + '<span class="sr-only">افزودن منو به ' + esc(b.title) + '</span></button>' +
-          '<button type="button" class="btn ghost sm" data-bmren="b' + b.id + '" title="تغییر نام">' + UI.icon('pencil') + '<span class="sr-only">تغییر نام ' + esc(b.title) + '</span></button>' +
+          '<button type="button" class="btn ghost sm" data-bmren="b' + b.id + '" title="ویرایش نام و ردلاین">' + UI.icon('pencil') + '<span class="sr-only">ویرایش نام و ردلاین فودکاست ' + esc(b.title) + '</span></button>' +
           '<button type="button" class="btn ghost sm" data-bmtog="b' + b.id + '" title="' + (b.isActive ? 'غیرفعال کردن' : 'فعال کردن') + '">' + UI.icon(b.isActive ? 'eye-off' : 'eye') + '<span class="sr-only">' + (b.isActive ? 'غیرفعال کردن ' : 'فعال کردن ') + esc(b.title) + '</span></button>' +
           (b.hasHistory ? '' : '<button type="button" class="btn ghost sm" data-bmdel="b' + b.id + '" title="حذف">' + UI.icon('trash') + '<span class="sr-only">حذف ' + esc(b.title) + '</span></button>') +
           '</span>' : '';
-        return '<div class="bm-brand' + (b.isActive ? '' : ' off') + '"><div class="bm-bh"><b>' + esc(b.title) + '</b>' + (b.isActive ? '' : '<span class="fc-st ign">غیرفعال</span>') + bAct + '</div>' +
+        var rlB = b.foodCostRedlinePct != null ? '<span class="bm-rl" title="ردلاین فودکاست ٪ برند">ردلاین ' + rlTxt(b.foodCostRedlinePct) + '</span>' : '';
+        return '<div class="bm-brand' + (b.isActive ? '' : ' off') + '"><div class="bm-bh"><b>' + esc(b.title) + '</b>' + rlB + (b.isActive ? '' : '<span class="fc-st ign">غیرفعال</span>') + bAct + '</div>' +
           (menus.length ? '<ul class="bm-menus">' + menus.map(function (m) {
             var mAct = w ? '<span class="bm-acts">' +
               '<button type="button" class="btn ghost sm" data-bmren="m' + m.id + '" title="تغییر نام">' + UI.icon('pencil') + '<span class="sr-only">تغییر نام ' + esc(m.title) + '</span></button>' +
@@ -932,10 +989,14 @@
     async function addBrand() {
       var t = $('#bm-newbrand').value.trim();
       if (!t) return toast('عنوان برند را وارد کنید.', 1);
-      var r = await App.post('/api/hifo/brands', { title: t });
+      var rl = rlParse($('#bm-newredline').value);
+      if (rl.error) { $('#bm-newredline').focus(); return toast(rl.error, 1); }
+      var body = { title: t };
+      if (rl.value != null) body.foodCostRedlinePct = rl.value;
+      var r = await App.post('/api/hifo/brands', body);
       if (!r.ok) return toast(err(r, 'افزودن برند ناموفق بود.'), 1);
-      $('#bm-newbrand').value = '';
-      setTree(r.data.tree); toast('برند «' + t + '» اضافه شد');
+      $('#bm-newbrand').value = ''; $('#bm-newredline').value = '';
+      setTree(r.data.tree); toast('برند «' + t + '» اضافه شد' + (rl.value != null ? ' (ردلاین ' + rlTxt(rl.value) + ')' : ''));
     }
     async function addMenu(brandId) {
       var b = (B.tree || []).find(function (x) { return x.id === brandId; });
@@ -952,11 +1013,43 @@
     }
     async function rename(code) {
       var t = target(code); if (!t) return;
+      if (t.kind === 'brands') return editBrand(t.item);
       var v = await UI.prompt({ title: 'تغییر نام ' + t.what, input: { label: 'عنوان', value: t.item.title, maxlength: 200 }, confirmText: 'ذخیره', cancelText: 'انصراف', icon: 'pencil' });
       if (v == null || !v.trim() || v.trim() === t.item.title) return;
       var r = await App.put('/api/hifo/' + t.kind + '/' + t.item.id, { title: v.trim() });
       if (!r.ok) return toast(err(r, 'تغییر نام ناموفق بود.'), 1);
       setTree(r.data); toast('نام ذخیره شد'); loadDishes(); if (B.data) load();
+    }
+    /** ویرایش برند: عنوان + ردلاین فودکاست ٪ (خالی = بدون ردلاین). فقط فیلدهای تغییرکرده فرستاده می‌شوند. */
+    async function editBrand(b) {
+      var oldRl = b.foodCostRedlinePct;
+      var v = await UI.prompt({
+        title: 'ویرایش برند «' + b.title + '»', icon: 'pencil', confirmText: 'ذخیره', cancelText: 'انصراف',
+        inputs: [
+          { label: 'عنوان', value: b.title, maxlength: 200 },
+          { label: 'ردلاین فودکاست ٪ (اختیاری)', value: oldRl != null ? Number(oldRl).toLocaleString('fa-IR', { maximumFractionDigits: 2, useGrouping: false }) : '', maxlength: 6, inputmode: 'decimal', placeholder: 'مثلاً ۳۲', hint: 'خالی = بدون ردلاین (رنگ‌بندی ۳۰/۴۰). روی نمودار برندها خط‌چین قرمز می‌شود.' }
+        ],
+        validate: function (vals) {
+          if (!vals[0].trim()) return { message: 'عنوان برند را وارد کنید.', field: 0 };
+          var e = rlParse(vals[1]).error;
+          return e ? { message: e, field: 1 } : '';
+        }
+      });
+      if (v == null) return;
+      var title = v[0].trim(), rl = rlParse(v[1]), body = {};
+      if (!title || rl.error) return;
+      if (title !== b.title) body.title = title;
+      if (rl.empty) { if (oldRl != null) body.clearRedline = true; }
+      else if (rl.value !== oldRl) body.foodCostRedlinePct = rl.value;
+      if (!Object.keys(body).length) return;
+      var r = await App.put('/api/hifo/brands/' + b.id, body);
+      if (!r.ok) return toast(err(r, 'ذخیره‌ی برند ناموفق بود.'), 1);
+      setTree(r.data);
+      toast(body.title ? 'برند ذخیره شد' : body.clearRedline ? 'ردلاین برداشته شد' : 'ردلاین ذخیره شد');
+      if (body.title) loadDishes();
+      if (B.data) load();
+      // نتیجه‌ی مدل دوم در حافظه: فقط ردلاین برند به‌روز می‌شود (بدون محاسبه‌ی دوباره)
+      if ('clearRedline' in body || 'foodCostRedlinePct' in body) M2.setRedline(b.id, body.clearRedline ? null : body.foodCostRedlinePct);
     }
     async function toggle(code) {
       var t = target(code); if (!t) return;
@@ -1135,16 +1228,16 @@
       return '<tr class="click bm-l' + level + (opened ? ' fc-open' : '') + '" data-bmtg="' + key + '" aria-expanded="' + opened + '" tabindex="0" role="button">' +
         '<td><span class="fc-caret" aria-hidden="true">' + UI.icon('chevron-left') + '</span>' + title + (g.isActive === false ? ' <span class="fc-st ign">غیرفعال</span>' : '') + '</td>' +
         '<td class="n">' + moneyU(g.netSales) + '</td><td class="n">' + moneyU(g.coveredNet) + '</td><td class="n">' + moneyU(g.hifoCostTotal) + '</td>' +
-        '<td class="n">' + pctCell(g.foodCostPct) + '</td><td class="n">' + fa(g.dishCount) + '</td><td>' + cov(g) + '</td></tr>';
+        '<td class="n">' + pctCell(g.foodCostPct, null, g.foodCostRedlinePct) + '</td><td class="n">' + fa(g.dishCount) + '</td><td>' + cov(g) + '</td></tr>';
     }
-    function dishRow(l) {
+    function dishRow(l, rl) {
       var ws = l.warnings || [];
       var span = l.firstDay === B.data.from && l.lastDay === B.data.to ? '' : '<div class="fc-src">فروش ' + esc(J.isoToJ(l.firstDay)) + (l.lastDay !== l.firstDay ? ' تا ' + esc(J.isoToJ(l.lastDay)) : '') + '</div>';
       return '<tr class="bm-l3"><td>' + esc(l.code) + ' — <b>' + esc(l.title) + '</b>' + span +
         (ws.length ? '<div class="warn" title="' + esc(ws.join('\n')) + '">' + esc(ws[0]) + (ws.length > 1 ? ' (+' + fa(ws.length - 1) + ')' : '') + '</div>' : '') + '</td>' +
         '<td class="n">' + moneyU(l.netSales) + '</td><td class="n">' + (l.foodCostPct != null ? moneyU(l.coveredNet) : '—') + '</td><td class="n">' + moneyU(l.hifoCostTotal) +
         (l.hifoCost != null ? '<small class="hf-cnt">' + moneyU(l.hifoCost) + ' هر ' + esc(l.unit || 'واحد') + ' × ' + fa2(l.quantity) + '</small>' : '') + '</td>' +
-        '<td class="n">' + pctCell(l.foodCostPct, l.reason) + (l.incomplete ? '<span class="inc-tag">ناقص</span>' : '') + '</td><td></td><td></td></tr>';
+        '<td class="n">' + pctCell(l.foodCostPct, l.reason, rl) + (l.incomplete ? '<span class="inc-tag">ناقص</span>' : '') + '</td><td></td><td></td></tr>';
     }
     function renderReport() {
       var d = B.data;
@@ -1165,7 +1258,9 @@
       }
       $('#bm-warns').innerHTML = ws.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
       $('#bm-warns').hidden = !ws.length;
-      $('#bm-cur').textContent = 'مبالغ به ' + cur() + '؛ رنگ فودکاست: سبز ≤ ۳۰٪، نارنجی ≤ ۴۰٪، قرمز > ۴۰٪';
+      $('#bm-cur').textContent = 'مبالغ به ' + cur() + '؛ رنگ فودکاست: برند دارای ردلاین → قرمز بالاتر از ردلاین، سبز تا ردلاین؛ بقیه سبز ≤ ۳۰٪، نارنجی ≤ ۴۰٪، قرمز > ۴۰٪';
+      // نمودار فقط با داده‌ی تازه (جستجو، صفحه و باز/بسته کردن دوباره نمی‌کشندش)
+      if (B.chartData !== d || B.chartData === undefined) { B.chartData = d; brandFcChart('bm', d ? d.brands : null, pctTxt); }
       var body = $('#bm-rbody');
       if (!d) { body.innerHTML = UI.emptyRow(7, { icon: 'percentage', title: 'هنوز گزارشی نیست', hint: 'بازه را انتخاب و «نمایش» را بزنید.' }); $('#bm-rpager').innerHTML = ''; return; }
       var q = norm($('#bm-rq').value);
@@ -1182,7 +1277,7 @@
         if (g.kind === 'unassigned') {
           var ku = 'u';
           return groupRow(g, 1, ku, isOpen(ku), '<b>' + esc(g.title) + '</b>') +
-            (isOpen(ku) ? g.dishes.filter(function (l) { return !q || hit(g.title) || dishHit(l); }).map(dishRow).join('') : '');
+            (isOpen(ku) ? g.dishes.filter(function (l) { return !q || hit(g.title) || dishHit(l); }).map(function (l) { return dishRow(l, null); }).join('') : '');
         }
         var kb = 'b' + g.id, bHit = hit(g.title);
         var h = groupRow(g, 1, kb, isOpen(kb), '<b>' + esc(g.title) + '</b>');
@@ -1192,7 +1287,7 @@
           var mh = groupRow(m, 2, km, isOpen(km), esc(m.title));
           if (!isOpen(km)) return mh;
           var ds = m.dishes.filter(function (l) { return !q || mHit || dishHit(l); });
-          return mh + (ds.length ? ds.map(dishRow).join('') : '<tr class="bm-l3"><td colspan="7" class="muted">در این بازه غذای فروخته‌شده‌ای در این منو نیست.</td></tr>');
+          return mh + (ds.length ? ds.map(function (l) { return dishRow(l, g.foodCostRedlinePct); }).join('') : '<tr class="bm-l3"><td colspan="7" class="muted">در این بازه غذای فروخته‌شده‌ای در این منو نیست.</td></tr>');
         }).join('');
       }).join('');
       var total = '<tr class="bm-total"><td><b>جمع کل</b></td><td class="n"><b>' + moneyU(d.totalNetSales) + '</b></td><td class="n">' + moneyU(d.totalCoveredNet) + '</td><td class="n">' + moneyU(d.totalHifoCost) + '</td>' +
@@ -1211,6 +1306,7 @@
       $('#bm-xls').onclick = function () { if (B.lastQs) App.download('/api/hifo/brand-menu-report/excel?' + B.lastQs, 'hifo-brand-menu.xlsx'); };
       $('#bm-addbrand').onclick = addBrand;
       $('#bm-newbrand').addEventListener('keydown', function (e) { if (e.key === 'Enter') addBrand(); });
+      $('#bm-newredline').addEventListener('keydown', function (e) { if (e.key === 'Enter') addBrand(); });
       $('#bm-seed').onclick = seed;
       $('#bm-inactive').onchange = renderTree;
       $('#bm-dq').addEventListener('input', function () { B.page.d = 1; renderDishes(); });
@@ -1278,10 +1374,10 @@
     function today() { return H.today || J.todayTehran(); }
     function pctTxt(p) { return Number(p).toLocaleString('fa-IR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '٪'; }
     function pct2(p) { return p == null ? '—' : Number(p).toLocaleString('fa-IR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '٪'; }
-    function pctCls(p) { return p <= 30 ? 'lo' : p <= 40 ? 'mid' : 'hi'; }
-    function pctCell(p, why, inc) {
+    function pctCls(p, rl) { return fcCls(p, rl); }
+    function pctCell(p, why, inc, rl) {
       if (p == null) return '<span class="muted">—</span>' + (why ? '<span class="fc-why">' + esc(why) + '</span>' : '');
-      return '<span class="fc-pct ' + pctCls(p) + '">' + pct2(p) + '</span>' + (inc ? '<span class="inc-tag">ناقص</span>' : '');
+      return '<span class="fc-pct ' + pctCls(p, rl) + '"' + (rl != null ? ' title="ردلاین برند: ' + rlTxt(rl) + '"' : '') + '>' + pct2(p) + '</span>' + (inc ? '<span class="inc-tag">ناقص</span>' : '');
     }
     function deltaNum(d) { return d == null ? '—' : (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toLocaleString('fa-IR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function deltaTxt(d) {
@@ -1467,15 +1563,16 @@
       return '<tr class="click bm-l' + level + (opened ? ' fc-open' : '') + '" data-m2tg="' + key + '" aria-expanded="' + opened + '" tabindex="0" role="button">' +
         '<td><span class="fc-caret" aria-hidden="true">' + UI.icon('chevron-left') + '</span>' + title + (g.isActive === false ? ' <span class="fc-st ign">غیرفعال</span>' : '') + '</td>' +
         '<td class="n">' + moneyU(g.netSales) + '</td><td class="n">' + moneyU(g.coveredNet) + '</td><td class="n">' + moneyU(g.hifoCostTotal) + '</td>' +
-        '<td class="n">' + pctCell(g.foodCostPct) + '</td><td class="n">' + fa(g.dishCount) + '</td></tr>';
+        '<td class="n">' + pctCell(g.foodCostPct, null, null, g.foodCostRedlinePct) + '</td><td class="n">' + fa(g.dishCount) + '</td></tr>';
     }
-    function bDish(l) {
+    function bDish(l, rl) {
       return '<tr class="bm-l3"><td>' + esc(l.code) + ' — <b>' + esc(l.title) + '</b>' + ((l.warnings || []).length ? '<div class="warn" title="' + esc(l.warnings.join('\n')) + '">' + esc(l.warnings[0]) + '</div>' : '') + '</td>' +
         '<td class="n">' + moneyU(l.netSales) + '</td><td class="n">' + (l.foodCostPct != null ? moneyU(l.coveredNet) : '—') + '</td><td class="n">' + moneyU(l.hifoCostTotal) + '</td>' +
-        '<td class="n">' + pctCell(l.foodCostPct, l.reason, l.incomplete) + '</td><td></td></tr>';
+        '<td class="n">' + pctCell(l.foodCostPct, l.reason, l.incomplete, rl) + '</td><td></td></tr>';
     }
     function renderBrands() {
       var body = $('#m2-bbody'), bm = M.data && M.data.brandMenu;
+      if (M.chartData !== bm || M.chartData === undefined) { M.chartData = bm; brandFcChart('m2', bm ? bm.brands : null, pct2); }
       if (!bm) { body.innerHTML = UI.emptyRow(6, { icon: 'building-store', title: M.data ? 'گزارش برند و منو در دسترس نیست' : 'هنوز نتیجه‌ای نیست' }); return; }
       var html = bm.brands.map(function (b) {
         var kb = 'b' + b.id, h = bRow(b, 1, kb, '<b>' + esc(b.title) + '</b>');
@@ -1483,12 +1580,12 @@
         return h + (b.menus || []).map(function (m) {
           var km = 'm' + m.id, mh = bRow(m, 2, km, esc(m.title));
           if (!M.open[km]) return mh;
-          return mh + ((m.dishes || []).length ? m.dishes.map(bDish).join('') : '<tr class="bm-l3"><td colspan="6" class="muted">در این بازه غذای فروخته‌شده‌ای در این منو نیست.</td></tr>');
+          return mh + ((m.dishes || []).length ? m.dishes.map(function (l) { return bDish(l, b.foodCostRedlinePct); }).join('') : '<tr class="bm-l3"><td colspan="6" class="muted">در این بازه غذای فروخته‌شده‌ای در این منو نیست.</td></tr>');
         }).join('');
       }).join('');
       var un = (bm.unassigned && bm.unassigned.dishes) || [];
       if (un.length) {
-        html += bRow(bm.unassigned, 1, 'u', '<b>' + esc(bm.unassigned.title) + '</b>') + (M.open.u ? un.map(bDish).join('') : '');
+        html += bRow(bm.unassigned, 1, 'u', '<b>' + esc(bm.unassigned.title) + '</b>') + (M.open.u ? un.map(function (l) { return bDish(l, null); }).join('') : '');
       }
       html += '<tr class="bm-total"><td><b>جمع کل</b>' + (bm.totalFoodCostPct === M.data.totalFoodCostPct ? '<div class="fc-src">برابر با جمع غذاهای بالا</div>' : '') + '</td><td class="n"><b>' + moneyU(bm.totalNetSales) + '</b></td><td class="n">' + moneyU(bm.totalCoveredNet) + '</td>' +
         '<td class="n">' + moneyU(bm.totalHifoCost) + '</td><td class="n">' + pctCell(bm.totalFoodCostPct) + '</td><td class="n">' + fa(bm.totalDishCount) + '</td></tr>';
@@ -1595,11 +1692,25 @@
       loadOptions();
     }
 
+    /** ردلاین تازه‌ی یک برند روی نتیجه‌ی مدل دوم در حافظه (گروه برند و منوهایش)؛ جدول و نمودار برندها دوباره کشیده می‌شوند. */
+    function setRedline(brandId, rl) {
+      var bm = M.data && M.data.brandMenu;
+      if (!bm) return;
+      (bm.brands || []).forEach(function (g) {
+        if (g.id !== brandId) return;
+        g.foodCostRedlinePct = rl;
+        (g.menus || []).forEach(function (m) { m.foodCostRedlinePct = rl; });
+      });
+      M.chartData = undefined;
+      renderBrands();
+    }
+
     return {
       open: function () {
         applyRole();
         if (!M.inited) init();
-      }
+      },
+      setRedline: setRedline
     };
   })();
 

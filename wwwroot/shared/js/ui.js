@@ -34,7 +34,10 @@
 
   /* ---------- confirm / prompt (جایگزین confirm() و prompt() بومی) ----------
      opts: {title, message, confirmText, cancelText, danger, icon, input: {label, placeholder, value, maxlength}}
-     خروجی Promise: بدون input → true/false؛ با input → متن وارد‌شده یا null در صورت انصراف. */
+     خروجی Promise: بدون input → true/false؛ با input → متن وارد‌شده یا null در صورت انصراف.
+     چند فیلدی: opts.inputs = [{name, label, placeholder, value, maxlength, inputmode, hint}] و opts.validate(values) → '' یا پیام خطا
+     یا {message, field: شماره یا name} (اختیاری)؛
+     خروجی آرایه‌ی متن‌ها یا null در صورت انصراف. */
   var pending = null; // دیالوگ باز؛ فراخوانی دوم همان promise را می‌گیرد (جلوگیری از دو دیالوگ/دو تأیید)
   /** نگه‌داشتن Tab داخل container (برای دیالوگ و پنل جزئیات). */
   function trapTab(container, e) {
@@ -56,21 +59,52 @@
       dlg.setAttribute('aria-labelledby', 'dlg-t');
       dlg.setAttribute('aria-describedby', 'dlg-m');
       var inp = opts.input;
+      // چند فیلدی (افزودنی): opts.inputs = [{label, placeholder, value, maxlength, inputmode, hint}] → آرایه‌ی متن‌ها یا null
+      var multi = !inp && Array.isArray(opts.inputs) && opts.inputs.length ? opts.inputs : null;
+      function fieldHtml(f, id) {
+        f = f || {};
+        return '<div class="field"><label for="' + id + '">' + esc(f.label || '') + '</label><input id="' + id + '" autocomplete="off"' +
+          (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + (f.inputmode ? ' inputmode="' + esc(f.inputmode) + '"' : '') +
+          (f.hint ? ' aria-describedby="' + id + '-h"' : '') +
+          ' placeholder="' + esc(f.placeholder || '') + '">' + (f.hint ? '<small class="muted" id="' + id + '-h">' + esc(f.hint) + '</small>' : '') + '</div>';
+      }
       dlg.innerHTML = '<form method="dialog">' +
         '<div class="dlg-b"><div class="dlg-ic">' + icon(opts.icon || (opts.danger ? 'alert-triangle' : 'info-circle')) + '</div><div style="flex:1;min-width:0">' +
         '<h3 id="dlg-t">' + esc(opts.title || 'تأیید') + '</h3><p id="dlg-m">' + esc(opts.message || '') + '</p>' +
-        (inp ? '<div class="field"><label for="dlg-in">' + esc(inp.label || '') + '</label><input id="dlg-in" autocomplete="off"' +
-          (inp.maxlength ? ' maxlength="' + inp.maxlength + '"' : '') + ' placeholder="' + esc(inp.placeholder || '') + '"></div>' : '') +
+        (inp ? fieldHtml(inp, 'dlg-in') : '') +
+        (multi ? multi.map(function (f, i) { return fieldHtml(f, 'dlg-in' + i); }).join('') + '<p class="dlg-err" role="alert" style="color:var(--danger,#c0392b);margin:6px 0 0" hidden></p>' : '') +
         '</div></div>' +
         '<div class="dlg-f"><button type="submit" class="btn ' + (opts.danger ? 'danger-solid' : 'primary') + '" value="ok" id="dlg-ok">' + esc(opts.confirmText || 'تأیید') + '</button>' +
         '<button type="button" class="btn ghost" id="dlg-no">' + esc(opts.cancelText || 'انصراف') + '</button></div></form>';
       d.body.appendChild(dlg);
       var input = dlg.querySelector('#dlg-in');
       if (input) input.value = inp.value || '';
+      var inputs = multi ? multi.map(function (f, i) { var el = dlg.querySelector('#dlg-in' + i); el.value = f && f.value != null ? f.value : ''; return el; }) : null;
+      if (inputs) input = inputs[0];
       var done = false;
       function finish(ok) {
-        if (done) return; done = true; pending = null;
-        var val = ok ? (input ? input.value : true) : (input ? null : false);
+        if (done) return;
+        if (ok && inputs && typeof opts.validate === 'function') {
+          // اعتبارسنجی اختیاری: پیام خطا (متن، یا {message, field: شماره یا name فیلد}) → دیالوگ باز می‌ماند،
+          // فیلد خطادار aria-invalid می‌گیرد و فوکوس به آن می‌رود (بدون field: فیلد اول)
+          var res = opts.validate(inputs.map(function (x) { return x.value; }));
+          var msg = res && typeof res === 'object' ? res.message : res;
+          var errEl = dlg.querySelector('.dlg-err');
+          inputs.forEach(function (x) { x.removeAttribute('aria-invalid'); });
+          if (msg) {
+            var fi = res && typeof res === 'object' ? res.field : null;
+            if (typeof fi === 'string') fi = multi.findIndex(function (f) { return f && f.name === fi; });
+            var bad = inputs[typeof fi === 'number' && fi >= 0 && fi < inputs.length ? fi : 0];
+            errEl.textContent = msg; errEl.hidden = false;
+            bad.setAttribute('aria-invalid', 'true');
+            bad.focus();
+            return;
+          }
+          errEl.hidden = true;
+        }
+        done = true; pending = null;
+        var val = inputs ? (ok ? inputs.map(function (x) { return x.value; }) : null)
+          : ok ? (input ? input.value : true) : (input ? null : false);
         if (dlg.open) dlg.close();
         dlg.remove();
         if (trigger && trigger.focus && d.contains(trigger)) { try { trigger.focus(); } catch (e) { } }
@@ -91,7 +125,7 @@
     return pending;
   }
   function confirmDlg(opts) { return dialog(opts); }
-  function promptDlg(opts) { opts = opts || {}; opts.input = opts.input || {}; return dialog(opts); }
+  function promptDlg(opts) { opts = opts || {}; if (!(Array.isArray(opts.inputs) && opts.inputs.length)) opts.input = opts.input || {}; return dialog(opts); }
   function dialogOpen() { return !!d.querySelector('dialog.dlg'); }
 
   /* ---------- skeleton / empty state ---------- */
@@ -431,6 +465,8 @@
    * افزودنی: cfg.lines = [{name, color, values:[n|null], money:bool, dash:bool}] به جای line (چند خط)؛ money = روی محور مبلغ (راست)،
    * بقیه روی محور درصد (چپ). null = شکاف. با line تنها رفتار قبلی بی‌تغییر است؛ bars می‌تواند [] باشد (نمودار فقط خطی).
    * رنگ‌ها می‌توانند var(--chart-n) باشند (در style نوشته می‌شوند تا با تم عوض شوند).
+   * افزودنی: cfg.refLines = [{value, label, color, dash, index, axis}] خط مرجع افقی (پیش‌فرض قرمز خط‌چین)؛ index داده شود → فقط روی
+   * همان گروه ستون، وگرنه سراسری؛ axis:'line' → محور درصد (چپ)، وگرنه محور ستون‌ها. مقدارش در مقیاس محور حساب می‌شود.
    */
   function comboChart(host, cfg, noAnim) {
     if (!host) return;
@@ -444,9 +480,12 @@
     var all = [];
     cfg.bars.forEach(function (b) { b.values.forEach(function (v) { if (v != null) all.push(v); }); });
     lines.forEach(function (l) { if (l.money) l.values.forEach(function (v) { if (v != null) all.push(v); }); });
-    var max = niceMax(Math.max.apply(null, all.concat([0])));
     var lv = [];
     pctLines.forEach(function (l) { l.values.forEach(function (v) { if (v != null) lv.push(v); }); });
+    // خطوط مرجع (افزودنی): هم در مقیاس محور خودشان حساب می‌شوند تا خط بیرون نمودار نیفتد
+    var refs = (cfg.refLines || []).filter(function (r) { return r && r.value != null && isFinite(r.value); });
+    refs.forEach(function (r) { if (r.axis === 'line') lv.push(r.value); else all.push(r.value); });
+    var max = niceMax(Math.max.apply(null, all.concat([0])));
     var lmax = niceMax(Math.max.apply(null, lv.concat([0])));
     var iw = W - padR - padL, ih = H - padT - padB, gw = iw / Math.max(1, n);
     var bw = Math.max(3, Math.min(30, gw * 0.72 / Math.max(1, nb))), gap = nb > 1 ? Math.min(4, bw * 0.2) : 0;
@@ -475,6 +514,20 @@
       });
     }
     s += '</g>';
+    if (refs.length) {
+      s += '<g class="crefs" aria-hidden="true">';
+      refs.forEach(function (r) {
+        var col = r.color || 'var(--danger-chart, #FF4A55)', y = (r.axis === 'line' ? YL(r.value) : Y(r.value)).toFixed(1);
+        var per = r.index != null && r.index >= 0 && r.index < n, x1, x2;
+        if (per) { var half = Math.max(3, Math.min(gw / 2 - 1, (nb * bw + (nb - 1) * gap) / 2 + 6)); x1 = C(r.index) - half; x2 = C(r.index) + half; }
+        else { x1 = padL; x2 = W - padR; }
+        s += '<line x1="' + x1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y1="' + y + '" y2="' + y + '" style="stroke:' + col + ';stroke-width:2' + (r.dash === false ? '' : ';stroke-dasharray:5 3') + '"/>';
+        // برچسب: سراسری کنار چپ، تک‌ستونی بالای خط وسط ستون (فقط اگر جا هست)
+        if (r.label && (!per || gw >= 34))
+          s += '<text x="' + (per ? C(r.index) : x1 + 4).toFixed(1) + '" y="' + (+y - 4).toFixed(1) + '" text-anchor="' + (per ? 'middle' : 'start') + '" style="fill:' + col + ';font-size:10px;font-weight:700">' + esc(r.label) + '</text>';
+      });
+      s += '</g>';
+    }
     lines.forEach(function (ln) {
       var pts = ln.values.map(function (v, j) { return v == null ? null : [C(j), ln.money ? Y(v) : YL(v)]; });
       s += '<path class="ln l2' + (anim ? ' draw' : '') + '" d="' + runs(pts).map(function (r) { return r.map(function (q, j) { return (j ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' '); }).join(' ') + '" style="stroke:' + ln.color + (ln.dash ? ';stroke-dasharray:6 4' : '') + '"/>';

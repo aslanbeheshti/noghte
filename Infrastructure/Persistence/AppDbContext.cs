@@ -269,6 +269,7 @@ namespace NSShemroonPricingApp.Infrastructure.Persistence
                 entity.HasKey(b => b.Id);
                 entity.HasIndex(b => b.Title).IsUnique();
                 entity.Property(b => b.Title).HasMaxLength(200).IsRequired();
+                entity.Property(b => b.FoodCostRedlinePct).HasPrecision(5, 2);
                 entity.Property(b => b.CreatedBy).HasMaxLength(100);
                 entity.Property(b => b.UpdatedBy).HasMaxLength(100);
             });

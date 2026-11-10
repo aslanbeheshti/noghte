@@ -21,3 +21,4 @@
 | 2026-11-09 | لات سایز کالاها (سفارش شعبه فقط مضرب لات) | `plan-ns-shemroon-branch-order-lot-size.md` |
 | 2026-11-09 | داشبورد شعبه «فروش در برابر مواد ارسالی از مرکز» و «تأیید نهایی فاکتورها» | `plan-ns-shemroon-branch-dashboard-sales-vs-shipped.md` |
 | 2026-11-10 | «مقدار سفارش شعبه» و «مقدار سفارش» گردشده به لات (حواله با مقدار گردشده) | `plan-ns-shemroon-branch-order-requested-vs-lot-qty.md` |
+| 2026-11-10 | «ردلاین فودکاست» برندهای HIFO و نمودار «فودکاست ٪ برندها» | `plan-ns-shemroon-brand-foodcost-redline.md` |

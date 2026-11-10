@@ -473,6 +473,8 @@
               <div class="bm-add" data-bmw hidden>
                 <label for="bm-newbrand" class="sr-only">عنوان برند تازه</label>
                 <input id="bm-newbrand" maxlength="200" placeholder="عنوان برند تازه" autocomplete="off">
+                <label for="bm-newredline" class="sr-only">ردلاین فودکاست ٪ (اختیاری)</label>
+                <input id="bm-newredline" inputmode="decimal" maxlength="6" placeholder="ردلاین فودکاست ٪" title="ردلاین فودکاست ٪ (اختیاری، بیشتر از ۰ تا ۱۰۰)" autocomplete="off">
                 <button type="button" class="btn soft sm" id="bm-addbrand"><i class="ti ti-plus" aria-hidden="true"></i>افزودن برند</button>
               </div>
               <button type="button" class="btn sm" id="bm-seed" data-bmw hidden><i class="ti ti-wand" aria-hidden="true"></i>ساخت برندها از شعب سپیدز</button>
@@ -517,6 +519,11 @@
             </div>
             <div class="muted" id="bm-cur"></div>
           </div>
+          <div class="bm-chart-wrap" id="bm-chartbox" hidden>
+            <h3 class="fc-h">فودکاست ٪ برندها</h3>
+            <div class="chart" id="bm-chart"></div>
+            <div class="ch-legend" id="bm-chlegend"></div>
+          </div>
           <div class="tbl-wrap"><table class="fc-table bm-rtable">
             <thead><tr><th>برند / منو / غذا</th><th class="n">فروش خالص</th><th class="n">فروش پوشش‌دار</th><th class="n">بهای HIFO</th><th class="n">فودکاست ٪</th><th class="n">غذاها</th><th>پوشش</th></tr></thead>
             <tbody id="bm-rbody"></tbody>
@@ -560,6 +567,11 @@
           <div class="gap"></div>
           <h2 class="fc-h"><i class="ti ti-building-store" aria-hidden="true"></i>برند و منو — مدل دوم</h2>
           <p class="hint">همان تخصیص‌های تاریخ‌دار و قاعده‌ی وزنی تب «برند و منو»: هر روز فروش در منویی که آن روز معتبر بود؛ فودکاست ٪ = Σ بها ÷ Σ فروش خالص پوشش‌دار.</p>
+          <div class="bm-chart-wrap" id="m2-chartbox" hidden>
+            <h3 class="fc-h">فودکاست ٪ برندها</h3>
+            <div class="chart" id="m2-chart"></div>
+            <div class="ch-legend" id="m2-chlegend"></div>
+          </div>
           <div class="tbl-wrap"><table class="fc-table bm-rtable">
             <thead><tr><th>برند / منو / غذا</th><th class="n">فروش خالص</th><th class="n">فروش پوشش‌دار</th><th class="n">بهای مدل دوم</th><th class="n">فودکاست ٪</th><th class="n">غذاها</th></tr></thead>
             <tbody id="m2-bbody"></tbody>

@@ -15,6 +15,9 @@ namespace NSShemroonPricingApp.Domain.Entities
 
         public int SortOrder { get; set; }
 
+        /// <summary>ردلاین فودکاست ٪ برند (اختیاری، بیشتر از ۰ تا ۱۰۰، حداکثر ۲ رقم اعشار)؛ null = ندارد (رنگ‌بندی ثابت ۳۰/۴۰). فقط نمایش؛ فرمول فودکاست تغییر نمی‌کند.</summary>
+        public decimal? FoodCostRedlinePct { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public string CreatedBy { get; set; } = string.Empty;
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

@@ -452,8 +452,13 @@ table.sz-maps{min-width:0}
 /* ===== HIFO: برند و منو (#hf-p-bm) ===== */
 .bm-grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;align-items:start}
 .bm-col{min-width:0}
-.bm-add{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.bm-add{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
 .bm-add input{flex:1;min-width:0}
+.bm-add input#bm-newredline{flex:0 1 120px;min-width:90px}
+.bm-rl{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:700;color:var(--danger);background:var(--danger-tint);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.fc-pct.over{outline:1.5px solid var(--danger);outline-offset:1px}
+.bm-chart-wrap{margin:8px 0 12px}
+.bm-chart-wrap .ch-legend span.rl::before{border-radius:0;height:0;width:14px;border-top:2px dashed var(--danger-chart,#FF4A55);background:none;vertical-align:3px}
 #bm-seed{margin-bottom:8px}
 .bm-chk{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--ink-3);margin:4px 0 8px}
 .bm-tree{display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto}

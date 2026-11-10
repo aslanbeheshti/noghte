@@ -127,3 +127,10 @@
 - source_plan: `_bmad-output/plan-ns-shemroon-branch-dashboard-sales-vs-shipped.md`
   summary: The old branch dashboard cards (30-day sales trend, top materials, near-stock-out items, safety-stock/transfer KPIs, SuperAdmin cross-branch comparison) are off the page; their endpoints remain. Decide whether any should return (e.g. as a second tab).
   evidence: User asked to remove everything from the branch dashboard on 2026-11-09; review pass 1 finding 17.
+
+- source_plan: `plan-ns-shemroon-brand-foodcost-redline.md`
+  summary: Front-end redline logic (fcCls, rlParse, editBrand payload, comboChart refLines) and the shared UI.prompt have no executable tests; only source-string checks.
+  evidence: The repo has no JavaScript test runner; regressions in colour, clear or chart scale would pass dotnet test.
+- source_plan: `plan-ns-shemroon-brand-foodcost-redline.md`
+  summary: The brand/menu and model 2 Excel exports do not include the brand food cost redline or an over-redline marker.
+  evidence: HifoBrandMenuExcel and the model 2 export were not changed by the redline feature.

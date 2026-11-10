@@ -361,7 +361,7 @@ public class HifoModel2Tests : IDisposable
         foreach (var (d, q, n) in SampleDays) Sale(Oct(d), 2, 2, q, n / 2);
         using (var db = Db())
         {
-            var hb = new HifoBrand { Title = "شیکاگو گریل" };
+            var hb = new HifoBrand { Title = "شیکاگو گریل", FoodCostRedlinePct = 32.5m };
             db.HifoBrands.Add(hb);
             db.SaveChanges();
             var m1 = new HifoMenu { BrandId = hb.Id, Title = "منوی اصلی" };
@@ -392,6 +392,10 @@ public class HifoModel2Tests : IDisposable
         Assert.Equal(Math.Round(54m * 4_100_000m / 521_300_000m * 100m, 2, MidpointRounding.AwayFromZero), main.FoodCostPct);
         Assert.Equal(596_700_000m, night.NetSales);
         Assert.Equal(Math.Round((54m * 4_100_000m + 61m * 4_100_000m) / 1_118_000_000m * 100m, 2, MidpointRounding.AwayFromZero), brand.FoodCostPct);
+        // ردلاین برند در گروه برند و منوهایش (نمودار و رنگ جدول مدل دوم)؛ «تخصیص‌نشده» ردلاین ندارد
+        Assert.Equal(32.5m, brand.FoodCostRedlinePct);
+        Assert.All(brand.Menus!, m => Assert.Equal(32.5m, m.FoodCostRedlinePct));
+        Assert.Null(bm.Unassigned.FoodCostRedlinePct);
         var un = Assert.Single(bm.Unassigned.Dishes!);
         Assert.Equal(Pasta, un.PfaId);
         Assert.Equal(1_000_000m, un.HifoCost);

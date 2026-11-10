@@ -35,6 +35,8 @@ namespace NSShemroonPricingApp.Application.Hifo
         public bool IsActive { get; set; }
         public int SortOrder { get; set; }
         public bool HasHistory { get; set; }
+        /// <summary>ردلاین فودکاست ٪ برند؛ null = ندارد</summary>
+        public decimal? FoodCostRedlinePct { get; set; }
         public List<BrandTreeMenu> Menus { get; set; } = new();
     }
 
@@ -43,6 +45,46 @@ namespace NSShemroonPricingApp.Application.Hifo
         public string? Title { get; set; }
         public bool? IsActive { get; set; }
         public int? SortOrder { get; set; }
+        /// <summary>ردلاین فودکاست ٪ (بیشتر از ۰ تا ۱۰۰، حداکثر ۲ رقم اعشار)؛ null = بدون تغییر (برای پاک کردن <see cref="ClearRedline"/>)</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientRedlineConverter))]
+        public decimal? FoodCostRedlinePct { get; set; }
+        /// <summary>true = ردلاین پاک شود (برند بدون ردلاین)</summary>
+        public bool? ClearRedline { get; set; }
+    }
+
+    /// <summary>
+    /// عدد یا رشته‌ی عددی (ارقام فارسی هم) برای ردلاین؛ رشته‌ی خالی = null؛ مقدار نامعتبر (مثل «abc») → مقداری بیرون از بازه
+    /// تا سرویس به جای خطای انگلیسی model binding پیام فارسی ۴۰۰ بدهد.
+    /// </summary>
+    public sealed class LenientRedlineConverter : System.Text.Json.Serialization.JsonConverter<decimal?>
+    {
+        public const decimal Invalid = -1m;
+
+        public override decimal? Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+        {
+            switch (reader.TokenType)
+            {
+                case System.Text.Json.JsonTokenType.Null:
+                    return null;
+                case System.Text.Json.JsonTokenType.Number:
+                    return reader.TryGetDecimal(out var n) ? n : Invalid;
+                case System.Text.Json.JsonTokenType.String:
+                    var s = (reader.GetString() ?? string.Empty).Trim();
+                    if (s.Length == 0) return null;
+                    var norm = new string(s.Select(c => c is >= '۰' and <= '۹' ? (char)('0' + (c - '۰')) : c is >= '٠' and <= '٩' ? (char)('0' + (c - '٠')) : c == '٫' ? '.' : c).ToArray());
+                    // بدون جداکننده‌ی هزارگان: «3,2» یا «۳٬۲» نامعتبر است (نه ۳۲)
+                    return decimal.TryParse(norm, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite | NumberStyles.AllowLeadingSign,
+                        CultureInfo.InvariantCulture, out var v) ? v : Invalid;
+                default:
+                    reader.Skip();
+                    return Invalid;
+            }
+        }
+
+        public override void Write(System.Text.Json.Utf8JsonWriter writer, decimal? value, System.Text.Json.JsonSerializerOptions options)
+        {
+            if (value == null) writer.WriteNullValue(); else writer.WriteNumberValue(value.Value);
+        }
     }
 
     public sealed class MenuSaveRequest
@@ -152,6 +194,8 @@ namespace NSShemroonPricingApp.Application.Hifo
         public decimal CoveredNet { get; set; }
         public decimal HifoCostTotal { get; set; }
         public decimal? FoodCostPct { get; set; }
+        /// <summary>ردلاین فودکاست ٪ برند (برای گروه برند و منوهایش)؛ null = ندارد</summary>
+        public decimal? FoodCostRedlinePct { get; set; }
         /// <summary>غذاهای یکتا (یک غذای جابه‌جاشده بین دو منوی یک برند یک‌بار)</summary>
         public int DishCount { get; set; }
         /// <summary>غذاهای یکتایی که دست‌کم در یک بخش این گروه فودکاست ندارند</summary>
@@ -241,6 +285,17 @@ namespace NSShemroonPricingApp.Application.Hifo
             return null;
         }
 
+        public const string RedlineRangeMessage = "ردلاین باید بین ۰ و ۱۰۰ باشد (بیشتر از ۰ و حداکثر ۱۰۰).";
+        public const string RedlineDecimalsMessage = "ردلاین حداکثر ۲ رقم اعشار دارد.";
+
+        /// <summary>ردلاین: بیشتر از ۰، حداکثر ۱۰۰، حداکثر ۲ رقم اعشار</summary>
+        private static BrandMenuError? CheckRedline(decimal v)
+        {
+            if (v <= 0m || v > 100m) return new BrandMenuError(400, RedlineRangeMessage);
+            if (decimal.Round(v, 2) != v) return new BrandMenuError(400, RedlineDecimalsMessage);
+            return null;
+        }
+
         /// <summary>
         /// ذخیره؛ نقض یکتایی یا کلید خارجی از تغییر همزمان (بین بررسی و نوشتن) → 409 با پیام فارسی به جای 500.
         /// </summary>
@@ -278,7 +333,7 @@ namespace NSShemroonPricingApp.Application.Hifo
                         Id = m.Id, BrandId = m.BrandId, Title = m.Title, IsActive = m.IsActive, SortOrder = m.SortOrder,
                         HasHistory = history.Contains(m.Id), CurrentDishes = current.TryGetValue(m.Id, out var n) ? n : 0
                     }).ToList();
-                return new BrandTreeBrand { Id = b.Id, Title = b.Title, IsActive = b.IsActive, SortOrder = b.SortOrder, HasHistory = ms.Any(m => m.HasHistory), Menus = ms };
+                return new BrandTreeBrand { Id = b.Id, Title = b.Title, IsActive = b.IsActive, SortOrder = b.SortOrder, HasHistory = ms.Any(m => m.HasHistory), FoodCostRedlinePct = b.FoodCostRedlinePct, Menus = ms };
             }).ToList();
         }
 
@@ -286,10 +341,13 @@ namespace NSShemroonPricingApp.Application.Hifo
         {
             var title = CleanTitle(r?.Title);
             if (CheckTitle(title, "برند") is { } e) return (null, e);
+            // هر مقدار غیر null اعتبارسنجی می‌شود، حتی با ClearRedline
+            if (r!.FoodCostRedlinePct is { } rv && CheckRedline(rv) is { } re) return (null, re);
+            var redline = r.ClearRedline == true ? null : r.FoodCostRedlinePct;
             if (await BrandTitleTaken(title, null, ct)) return (null, new BrandMenuError(409, "برندی با عنوان «" + title + "» هست."));
             var now = DateTime.UtcNow;
-            var sort = r!.SortOrder ?? ((await _db.HifoBrands.MaxAsync(b => (int?)b.SortOrder, ct) ?? 0) + 1);
-            var b = new HifoBrand { Title = title, IsActive = r.IsActive ?? true, SortOrder = sort, CreatedAt = now, CreatedBy = by, UpdatedAt = now, UpdatedBy = by };
+            var sort = r.SortOrder ?? ((await _db.HifoBrands.MaxAsync(b => (int?)b.SortOrder, ct) ?? 0) + 1);
+            var b = new HifoBrand { Title = title, IsActive = r.IsActive ?? true, SortOrder = sort, FoodCostRedlinePct = redline, CreatedAt = now, CreatedBy = by, UpdatedAt = now, UpdatedBy = by };
             _db.HifoBrands.Add(b);
             if (await SaveAsync(ct, "برندی با عنوان «" + title + "» همزمان ساخته شد؛ فهرست را تازه کنید.") is { } se) return (null, se);
             return (b, null);
@@ -299,6 +357,8 @@ namespace NSShemroonPricingApp.Application.Hifo
         {
             var b = await _db.HifoBrands.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (b == null) return (null, new BrandMenuError(404, "برند پیدا نشد."));
+            // ردلاین: ClearRedline = پاک؛ مقدار = تنظیم؛ هیچ‌کدام (کلاینت قدیمی) = بدون تغییر
+            if (r?.FoodCostRedlinePct is { } rv && CheckRedline(rv) is { } re) return (null, re);
             if (r?.Title != null)
             {
                 var title = CleanTitle(r.Title);
@@ -308,6 +368,8 @@ namespace NSShemroonPricingApp.Application.Hifo
             }
             if (r?.IsActive != null) b.IsActive = r.IsActive.Value;
             if (r?.SortOrder != null) b.SortOrder = r.SortOrder.Value;
+            if (r?.ClearRedline == true) b.FoodCostRedlinePct = null;
+            else if (r?.FoodCostRedlinePct != null) b.FoodCostRedlinePct = r.FoodCostRedlinePct;
             b.UpdatedAt = DateTime.UtcNow; b.UpdatedBy = by;
             if (await SaveAsync(ct) is { } se) return (null, se);
             return (b, null);
@@ -699,7 +761,7 @@ namespace NSShemroonPricingApp.Application.Hifo
             // برندها: فعال‌ها همیشه؛ غیرفعال‌ها فقط اگر در بازه فروش دارند. منوها همین‌طور.
             foreach (var b in brands.OrderBy(x => x.SortOrder).ThenBy(x => x.Title, StringComparer.Ordinal))
             {
-                var bg = new BrandMenuGroup { Kind = "brand", Id = b.Id, BrandId = b.Id, Title = b.Title, IsActive = b.IsActive, Menus = new() };
+                var bg = new BrandMenuGroup { Kind = "brand", Id = b.Id, BrandId = b.Id, Title = b.Title, IsActive = b.IsActive, FoodCostRedlinePct = b.FoodCostRedlinePct, Menus = new() };
                 var ba = new Accum();
                 foreach (var m in menus.Where(x => x.BrandId == b.Id).OrderBy(x => x.SortOrder).ThenBy(x => x.Title, StringComparer.Ordinal))
                 {
@@ -709,6 +771,7 @@ namespace NSShemroonPricingApp.Application.Hifo
                         mg = (new BrandMenuGroup { Kind = "menu", Id = m.Id, BrandId = b.Id, Title = m.Title, IsActive = m.IsActive, Dishes = new() }, new Accum());
                     }
                     Close(mg.G, mg.A);
+                    mg.G.FoodCostRedlinePct = b.FoodCostRedlinePct;
                     bg.Menus.Add(mg.G);
                     ba.Merge(mg.A);
                 }
