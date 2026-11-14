@@ -46,7 +46,7 @@ namespace NSShemroonPricingApp.Application.Services
         public const int Confirmed = ErpIssuanceStatuses.Approved;
 
         /// <summary>سقف خواندن جزئیات صورتحساب (purchase-invoices/{id}) وقتی فهرست سطر نمی‌دهد</summary>
-        public const int MaxInvoiceDetailFetches = 300;
+        public const int MaxInvoiceDetailFetches = 600;
 
         internal static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         private static string K(int code) => code.ToString(CultureInfo.InvariantCulture);

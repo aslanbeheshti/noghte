@@ -75,22 +75,37 @@ namespace NSShemroonPricingApp.Infrastructure.ErpClient
             }
         }
 
+        /// <summary>مکث پیش از تلاش دوباره‌ی یک درخواست بعد از قطعی لحظه‌ای شبکه (فقط خطای اتصال، نه پاسخ خطای ERP یا timeout)</summary>
+        internal static TimeSpan NetworkRetryDelay { get; set; } = TimeSpan.FromSeconds(2);
+
+        /// <summary>تعداد تلاش برای هر درخواست وقتی اتصال برقرار نمی‌شود (۱ = بدون تکرار)</summary>
+        internal const int NetworkAttempts = 2;
+
         private async Task<HttpResponseMessage> SendRequestAsync(string path, string token, CancellationToken ct)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, path);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            for (var attempt = 1; ; attempt++)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, path);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-            try
-            {
-                return await _httpClient.SendAsync(request, ct);
-            }
-            catch (HttpRequestException ex)
-            {
-                throw new ErpException("ارتباط با ERP برقرار نشد (شبکه یا آدرس اشتباه).", 0, ex.Message, ex);
-            }
-            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-            {
-                throw new ErpException("ERP در زمان مجاز پاسخ نداد.", 0, ex.Message, ex);
+                try
+                {
+                    return await _httpClient.SendAsync(request, ct);
+                }
+                catch (HttpRequestException) when (attempt < NetworkAttempts && !ct.IsCancellationRequested)
+                {
+                    // قطعی لحظه‌ای شبکه/پراکسی: یک بار دیگر بعد از مکث کوتاه (فقط GET؛ خواندن بی‌خطر است)
+                    await Task.Delay(NetworkRetryDelay, ct);
+                    continue;
+                }
+                catch (HttpRequestException ex)
+                {
+                    throw new ErpException("ارتباط با ERP برقرار نشد (شبکه یا آدرس اشتباه).", 0, ex.Message, ex);
+                }
+                catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+                {
+                    throw new ErpException("ERP در زمان مجاز پاسخ نداد.", 0, ex.Message, ex);
+                }
             }
         }
 
@@ -112,20 +127,29 @@ namespace NSShemroonPricingApp.Infrastructure.ErpClient
                 }
 
                 var authBody = JsonSerializer.Serialize(new { username = _username, password = _password });
-                using var content = new StringContent(authBody, Encoding.UTF8, "application/json");
 
                 HttpResponseMessage response;
-                try
+                for (var attempt = 1; ; attempt++)
                 {
-                    response = await _httpClient.PostAsync("auth", content, ct);
-                }
-                catch (HttpRequestException ex)
-                {
-                    throw new ErpException("ارتباط با ERP برقرار نشد (شبکه یا آدرس اشتباه).", 0, ex.Message, ex);
-                }
-                catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-                {
-                    throw new ErpException("ERP در زمان مجاز پاسخ نداد.", 0, ex.Message, ex);
+                    using var content = new StringContent(authBody, Encoding.UTF8, "application/json");
+                    try
+                    {
+                        response = await _httpClient.PostAsync("auth", content, ct);
+                        break;
+                    }
+                    catch (HttpRequestException) when (attempt < NetworkAttempts && !ct.IsCancellationRequested)
+                    {
+                        // ورود فقط توکن می‌گیرد و چیزی در ERP نمی‌نویسد؛ بعد از قطعی لحظه‌ای یک بار دیگر
+                        await Task.Delay(NetworkRetryDelay, ct);
+                    }
+                    catch (HttpRequestException ex)
+                    {
+                        throw new ErpException("ارتباط با ERP برقرار نشد (شبکه یا آدرس اشتباه).", 0, ex.Message, ex);
+                    }
+                    catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+                    {
+                        throw new ErpException("ERP در زمان مجاز پاسخ نداد.", 0, ex.Message, ex);
+                    }
                 }
 
                 using (response)
