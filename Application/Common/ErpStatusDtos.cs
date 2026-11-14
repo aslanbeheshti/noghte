@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace NSShemroonPricingApp.Application.Common
 {
@@ -63,8 +64,37 @@ namespace NSShemroonPricingApp.Application.Common
         public string? MealTitle { get; set; }
         /// <summary>قلم فروش</summary>
         public int? BranchId { get; set; }
-        /// <summary>سطرهای سند (فقط تعداد مهم است؛ null = ERP سطر نداد)</summary>
+        /// <summary>سطرهای سند (null = ERP سطر نداد). فاز ۲: شناسه‌ی PFA و مقدار هر سطر از همین‌ها خوانده می‌شود (ErpDocLines).</summary>
         public List<JsonElement>? Items { get; set; }
+
+        // ---------- فاز ۲ «گزارش وضعیت ERP» (افزودنی): شناسه‌های پیوند اسناد ----------
+        // عدد رشته‌ای هم پذیرفته می‌شود تا یک فیلد ناآشنا کل فهرست را خراب نکند.
+
+        /// <summary>رسید انتقال: شناسه‌ی حواله‌ی انتقال مبدأ</summary>
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public int? RelatedToInventoryTransactionId { get; set; }
+        /// <summary>رسید خرید: سفارش خرید</summary>
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public int? PurchaseOrderId { get; set; }
+        /// <summary>رسید تولید / حواله‌ی مصرف تولید: برنامه‌ی تولید</summary>
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public int? ProductionPlanId { get; set; }
+        /// <summary>سند تولید: برنامه‌ی تولید</summary>
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public int? RelatedToPlanId { get; set; }
+        /// <summary>برنامه: خط تولید</summary>
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public int? ProductionLineCode { get; set; }
+        public string? ProductionLineDescription { get; set; }
+        /// <summary>قلم فروش: PFA و مقدار (قلم فروش سطر ندارد)</summary>
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public int? ProductFeatureApplicabilityId { get; set; }
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public decimal? Qty { get; set; }
+        /// <summary>قلم فروش: عنوان شعبه</summary>
+        public string? BranchTitle { get; set; }
+        /// <summary>صورتحساب خرید: رسیدهای متصل (از فهرست، یا از جزئیات purchase-invoices/{id})؛ null = معلوم نیست</summary>
+        public List<ErpInvoiceInventoryTransaction>? InventoryTransactions { get; set; }
     }
 
     /// <summary>سندهای داخل بازه + تعداد سندهایی که تاریخشان خالی یا ناخوانا بود (شمرده نشدند)</summary>

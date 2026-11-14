@@ -424,4 +424,19 @@ public sealed class FakeErpReader : IErpReader
         => Status(() => MasterLists.TryGetValue(kind, out var l) ? l.ToList() : new List<ErpNamedItem>());
 
     public Task<List<ErpInventoryItem>> GetAllInventoryItemsAsync(CancellationToken ct = default) => Status(() => AllInventory.ToList());
+
+    /// <summary>فاز ۲: شمار فراخوانی‌های receipts?NotInvoiced=true</summary>
+    public int NotInvoicedCalls;
+
+    /// <summary>مثل فیلتر NotInvoiced ERP: رسیدهای خرید بازه که در inventoryTransactions هیچ جزئیات صورتحسابی نیامده‌اند.</summary>
+    public async Task<ErpDocList?> GetNotInvoicedReceiptsAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        Interlocked.Increment(ref NotInvoicedCalls);
+        // ERP: هر صورتحسابی که رسید را دارد (جزئیات یا خود فهرست)
+        var linked = InvoiceDetails.Values.Where(d => d != null).SelectMany(d => d!.InventoryTransactions ?? new())
+            .Concat((Docs.TryGetValue(ErpDocKind.PurchaseInvoices, out var invs) ? invs : new()).SelectMany(i => i.InventoryTransactions ?? new()))
+            .Select(t => t.InventoryTransactionId).ToHashSet();
+        var list = await GetDocumentsAsync(ErpDocKind.Receipts, from, to, ct);
+        return new ErpDocList(list.Where(r => r.Purpose == 1 && !linked.Contains(r.Id)));
+    }
 }

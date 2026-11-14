@@ -45,6 +45,8 @@ namespace NSShemroonPricingApp.Application.Services
         public string? StaffMealFacilityTitle { get; set; }
         /// <summary>«کالاهای بی‌هزینه»: کدها جدا با ویرگول یا خط جدید؛ "" = خالی؛ null = مقدار قبلی حفظ شود</summary>
         public string? ZeroCostCodes { get; set; }
+        /// <summary>«گزارش وضعیت ERP»: آستانه‌ی دیرکرد حواله‌ی انتقال (روز، ۰ تا ۶۰)؛ null = مقدار قبلی حفظ شود</summary>
+        public int? ErpStatusLateTransferDays { get; set; }
     }
 
     /// <summary>یک کد «کالای بی‌هزینه» با عنوان از آخرین snapshot ذخیره‌شده (Found=false = «پیدا نشد»).</summary>
@@ -91,6 +93,8 @@ namespace NSShemroonPricingApp.Application.Services
         public string CenterConsumptionPurposeTitle { get; set; } = string.Empty;
         /// <summary>«کالاهای بی‌هزینه» (کدهای یکسان‌شده)</summary>
         public List<string> ZeroCostCodes { get; set; } = new();
+        /// <summary>«گزارش وضعیت ERP»: آستانه‌ی دیرکرد حواله‌ی انتقال (روز)</summary>
+        public int ErpStatusLateTransferDays { get; set; }
         public List<CostComponentDto> CostComponents { get; set; } = new();
     }
 
@@ -164,6 +168,8 @@ namespace NSShemroonPricingApp.Application.Services
             if (!Invoices.InvoiceService.IsValidMarkup(settings.DefaultMarkupPct)) settings.DefaultMarkupPct = 0;
             if (settings.StaffMealFacilityId < 0) settings.StaffMealFacilityId = 0;
             settings.StaffMealFacilityTitle ??= string.Empty;
+            if (settings.ErpStatusLateTransferDays < 0 || settings.ErpStatusLateTransferDays > PricingSettings.MaxErpStatusLateTransferDays)
+                settings.ErpStatusLateTransferDays = PricingSettings.DefaultErpStatusLateTransferDays;
             return settings;
         }
 
@@ -198,6 +204,7 @@ namespace NSShemroonPricingApp.Application.Services
                 CenterConsumptionPurpose = s.CenterConsumptionPurpose,
                 CenterConsumptionPurposeTitle = s.CenterConsumptionPurposeTitle,
                 ZeroCostCodes = ZeroCostCodeList.Parse(s.ZeroCostCodes),
+                ErpStatusLateTransferDays = s.ErpStatusLateTransferDays,
                 CostComponents = CostComponents(s)
             };
         }
@@ -270,6 +277,10 @@ namespace NSShemroonPricingApp.Application.Services
             if (zeroCodes.Any(c => c.Length > ZeroCostCodeList.MaxCodeLength))
                 return "کد کالای بی‌هزینه حداکثر " + ZeroCostCodeList.MaxCodeLength.ToString(CultureInfo.InvariantCulture) + " نویسه است.";
 
+            var lateDays = r.ErpStatusLateTransferDays ?? s.ErpStatusLateTransferDays;
+            if (lateDays < 0 || lateDays > PricingSettings.MaxErpStatusLateTransferDays)
+                return LateTransferDaysMessage;
+
             var username = (r.ErpUsername ?? "").Trim();
             if (string.IsNullOrEmpty(r.ErpPassword) && !string.IsNullOrEmpty(s.ErpPasswordEncrypted) &&
                 !SameErpTarget(baseUrl, username, s.ErpBaseUrl, s.ErpUsername))
@@ -302,6 +313,7 @@ namespace NSShemroonPricingApp.Application.Services
             s.StaffMealFacilityId = mealFacility;
             s.StaffMealFacilityTitle = mealTitle;
             s.ZeroCostCodes = ZeroCostCodeList.Join(zeroCodes);
+            s.ErpStatusLateTransferDays = lateDays;
             // اجزای هزینه در فاز ۱ قابل فعال‌سازی نیستند — همان مقادیر غیرفعال GetAsync ذخیره می‌شود.
 
             var existing = await _db.AppSettings.ToDictionaryAsync(x => x.Key, ct);
@@ -383,6 +395,8 @@ namespace NSShemroonPricingApp.Application.Services
                 }
             }
         }
+
+        public const string LateTransferDaysMessage = "آستانه‌ی دیرکرد حواله‌ی انتقال باید عددی بین ۰ و ۶۰ روز باشد.";
 
         public const string ErpPasswordRequiredMessage = "با تغییر آدرس یا نام کاربری ERP، رمز عبور ERP را دوباره وارد کنید.";
 

@@ -1608,6 +1608,7 @@
     $('#s-tr-auto').checked = !!SET.transferAutoIssue; $('#s-tr-method').value = SET.transferInvoiceMethod || 'avg';
     J.setJ($('#s-tr-from'), SET.transferAutoIssueFrom || '');
     $('#s-markup').value = SET.defaultMarkupPct != null ? SET.defaultMarkupPct : 0;
+    $('#s-es-late').value = SET.erpStatusLateTransferDays != null ? SET.erpStatusLateTransferDays : 2;
     fillLists(); renderCostComponents(); zcSet(SET.zeroCostCodes); loadBranchesAdmin(); settingsKpis(); loadSepidz(); loadAssistantSettings();
   }
   /* «کالاهای بی‌هزینه»: فهرست کدها (با «ذخیره تنظیمات» ثبت می‌شود) و عنوان از آخرین snapshot (api/settings/zero-cost-items) */
@@ -1693,8 +1694,18 @@
       staffMealFacilityId: Number($('#s-meal').value) || 0,
       staffMealFacilityTitle: Number($('#s-meal').value) ? $('#s-meal').options[$('#s-meal').selectedIndex].textContent : '',
       // «کالاهای بی‌هزینه»: null = فهرست بارگذاری نشده (سرور مقدار قبلی را نگه می‌دارد)
-      zeroCostCodes: ZC.loaded ? ZC.codes.join(',') : null
+      zeroCostCodes: ZC.loaded ? ZC.codes.join(',') : null,
+      // «گزارش وضعیت ERP»: آستانه‌ی دیرکرد؛ خالی = مقدار قبلی؛ مقدار نامعتبر = -1 تا سرور پیام فارسی برگرداند
+      erpStatusLateTransferDays: lateDaysField($('#s-es-late'))
     };
+  }
+  function lateDaysField(el) {
+    // ورودی عددی نامعتبر در مرورگر مقدار '' می‌دهد (badInput): -1 تا سرور پیام فارسی برگرداند، نه حفظ بی‌صدای مقدار قبلی
+    if (el.validity && el.validity.badInput) return -1;
+    var v = J.toEn(String(el.value == null ? '' : el.value).trim());
+    if (!v) return null;
+    var n = Number(v);
+    return isNaN(n) || n !== Math.floor(n) ? -1 : n;
   }
   function markupField(s) {
     var v = J.toEn(String(s == null ? '' : s).trim()).replace(/٫/g, '.');

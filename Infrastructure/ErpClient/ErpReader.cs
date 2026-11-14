@@ -286,12 +286,26 @@ namespace NSShemroonPricingApp.Infrastructure.ErpClient
             };
         }
 
-        public async Task<ErpDocList> GetDocumentsAsync(ErpDocKind kind, DateOnly from, DateOnly to, CancellationToken ct = default)
+        /// <summary>فاز ۲: رسیدهای خرید بدون صورتحساب (فیلتر NotInvoiced خود ERP؛ همان پهنای بازه و مرتب‌سازی رسیدها، بدون سطرها).</summary>
+        internal static string NotInvoicedPath(DateOnly from, DateOnly to)
+        {
+            var f = from.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T00:00:00";
+            var t = to.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T23:59:59";
+            return "receipts?NotInvoiced=true&Purpose=1&OccuredOnFrom=" + f + "&OccuredOnThru=" + t + "&" + Sort;
+        }
+
+        public Task<ErpDocList?> GetNotInvoicedReceiptsAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+            => ReadDocsAsync(ErpDocKind.Receipts, NotInvoicedPath(from, to), from, to, ct)!;
+
+        public Task<ErpDocList> GetDocumentsAsync(ErpDocKind kind, DateOnly from, DateOnly to, CancellationToken ct = default)
+            => ReadDocsAsync(kind, DocPath(kind, from, to), from, to, ct);
+
+        private async Task<ErpDocList> ReadDocsAsync(ErpDocKind kind, string path, DateOnly from, DateOnly to, CancellationToken ct)
         {
             List<ErpDocHeader> all;
             try
             {
-                all = await GetPagedAsync<ErpDocHeader>(DocPath(kind, from, to), ct);
+                all = await GetPagedAsync<ErpDocHeader>(path, ct);
             }
             catch (JsonException ex)
             {

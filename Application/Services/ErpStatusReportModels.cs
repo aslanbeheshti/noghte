@@ -49,6 +49,25 @@ namespace NSShemroonPricingApp.Application.Services
 
         /// <summary>بخش‌هایی که از ERP خوانده نشدند (پیام فارسی)</summary>
         public List<string> Warnings { get; set; } = new();
+
+        // ---------- فاز ۲ (افزودنی؛ گزارش‌های فاز ۱ این‌ها را ندارند → «برای این بخش‌ها دوباره محاسبه کنید») ----------
+
+        /// <summary>نسخه‌ی محتوای گزارش: ۰ = فاز ۱ (بدون بخش‌های ۱، ۷ و ۱۴)، ۲ = فاز ۲</summary>
+        public int Version { get; set; }
+        /// <summary>آستانه‌ی «دیرکرد» حواله‌ی انتقال در لحظه‌ی محاسبه (روز تقویمی)</summary>
+        public int? LateTransferDays { get; set; }
+        /// <summary>بخش ۱ «پیوند اسناد و درصد گپ»؛ null = محاسبه نشد / گزارش قدیمی</summary>
+        public ErpStatusLinksSection? Links { get; set; }
+        /// <summary>بخش ۷ «تحلیل گپ فرایندها»</summary>
+        public ErpStatusGapsSection? ProcessGaps { get; set; }
+        /// <summary>بخش ۱۴ «نکات قابل بررسی»</summary>
+        public ErpStatusNotesSection? ReviewNotes { get; set; }
+    }
+
+    public static class ErpStatusPayloadVersions
+    {
+        /// <summary>فاز ۲: بخش‌های ۱، ۷ و ۱۴</summary>
+        public const int Phase2 = 2;
     }
 
     /// <summary>کاشی‌های سرِ گزارش (مثل الگو)</summary>
@@ -204,5 +223,131 @@ namespace NSShemroonPricingApp.Application.Services
         public int PositiveItems { get; set; }
         public int Rows { get; set; }
         public int NegativeRows { get; set; }
+    }
+
+    // ======================================================================= فاز ۲ — بخش ۱ «پیوند اسناد و درصد گپ»
+
+    public sealed class ErpStatusLinksSection
+    {
+        /// <summary>کاشی‌های گپ (۶ تا، مثل الگو)</summary>
+        public List<ErpStatusGapTile> Tiles { get; set; } = new();
+        /// <summary>الف) پیوند تعداد اسناد (فقط تأییدشده‌ها)</summary>
+        public List<ErpStatusLinkRow> Docs { get; set; } = new();
+        /// <summary>ب) تطبیق مقدار و ردیف کالا بین اسناد وصل‌شده</summary>
+        public List<ErpStatusLinkRow> Lines { get; set; } = new();
+    }
+
+    public sealed class ErpStatusGapTile
+    {
+        public string Key { get; set; } = string.Empty;
+        public string Label { get; set; } = string.Empty;
+        /// <summary>تعداد گپ؛ null = محاسبه نشد</summary>
+        public int? Gap { get; set; }
+        public int? Total { get; set; }
+        /// <summary>پیوند تخمینی (بدون شناسه‌ی ERP)</summary>
+        public bool Estimated { get; set; }
+    }
+
+    /// <summary>یک ردیف «X از Y (n٪ پیوند) · گپ n». Linked/Total = null یعنی «محاسبه نشد» (Note دلیلش را می‌گوید).</summary>
+    public sealed class ErpStatusLinkRow
+    {
+        public string Key { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        /// <summary>پرسش ثابت ردیف (مثل الگو)</summary>
+        public string Caption { get; set; } = string.Empty;
+        public int? Linked { get; set; }
+        public int? Total { get; set; }
+        /// <summary>پیوند با قاعده‌ی الگو (نه شناسه‌ی ERP) — نشان «تخمینی»</summary>
+        public bool Estimated { get; set; }
+        /// <summary>توضیح خودکار از اعداد (مثلاً «۱ مورد امروز»)</summary>
+        public string? Note { get; set; }
+        /// <summary>رسید خرید ← صورتحساب: گپ‌های امروز</summary>
+        public int? Today { get; set; }
+        /// <summary>حواله انتقال ← رسید: گپ‌های بیش از آستانه‌ی دیرکرد، و بیشترین روز در راه</summary>
+        public int? Late { get; set; }
+        public int? MaxDays { get; set; }
+        /// <summary>برنامه ↔ تولید (ردیف‌ها): کمتر / بیشتر / تولید نشده / کالای اضافه</summary>
+        public int? Lower { get; set; }
+        public int? Higher { get; set; }
+        public int? Missing { get; set; }
+        public int? Extra { get; set; }
+    }
+
+    // ======================================================================= فاز ۲ — بخش ۷ «تحلیل گپ فرایندها»
+
+    public static class ErpProcessGroups
+    {
+        /// <summary>از ابتدای بازه فعال</summary>
+        public const string Start = "start";
+        /// <summary>دیرتر شروع شد</summary>
+        public const string Late = "late";
+        /// <summary>هنوز داده‌ای ندارد</summary>
+        public const string None = "none";
+        /// <summary>رویدادی (گپ ندارد)</summary>
+        public const string Event = "event";
+    }
+
+    public sealed class ErpStatusGapsSection
+    {
+        /// <summary>روزهای پنجره (yyyy-MM-dd): از اول دوره تا min(آخر دوره، امروز)</summary>
+        public List<string> Days { get; set; } = new();
+        public List<ErpStatusProcessRow> Rows { get; set; } = new();
+        /// <summary>نمودار روزانه: حواله‌ی انتقال صادرشده / رسید انتقال ثبت‌شده (تأییدشده)</summary>
+        public List<int> TransferIssued { get; set; } = new();
+        public List<int> TransferReceived { get; set; } = new();
+        public List<ErpStatusKpi> Kpis { get; set; } = new();
+    }
+
+    public sealed class ErpStatusProcessRow
+    {
+        public string Key { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        /// <summary>خرید / انبار / تولید / توزیع / فروش / تأمین</summary>
+        public string Category { get; set; } = string.Empty;
+        /// <summary>رویدادی: گپ ندارد («—»)</summary>
+        public bool Event { get; set; }
+        /// <summary>start / late / none / event (ErpProcessGroups)</summary>
+        public string Group { get; set; } = ErpProcessGroups.None;
+        /// <summary>تعداد سند هر روز پنجره (هم‌ترتیب Days)</summary>
+        public List<int> Counts { get; set; } = new();
+        /// <summary>اولین روز دارای داده (yyyy-MM-dd) یا null</summary>
+        public string? FirstDate { get; set; }
+        /// <summary>روز بدون داده قبل از شروع؛ null برای رویدادی</summary>
+        public int? EmptyBefore { get; set; }
+        public int DaysWithData { get; set; }
+        /// <summary>پوشش از ابتدای بازه / از اولین داده (درصد گرد)؛ null برای رویدادی یا بدون داده</summary>
+        public int? CoverageFromStart { get; set; }
+        public int? CoverageFromFirst { get; set; }
+    }
+
+    public sealed class ErpStatusKpi
+    {
+        public string Key { get; set; } = string.Empty;
+        public string Label { get; set; } = string.Empty;
+        public int Value { get; set; }
+        public int? Of { get; set; }
+    }
+
+    // ======================================================================= فاز ۲ — بخش ۱۴ «نکات قابل بررسی»
+
+    public sealed class ErpStatusNotesSection
+    {
+        public List<ErpStatusNote> Notes { get; set; } = new();
+    }
+
+    /// <summary>یک قاعده‌ی خودکار: عدد، عنوان ثابت و فهرست کوتاه جزئیات (بدون مبلغ).</summary>
+    public sealed class ErpStatusNote
+    {
+        public string Key { get; set; } = string.Empty;
+        /// <summary>شماره‌ی قاعده در پلن (۱ تا ۱۱)</summary>
+        public int No { get; set; }
+        /// <summary>null = محاسبه نشد</summary>
+        public int? Value { get; set; }
+        /// <summary>«n از m»</summary>
+        public int? Of { get; set; }
+        public string Caption { get; set; } = string.Empty;
+        /// <summary>bad / warn / info / ok</summary>
+        public string Level { get; set; } = "info";
+        public List<string> Details { get; set; } = new();
     }
 }

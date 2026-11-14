@@ -204,7 +204,9 @@
     var wl = $('#es-warn');
     wl.hidden = !(p.warnings && p.warnings.length);
     wl.innerHTML = (p.warnings || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+    renderLinks(p);
     renderS3(p);
+    renderGaps(p);
     renderMaster(p);
     renderBom(p);
     $('#es-rc-n').textContent = p.receipts ? '(' + fa(p.receipts.total) + ' سند)' : '';
@@ -217,6 +219,7 @@
         (td.other ? '<span>' + fa(td.other) + ' سایر/نامشخص</span>' : '') + '</div>' : '';
     renderOther(p);
     renderStock(p);
+    renderNotes(p);
     UI.reveal && UI.reveal($('#v-erpstatus'));
   }
 
@@ -368,6 +371,136 @@
       rows.map(function (r) {
         return '<tr><td>' + esc(r.title) + '</td><td><span class="es-bar"><i><b style="--w:' + (r.positiveItems / max * 100).toFixed(1) + '%"></b></i>' + fa(r.positiveItems) + '</span></td><td class="n">' + fa(r.rows) + '</td><td class="n">' + dot(r.negativeRows) + '</td></tr>';
       }).join('') + '</tbody><tfoot><tr><th>جمع</th><th>' + fa(sum('positiveItems')) + '</th><th class="n">' + fa(sum('rows')) + '</th><th class="n">' + fa(sum('negativeRows')) + '</th></tr></tfoot></table></div>';
+  }
+
+  /* ---------- فاز ۲: بخش‌های ۱، ۷ و ۱۴ ---------- */
+  // گزارش‌های فاز ۱ (version < 2) این بخش‌ها را ندارند
+  var RECOMPUTE = '<div class="es-none">این گزارش پیش از اضافه شدن این بخش محاسبه شده است؛ برای این بخش‌ها دوباره محاسبه کنید.</div>';
+  var NOT_DONE = '<div class="es-none">این بخش محاسبه نشد (هشدارهای بالای گزارش را ببینید).</div>';
+  var EST = '<span class="es-est" title="پیوند بدون شناسه‌ی ERP؛ با قاعده‌ی هم‌روز، هم‌انبار و هم‌کالا">تخمینی</span>';
+  function isV2(p) { return (p.version || 0) >= 2; }
+  /** متن سرور: شمارش‌ها و درصدها با ارقام فارسی؛ شناسه‌ها (شماره‌ی سند، کد کالا، #id) که سرور بین \u2068…\u2069 گذاشته لاتین و ltr می‌مانند */
+  function faTxt(s) {
+    return String(s == null ? '' : s).split(/\u2068([^\u2069]*)\u2069/).map(function (part, i) {
+      return i % 2 ? '<bdi dir="ltr">' + esc(part) + '</bdi>' : esc(part.replace(/[0-9]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'[+c]; }));
+    }).join('');
+  }
+  function gapPct(gap, total) {
+    if (!total) return '';
+    var x = gap * 100 / total;
+    return x > 0 && x < 1 ? 'کمتر از ۱٪' : fa(Math.round(x)) + '٪';
+  }
+  function jDay(iso) { var q = J.jParts(iso); return J.faD(('0' + q[1]).slice(-2)) + '/' + J.faD(('0' + q[2]).slice(-2)); }
+  function isFriday(iso) { return new Date(iso + 'T00:00:00Z').getUTCDay() === 5; }
+
+  function linkRows(rows) {
+    return '<div class="es-links">' + rows.map(function (r) {
+      var ok = r.linked != null && r.total != null;
+      var pc = ok && r.total > 0 ? r.linked * 100 / r.total : null, gap = ok ? r.total - r.linked : null;
+      var sum = !ok ? '<span class="mt">محاسبه نشد</span>'
+        : fa(r.linked) + ' از ' + fa(r.total) + (pc == null ? '' : ' (' + fa(Math.round(pc)) + '٪ وصل)') + ' · ' +
+          (gap ? '<b class="es-gp">گپ ' + gapPct(gap, r.total) + ' (' + fa(gap) + ' مورد)</b>' : r.total ? '<span class="es-ok">بدون گپ</span>' : '<span class="mt">سندی نیست</span>');
+      return '<div class="es-lr"><div class="es-lh"><b>' + esc(r.title) + '</b>' + (r.estimated ? ' ' + EST : '') +
+        '<span class="es-lq">' + esc(r.caption) + '</span>' + (r.note ? '<span class="es-ln">' + faTxt(r.note) + '</span>' : '') + '</div>' +
+        '<div class="es-lb"><span class="es-lbar' + (ok && r.total > 0 ? ' has' : '') + '" role="img" aria-label="' + esc(ok ? r.linked + ' از ' + r.total + ' وصل' : 'محاسبه نشد') + '"><i style="--w:' + (pc || 0).toFixed(1) + '%"></i></span>' +
+        '<span class="es-lv">' + sum + '</span></div></div>';
+    }).join('') + '</div>';
+  }
+  function renderLinks(p) {
+    var box = $('#es-links');
+    if (!isV2(p)) { box.innerHTML = RECOMPUTE; return; }
+    var L = p.links;
+    if (!L) { box.innerHTML = NOT_DONE; return; }
+    box.innerHTML = '<div class="es-gtiles">' + L.tiles.map(function (t) {
+      var g = t.gap == null || !t.total ? null : t.gap * 100 / t.total;
+      var lv = t.gap == null ? '' : g == null || t.gap === 0 ? 'ok' : g >= 50 ? 'bad' : g >= 10 ? 'warn' : 'info';
+      return '<div class="es-gt ' + lv + '"><span class="tv">' + (t.gap == null ? '—' : g == null ? fa(0) + '٪' : gapPct(t.gap, t.total)) + '</span>' +
+        '<span class="tl">' + esc(t.label) + (t.estimated ? ' ' + EST : '') + '</span>' +
+        '<span class="ts">' + (t.gap == null ? 'محاسبه نشد' : fa(t.gap) + ' از ' + fa(t.total || 0)) + '</span></div>';
+    }).join('') + '</div>' +
+      '<h3>الف) پیوند تعداد اسناد (فقط اسناد تأییدشده)</h3>' + linkRows(L.docs) +
+      '<h3>ب) تطبیق مقدار و ردیف کالا بین اسناد وصل‌شده</h3>' + linkRows(L.lines) +
+      '<p class="hint">«گپ» یعنی سند یا ردیفی که انتظار می‌رفت به سند بعدی وصل باشد ولی نیست. حواله‌ی انتقال بدون رسید که بیش از ' + fa(p.lateTransferDays == null ? 2 : p.lateTransferDays) +
+      ' روز در راه است «دیرکرد» شمرده می‌شود (تنظیمات و اتصال). پیوند «حواله انتقال ← رسید» رسیدهای ثبت‌شده بعد از دوره را هم می‌بیند.</p>';
+  }
+
+  var GROUPS = [['start', 'الف) از ابتدای بازه فعال بوده‌اند'], ['late', 'ب) دیرتر شروع شده‌اند'], ['none', 'ج) هنوز هیچ داده‌ای ندارند'], ['event', 'د) رویدادی (گپ ندارند)']];
+  var CATS = ['خرید', 'انبار', 'تولید', 'توزیع', 'فروش', 'تأمین'];
+  function renderGaps(p) {
+    var box = $('#es-gaps');
+    $('#es-gap-n').textContent = '';
+    if (!isV2(p)) { box.innerHTML = RECOMPUTE; return; }
+    var G = p.processGaps;
+    if (!G) { box.innerHTML = NOT_DONE; return; }
+    var n = G.days.length;
+    $('#es-gap-n').textContent = n ? '(' + J.isoToJ(G.days[0]) + ' تا ' + J.isoToJ(G.days[n - 1]) + '، ' + fa(n) + ' روز)' : '';
+    var pc = function (v) { return v == null ? '<span class="mt">—</span>' : fa(v) + '٪'; };
+    var html = '<div class="es-kpis">' + G.kpis.map(function (k) {
+      return '<div class="es-kpi"><b>' + fa(k.value) + (k.of != null ? '<small> از ' + fa(k.of) + '</small>' : '') + '</b><span>' + esc(k.label) + '</span></div>';
+    }).join('') + '</div>';
+    html += '<div class="tbl-wrap"><table class="es-gt-tbl"><thead><tr><th>فرایند</th><th class="n">اولین داده</th><th class="n">روز بدون داده قبل از شروع</th><th class="n">روز دارای داده</th><th class="n">پوشش از ابتدای بازه (از ' + fa(n) + ' روز)</th><th class="n">پوشش از اولین داده</th></tr></thead><tbody>' +
+      GROUPS.map(function (g) {
+        var rows = G.rows.filter(function (r) { return r.group === g[0]; }).sort(function (a, b) { return (a.emptyBefore || 0) - (b.emptyBefore || 0); });
+        if (!rows.length) return '';
+        return '<tr class="es-grp es-grp-' + g[0] + '"><th colspan="6">' + esc(g[1]) + ' <small>(' + fa(rows.length) + ')</small></th></tr>' + rows.map(function (r) {
+          return '<tr><td>' + esc(r.title) + ' <small class="muted">' + esc(r.category) + '</small></td><td class="n">' + (r.firstDate ? jDay(r.firstDate) : '<span class="mt">—</span>') + '</td>' +
+            '<td class="n">' + (r.event ? '<span class="mt">—</span>' : fa(r.emptyBefore)) + '</td><td class="n">' + fa(r.daysWithData) + '</td>' +
+            '<td class="n">' + (r.event ? '<span class="mt">—</span>' : pc(r.coverageFromStart)) + '</td><td class="n">' + (r.event ? '<span class="mt">—</span>' : pc(r.coverageFromFirst)) + '</td></tr>';
+        }).join('');
+      }).join('') + '</tbody></table></div>';
+
+    // نمودار روزانه‌ی حواله و رسید انتقال؛ «!» = حواله صادر شده ولی هیچ رسیدی ثبت نشده
+    html += '<h3>حواله و رسید انتقال روزانه <small class="muted">! = حواله صادر شده ولی هیچ رسیدی ثبت نشده</small></h3><div class="chart" id="es-tchart"></div>' +
+      '<div class="es-legend"><span><i style="--c:var(--chart-1)"></i>حواله‌ی انتقال صادرشده</span><span><i style="--c:var(--chart-2)"></i>رسید انتقال ثبت‌شده</span><span><i style="--c:var(--danger-chart,#FF4A55)"></i>!</span></div>';
+
+    // نقشه‌ی حرارتی روزانه به تفکیک دسته؛ جمعه‌ها مشخص
+    var max = 1;
+    G.rows.forEach(function (r) { r.counts.forEach(function (c) { if (c > max) max = c; }); });
+    html += '<h3>تعداد سند هر روز</h3><div class="tbl-wrap es-heat-wrap"><table class="es-heat"><thead><tr><th>فرایند</th>' +
+      G.days.map(function (d) { return '<th class="' + (isFriday(d) ? 'fri' : '') + '" title="' + esc(J.isoToJ(d) + (isFriday(d) ? ' (جمعه)' : '')) + '">' + jDay(d).slice(-2) + '</th>'; }).join('') + '<th class="n">گپ</th></tr></thead><tbody>' +
+      CATS.map(function (c) {
+        var rows = G.rows.filter(function (r) { return r.category === c; });
+        if (!rows.length) return '';
+        return '<tr class="es-grp"><th colspan="' + (n + 2) + '">' + esc(c) + '</th></tr>' + rows.map(function (r) {
+          return '<tr><th>' + esc(r.title) + (r.event ? ' <small class="muted">رویدادی</small>' : '') + '</th>' + r.counts.map(function (v, i) {
+            return '<td class="hc' + (isFriday(G.days[i]) ? ' fri' : '') + (v ? '' : ' z') + '" style="--v:' + (v / max).toFixed(3) + '">' + (v ? fa(v) : '') + '</td>';
+          }).join('') + '<td class="n">' + (r.event ? '<span class="mt">—</span>' : r.emptyBefore ? fa(r.emptyBefore) : '') + '</td></tr>';
+        }).join('');
+      }).join('') + '</tbody></table></div><p class="hint">جمعه‌ها: شماره‌ی روز در سرستون قرمز است و خانه‌هایشان خط قرمز بالایی دارند. ' + (p.isCurrent ? 'داده‌ی امروز ناقص است.' : '') + '</p>';
+    box.innerHTML = html;
+
+    var host = $('#es-tchart');
+    if (host && n) {
+      var flags = [];
+      for (var i = 0; i < n; i++) if (G.transferIssued[i] > 0 && !G.transferReceived[i]) flags.push({ index: i, value: G.transferIssued[i], label: '!', dash: false });
+      UI.comboChart(host, {
+        labels: G.days.map(jDay), height: 240,
+        bars: [
+          { name: 'حواله‌ی انتقال صادرشده', color: 'var(--chart-1)', values: G.transferIssued },
+          { name: 'رسید انتقال ثبت‌شده', color: 'var(--chart-2)', values: G.transferReceived }
+        ],
+        refLines: flags,
+        tip: function (i) {
+          return esc(J.isoToJ(G.days[i]) + (isFriday(G.days[i]) ? ' (جمعه)' : '') + ': ' + G.transferIssued[i] + ' حواله، ' + G.transferReceived[i] + ' رسید' +
+            (G.transferIssued[i] > 0 && !G.transferReceived[i] ? ' — حواله بدون هیچ رسید' : '')).replace(/[0-9]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'[+c]; });
+        },
+        ariaPoint: function (i) { return J.isoToJ(G.days[i]) + ': ' + G.transferIssued[i] + ' حواله، ' + G.transferReceived[i] + ' رسید'; },
+        ariaLabel: 'حواله‌ی انتقال صادرشده و رسید انتقال ثبت‌شده‌ی هر روز'
+      });
+    }
+  }
+
+  function renderNotes(p) {
+    var box = $('#es-notes');
+    if (!isV2(p)) { box.innerHTML = RECOMPUTE; return; }
+    var N = p.reviewNotes;
+    if (!N) { box.innerHTML = NOT_DONE; return; }
+    box.innerHTML = '<div class="es-notes">' + N.notes.map(function (x) {
+      return '<div class="es-note ' + esc(x.level) + '"><span class="tv">' + (x.value == null ? '—' : fa(x.value) + (x.of != null ? '<small> از ' + fa(x.of) + '</small>' : '')) + '</span>' +
+        '<span class="tl">' + esc(x.caption) + '</span>' +
+        (x.value == null && !x.details.length ? '<span class="ts mt">محاسبه نشد</span>' : '') +
+        (x.details.length ? '<ul>' + x.details.map(function (d) { return '<li>' + faTxt(d) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+    }).join('') + '</div><p class="hint">داده‌ها هنگام محاسبه‌ی گزارش از ERP خوانده شده و ممکن است بعداً تغییر کنند. قاعده‌ها خودکارند.</p>';
   }
 
   /* ---------- چاپ و اکسل ---------- */

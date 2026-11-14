@@ -116,6 +116,9 @@ namespace NSShemroonPricingApp.Application.Common
         public decimal? UnitFactor { get; set; }
         public string? CategoryTitle { get; set; }
         public bool IsActive { get; set; } = true;
+        /// <summary>میانگین قیمت ردیف (فاز ۲ «گزارش وضعیت ERP»: ردیف با میانگین صفر)؛ null = ERP نداد</summary>
+        [System.Text.Json.Serialization.JsonNumberHandling(System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString)]
+        public decimal? AveragePrice { get; set; }
     }
 
     /// <summary>

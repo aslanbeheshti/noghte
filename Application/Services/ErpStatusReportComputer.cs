@@ -21,6 +21,10 @@ namespace NSShemroonPricingApp.Application.Services
         /// <summary>انبارهای ERP که در dbo.Branches شعبه‌اند (وقتی انبار مرکزی معلوم نیست)</summary>
         public IReadOnlySet<int> BranchFacilityIds { get; init; } = new HashSet<int>();
         public string By { get; init; } = string.Empty;
+        /// <summary>فاز ۲: آستانه‌ی «دیرکرد» حواله‌ی انتقال بدون رسید (روز تقویمی؛ تنظیم ErpStatusLateTransferDays)</summary>
+        public int LateTransferDays { get; init; } = PricingSettings.DefaultErpStatusLateTransferDays;
+        /// <summary>فقط آزمون: پیش از هر بخش فاز ۲ با کلید بخش (links / gaps / notes) صدا زده می‌شود</summary>
+        internal Action<string>? AnalysisHook { get; init; }
     }
 
     /// <summary>
@@ -45,7 +49,10 @@ namespace NSShemroonPricingApp.Application.Services
         /// <summary>«تأییدشده» در سندهای انبار و صورتحساب خرید (همان ثابت حواله‌ها و کش فاکتور خرید)</summary>
         public const int Confirmed = ErpIssuanceStatuses.Approved;
 
-        /// <summary>سقف خواندن جزئیات صورتحساب (purchase-invoices/{id}) وقتی فهرست سطر نمی‌دهد</summary>
+        /// <summary>رسیدهای بعد از پایان دوره (برای پیوند «حواله انتقال ← رسید») حداکثر این تعداد روز خوانده می‌شوند</summary>
+        public const int MaxLaterReceiptDays = 31;
+
+        /// <summary>سقف خواندن جزئیات صورتحساب (purchase-invoices/{id}) وقتی فهرست سطر یا رسیدهای متصل را نمی‌دهد</summary>
         public const int MaxInvoiceDetailFetches = 600;
 
         internal static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -131,35 +138,100 @@ namespace NSShemroonPricingApp.Application.Services
             var orders = await Docs("سفارش‌های خرید", ErpDocKind.PurchaseOrders);
             var sales = await Docs("آیتم‌های فروش", ErpDocKind.SalesItems);
 
-            // سطرهای صورتحساب خرید: اگر فهرست سطر نداد، از جزئیات هر صورتحساب (GET purchase-invoices/{id})
-            int? invoiceLines = null;
-            if (invoices != null)
+            // فاز ۲: رسیدها و صورتحساب‌های خرید بعد از دوره تا امروز (حداکثر ۳۱ روز) — فقط برای پیوند (نه شمارش):
+            // حواله/رسید خرید آخر دوره که بعداً رسید/صورتحساب گرفته گپ نیست
+            ErpDocList? laterReceipts = null;
+            ErpDocList? laterInvoices = null;
+            if (o.To < o.Today && receipts != null)
             {
-                var missing = invoices.Count(i => i.Items == null);
-                if (missing == 0) invoiceLines = invoices.Sum(Lines);
-                else if (missing > MaxInvoiceDetailFetches)
-                    p.Warnings.Add("فهرست صورتحساب‌های خرید سطرها را نداد و " + missing.ToString(CultureInfo.InvariantCulture) +
-                                   " صورتحساب بیش از سقف " + MaxInvoiceDetailFetches.ToString(CultureInfo.InvariantCulture) + " خواندن جزئیات است؛ تعداد ردیف‌ها نامعلوم است.");
-                else
+                var lt = o.To.AddDays(MaxLaterReceiptDays) < o.Today ? o.To.AddDays(MaxLaterReceiptDays) : o.Today;
+                total++;
+                Report("خواندن رسیدهای بعد از دوره (برای پیوند حواله‌های انتقال)");
+                laterReceipts = await Try("رسیدهای بعد از دوره", () => erp.GetDocumentsAsync(ErpDocKind.Receipts, o.To.AddDays(1), lt, ct));
+                if (invoices != null)
                 {
                     total++;
-                    Report("خواندن سطرهای صورتحساب‌های خرید");
-                    var counts = new int?[invoices.Count];
-                    using var gate = new SemaphoreSlim(6);
-                    await Task.WhenAll(invoices.Select(async (inv, idx) =>
-                    {
-                        if (inv.Items != null) { counts[idx] = inv.Items.Count; return; }
-                        await gate.WaitAsync(ct);
-                        try { counts[idx] = (await erp.GetPurchaseInvoiceAsync(inv.Id, ct))?.Items?.Count; }
-                        // یک صورتحساب ناخوانا کل اجرا را خراب نمی‌کند: تعداد ردیف‌ها «نامعلوم» می‌شود
-                        catch (JsonException) { counts[idx] = null; }
-                        catch (ErpException ex) when (!ex.IsFatal) { counts[idx] = null; }
-                        finally { gate.Release(); }
-                    }));
-                    if (counts.All(c => c != null)) invoiceLines = counts.Sum(c => c!.Value);
-                    else p.Warnings.Add("سطرهای برخی صورتحساب‌های خرید از ERP خوانده نشد؛ تعداد ردیف‌ها نامعلوم است.");
+                    Report("خواندن صورتحساب‌های خرید بعد از دوره (برای پیوند رسیدهای خرید)");
+                    laterInvoices = await Try("صورتحساب‌های خرید بعد از دوره", () => erp.GetDocumentsAsync(ErpDocKind.PurchaseInvoices, o.To.AddDays(1), lt, ct));
                 }
             }
+
+            // سطرها و رسیدهای متصل صورتحساب خرید: اگر فهرست نداد، از جزئیات هر صورتحساب (GET purchase-invoices/{id})،
+            // جداگانه تا سقف برای سطرها و برای رسیدهای متصل
+            int? invoiceLines = null;
+            var invoiceLinksKnown = false;
+            var invoiceItemsKnown = false;
+            var linkUnknownCount = 0;
+            var linksOverCap = false;
+            List<ErpDocHeader> laterApproved = (laterInvoices ?? new()).Where(i => i.Status == Confirmed).ToList();
+            if (invoices != null)
+            {
+                var approvedAll = invoices.Where(i => i.Status == Confirmed).Concat(laterApproved).ToList();
+                // فهرست ERP شاید inventoryTransactions را پر نکند: اگر هیچ صورتحساب تأییدشده‌ای در فهرست رسید متصل ندارد، از جزئیات خوانده می‌شود
+                var listHasLinks = approvedAll.Any(i => i.InventoryTransactions is { Count: > 0 });
+                var linesNeed = invoices.Concat(laterApproved).Where(i => i.Items == null).ToHashSet(ReferenceEqualityComparer.Instance);
+                var linksNeed = approvedAll.Where(i => i.InventoryTransactions == null || !listHasLinks).ToHashSet(ReferenceEqualityComparer.Instance);
+                var linesOver = linesNeed.Count > MaxInvoiceDetailFetches;
+                linksOverCap = linksNeed.Count > MaxInvoiceDetailFetches;
+                var linkFailed = linksOverCap ? linksNeed.Count : 0;
+                if (linesOver)
+                    p.Warnings.Add("فهرست صورتحساب‌های خرید سطرها را نداد و " + linesNeed.Count.ToString(CultureInfo.InvariantCulture) +
+                                   " صورتحساب بیش از سقف " + MaxInvoiceDetailFetches.ToString(CultureInfo.InvariantCulture) + " خواندن جزئیات است؛ تعداد ردیف‌ها نامعلوم است.");
+                var fetch = (linesOver ? Enumerable.Empty<object>() : linesNeed).Concat(linksOverCap ? Enumerable.Empty<object>() : linksNeed)
+                    .Distinct(ReferenceEqualityComparer.Instance).Cast<ErpDocHeader>().ToList();
+                if (fetch.Count > 0)
+                {
+                    total++;
+                    Report("خواندن جزئیات صورتحساب‌های خرید (سطرها و رسیدهای متصل)");
+                    var lineFailed = 0;
+                    using var gate = new SemaphoreSlim(6);
+                    await Task.WhenAll(fetch.Select(async inv =>
+                    {
+                        var forLines = !linesOver && linesNeed.Contains(inv);
+                        var forLinks = !linksOverCap && linksNeed.Contains(inv);
+                        ErpPurchaseInvoice? detail = null;
+                        await gate.WaitAsync(ct);
+                        try { detail = await erp.GetPurchaseInvoiceAsync(inv.Id, ct); }
+                        // یک صورتحساب ناخوانا کل اجرا را خراب نمی‌کند: ردیف‌ها و پیوندهایش «نامعلوم» می‌شوند
+                        catch (JsonException) { }
+                        catch (ErpException ex) when (!ex.IsFatal) { }
+                        finally { gate.Release(); }
+                        if (detail == null)
+                        {
+                            if (forLines) Interlocked.Increment(ref lineFailed);
+                            if (forLinks) Interlocked.Increment(ref linkFailed);
+                            return;
+                        }
+                        if (forLines)
+                        {
+                            if (detail.Items == null) Interlocked.Increment(ref lineFailed);
+                            else inv.Items = detail.Items.Select(it => JsonSerializer.SerializeToElement(it, ErpStatusReportStore.Json)).ToList();
+                        }
+                        // جزئیات خوانده شد: نبودِ inventoryTransactions یعنی رسید متصلی ندارد
+                        if (forLinks) inv.InventoryTransactions = detail.InventoryTransactions ?? new();
+                    }));
+                    if (lineFailed > 0) p.Warnings.Add("سطرهای برخی صورتحساب‌های خرید از ERP خوانده نشد؛ تعداد ردیف‌ها نامعلوم است.");
+                }
+                if (invoices.All(i => i.Items != null)) invoiceLines = invoices.Sum(Lines);
+                invoiceItemsKnown = approvedAll.All(i => i.Items != null);
+                invoiceLinksKnown = linkFailed == 0 && approvedAll.All(i => i.InventoryTransactions != null);
+                linkUnknownCount = linkFailed > 0 ? linkFailed : approvedAll.Count(i => i.InventoryTransactions == null);
+            }
+
+            // پشتیبان: رسیدهای خرید بدون صورتحساب از فیلتر NotInvoiced خود ERP (یک GET صفحه‌بندی‌شده)
+            HashSet<int>? notInvoiced = null;
+            if (invoices != null && receipts != null && !invoiceLinksKnown)
+            {
+                total++;
+                Report("خواندن رسیدهای خرید بدون صورتحساب");
+                notInvoiced = (await Try<ErpDocList>("رسیدهای خرید بدون صورتحساب", async () => (await erp.GetNotInvoicedReceiptsAsync(o.From, o.To, ct))!))?.Select(r => r.Id).ToHashSet();
+                var head = "رسیدهای متصل به " + linkUnknownCount.ToString(CultureInfo.InvariantCulture) + " صورتحساب خرید از ERP خوانده نشد" +
+                           (linksOverCap ? " (بیش از سقف " + MaxInvoiceDetailFetches.ToString(CultureInfo.InvariantCulture) + " جزئیات)" : "");
+                p.Warnings.Add(notInvoiced != null
+                    ? head + "؛ پیوند «رسید خرید ← صورتحساب» از پرچم «بدون صورتحساب» فعلی ERP شمرده شد (نه صورتحساب‌های تأییدشده‌ی دوره) و تطبیق ردیف‌های رسید و صورتحساب «محاسبه نشد»."
+                    : head + " و فیلتر «بدون صورتحساب» ERP هم خوانده نشد؛ پیوند «رسید خرید ← صورتحساب» و تطبیق ردیف‌ها «محاسبه نشد».");
+            }
+            var planStatus = plans is { Count: > 0 } ? await erp.GetEnumAsync(EnumPlanStatus, ct) : null;
 
             Report("شمارش و ساخت گزارش");
             ct.ThrowIfCancellationRequested();
@@ -375,6 +447,32 @@ namespace NSShemroonPricingApp.Application.Services
             foreach (var path in erp.TruncatedLists.Distinct())
                 p.Warnings.Add("فهرست «" + path + "» ERP به سقف صفحه‌ها رسید؛ اعداد آن ممکن است ناقص باشند.");
             if (txStatus == null) p.Warnings.Add("برچسب وضعیت سندهای انبار (" + EnumTxStatus + ") از ERP خوانده نشد؛ عنوان خود سندها نشان داده شد.");
+
+            // ---------- فاز ۲: بخش‌های ۱، ۷ و ۱۴ (در حافظه؛ هیچ فراخوانی ERP) ----------
+            p.Version = ErpStatusPayloadVersions.Phase2;
+            p.LateTransferDays = o.LateTransferDays;
+            var analysis = new ErpStatusReportAnalysis(new ErpStatusAnalysisInput
+            {
+                O = o, LateDays = o.LateTransferDays,
+                Receipts = receipts, LaterReceipts = laterReceipts, Issuances = issuances, Invoices = invoices, LaterInvoices = laterApproved, Returned = returned,
+                Productions = productions, Plans = plans, Adjustments = adjustments, Requirements = requirements, Orders = orders, Sales = sales,
+                InvoiceLinksKnown = invoiceLinksKnown, InvoiceItemsKnown = invoiceItemsKnown, NotInvoicedIds = notInvoiced,
+                Products = products, Pfas = pfas, Boms = boms, Inventory = inventory, Facilities = p.Facilities, Bom = p.Bom,
+                PlanStatusTitles = Labels(planStatus, (plans ?? new()).Select(d => (d.Status, d.StatusName)), "وضعیت ").ToDictionary(x => x.Code, x => x.Title),
+                ReceiptPurposes = p.ReceiptPurposes, IssuancePurposes = p.IssuancePurposes, Hook = o.AnalysisHook
+            });
+            T? Section<T>(string title, Func<T> f) where T : class
+            {
+                try { return f(); }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    p.Warnings.Add("بخش «" + title + "» محاسبه نشد: " + ex.Message);
+                    return null;
+                }
+            }
+            p.Links = Section("پیوند اسناد و درصد گپ", analysis.ComputeLinks);
+            p.ProcessGaps = Section("تحلیل گپ فرایندها", analysis.ComputeProcessGaps);
+            p.ReviewNotes = Section("نکات قابل بررسی", analysis.ComputeReviewNotes);
             return p;
         }
 

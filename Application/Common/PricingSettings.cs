@@ -99,6 +99,14 @@ namespace NSShemroonPricingApp.Application.Common
         /// </summary>
         public string ZeroCostCodes { get; set; } = string.Empty;
 
+        /// <summary>
+        /// «گزارش وضعیت ERP» فاز ۲: حواله‌ی انتقال تأییدشده‌ی بدون رسید که بیش از این تعداد روز تقویمی از صدورش گذشته «دیرکرد» است
+        /// (پیش‌فرض ۲؛ ۰ تا ۶۰). فقط محاسبه‌های بعدی را عوض می‌کند.
+        /// </summary>
+        public int ErpStatusLateTransferDays { get; set; } = DefaultErpStatusLateTransferDays;
+        public const int DefaultErpStatusLateTransferDays = 2;
+        public const int MaxErpStatusLateTransferDays = 60;
+
         // اجزای هزینه — فاز ۱ همه غیرفعال (مقدار ۰ و در UI «غیرفعال»)
         public bool WasteEnabled { get; set; }
         public decimal WastePercent { get; set; }

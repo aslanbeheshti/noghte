@@ -112,7 +112,9 @@ public partial class ErpStatusReportTests : IDisposable
 
     private sealed class Settings : ISettingsService
     {
-        public Task<PricingSettings> GetAsync(CancellationToken ct = default) => Task.FromResult(new PricingSettings { ReferenceFacilityId = 1044 });
+        private readonly PricingSettings? _s;
+        public Settings(PricingSettings? s = null) => _s = s;
+        public Task<PricingSettings> GetAsync(CancellationToken ct = default) => Task.FromResult(_s ?? new PricingSettings { ReferenceFacilityId = 1044 });
         public Task<SettingsDto> GetForUiAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task<string?> SaveAsync(SettingsUpdateRequest request, string updatedBy, CancellationToken ct = default) => throw new NotSupportedException();
         public ErpConnection? GetConnection(PricingSettings settings) => new() { BaseUrl = "http://erp", Username = "u", Password = "p" };
@@ -128,11 +130,11 @@ public partial class ErpStatusReportTests : IDisposable
         public IErpReader CreateReader(ErpConnection connection) => _reader;
     }
 
-    private (ServiceProvider Sp, ErpStatusReportRunService Runs) Runs(FakeErpReader erp)
+    private (ServiceProvider Sp, ErpStatusReportRunService Runs) Runs(FakeErpReader erp, PricingSettings? settings = null)
     {
         var services = new ServiceCollection();
         services.AddScoped(_ => new AppDbContext(_options));
-        services.AddSingleton<ISettingsService>(new Settings());
+        services.AddSingleton<ISettingsService>(new Settings(settings));
         services.AddSingleton<IErpClientFactory>(new Factory(erp));
         var sp = services.BuildServiceProvider();
         return (sp, new ErpStatusReportRunService(sp.GetRequiredService<IServiceScopeFactory>(), NullLogger<ErpStatusReportRunService>.Instance, () => Today));

@@ -240,6 +240,7 @@ namespace NSShemroonPricingApp.Application.Services
                         TypeRaw = settings.TypeRaw,
                         TypeSemi = settings.TypeSemi,
                         TypeFinal = settings.TypeFinal,
+                        LateTransferDays = settings.ErpStatusLateTransferDays,
                         CentralFacilityId = settings.ReferenceFacilityId,
                         BranchFacilityIds = branchFacilities.ToHashSet(),
                         By = startedBy

@@ -191,6 +191,91 @@ namespace NSShemroonPricingApp.Application.Services
                 (p.Stock ?? new()).Select(s => new object?[] { s.Title, s.PositiveItems, s.Rows, s.NegativeRows }));
             ws.Columns().AdjustToContents(8, 60);
 
+            // ---------- فاز ۲: بخش‌های ۱، ۷ و ۱۴ (هر کدام یک شیت) ----------
+            var old = p.Version < ErpStatusPayloadVersions.Phase2;
+            const string Recompute = "این گزارش پیش از فاز ۲ محاسبه شده است؛ برای این بخش‌ها دوباره محاسبه کنید.";
+            const string NotRead = "این بخش محاسبه نشد (داده از ERP خوانده نشد؛ هشدارهای «خلاصه» را ببینید).";
+            // همان گرد کردن UI (Math.round: نیمه به بالا)؛ ۰ < x < ۱ مثل UI «کمتر از ۱٪»
+            static string Pct(int? part, int? total)
+            {
+                if (part == null || total == null || total == 0) return "—";
+                var x = part.Value * 100m / total.Value;
+                return x > 0 && x < 1 ? "کمتر از ۱٪" : Math.Round(x, MidpointRounding.AwayFromZero).ToString(CultureInfo.InvariantCulture) + "٪";
+            }
+
+            ws = Sheet(wb, "پیوند اسناد");
+            row = 1;
+            Title(ws, ref row, "۱. پیوند اسناد و درصد گپ (فقط اسناد تأییدشده)");
+            if (p.Links is not { } links) ws.Cell(row, 1).Value = old ? Recompute : NotRead;
+            else
+            {
+                Table(ws, ref row, new[] { "کاشی گپ", "گپ", "از", "گپ ٪", "تخمینی" },
+                    links.Tiles.Select(x => new object?[] { x.Label, x.Gap, x.Total, Pct(x.Gap, x.Total), x.Estimated ? "تخمینی" : "" }));
+                object?[] LinkRow(ErpStatusLinkRow r) => new object?[]
+                {
+                    r.Title, r.Caption, r.Linked, r.Total, Pct(r.Linked, r.Total), r.Linked == null ? null : r.Total - r.Linked,
+                    r.Estimated ? "تخمینی" : "", r.Linked == null ? "محاسبه نشد" + (r.Note != null ? ": " + r.Note : "") : r.Note ?? ""
+                };
+                var lh = new[] { "پیوند", "پرسش", "وصل", "از", "پیوند ٪", "گپ", "تخمینی", "توضیح" };
+                Title(ws, ref row, "الف) پیوند تعداد اسناد");
+                Table(ws, ref row, lh, links.Docs.Select(LinkRow));
+                Title(ws, ref row, "ب) تطبیق مقدار و ردیف کالا بین اسناد وصل‌شده");
+                Table(ws, ref row, lh, links.Lines.Select(LinkRow));
+                ws.Cell(row, 1).Value = "«تخمینی» = پیوند بدون شناسه‌ی ERP، با قاعده‌ی هم‌روز/هم‌انبار/هم‌کالا. آستانه‌ی دیرکرد حواله‌ی انتقال: " +
+                                        (p.LateTransferDays ?? 0).ToString(CultureInfo.InvariantCulture) + " روز.";
+            }
+            ws.Columns().AdjustToContents(8, 70);
+
+            ws = Sheet(wb, "گپ فرایندها");
+            row = 1;
+            Title(ws, ref row, "۷. تحلیل گپ فرایندها");
+            if (p.ProcessGaps is not { } gaps) ws.Cell(row, 1).Value = old ? Recompute : NotRead;
+            else
+            {
+                var n = gaps.Days.Count;
+                static string GroupLabel(string g) => g switch
+                {
+                    ErpProcessGroups.Start => "از ابتدای بازه فعال",
+                    ErpProcessGroups.Late => "دیرتر شروع شد",
+                    ErpProcessGroups.None => "هنوز داده‌ای ندارد",
+                    _ => "رویدادی"
+                };
+                var order = new[] { ErpProcessGroups.Start, ErpProcessGroups.Late, ErpProcessGroups.None, ErpProcessGroups.Event };
+                Table(ws, ref row, new[] { "گروه", "دسته", "فرایند", "اولین داده", "روز بدون داده قبل از شروع", "روز دارای داده", "پوشش از ابتدای بازه (از " + n.ToString(CultureInfo.InvariantCulture) + " روز)", "پوشش از اولین داده" },
+                    gaps.Rows.OrderBy(r => Array.IndexOf(order, r.Group)).ThenBy(r => r.EmptyBefore ?? 0).Select(r => new object?[]
+                    {
+                        GroupLabel(r.Group), r.Category, r.Title, r.FirstDate == null ? "—" : Jal(r.FirstDate),
+                        r.Event ? (object?)"—" : r.EmptyBefore, r.DaysWithData,
+                        r.Event || r.CoverageFromStart == null ? "—" : r.CoverageFromStart.Value.ToString(CultureInfo.InvariantCulture) + "٪",
+                        r.Event || r.CoverageFromFirst == null ? "—" : r.CoverageFromFirst.Value.ToString(CultureInfo.InvariantCulture) + "٪"
+                    }));
+                Table(ws, ref row, new[] { "شاخص", "روز", "از" }, gaps.Kpis.Select(k => new object?[] { k.Label, k.Value, k.Of }));
+                Title(ws, ref row, "تعداد سند تأییدشده‌ی هر روز (برنامه تولید: همه) — ستون‌های جمعه با «*»");
+                var dayHeads = gaps.Days.Select(d => DateOnly.TryParseExact(d, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var x)
+                    ? TehranTime.ToJalali(x)[5..] + (x.DayOfWeek == DayOfWeek.Friday ? "*" : "") : d);
+                Table(ws, ref row, new[] { "دسته", "فرایند" }.Concat(dayHeads).ToArray(),
+                    gaps.Rows.Select(r => new object?[] { r.Category, r.Title + (r.Event ? " (رویدادی)" : "") }.Concat(r.Counts.Select(c => (object?)c)).ToArray()));
+                Table(ws, ref row, new[] { "روز", "حواله انتقال صادرشده", "رسید انتقال ثبت‌شده", "" },
+                    gaps.Days.Select((d, i) =>
+                    {
+                        var a = i < gaps.TransferIssued.Count ? gaps.TransferIssued[i] : 0;
+                        var b = i < gaps.TransferReceived.Count ? gaps.TransferReceived[i] : 0;
+                        return new object?[] { Jal(d), a, b, a > 0 && b == 0 ? "! حواله صادر شده ولی هیچ رسیدی ثبت نشده" : "" };
+                    }));
+            }
+            ws.Columns().AdjustToContents(4, 60);
+
+            ws = Sheet(wb, "نکات قابل بررسی");
+            row = 1;
+            Title(ws, ref row, "۱۴. نکات قابل بررسی");
+            if (p.ReviewNotes is not { } notes) ws.Cell(row, 1).Value = old ? Recompute : NotRead;
+            else
+                Table(ws, ref row, new[] { "#", "عدد", "از", "نکته", "جزئیات" }, notes.Notes.Select(x => new object?[]
+                {
+                    x.No, x.Value == null ? (object?)"محاسبه نشد" : x.Value, x.Of, x.Caption, string.Join(" · ", x.Details)
+                }));
+            ws.Columns().AdjustToContents(4, 90);
+
             using var ms = new MemoryStream();
             wb.SaveAs(ms);
             return ms.ToArray();

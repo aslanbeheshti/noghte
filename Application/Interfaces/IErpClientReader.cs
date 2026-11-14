@@ -100,5 +100,12 @@ namespace NSShemroonPricingApp.Application.Interfaces
         /// <summary>همه‌ی ردیف‌های موجودی همه‌ی انبارها (inventory-items بدون فیلتر، صفحه‌بندی‌شده). خطاها پرتاب می‌شوند.</summary>
         Task<List<ErpInventoryItem>> GetAllInventoryItemsAsync(CancellationToken ct = default)
             => Task.FromResult(new List<ErpInventoryItem>());
+
+        /// <summary>
+        /// فاز ۲: رسیدهای خرید بدون صورتحساب در بازه (receipts?NotInvoiced=true&amp;Purpose=1، فقط GET) — پشتیبان پیوند «رسید خرید ← صورتحساب»
+        /// وقتی جزئیات صورتحساب‌ها بیش از سقف است. null = این خواننده پشتیبانی نمی‌کند. خطاها پرتاب می‌شوند.
+        /// </summary>
+        Task<ErpDocList?> GetNotInvoicedReceiptsAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+            => Task.FromResult<ErpDocList?>(null);
     }
 }

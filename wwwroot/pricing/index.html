@@ -1177,6 +1177,12 @@
         </div>
         <ul class="warns" id="es-warn" hidden></ul>
         <div class="gap"></div>
+        <div class="card es-sec" id="es-s1">
+          <h2><i class="ti ti-link" aria-hidden="true"></i>۱. پیوند اسناد و درصد گپ</h2>
+          <p class="hint">هر ردیف نشان می‌دهد چند درصد از اسناد تأییدشده (یا ردیف‌های کالا) به سند بعدی وصل‌اند. نوار سبز = وصل‌شده، نوار قرمز = گپ. «تخمینی» = پیوندی که ERP شناسه‌اش را ندارد و با قاعده‌ی هم‌روز، هم‌انبار و هم‌کالا پیدا شده است.</p>
+          <div id="es-links"></div>
+        </div>
+        <div class="gap"></div>
         <div class="card es-sec" id="es-s3">
           <h2><i class="ti ti-building-warehouse" aria-hidden="true"></i>۳. روابط انبارها و شعب</h2>
           <div id="es-branches"></div>
@@ -1184,6 +1190,12 @@
           <div id="es-matrix"></div>
           <h3>ورودی‌ها (رسید تأییدشده) و خروجی‌های (حواله تأییدشده) هر انبار به تفکیک هدف</h3>
           <div id="es-flows"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s7">
+          <h2><i class="ti ti-calendar-stats" aria-hidden="true"></i>۷. تحلیل گپ فرایندها <small class="muted" id="es-gap-n"></small></h2>
+          <p class="hint">هر خانه تعداد اسناد تأییدشده‌ی آن روز است (برنامه تولید: همه‌ی برنامه‌ها). «گپ» = تعداد روزهای ابتدای بازه که فرایند هنوز شروع نشده بود. ردیف‌های «رویدادی» اتفاقی ثبت می‌شوند و گپ ندارند.</p>
+          <div id="es-gaps"></div>
         </div>
         <div class="gap"></div>
         <div class="es-grid">
@@ -1199,6 +1211,8 @@
         <div class="card es-sec" id="es-s12"><h2><i class="ti ti-files" aria-hidden="true"></i>۱۲. صورتحساب، تولید، برنامه و سایر اسناد</h2><div id="es-other"></div></div>
         <div class="gap"></div>
         <div class="card es-sec" id="es-s13"><h2><i class="ti ti-box" aria-hidden="true"></i>۱۳. موجودی انبارها</h2><p class="hint" id="es-stock-asof"></p><div id="es-stock"></div></div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s14"><h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>۱۴. نکات قابل بررسی</h2><div id="es-notes"></div></div>
       </div>
     </section>
 
@@ -1307,6 +1321,13 @@
           <div class="gap"></div>
           <div id="s-zc-list" class="zc-list" aria-live="polite"></div>
           <p class="hint">عنوان‌ها از آخرین روز قیمت ذخیره‌شده خوانده می‌شوند؛ کدی که در آن نیست «پیدا نشد» نشان داده می‌شود ولی ذخیره می‌ماند. تغییرات با «ذخیره تنظیمات» ثبت می‌شوند و فقط محاسبه‌های بعدی (و روزهایی که دوباره ذخیره شوند) را عوض می‌کنند؛ قیمت‌های ذخیره‌شده‌ی قبلی دست نمی‌خورند.</p>
+        </div>
+        <div class="card" id="s-es-card">
+          <h2><i class="ti ti-report-analytics" aria-hidden="true"></i>گزارش وضعیت ERP</h2>
+          <div class="row">
+            <div class="field"><label for="s-es-late">آستانه‌ی دیرکرد حواله‌ی انتقال (روز)</label><input id="s-es-late" type="number" min="0" max="60" step="1" inputmode="numeric" dir="ltr" style="width:130px"></div>
+          </div>
+          <p class="hint">حواله‌ی انتقال تأییدشده‌ای که رسید ندارد و بیش از این تعداد روز تقویمی از صدورش گذشته، در «گزارش وضعیت ERP» «دیرکرد» شمرده می‌شود (۰ تا ۶۰؛ پیش‌فرض ۲). فقط محاسبه‌های بعدی گزارش را عوض می‌کند.</p>
         </div>
       </div>
       <div class="gap"></div>
