@@ -266,20 +266,22 @@ namespace NSShemroonPricingApp.Infrastructure.ErpClient
             var t = to.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T23:59:59";
             var occ = "OccuredOnFrom=" + f + "&OccuredOnThru=" + t;
             var dt = "DateFrom=" + f + "&DateThru=" + t;
-            // مرتب‌سازی پایدار (همه‌ی این مسیرها در swagger پارامتر SortDirection/SortPropertyName دارند) تا ردیف بین صفحه‌ها جابه‌جا نشود
+            // مرتب‌سازی پایدار تا ردیف بین صفحه‌ها جابه‌جا نشود؛ فقط جایی که ERP واقعی SortPropertyName=Id را می‌پذیرد
+            // (۱۴۰۵/۰۸/۲۳: productions، plans، requirements، purchase-orders و sales-items با آن «خطایی رخ داده است» 4001 می‌دهند،
+            // با وجود پارامتر در swagger؛ آن‌ها بدون مرتب‌سازی، و تکراری‌ها با حذف id یکسان)
             const string sort = "&" + Sort;
             return kind switch
             {
                 ErpDocKind.Receipts => "receipts?IncludeItems=true&" + occ + sort,
                 ErpDocKind.Issuances => "issuances?IncludeItems=true&" + occ + sort,
                 ErpDocKind.Adjustments => "adjustments?IncludeItems=true&" + occ + sort,
-                ErpDocKind.Productions => "productions?IncludeItems=true&" + occ + sort,
-                ErpDocKind.Plans => "plans?IncludeItems=true&" + dt + sort,
+                ErpDocKind.Productions => "productions?IncludeItems=true&" + occ,
+                ErpDocKind.Plans => "plans?IncludeItems=true&" + dt,
                 ErpDocKind.PurchaseInvoices => "purchase-invoices?" + dt + sort,
                 ErpDocKind.ReturnedPurchaseInvoices => "returned-purchase-invoices?" + dt + sort,
-                ErpDocKind.PurchaseOrders => "purchase-orders?" + dt + sort,
-                ErpDocKind.SalesItems => "sales-items?" + occ + sort,
-                ErpDocKind.Requirements => "requirements?" + Sort,
+                ErpDocKind.PurchaseOrders => "purchase-orders?" + dt,
+                ErpDocKind.SalesItems => "sales-items?" + occ,
+                ErpDocKind.Requirements => "requirements",
                 _ => throw new ArgumentOutOfRangeException(nameof(kind))
             };
         }
@@ -358,7 +360,8 @@ namespace NSShemroonPricingApp.Infrastructure.ErpClient
                     case ErpMasterKind.Barcodes:
                         return (await GetPagedAsync<ErpNamedItem>("barcodes?" + Sort, ct)).GroupBy(p => p.Id).Select(g => g.First()).ToList();
                     case ErpMasterKind.ProductFeatures:
-                        return (await GetPagedAsync<ErpNamedItem>("product-features?" + Sort, ct)).GroupBy(p => p.Id).Select(g => g.First()).ToList();
+                        // بدون مرتب‌سازی: ERP واقعی SortPropertyName=Id را روی product-features رد می‌کند (4001)
+                        return (await GetPagedAsync<ErpNamedItem>("product-features", ct)).GroupBy(p => p.Id).Select(g => g.First()).ToList();
                     default:
                         throw new ArgumentOutOfRangeException(nameof(kind));
                 }

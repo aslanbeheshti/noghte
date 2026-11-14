@@ -214,7 +214,7 @@ public partial class ErpStatusReportTests
         Assert.Contains("productcategries", client.Paths);
         Assert.Contains("unit-of-measures", client.Paths);
         Assert.Contains(client.Paths, x => x.StartsWith("barcodes?SortDirection=2&SortPropertyName=Id&PageNo=1&PageSize=500"));
-        Assert.Contains(client.Paths, x => x.StartsWith("product-features?SortDirection=2&SortPropertyName=Id&PageNo=1"));
+        Assert.Contains(client.Paths, x => x.StartsWith("product-features?PageNo=1&PageSize=500")); // بدون مرتب‌سازی (ERP رد می‌کند)
         Assert.Contains(client.Paths, x => x.StartsWith("parties?SortDirection=2&SortPropertyName=Id&PageNo=1"));
         Assert.Contains(client.Paths, x => x.StartsWith("inventory-items?SortDirection=2&SortPropertyName=Id&PageNo=1"));
 

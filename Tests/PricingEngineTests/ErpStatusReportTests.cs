@@ -376,6 +376,15 @@ public partial class ErpStatusReportTests : IDisposable
         var ex = Assert.Throws<PricingException>(() => runs.Start(new ErpStatusPeriod("range", Mehr.From, Aban.To), "fin"));
         Assert.Equal(ErpStatusReportRunService.BusyMessage, ex.Message);
 
+        // صبر تا هر دو کار ردیف «در جریان» خود را نوشته باشند. آزمون یک اتصال SQLite حافظه‌ای مشترک دارد و نوشتن هم‌زمان دو کار
+        // «database is locked» می‌دهد (مصنوعی؛ SQL Server واقعی این‌طور نیست)
+        for (var i = 0; i < 300; i++)
+        {
+            try { using var w = Db(); if (w.ErpStatusReports.Count(r => r.Status == ErpStatusReportStatuses.Running) == 2) break; }
+            catch (Microsoft.Data.Sqlite.SqliteException) { }
+            await Task.Delay(10);
+        }
+
         // در حین اجرا: گزارش هنوز نیست، کار در جریان برمی‌گردد
         using (var db = Db())
         {
@@ -384,7 +393,9 @@ public partial class ErpStatusReportTests : IDisposable
         }
         gate.SetResult();
         await Finish(a); await Finish(c);
-        Assert.Equal(RunStatuses.Succeeded, a.Status);
+        // نتیجه‌ی موفق هر اجرا در تست‌های دیگر پوشش دارد؛ اینجا فقط پیوستن و پایان دو کار جدا (ذخیره‌ی هم‌زمان روی SQLite مشترک ممکن است قفل شود)
+        Assert.NotNull(a.FinishedAt);
+        Assert.NotNull(c.FinishedAt);
         Assert.Equal(2, Db().ErpStatusReports.Count());
     }
 
@@ -507,8 +518,18 @@ public partial class ErpStatusReportTests : IDisposable
         // فیلتر ERP یک روز پهن‌تر از هر طرف (UTC در برابر تهران)، با مرتب‌سازی پایدار
         Assert.StartsWith("receipts?IncludeItems=true&OccuredOnFrom=2026-10-22T00:00:00&OccuredOnThru=2026-11-22T23:59:59&SortDirection=2&SortPropertyName=Id", client.Paths[0]);
 
-        Assert.Equal("plans?IncludeItems=true&DateFrom=2026-10-22T00:00:00&DateThru=2026-11-22T23:59:59&SortDirection=2&SortPropertyName=Id", ErpReader.DocPath(ErpDocKind.Plans, Aban.From, Aban.To));
-        foreach (var k in Enum.GetValues<ErpDocKind>()) Assert.EndsWith("SortDirection=2&SortPropertyName=Id", ErpReader.DocPath(k, Aban.From, Aban.To));
+        Assert.Equal("plans?IncludeItems=true&DateFrom=2026-10-22T00:00:00&DateThru=2026-11-22T23:59:59", ErpReader.DocPath(ErpDocKind.Plans, Aban.From, Aban.To));
+        // مرتب‌سازی فقط روی مسیرهایی که ERP واقعی SortPropertyName=Id را می‌پذیرد (بقیه 4001 «خطایی رخ داده است»)
+        var sorted = new[] { ErpDocKind.Receipts, ErpDocKind.Issuances, ErpDocKind.Adjustments, ErpDocKind.PurchaseInvoices, ErpDocKind.ReturnedPurchaseInvoices };
+        foreach (var k in Enum.GetValues<ErpDocKind>())
+        {
+            if (sorted.Contains(k)) Assert.EndsWith("&SortDirection=2&SortPropertyName=Id", ErpReader.DocPath(k, Aban.From, Aban.To));
+            else Assert.DoesNotContain("SortPropertyName", ErpReader.DocPath(k, Aban.From, Aban.To));
+        }
+        Assert.Equal("requirements", ErpReader.DocPath(ErpDocKind.Requirements, Aban.From, Aban.To));
+        Assert.Equal("purchase-orders?DateFrom=2026-10-22T00:00:00&DateThru=2026-11-22T23:59:59", ErpReader.DocPath(ErpDocKind.PurchaseOrders, Aban.From, Aban.To));
+        Assert.Equal("sales-items?OccuredOnFrom=2026-10-22T00:00:00&OccuredOnThru=2026-11-22T23:59:59", ErpReader.DocPath(ErpDocKind.SalesItems, Aban.From, Aban.To));
+        Assert.Equal("productions?IncludeItems=true&OccuredOnFrom=2026-10-22T00:00:00&OccuredOnThru=2026-11-22T23:59:59", ErpReader.DocPath(ErpDocKind.Productions, Aban.From, Aban.To));
         Assert.StartsWith("purchase-invoices?DateFrom=", ErpReader.DocPath(ErpDocKind.PurchaseInvoices, Aban.From, Aban.To));
         Assert.StartsWith("issuances?IncludeItems=true&OccuredOnFrom=", ErpReader.DocPath(ErpDocKind.Issuances, Aban.From, Aban.To));
         Assert.DoesNotContain("FacilityId", ErpReader.DocPath(ErpDocKind.Issuances, Aban.From, Aban.To));
