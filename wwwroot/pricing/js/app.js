@@ -2396,7 +2396,8 @@
       title: 'ابطال فاکتور ' + toFa(number),
       message: 'فاکتور باطل‌شده با همین شماره در فهرست می‌ماند و ویرایش نمی‌شود.' +
         // هشدار «فاکتور تجمیعی» (ابطال مسدود نمی‌شود)
-        (cjNumber ? ' این فاکتور در ' + toFa(cjNumber) + ' تجمیع شده است؛ بعد از لغو، فاکتور تجمیعی را لغو و دوباره صادر کنید.' : ''),
+        // cjNumber = همه‌ی تجمیعی‌های فعال، مثل «TJ-…-001 (روزانه)، TJ-…-004 (هفتگی)»
+        (cjNumber ? ' این فاکتور در ' + toFa(cjNumber) + ' تجمیع شده است؛ بعد از لغو، فاکتورهای تجمیعی را لغو و دوباره صادر کنید.' : ''),
       input: { label: 'دلیل ابطال (اختیاری)', value: '', maxlength: 500 }, // InvoiceService.MaxReasonLength
       confirmText: 'ابطال فاکتور', cancelText: 'انصراف', danger: true, icon: 'ban'
     });
@@ -2467,7 +2468,7 @@
         '<td class="n">' + fa(x.lineCount) + '</td><td class="n strike">' + moneyU(x.total) + '</td>' +
         '<td><span class="st ' + x.status + '" title="' + esc(cancelled ? ('توسط ' + (x.cancelledBy || '') + (x.cancelReason ? ' — ' + x.cancelReason : '')) : ('صادرکننده: ' + x.createdBy)) + '">' + (cancelled ? 'باطل شده' : 'فعال') + '</span>' + cjBadge(x) + '</td>' +
         '<td><button class="btn ghost sm" data-iview="' + x.id + '"><i class="ti ti-eye" aria-hidden="true"></i>مشاهده</button> <button class="btn ghost sm" data-iprint="' + x.id + '"><i class="ti ti-printer" aria-hidden="true"></i>چاپ</button>' +
-        (canCancel && !cancelled ? ' <button class="btn danger sm" data-icancel="' + x.id + '" data-inum="' + esc(x.number) + '" data-ilist="' + L.p + '"' + (x.consolidatedNumber ? ' data-icj="' + esc(x.consolidatedNumber) + '"' : '') + '><i class="ti ti-ban" aria-hidden="true"></i>ابطال</button>' : '') + '</td></tr>';
+        (canCancel && !cancelled ? ' <button class="btn danger sm" data-icancel="' + x.id + '" data-inum="' + esc(x.number) + '" data-ilist="' + L.p + '"' + (cjList(x).length ? ' data-icj="' + esc(cjNumbersText(x)) + '"' : '') + '><i class="ti ti-ban" aria-hidden="true"></i>ابطال</button>' : '') + '</td></tr>';
     }).join('') || UI.emptyRow(11, L.p === 'sd'
       ? { icon: 'file-off', title: 'سندی در این بازه نیست', hint: 'بازه را تغییر دهید یا از تب‌های «ارسال به شعب» و «مصرف پرسنلی مرکز» سند صادر کنید.' }
       : { icon: 'file-off', title: 'فاکتوری در این بازه نیست', hint: ME.role === 'Finance' ? 'بازه‌ی تاریخ یا فیلترها را تغییر دهید.' : 'بازه را تغییر دهید یا از «حواله انتقال و صدور فاکتور» (موارد استثنا: «فاکتور دستی») فاکتور صادر کنید.' });
@@ -2489,7 +2490,29 @@
   function cjCanCancel() { return ME.role === 'Admin' || ME.role === 'Finance'; }
   /** نشان ردیف فهرست فاکتورها (افزودنی؛ فاکتور خودش تغییر نمی‌کند) */
   function cjBadge(x) {
-    return x.consolidatedNumber ? '<button type="button" class="cj-tag" data-cjview="' + x.consolidatedId + '" title="مشاهده‌ی فاکتور تجمیعی">تجمیع‌شده در <bdi dir="ltr">' + esc(toFa(x.consolidatedNumber)) + '</bdi></button>' : '';
+    // هر فاکتور تجمیعیِ فعال (روزانه/هفتگی/ماهانه) یک نشان؛ هر کدام فاکتور تجمیعی خودش را باز می‌کند
+    return cjList(x).map(function (m) {
+      return '<button type="button" class="cj-tag" data-cjview="' + m.id + '" title="مشاهده‌ی فاکتور تجمیعی">تجمیع‌شده در <bdi dir="ltr">' + esc(toFa(m.number)) + '</bdi>' +
+        (m.periodLabel ? ' (' + esc(m.periodLabel) + ')' : '') + '</button>';
+    }).join(' ');
+  }
+  /** نشان‌های ردیف پیش‌نمایش: تجمیعیِ هم‌نوع (مانع انتخاب) اول و متمایز؛ span (نه دکمه) تا کلیک، پیش‌نمایش و تیک‌ها را عوض نکند */
+  function cjPrevBadges(x) {
+    var list = cjList(x).slice().sort(function (a, b) { return (b.id === x.consolidatedId) - (a.id === x.consolidatedId); });
+    return list.map(function (m) {
+      var block = m.id === x.consolidatedId;
+      return '<span class="cj-tag cj-info' + (block ? ' cj-block' : '') + '">تجمیع‌شده در <bdi dir="ltr">' + esc(toFa(m.number)) + '</bdi>' +
+        (m.periodLabel ? ' (' + esc(m.periodLabel) + ')' : '') + (block ? ' (مانع)' : '') + '</span>';
+    }).join(' ');
+  }
+  /** همه‌ی فاکتورهای تجمیعیِ فعال یک فاکتور (consolidations؛ پاسخ قدیمی: فقط consolidatedNumber) */
+  function cjList(x) {
+    if (x.consolidations && x.consolidations.length) return x.consolidations;
+    return x.consolidatedNumber ? [{ id: x.consolidatedId, number: x.consolidatedNumber, periodLabel: '' }] : [];
+  }
+  /** «TJ-…-001 (روزانه)، TJ-…-004 (هفتگی)» برای هشدار ابطال */
+  function cjNumbersText(x) {
+    return cjList(x).map(function (m) { return m.number + (m.periodLabel ? ' (' + m.periodLabel + ')' : ''); }).join('، ');
   }
   /** چیدمان چاپ فاکتور (A5/A4) با عنوان «فاکتور تجمیعی»، دوره و فهرست شماره‌ی فاکتورهای مبدأ */
   function consolidatedHtml(v) {
@@ -2619,7 +2642,8 @@
         return '<tr class="' + (free ? '' : 'cj-taken') + '"><td>' + (free
           ? '<input type="checkbox" data-cjinv value="' + x.id + '" checked aria-label="انتخاب فاکتور ' + esc(toFa(x.number)) + '">'
           : '<input type="checkbox" disabled aria-label="تجمیع‌شده">') + '</td>' +
-          '<td dir="ltr" style="text-align:right">' + esc(toFa(x.number)) + (free ? '' : '<div class="muted" dir="rtl">تجمیع‌شده در <bdi dir="ltr">' + esc(toFa(x.consolidatedNumber)) + '</bdi></div>') + '</td>' +
+          // فقط تجمیعیِ هم‌نوع ردیف را خاکستری می‌کند؛ تجمیعی‌های نوع دیگر (مثلاً روزانه در پیش‌نمایش هفتگی) فقط نشان اطلاع‌اند
+          '<td dir="ltr" style="text-align:right">' + esc(toFa(x.number)) + (cjList(x).length ? '<div dir="rtl">' + cjPrevBadges(x) + '</div>' : '') + '</td>' +
           '<td>' + J.isoToJ(x.sendDate) + '</td><td>' + srcBadge(x) + '</td><td class="n">' + fa(x.lineCount) + '</td><td class="n">' + moneyU(x.total) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }

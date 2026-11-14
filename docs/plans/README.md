@@ -23,3 +23,4 @@
 | 2026-11-10 | «مقدار سفارش شعبه» و «مقدار سفارش» گردشده به لات (حواله با مقدار گردشده) | `plan-ns-shemroon-branch-order-requested-vs-lot-qty.md` |
 | 2026-11-10 | «ردلاین فودکاست» برندهای HIFO و نمودار «فودکاست ٪ برندها» | `plan-ns-shemroon-brand-foodcost-redline.md` |
 | 2026-11-10 | «فاکتور تجمیعی» روزانه و هفتگی از فاکتورهای صادرشده | `plan-ns-shemroon-consolidated-invoices.md` |
+| 2026-11-14 | تجمیع چندسطحی: یک فاکتور در یک تجمیعی فعال از هر نوع (روزانه، هفتگی، ماهانه) | `plan-ns-shemroon-consolidated-invoices-multi-level.md` |

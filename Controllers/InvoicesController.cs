@@ -81,8 +81,8 @@ namespace NSShemroonPricingApp.Controllers
                 })
                 .ToListAsync(ct);
 
-            // افزودنی: «تجمیع‌شده در TJ-…» — فاکتور تجمیعیِ فعالی که فاکتور در آن است (فاکتور خودش تغییر نمی‌کند)
-            var consolidatedOf = await _consolidated.ActiveMembershipAsync(rows.Select(i => i.Id).ToList(), ct);
+            // افزودنی: «تجمیع‌شده در TJ-…» — همه‌ی فاکتورهای تجمیعیِ فعالی که فاکتور در آن است (روزانه/هفتگی/ماهانه؛ فاکتور خودش تغییر نمی‌کند)
+            var consolidatedOf = await _consolidated.ActiveMembershipsAsync(rows.Select(i => i.Id).ToList(), ct);
 
             return Ok(new
             {
@@ -116,8 +116,11 @@ namespace NSShemroonPricingApp.Controllers
                     i.ErpReferenceNo,
                     i.PriceWarning,
                     i.ErpStatusDrift,
-                    consolidatedId = consolidatedOf.TryGetValue(i.Id, out var cj) ? cj.Id : (int?)null,
-                    consolidatedNumber = consolidatedOf.TryGetValue(i.Id, out var cn) ? cn.Number : null
+                    // کلاینت‌های قدیمی: اولین عضویت (روزانه، هفتگی، ماهانه)
+                    consolidatedId = consolidatedOf.TryGetValue(i.Id, out var cj) ? cj[0].Id : (int?)null,
+                    consolidatedNumber = consolidatedOf.TryGetValue(i.Id, out var cn) ? cn[0].Number : null,
+                    consolidations = (consolidatedOf.TryGetValue(i.Id, out var all) ? all : new List<ConsolidatedMembership>())
+                        .Select(m => new { m.Id, m.Number, m.PeriodType, m.PeriodLabel }).ToList()
                 })
             });
         }

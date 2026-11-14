@@ -91,7 +91,8 @@ namespace NSShemroonPricingApp.Domain.Entities
 
     /// <summary>
     /// فاکتور مبدأ یک فاکتور تجمیعی. IsActive هم‌گام با وضعیت سرفاکتور است و ایندکس یکتای فیلترشده‌ی
-    /// IX_ConsolidatedInvoiceMembers_InvoiceId_Active نمی‌گذارد یک فاکتور در دو فاکتور تجمیعیِ فعال باشد.
+    /// IX_ConsolidatedInvoiceMembers_InvoiceId_PeriodType_Active نمی‌گذارد یک فاکتور در دو فاکتور تجمیعیِ فعالِ هم‌نوع باشد:
+    /// یک فاکتور هم‌زمان می‌تواند در یک روزانه، یک هفتگی و یک ماهانه‌ی فعال باشد (هر کدام مستقیم از فاکتورهای مبدأ).
     /// شماره، تاریخ ارسال و جمع فاکتور مبدأ در لحظه‌ی صدور کپی می‌شوند.
     /// </summary>
     public class ConsolidatedInvoiceMember
@@ -107,6 +108,9 @@ namespace NSShemroonPricingApp.Domain.Entities
 
         /// <summary>true تا وقتی فاکتور تجمیعی فعال است؛ با ابطال آن false می‌شود (فاکتور آزاد می‌شود)</summary>
         public bool IsActive { get; set; } = true;
+
+        /// <summary>day / week / month — همان PeriodType سرفاکتور (کلید ایندکس یکتای «یک تجمیعی فعال در هر نوع دوره»)</summary>
+        public string PeriodType { get; set; } = ConsolidatedPeriodTypes.Day;
     }
 
     public static class ConsolidatedPeriodTypes

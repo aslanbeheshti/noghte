@@ -662,6 +662,8 @@ html:not(.ind-ok) #nav button[data-v].on{background:var(--sb-active)}
 /* «فاکتور تجمیعی»: نشان «تجمیع‌شده در …» در فهرست فاکتورها، پیش‌نمایش با تیک و پایین فرم */
 .cj-tag{display:inline-flex;align-items:center;gap:4px;margin-top:4px;font:inherit;font-size:11px;padding:1px 10px;border-radius:var(--r-pill);border:0;cursor:pointer;background:var(--info-tint);color:var(--info);white-space:nowrap}
 .cj-tag:hover{text-decoration:underline}
+.cj-tag.cj-info{cursor:default}.cj-tag.cj-info:hover{text-decoration:none}
+.cj-tag.cj-block{background:var(--warn-tint);color:var(--warn-ink);font-weight:600}
 .cj-form{margin:12px 0}
 table.cj-prev tr.cj-taken td{color:var(--ink-3,#8a8a99);background:var(--surface-2,#f6f6f9)}
 table.cj-prev input[type=checkbox]{width:18px;height:18px}

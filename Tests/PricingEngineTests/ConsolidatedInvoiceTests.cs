@@ -666,6 +666,233 @@ public class ConsolidatedInvoiceTests : IDisposable
         Assert.Contains("function cjCanCancel() { return ME.role === 'Admin' || ME.role === 'Finance'; }", js);
     }
 
+    // ===== پلن plan-ns-shemroon-consolidated-invoices-multi-level.md: یک تجمیعی فعال در هر نوع دوره =====
+
+    private async Task<JsonElement> ListRow(AppDbContext db, ConsolidatedInvoiceService svc, int invoiceId)
+    {
+        var list = Json(await WithUser(new InvoicesController(new InvoiceService(db, null!), new SettingsService(db, _protector), db, svc), Roles.Finance)
+            .List(Iso(new DateOnly(2026, 10, 23)), Iso(new DateOnly(2026, 11, 21)), null, null, null, default));
+        return list.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("id").GetInt32() == invoiceId);
+    }
+
+    // Acceptance + Daily then weekly + Weekly then monthly + Same type twice + Labels
+    [Fact]
+    public async Task MultiLevel_DailyThenWeeklyThenMonthly_AllSucceed_ThreeBadges_SecondDaily409()
+    {
+        var a = Inv(_t, Day);
+        var b = Inv(_t, Day.AddDays(1)); // همان هفته و ماه، روز دیگر
+        using var db = Db();
+        var svc = Svc(db);
+        var daily = await svc.CreateAsync(Req(Day), "fin");
+
+        // Daily then weekly: A در پیش‌نمایش هفتگی قابل انتخاب است؛ تجمیعی روزانه فقط برای اطلاع
+        var pw = await svc.PreviewAsync(_t, InvoiceKinds.Goods, ConsolidatedPeriodTypes.Week, Iso(Day));
+        var aw = pw.Invoices.Single(i => i.Id == a.Id);
+        Assert.True(aw.Selectable);
+        Assert.Null(aw.ConsolidatedNumber);
+        Assert.Equal(new[] { (daily.Number, ConsolidatedPeriodTypes.Day) }, aw.Consolidations.Select(m => (m.Number, m.PeriodType)));
+        var weekly = await svc.CreateAsync(Req(Day, ConsolidatedPeriodTypes.Week, ids: new List<int> { a.Id, b.Id }), "fin");
+        Assert.Equal(new[] { a.Id, b.Id }, weekly.Members.Select(m => m.InvoiceId));
+        Assert.Equal(a.Total + b.Total, weekly.Total); // مستقیم از فاکتورهای مبدأ
+        Assert.All(weekly.Members, m => Assert.Equal(ConsolidatedPeriodTypes.Week, m.PeriodType));
+
+        // Weekly then monthly
+        var pm = await svc.PreviewAsync(_t, InvoiceKinds.Goods, ConsolidatedPeriodTypes.Month, Iso(Day));
+        Assert.All(pm.Invoices, i => Assert.True(i.Selectable));
+        var monthly = await svc.CreateAsync(Req(Day, ConsolidatedPeriodTypes.Month), "fin");
+        Assert.Equal(new[] { a.Id, b.Id }, monthly.Members.Select(m => m.InvoiceId));
+
+        // Same type twice: روزانه‌ی دوم → خاکستری با شماره‌ی روزانه و 409؛ هفتگی و ماهانه‌ی دوم هم 409
+        var pd = await svc.PreviewAsync(_t, InvoiceKinds.Goods, ConsolidatedPeriodTypes.Day, Iso(Day));
+        var ad = pd.Invoices.Single(i => i.Id == a.Id);
+        Assert.False(ad.Selectable);
+        Assert.Equal(daily.Number, ad.ConsolidatedNumber);
+        Assert.Equal(3, ad.Consolidations.Count);
+        var ex = await Assert.ThrowsAsync<InvoiceException>(() => svc.CreateAsync(Req(Day, ids: new List<int> { a.Id }), "fin"));
+        Assert.Equal(409, ex.StatusCode);
+        Assert.Contains(daily.Number, ex.Message);
+        ex = await Assert.ThrowsAsync<InvoiceException>(() => svc.CreateAsync(Req(Day, ConsolidatedPeriodTypes.Week, ids: new List<int> { b.Id }), "fin"));
+        Assert.Equal(409, ex.StatusCode);
+        Assert.Contains(weekly.Number, ex.Message);
+        ex = await Assert.ThrowsAsync<InvoiceException>(() => svc.CreateAsync(Req(Day, ConsolidatedPeriodTypes.Month, ids: new List<int> { a.Id }), "fin"));
+        Assert.Equal(409, ex.StatusCode);
+        Assert.Contains(monthly.Number, ex.Message);
+        Assert.Equal(400, (await Assert.ThrowsAsync<InvoiceException>(() => svc.CreateAsync(Req(Day, ConsolidatedPeriodTypes.Month), "fin"))).StatusCode);
+
+        // Labels: سه نشان با نوع؛ consolidatedId/Number (کلاینت قدیمی) = اولین (روزانه)
+        var row = await ListRow(db, svc, a.Id);
+        var cons = row.GetProperty("consolidations").EnumerateArray().ToList();
+        Assert.Equal(new[] { daily.Number, weekly.Number, monthly.Number }, cons.Select(c => c.GetProperty("number").GetString()));
+        Assert.Equal(new[] { daily.Id, weekly.Id, monthly.Id }, cons.Select(c => c.GetProperty("id").GetInt32()));
+        Assert.Equal(new[] { "day", "week", "month" }, cons.Select(c => c.GetProperty("periodType").GetString()));
+        Assert.Equal(new[] { "روزانه", "هفتگی", "ماهانه" }, cons.Select(c => c.GetProperty("periodLabel").GetString()));
+        Assert.Equal(daily.Number, row.GetProperty("consolidatedNumber").GetString());
+        Assert.Equal(daily.Id, row.GetProperty("consolidatedId").GetInt32());
+        var rowB = await ListRow(db, svc, b.Id);
+        Assert.Equal(new[] { weekly.Number, monthly.Number }, rowB.GetProperty("consolidations").EnumerateArray().Select(c => c.GetProperty("number").GetString()));
+        Assert.Equal(weekly.Number, rowB.GetProperty("consolidatedNumber").GetString());
+
+        // پیش‌نمایش از کنترلر: فیلد افزودنی consolidations
+        var c = WithUser(new ConsolidatedInvoicesController(svc, new SettingsService(db, _protector)), Roles.Finance);
+        var pj = Json(await c.Preview(_t, InvoiceKinds.Goods, ConsolidatedPeriodTypes.Day, Iso(Day), default));
+        var pa = pj.GetProperty("invoices").EnumerateArray().Single(i => i.GetProperty("id").GetInt32() == a.Id);
+        Assert.Equal(3, pa.GetProperty("consolidations").GetArrayLength());
+        Assert.False(pa.GetProperty("selectable").GetBoolean());
+    }
+
+    // Cancel daily
+    [Fact]
+    public async Task MultiLevel_CancelDaily_FreeForNewDaily_StillInWeekly()
+    {
+        var a = Inv(_t, Day);
+        using var db = Db();
+        var svc = Svc(db);
+        var daily = await svc.CreateAsync(Req(Day), "fin");
+        var weekly = await svc.CreateAsync(Req(Day, ConsolidatedPeriodTypes.Week), "fin");
+        await svc.CancelAsync(daily.Id, null, "admin");
+
+        var pd = await svc.PreviewAsync(_t, InvoiceKinds.Goods, ConsolidatedPeriodTypes.Day, Iso(Day));
+        var ad = Assert.Single(pd.Invoices);
+        Assert.True(ad.Selectable);
+        Assert.Equal(new[] { weekly.Number }, ad.Consolidations.Select(m => m.Number));
+        var pw = await svc.PreviewAsync(_t, InvoiceKinds.Goods, ConsolidatedPeriodTypes.Week, Iso(Day));
+        Assert.False(Assert.Single(pw.Invoices).Selectable);
+
+        var row = await ListRow(db, svc, a.Id);
+        Assert.Equal(weekly.Number, row.GetProperty("consolidatedNumber").GetString());
+        Assert.Single(row.GetProperty("consolidations").EnumerateArray());
+
+        var again = await svc.CreateAsync(Req(Day), "fin");
+        Assert.Equal(a.Id, Assert.Single(again.Members).InvoiceId);
+        row = await ListRow(db, svc, a.Id);
+        Assert.Equal(new[] { again.Number, weekly.Number }, row.GetProperty("consolidations").EnumerateArray().Select(x => x.GetProperty("number").GetString()));
+    }
+
+    // Race: two weekly creates with A at once (A already in a daily) → one succeeds, the other 409
+    [Fact]
+    public async Task MultiLevel_ConcurrentWeekly_SecondGets409_DailyUnaffected()
+    {
+        var a = Inv(_t, Day);
+        using var db = Db();
+        var svc = Svc(db);
+        var daily = await svc.CreateAsync(Req(Day), "fin");
+        var raced = false;
+        svc.BeforeInsertForTest = async _ =>
+        {
+            if (raced) return;
+            raced = true;
+            using var other = Db();
+            await Svc(other).CreateAsync(Req(Day, ConsolidatedPeriodTypes.Week), "other");
+        };
+        var ex = await Assert.ThrowsAsync<InvoiceException>(() => svc.CreateAsync(Req(Day, ConsolidatedPeriodTypes.Week), "fin"));
+        Assert.Equal(409, ex.StatusCode);
+        using var check = Db();
+        var all = check.ConsolidatedInvoices.Include(c => c.Members).OrderBy(c => c.Id).ToList();
+        Assert.Equal(2, all.Count);
+        Assert.Equal(daily.Id, all[0].Id);
+        Assert.Equal(("other", ConsolidatedPeriodTypes.Week), (all[1].CreatedBy, all[1].PeriodType));
+        Assert.Equal(a.Id, Assert.Single(all[1].Members).InvoiceId);
+    }
+
+    [Fact]
+    public async Task MultiLevel_DatabaseIndex_PerPeriodType()
+    {
+        var a = Inv(_t, Day);
+        using var db = Db();
+        await Svc(db).CreateAsync(Req(Day), "fin");
+        ConsolidatedInvoice Extra(string number, string period) => new()
+        {
+            Number = number, BranchId = _t, Kind = InvoiceKinds.Goods, PeriodType = period, Status = InvoiceStatuses.Active,
+            Members = { new ConsolidatedInvoiceMember { InvoiceId = a.Id, InvoiceNumber = a.Number, IsActive = true, PeriodType = period } }
+        };
+        db.ConsolidatedInvoices.Add(Extra("TJ-W", ConsolidatedPeriodTypes.Week));
+        await db.SaveChangesAsync(); // نوع دیگر: مجاز
+        db.ConsolidatedInvoices.Add(Extra("TJ-W2", ConsolidatedPeriodTypes.Week));
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync()); // همان نوع: ایندکس یکتا
+    }
+
+    // Existing data: migration backfills members from the parent row and swaps the index
+    [Fact]
+    public void MultiLevel_Migration_BackfillsPeriodTypeAndSwapsIndex()
+    {
+        var src = Read("Migrations", "20261114092940_ConsolidatedMemberPeriodType.cs");
+        Assert.Contains("DropIndex(\n                name: \"IX_ConsolidatedInvoiceMembers_InvoiceId_Active\"", src.Replace("\r\n", "\n"));
+        Assert.Contains("UPDATE m SET m.PeriodType = c.PeriodType FROM [ConsolidatedInvoiceMembers] AS m", src);
+        Assert.Contains("INNER JOIN [ConsolidatedInvoices] AS c ON c.[Id] = m.[ConsolidatedInvoiceId]", src);
+        Assert.Contains("IX_ConsolidatedInvoiceMembers_InvoiceId_PeriodType_Active", src);
+        // backfill پیش از ساخت ایندکس جدید
+        Assert.True(src.IndexOf("UPDATE m SET", StringComparison.Ordinal) < src.IndexOf("CreateIndex(", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MultiLevel_Ui_SeveralBadges_PreviewInfo_CancelWarningNamesAll()
+    {
+        var js = Read("wwwroot", "pricing", "js", "app.js");
+        Assert.Contains("return cjList(x).map(function (m) {", js);
+        Assert.Contains("data-cjview=\"' + m.id + '\"", js);
+        Assert.Contains("x.consolidations && x.consolidations.length", js);
+        Assert.Contains("' data-icj=\"' + esc(cjNumbersText(x)) + '\"'", js);
+        // پیش‌نمایش: نشان مانع (هم‌نوع) اول و متمایز؛ span بدون data-cjview تا کلیک تیک‌ها/پیش‌نمایش را عوض نکند
+        Assert.Contains("(cjList(x).length ? '<div dir=\"rtl\">' + cjPrevBadges(x) + '</div>' : '')", js);
+        var prev = js[js.IndexOf("function cjPrevBadges(x)", StringComparison.Ordinal)..js.IndexOf("function cjList(x)", StringComparison.Ordinal)];
+        Assert.Contains("(b.id === x.consolidatedId) - (a.id === x.consolidatedId)", prev);
+        Assert.Contains("' cj-block'", prev);
+        Assert.Contains("(مانع)", prev);
+        Assert.DoesNotContain("data-cjview", prev);
+        Assert.DoesNotContain("<button", prev);
+    }
+
+    // Number clash while the selected invoice is in an active TJ of another type → retried as next number, no 409
+    [Fact]
+    public async Task MultiLevel_WeeklyNumberClash_InvoiceInActiveDaily_RetriesAndSucceeds()
+    {
+        var a = Inv(_t, Day);
+        Inv(_v, Day);
+        using var db = Db();
+        var svc = Svc(db);
+        var daily = await svc.CreateAsync(Req(Day), "fin");
+        Assert.Equal("TJ-050819-001", daily.Number);
+        var raced = false;
+        svc.BeforeInsertForTest = async n =>
+        {
+            if (raced) return;
+            raced = true;
+            Assert.Equal("TJ-050819-002", n);
+            using var other = Db();
+            var o = await Svc(other).CreateAsync(Req(Day, branch: _v), "other");
+            Assert.Equal("TJ-050819-002", o.Number);
+        };
+        var weekly = await svc.CreateAsync(Req(Day, ConsolidatedPeriodTypes.Week), "fin");
+        Assert.Equal("TJ-050819-003", weekly.Number);
+        Assert.Equal(a.Id, Assert.Single(weekly.Members).InvoiceId);
+        Assert.Equal(ConsolidatedPeriodTypes.Week, Assert.Single(weekly.Members).PeriodType);
+        using var check = Db();
+        Assert.Equal(3, check.ConsolidatedInvoices.Count());
+        Assert.Equal(2, check.ConsolidatedInvoiceMembers.Count(m => m.InvoiceId == a.Id && m.IsActive));
+    }
+
+    // Member PeriodType: only day/week/month (check constraint); migration drops the temporary default; Down guards first
+    [Fact]
+    public async Task MultiLevel_MemberPeriodType_CheckConstraint_AndMigrationGuards()
+    {
+        var a = Inv(_t, Day);
+        using var db = Db();
+        db.ConsolidatedInvoices.Add(new ConsolidatedInvoice
+        {
+            Number = "TJ-BAD", BranchId = _t, Kind = InvoiceKinds.Goods, PeriodType = ConsolidatedPeriodTypes.Day, Status = InvoiceStatuses.Active,
+            Members = { new ConsolidatedInvoiceMember { InvoiceId = a.Id, InvoiceNumber = a.Number, IsActive = true, PeriodType = "" } }
+        });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+
+        var src = Read("Migrations", "20261114092940_ConsolidatedMemberPeriodType.cs");
+        Assert.Contains("ADD CONSTRAINT [CK_ConsolidatedInvoiceMembers_PeriodType]", src);
+        Assert.Contains("sys.default_constraints", src);
+        Assert.Contains("DropCheckConstraint(", src);
+        var down = src[src.IndexOf("void Down(", StringComparison.Ordinal)..];
+        Assert.True(down.IndexOf("THROW 50000", StringComparison.Ordinal) < down.IndexOf("DropIndex(", StringComparison.Ordinal));
+        Assert.Contains("HAVING COUNT(*) > 1", down);
+    }
+
     private static string Read(params string[] parts)
         => File.ReadAllText(Path.Combine(new[] { SourceRoot() }.Concat(parts).ToArray()));
 

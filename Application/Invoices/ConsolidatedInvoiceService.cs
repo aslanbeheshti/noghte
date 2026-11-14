@@ -28,10 +28,18 @@ namespace NSShemroonPricingApp.Application.Invoices
         public int LineCount { get; set; }
         public string Source { get; set; } = string.Empty;
         public string? ErpReferenceNo { get; set; }
-        /// <summary>فاکتور تجمیعیِ فعالی که این فاکتور در آن است؛ null = آزاد</summary>
+        /// <summary>فاکتور تجمیعیِ فعالِ هم‌نوعِ این پیش‌نمایش (روزانه/هفتگی/ماهانه) که این فاکتور در آن است؛ null = آزاد برای این نوع</summary>
         public int? ConsolidatedId { get; set; }
         public string? ConsolidatedNumber { get; set; }
         public bool Selectable => ConsolidatedId == null;
+        /// <summary>همه‌ی فاکتورهای تجمیعیِ فعالِ این فاکتور (هر نوع دوره؛ نوع‌های دیگر فقط برای اطلاع)</summary>
+        public List<ConsolidatedMembership> Consolidations { get; set; } = new();
+    }
+
+    /// <summary>یک فاکتور تجمیعیِ فعال که فاکتور مبدأ در آن است</summary>
+    public record ConsolidatedMembership(int Id, string Number, string PeriodType)
+    {
+        public string PeriodLabel => ConsolidatedPeriodTypes.Label(PeriodType);
     }
 
     public class ConsolidatedPreview
@@ -64,8 +72,10 @@ namespace NSShemroonPricingApp.Application.Invoices
         IQueryable<ConsolidatedInvoice> Query(ConsolidatedInvoiceFilter filter);
         /// <summary>شماره‌ی فاکتورهای مبدأیی که بعد از صدور باطل شده‌اند (هشدار «فاکتور n لغو شده است»)</summary>
         Task<List<string>> CancelledMembersAsync(int consolidatedId, CancellationToken ct = default);
-        /// <summary>فاکتور → فاکتور تجمیعیِ فعالی که در آن است</summary>
-        Task<Dictionary<int, (int Id, string Number)>> ActiveMembershipAsync(IReadOnlyCollection<int> invoiceIds, CancellationToken ct = default);
+        /// <summary>فاکتور → فاکتور تجمیعیِ فعالِ همین نوع دوره (day/week/month) که در آن است</summary>
+        Task<Dictionary<int, (int Id, string Number)>> ActiveMembershipAsync(IReadOnlyCollection<int> invoiceIds, string periodType, CancellationToken ct = default);
+        /// <summary>فاکتور → همه‌ی فاکتورهای تجمیعیِ فعالی که در آن است (روزانه، هفتگی، ماهانه)</summary>
+        Task<Dictionary<int, List<ConsolidatedMembership>>> ActiveMembershipsAsync(IReadOnlyCollection<int> invoiceIds, CancellationToken ct = default);
     }
 
     /// <summary>
@@ -141,27 +151,45 @@ namespace NSShemroonPricingApp.Application.Invoices
                     Source = i.Source, ErpReferenceNo = i.ErpReferenceNo
                 })
                 .ToListAsync(ct);
-            var taken = await ActiveMembershipAsync(rows.Select(r => r.Id).ToList(), ct);
+            // «گرفته‌شده» فقط در تجمیعیِ فعالِ هم‌نوع؛ عضویت در نوع‌های دیگر فقط نمایش داده می‌شود
+            var all = await ActiveMembershipsAsync(rows.Select(r => r.Id).ToList(), ct);
             foreach (var r in rows)
             {
-                if (taken.TryGetValue(r.Id, out var c)) { r.ConsolidatedId = c.Id; r.ConsolidatedNumber = c.Number; }
+                if (!all.TryGetValue(r.Id, out var list)) continue;
+                r.Consolidations = list;
+                var same = list.FirstOrDefault(m => m.PeriodType == p);
+                if (same != null) { r.ConsolidatedId = same.Id; r.ConsolidatedNumber = same.Number; }
             }
             return new ConsolidatedPreview { BranchId = branch.Id, BranchTitle = branch.Title, Kind = k, PeriodType = p, From = from, To = to, Invoices = rows };
         }
 
-        public async Task<Dictionary<int, (int Id, string Number)>> ActiveMembershipAsync(IReadOnlyCollection<int> invoiceIds, CancellationToken ct = default)
+        private static int PeriodRank(string? p) => p == ConsolidatedPeriodTypes.Day ? 0 : p == ConsolidatedPeriodTypes.Week ? 1 : p == ConsolidatedPeriodTypes.Month ? 2 : 3;
+
+        public Task<Dictionary<int, List<ConsolidatedMembership>>> ActiveMembershipsAsync(IReadOnlyCollection<int> invoiceIds, CancellationToken ct = default)
+            => MembershipsAsync(invoiceIds, null, ct);
+
+        public async Task<Dictionary<int, (int Id, string Number)>> ActiveMembershipAsync(IReadOnlyCollection<int> invoiceIds, string periodType, CancellationToken ct = default)
+            => (await MembershipsAsync(invoiceIds, periodType, ct)).ToDictionary(kv => kv.Key, kv => (kv.Value[0].Id, kv.Value[0].Number));
+
+        /// <summary>عضویت‌های فعال (periodType = null: همه‌ی نوع‌ها)، به ترتیب روزانه، هفتگی، ماهانه و سپس شناسه</summary>
+        private async Task<Dictionary<int, List<ConsolidatedMembership>>> MembershipsAsync(IReadOnlyCollection<int> invoiceIds, string? periodType, CancellationToken ct)
         {
-            var result = new Dictionary<int, (int, string)>();
+            var result = new Dictionary<int, List<ConsolidatedMembership>>();
             if (invoiceIds.Count == 0) return result;
             // تکه‌تکه تا پارامترهای SQL از سقف نگذرند
             foreach (var chunk in invoiceIds.Distinct().Chunk(1000))
             {
                 var ids = chunk.ToList();
-                var rows = await (from m in _db.ConsolidatedInvoiceMembers.AsNoTracking()
-                                  join c in _db.ConsolidatedInvoices.AsNoTracking() on m.ConsolidatedInvoiceId equals c.Id
-                                  where m.IsActive && ids.Contains(m.InvoiceId)
-                                  select new { m.InvoiceId, c.Id, c.Number }).ToListAsync(ct);
-                foreach (var r in rows) result[r.InvoiceId] = (r.Id, r.Number);
+                // نوع دوره‌ی عضو (همان نوع سرفاکتور؛ کلید ایندکس یکتای فعال)
+                var q = from m in _db.ConsolidatedInvoiceMembers.AsNoTracking()
+                        join c in _db.ConsolidatedInvoices.AsNoTracking() on m.ConsolidatedInvoiceId equals c.Id
+                        where m.IsActive && ids.Contains(m.InvoiceId)
+                        select new { m.InvoiceId, c.Id, c.Number, m.PeriodType };
+                if (periodType != null) q = q.Where(x => x.PeriodType == periodType);
+                var rows = await q.ToListAsync(ct);
+                foreach (var g in rows.GroupBy(r => r.InvoiceId))
+                    result[g.Key] = g.OrderBy(r => PeriodRank(r.PeriodType)).ThenBy(r => r.Id)
+                        .Select(r => new ConsolidatedMembership(r.Id, r.Number, r.PeriodType)).ToList();
             }
             return result;
         }
@@ -175,7 +203,8 @@ namespace NSShemroonPricingApp.Application.Invoices
                 .Include(i => i.Lines)
                 .OrderBy(i => i.SendDate).ThenBy(i => i.Number)
                 .ToListAsync(ct);
-            var taken = await ActiveMembershipAsync(candidates.Select(i => i.Id).ToList(), ct);
+            // فقط عضویت فعال در تجمیعیِ هم‌نوع مانع است (روزانه → هفتگی → ماهانه مجاز؛ هر کدام مستقیم از فاکتورهای مبدأ)
+            var taken = await ActiveMembershipAsync(candidates.Select(i => i.Id).ToList(), p, ct);
 
             List<Invoice> selected;
             if (r.InvoiceIds == null)
@@ -215,7 +244,7 @@ namespace NSShemroonPricingApp.Application.Invoices
                 Members = selected.Select(i => new ConsolidatedInvoiceMember
                 {
                     InvoiceId = i.Id, InvoiceNumber = i.Number, SendDate = i.SendDate, InvoiceTotal = i.Total,
-                    ErpReferenceNo = i.ErpReferenceNo, IsActive = true
+                    ErpReferenceNo = i.ErpReferenceNo, IsActive = true, PeriodType = p
                 }).ToList()
             };
             return await SaveWithNumberAsync(consolidated, ct);
@@ -269,6 +298,8 @@ namespace NSShemroonPricingApp.Application.Invoices
         {
             var lines = c.Lines;
             var members = c.Members;
+            // نوع دوره‌ی عضو همیشه همان نوع سرفاکتور (کلید ایندکس یکتای فعال)
+            foreach (var m in members) m.PeriodType = c.PeriodType;
             var prefix = NumberPrefixTag + InvoiceService.NumberPrefix(c.IssueDate);
             for (var attempt = 1; attempt <= InvoiceService.MaxNumberAttempts; attempt++)
             {
@@ -303,7 +334,7 @@ namespace NSShemroonPricingApp.Application.Invoices
                     c.Id = 0;
                     foreach (var l in lines) { l.Id = 0; l.ConsolidatedInvoiceId = 0; }
                     foreach (var m in members) { m.Id = 0; m.ConsolidatedInvoiceId = 0; }
-                    var taken = await ActiveMembershipAsync(members.Select(m => m.InvoiceId).ToList(), ct);
+                    var taken = await ActiveMembershipAsync(members.Select(m => m.InvoiceId).ToList(), c.PeriodType, ct);
                     if (taken.Count > 0)
                     {
                         var first = members.First(m => taken.ContainsKey(m.InvoiceId));

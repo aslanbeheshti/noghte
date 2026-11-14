@@ -51,6 +51,21 @@
 - رمز ERP کاربر شعبه فقط نوشتنی است و هرگز نمایش داده نمی‌شود (خالی گذاشتن = بدون تغییر).
 - «ورود به جای کاربر» (impersonation) فقط داخل ماژول شعبه است و نام ادمین ثبت می‌شود.
 
+## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۱۰ (برای بسته‌ی بعدی): تجمیع چندسطحی (روزانه، هفتگی، ماهانه)
+
+> **نکته‌ی مهم ارتقا:** یک migration تازه در `dbo`: `20261114092940_ConsolidatedMemberPeriodType` (حالا آخرین migration `dbo`، بعد از `20261110141803_ConsolidatedInvoices`). کارهایش به ترتیب:
+> 1. ایندکس قدیمی `IX_ConsolidatedInvoiceMembers_InvoiceId_Active` را **حذف** می‌کند؛
+> 2. ستون `dbo.ConsolidatedInvoiceMembers.PeriodType nvarchar(10) NOT NULL` (پیش‌فرض `''`) را اضافه می‌کند؛
+> 3. آن را برای اعضای موجود از سرفاکتور پر می‌کند (`UPDATE … JOIN ConsolidatedInvoices`)، سپس پیش‌فرض موقت `''` را حذف و قید `CK_ConsolidatedInvoiceMembers_PeriodType` (فقط `day`/`week`/`month`) را اضافه می‌کند؛
+> 4. ایندکس یکتای فیلترشده‌ی تازه‌ی `IX_ConsolidatedInvoiceMembers_InvoiceId_PeriodType_Active` روی `(InvoiceId, PeriodType) WHERE [IsActive] = 1` را می‌سازد.
+>
+> **پیش از جایگزینی `app/`، `db/schema.sql` بسته را اجرا کنید**؛ بدون ستون تازه، فهرست «فاکتورهای صادرشده» و پیش‌نمایش/صدور فاکتور تجمیعی ۵۰۰ می‌دهند. بعد از اجرا: `SELECT name FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.ConsolidatedInvoiceMembers');` باید `IX_ConsolidatedInvoiceMembers_InvoiceId_PeriodType_Active` را داشته باشد و `..._InvoiceId_Active` را نه؛ و `SELECT COUNT(*) FROM dbo.ConsolidatedInvoiceMembers m JOIN dbo.ConsolidatedInvoices c ON c.Id = m.ConsolidatedInvoiceId WHERE m.PeriodType <> c.PeriodType;` باید ۰ باشد. Down این migration (بازگشت) اگر فاکتوری هم‌زمان در دو تجمیعیِ فعالِ نوع‌های مختلف باشد، پیش از هر حذفی با پیام روشن (THROW 50000) متوقف می‌شود؛ اول تجمیعی‌های اضافه را باطل کنید.
+
+- قاعده‌ی «یک فاکتور فقط در یک فاکتور تجمیعیِ فعال» حالا **به ازای هر نوع دوره** است: یک فاکتور هم‌زمان می‌تواند در یک تجمیعی روزانه، یک هفتگی و یک ماهانه‌ی فعال باشد. تجمیعیِ دوم از **همان** نوع همچنان ۴۰۹ می‌گیرد (پیام‌ها مثل قبل). هفتگی و ماهانه همیشه مستقیم از فاکتورهای مبدأ ساخته می‌شوند (نه از تجمیعی‌های روزانه).
+- فهرست فاکتورها و پیش‌نمایش برای هر تجمیعیِ فعال یک نشان «تجمیع‌شده در TJ-… (روزانه/هفتگی/ماهانه)» نشان می‌دهند که همان سند را باز می‌کند؛ در پیش‌نمایش فقط تجمیعیِ هم‌نوع ردیف را خاکستری می‌کند. هشدار ابطال فاکتور مبدأ همه‌ی تجمیعی‌های فعالش را نام می‌برد.
+- **فیلد افزودنی JSON:** `consolidations: [{id, number, periodType, periodLabel}]` در هر ردیف `GET /api/invoices` و هر فاکتور `GET /api/consolidated-invoices/preview`. `consolidatedId`/`consolidatedNumber` می‌مانند: در فهرست = اولین عضویت (روزانه، بعد هفتگی، بعد ماهانه)؛ در پیش‌نمایش = تجمیعیِ هم‌نوع (مثل قبل، `selectable` بر همین اساس).
+- گزارش‌ها بدون تغییر (هیچ گزارشی فاکتور تجمیعی را نمی‌شمارد). هیچ نوشتنی به ERP نیست. طرح: `docs/plans/plan-ns-shemroon-consolidated-invoices-multi-level.md`.
+
 ## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۱۰ (برای بسته‌ی بعدی): دوره‌ی «ماهانه» در «فاکتور تجمیعی»
 
 - در فرم «فاکتور تجمیعی» گزینه‌ی سوم «ماهانه (اول تا آخر ماه)» اضافه شد: همه‌ی فاکتورهای فعال شعبه و نوع انتخاب‌شده از روز اول تا آخر ماه شمسیِ شامل تاریخ (۲۹/۳۰/۳۱ روزه، اسفند کبیسه هم درست).

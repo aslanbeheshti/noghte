@@ -53,7 +53,9 @@ namespace NSShemroonPricingApp.Controllers
                     invoices = p.Invoices.Select(i => new
                     {
                         i.Id, i.Number, sendDate = Iso(i.SendDate), i.Total, i.LineCount, i.Source, sourceLabel = InvoiceSources.Label(i.Source),
-                        i.ErpReferenceNo, i.ConsolidatedId, i.ConsolidatedNumber, i.Selectable
+                        i.ErpReferenceNo, i.ConsolidatedId, i.ConsolidatedNumber, i.Selectable,
+                        // افزودنی: همه‌ی تجمیعی‌های فعال این فاکتور (نوع‌های دیگر فقط برای اطلاع)
+                        consolidations = i.Consolidations.Select(m => new { m.Id, m.Number, m.PeriodType, m.PeriodLabel })
                     })
                 });
             }

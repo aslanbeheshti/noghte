@@ -298,6 +298,11 @@ namespace NSShemroonPricingApp.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("PeriodType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<DateOnly>("SendDate")
                         .HasColumnType("date");
 
@@ -305,12 +310,15 @@ namespace NSShemroonPricingApp.Migrations
 
                     b.HasIndex("ConsolidatedInvoiceId");
 
-                    b.HasIndex("InvoiceId")
+                    b.HasIndex("InvoiceId", "PeriodType")
                         .IsUnique()
-                        .HasDatabaseName("IX_ConsolidatedInvoiceMembers_InvoiceId_Active")
+                        .HasDatabaseName("IX_ConsolidatedInvoiceMembers_InvoiceId_PeriodType_Active")
                         .HasFilter("[IsActive] = 1");
 
-                    b.ToTable("ConsolidatedInvoiceMembers");
+                    b.ToTable("ConsolidatedInvoiceMembers", t =>
+                        {
+                            t.HasCheckConstraint("CK_ConsolidatedInvoiceMembers_PeriodType", "[PeriodType] IN ('day', 'week', 'month')");
+                        });
                 });
 
             modelBuilder.Entity("NSShemroonPricingApp.Domain.Entities.HifoBrand", b =>

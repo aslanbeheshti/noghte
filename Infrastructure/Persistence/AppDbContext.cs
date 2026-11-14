@@ -214,10 +214,14 @@ namespace NSShemroonPricingApp.Infrastructure.Persistence
                 entity.Property(m => m.InvoiceNumber).HasMaxLength(20);
                 entity.Property(m => m.InvoiceTotal).HasPrecision(18, 2);
                 entity.Property(m => m.ErpReferenceNo).HasMaxLength(100);
-                // هر فاکتور حداکثر در یک فاکتور تجمیعیِ فعال (دو صدور هم‌زمان: دومی 409)؛ بعد از ابطال تجمیعی دوباره آزاد است
-                entity.HasIndex(m => m.InvoiceId).IsUnique()
+                entity.Property(m => m.PeriodType).IsRequired().HasMaxLength(10);
+                // فقط day/week/month (مقدار خالی از ایندکس یکتای هر نوع عبور می‌کرد)
+                entity.ToTable(t => t.HasCheckConstraint("CK_ConsolidatedInvoiceMembers_PeriodType", "[PeriodType] IN ('day', 'week', 'month')"));
+                // هر فاکتور حداکثر در یک فاکتور تجمیعیِ فعال از هر نوع دوره (روزانه/هفتگی/ماهانه؛ دو صدور هم‌زمانِ هم‌نوع: دومی 409)؛
+                // بعد از ابطال تجمیعی دوباره آزاد است. جایگزین IX_ConsolidatedInvoiceMembers_InvoiceId_Active (مایگریشن ConsolidatedMemberPeriodType)
+                entity.HasIndex(m => new { m.InvoiceId, m.PeriodType }).IsUnique()
                     .HasFilter("[IsActive] = 1")
-                    .HasDatabaseName("IX_ConsolidatedInvoiceMembers_InvoiceId_Active");
+                    .HasDatabaseName("IX_ConsolidatedInvoiceMembers_InvoiceId_PeriodType_Active");
                 entity.HasIndex(m => m.ConsolidatedInvoiceId);
                 entity.HasOne<Invoice>().WithMany().HasForeignKey(m => m.InvoiceId).OnDelete(DeleteBehavior.Restrict);
             });
