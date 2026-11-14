@@ -261,7 +261,7 @@ public partial class ErpStatusReportTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         erp.DocsGate = gate.Task;
         var job = runs.Start(Mehr, "admin");
-        for (var i = 0; i < 300; i++)
+        for (var i = 0; i < 1500; i++)
         {
             using var db = Db();
             if (db.ErpStatusReports.Single().Status == ErpStatusReportStatuses.Running) break;

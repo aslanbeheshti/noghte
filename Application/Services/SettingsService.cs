@@ -47,6 +47,15 @@ namespace NSShemroonPricingApp.Application.Services
         public string? ZeroCostCodes { get; set; }
         /// <summary>«گزارش وضعیت ERP»: آستانه‌ی دیرکرد حواله‌ی انتقال (روز، ۰ تا ۶۰)؛ null = مقدار قبلی حفظ شود</summary>
         public int? ErpStatusLateTransferDays { get; set; }
+        /// <summary>«فلوهای گزارش وضعیت ERP» (فاز ۳)؛ null = مقدار قبلی حفظ شود</summary>
+        public ErpStatusFlowConfig? ErpStatusFlows { get; set; }
+    }
+
+    /// <summary>یک گزینه‌ی خط تولید یا انبار برای تنظیم فلوها (از آخرین گزارش وضعیت ERP ذخیره‌شده؛ بدون فراخوانی ERP).</summary>
+    public class ErpStatusOptionDto
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
     }
 
     /// <summary>یک کد «کالای بی‌هزینه» با عنوان از آخرین snapshot ذخیره‌شده (Found=false = «پیدا نشد»).</summary>
@@ -95,6 +104,14 @@ namespace NSShemroonPricingApp.Application.Services
         public List<string> ZeroCostCodes { get; set; } = new();
         /// <summary>«گزارش وضعیت ERP»: آستانه‌ی دیرکرد حواله‌ی انتقال (روز)</summary>
         public int ErpStatusLateTransferDays { get; set; }
+        /// <summary>«فلوهای گزارش وضعیت ERP» مؤثر (تنظیم یا پیش‌فرض)</summary>
+        public ErpStatusFlowConfig ErpStatusFlows { get; set; } = ErpStatusFlowConfig.Defaults();
+        /// <summary>true = تعریف فلوها پیش‌فرض است (تنظیم نشده یا خراب)</summary>
+        public bool ErpStatusFlowsDefault { get; set; }
+        /// <summary>کد خطوط تولید دیده‌شده در آخرین گزارش وضعیت ERP (برای انتخاب؛ ورود آزاد هم مجاز است)</summary>
+        public List<ErpStatusOptionDto> ErpStatusLines { get; set; } = new();
+        /// <summary>انبارهای آخرین گزارش وضعیت ERP (برای فهرست انبار فلوها)</summary>
+        public List<ErpStatusOptionDto> ErpStatusFacilities { get; set; } = new();
         public List<CostComponentDto> CostComponents { get; set; } = new();
     }
 
@@ -170,14 +187,21 @@ namespace NSShemroonPricingApp.Application.Services
             settings.StaffMealFacilityTitle ??= string.Empty;
             if (settings.ErpStatusLateTransferDays < 0 || settings.ErpStatusLateTransferDays > PricingSettings.MaxErpStatusLateTransferDays)
                 settings.ErpStatusLateTransferDays = PricingSettings.DefaultErpStatusLateTransferDays;
+            // تعریف خراب فلوها (JSON ناقص یا نامعتبر) = پیش‌فرض‌ها؛ گزارش «تعریف فلوها پیش‌فرض است» نشان می‌دهد
+            if (settings.ErpStatusFlows != null && ErpStatusFlowConfig.Validate(settings.ErpStatusFlows) != null) settings.ErpStatusFlows = null;
             return settings;
         }
 
         public async Task<SettingsDto> GetForUiAsync(CancellationToken ct = default)
         {
             var s = await GetAsync(ct);
+            var (lines, facilities) = await ErpStatusOptionsAsync(ct);
             return new SettingsDto
             {
+                ErpStatusFlows = s.ErpStatusFlowsOrDefault,
+                ErpStatusFlowsDefault = s.ErpStatusFlows == null,
+                ErpStatusLines = lines,
+                ErpStatusFacilities = facilities,
                 HasErpBaseUrl = !string.IsNullOrWhiteSpace(s.ErpBaseUrl),
                 ErpApiVersion = s.ErpApiVersion,
                 ErpUsername = s.ErpUsername,
@@ -281,6 +305,18 @@ namespace NSShemroonPricingApp.Application.Services
             if (lateDays < 0 || lateDays > PricingSettings.MaxErpStatusLateTransferDays)
                 return LateTransferDaysMessage;
 
+            // «فلوهای گزارش وضعیت ERP»: null = قبلی؛ انبار تازه‌انتخاب‌شده باید در انبارهای آخرین گزارش ذخیره‌شده باشد (اگر گزارشی هست).
+            // فلویی که انبارش نسبت به مقدار ذخیره‌شده (یا پیش‌فرض) عوض نشده سنجیده نمی‌شود تا ذخیره‌ی تنظیمات دیگر شکست نخورد.
+            var flows = s.ErpStatusFlows;
+            if (r.ErpStatusFlows != null)
+            {
+                var (_, known) = await ErpStatusOptionsAsync(ct);
+                var saved = s.ErpStatusFlowsOrDefault.Flows.GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().FacilityId);
+                var err = ErpStatusFlowConfig.Validate(r.ErpStatusFlows, known.Select(f => f.Id).ToHashSet(), saved);
+                if (err != null) return err;
+                flows = r.ErpStatusFlows;
+            }
+
             var username = (r.ErpUsername ?? "").Trim();
             if (string.IsNullOrEmpty(r.ErpPassword) && !string.IsNullOrEmpty(s.ErpPasswordEncrypted) &&
                 !SameErpTarget(baseUrl, username, s.ErpBaseUrl, s.ErpUsername))
@@ -314,6 +350,7 @@ namespace NSShemroonPricingApp.Application.Services
             s.StaffMealFacilityTitle = mealTitle;
             s.ZeroCostCodes = ZeroCostCodeList.Join(zeroCodes);
             s.ErpStatusLateTransferDays = lateDays;
+            s.ErpStatusFlows = flows;
             // اجزای هزینه در فاز ۱ قابل فعال‌سازی نیستند — همان مقادیر غیرفعال GetAsync ذخیره می‌شود.
 
             var existing = await _db.AppSettings.ToDictionaryAsync(x => x.Key, ct);
@@ -394,6 +431,41 @@ namespace NSShemroonPricingApp.Application.Services
                     Walk(n.Children);
                 }
             }
+        }
+
+        /// <summary>
+        /// خطوط تولید و انبارهای آخرین «گزارش وضعیت ERP» ذخیره‌شده (فقط DB؛ هیچ فراخوانی ERP): خطوط از ماتریس فاز ۳،
+        /// وگرنه از ردیف‌های «برنامه تولید: …» بخش ۷ فاز ۲.
+        /// </summary>
+        private async Task<(List<ErpStatusOptionDto> Lines, List<ErpStatusOptionDto> Facilities)> ErpStatusOptionsAsync(CancellationToken ct)
+        {
+            var json = await _db.ErpStatusReports.AsNoTracking().Where(r => r.Payload != null)
+                .OrderByDescending(r => r.ComputedAt).Select(r => r.Payload).FirstOrDefaultAsync(ct);
+            var facilities = new List<ErpStatusOptionDto>();
+            var lines = new Dictionary<int, string>();
+            if (string.IsNullOrWhiteSpace(json)) return (new(), facilities);
+            // فقط انبارها و کد خطوط (نه کل Payload با ماتریس برنامه‌ها) — پیمایش JsonDocument، بدون ساختن مدل
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                static string? Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                static int? Int(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : null;
+                if (root.TryGetProperty("facilities", out var facs) && facs.ValueKind == JsonValueKind.Array)
+                    foreach (var f in facs.EnumerateArray())
+                        if (Int(f, "id") is { } id) facilities.Add(new ErpStatusOptionDto { Id = id, Title = Str(f, "title") ?? "#" + id.ToString(CultureInfo.InvariantCulture) });
+                if (root.TryGetProperty("planFlow", out var pf) && pf.ValueKind == JsonValueKind.Object && pf.TryGetProperty("lines", out var pl) && pl.ValueKind == JsonValueKind.Array)
+                    foreach (var l in pl.EnumerateArray())
+                        if (Int(l, "code") is int code && code > 0) lines.TryAdd(code, Str(l, "title") ?? "");
+                const string prefix = "plan-line-c:";
+                if (root.TryGetProperty("processGaps", out var pg) && pg.ValueKind == JsonValueKind.Object && pg.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array)
+                    foreach (var r in rows.EnumerateArray())
+                        if (Str(r, "key") is { } key && key.StartsWith(prefix, StringComparison.Ordinal) &&
+                            int.TryParse(key[prefix.Length..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var c))
+                            lines.TryAdd(c, (Str(r, "title") ?? "").Replace("برنامه تولید: ", ""));
+            }
+            catch (JsonException) { return (new(), new()); }
+            return (lines.OrderBy(x => x.Key).Select(x => new ErpStatusOptionDto { Id = x.Key, Title = x.Value }).ToList(), facilities);
         }
 
         public const string LateTransferDaysMessage = "آستانه‌ی دیرکرد حواله‌ی انتقال باید عددی بین ۰ و ۶۰ روز باشد.";

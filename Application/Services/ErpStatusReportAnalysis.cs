@@ -65,6 +65,18 @@ namespace NSShemroonPricingApp.Application.Services
         public List<ErpStatusCode> IssuancePurposes { get; init; } = new();
         /// <summary>فقط آزمون: پیش از هر بخش (links / gaps / notes)</summary>
         internal Action<string>? Hook { get; init; }
+
+        // ---------- فاز ۳ ----------
+        public ErpStatusFlowConfig Flows { get; init; } = ErpStatusFlowConfig.Defaults();
+        /// <summary>برچسب وضعیت سندهای انبار (بخش ۲)</summary>
+        public List<ErpStatusCode> Statuses { get; init; } = new();
+        /// <summary>ردیف‌های بخش ۱۲ (وضعیت‌ها و مبلغ صورتحساب، برنامه و سند تولید)</summary>
+        public List<ErpStatusOtherDoc> OtherDocs { get; init; } = new();
+        public int? PartyCount { get; init; }
+        /// <summary>عنوان نوع BOM (کد → عنوان؛ «فروش» در عنوان = BOM پکیج فروش)</summary>
+        public Dictionary<int, string> BomTypeTitles { get; init; } = new();
+        /// <summary>enum نوع BOM از ERP خوانده شد (وگرنه BOM فروش قابل تشخیص نیست)</summary>
+        public bool BomTypesKnown { get; init; }
     }
 
     /// <summary>
@@ -72,7 +84,7 @@ namespace NSShemroonPricingApp.Application.Services
     /// همه در حافظه از اسناد خوانده‌شده (هیچ فراخوانی ERP اینجا نیست). فقط سندهای تأییدشده (وضعیت ۲) پیوند داده می‌شوند؛
     /// برنامه‌ی تولید وضعیت «تأییدشده» ندارد و همه‌ی برنامه‌ها شمرده می‌شوند (مثل الگو). پیوندهای بدون شناسه‌ی ERP «تخمینی»‌اند.
     /// </summary>
-    public sealed class ErpStatusReportAnalysis
+    public sealed partial class ErpStatusReportAnalysis
     {
         private const int MaxDetails = 15;
         /// <summary>بخش ۷: فرایندی که تا این تعداد روز اول بازه بی‌داده بوده هنوز «از ابتدای بازه فعال» است (مثل الگو: شروع از روز دوم = فعال از ابتدا)</summary>
@@ -89,6 +101,8 @@ namespace NSShemroonPricingApp.Application.Services
         private List<ErpDocHeader> _transferReceiptsAll = new();
         /// <summary>بخش ۱ کامل محاسبه شد (قاعده‌های ۱ تا ۳ به آن تکیه دارند)</summary>
         private bool _linksDone;
+        /// <summary>نتیجه‌ی بخش ۱ (بخش ۲ عدد پیوندها را از آن می‌خواند)</summary>
+        private ErpStatusLinksSection? _links;
 
         public ErpStatusReportAnalysis(ErpStatusAnalysisInput input)
         {
@@ -312,13 +326,7 @@ namespace NSShemroonPricingApp.Application.Services
             var pairs = new List<(ErpDocHeader Prod, ErpDocHeader Receipt)>();
             if (_in.Productions != null && rc != null)
             {
-                var pool = prodReceipts.Where(r => Lines(r).Count > 0 && Day(ErpDocKind.Receipts, r) != null)
-                    .GroupBy(r => (Day(ErpDocKind.Receipts, r)!.Value, Signature(Lines(r))))
-                    .ToDictionary(g => g.Key, g => new Queue<ErpDocHeader>(g.OrderBy(r => r.Id)));
-                // سند تولید بدون سطر یا بدون تاریخ قابل جفت‌کردن نیست: از مخرج بیرون و در توضیح
-                var comparable = prods.Where(p => Lines(p).Count > 0 && Day(ErpDocKind.Productions, p) != null).OrderBy(p => p.Id).ToList();
-                foreach (var p in comparable)
-                    if (pool.TryGetValue((Day(ErpDocKind.Productions, p)!.Value, Signature(Lines(p))), out var q) && q.Count > 0) pairs.Add((p, q.Dequeue()));
+                (pairs, var comparable) = ProductionPairs();
                 var skipped = prods.Count - comparable.Count;
                 s.Docs.Add(Row("productionReceipt", "سند تولید ← رسید تولید", "برای چند سند تولید تأییدشده رسید تولید هم‌روز، هم‌کالا و هم‌مقدار پیدا شد؟ (پیوند با شناسه نیست)",
                     pairs.Count, comparable.Count, true, skipped > 0 ? K(skipped) + " سند تولید بدون سطر یا تاریخ شمرده نشد" : null));
@@ -487,6 +495,7 @@ namespace NSShemroonPricingApp.Application.Services
                 s.Lines.Add(Row("productionLines", lrTitle, lrCap, ok, total, true));
             }
             _linksDone = true;
+            _links = s;
             return s;
 
             static void Add<TK>(Dictionary<TK, List<ErpDocHeader>> d, TK k, ErpDocHeader v) where TK : notnull
@@ -760,6 +769,9 @@ namespace NSShemroonPricingApp.Application.Services
                     details: Capped(zeroFactor.Select(p => "ضریب واحد صفر: " + Code(p.Code, p.Id))
                         .Concat(noPfa.Select(p => "محصول نهایی بدون PFA: " + Code(p.Code, p.Id))), zeroFactor.Count + noPfa.Count));
             }
+
+            // ۱۲) فاز ۳ (قاعده‌ی ۶ الگو): رسید تولید در انباری غیر از انبار فلوی خط برنامه
+            FlowReceiptNote(s);
             return s;
         }
     }

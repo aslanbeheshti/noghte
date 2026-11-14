@@ -143,7 +143,7 @@ public partial class ErpStatusReportTests
         using var db = Db();
         var p = ErpStatusReportStore.Read(db.ErpStatusReports.Single().Payload)!;
 
-        Assert.Equal(ErpStatusPayloadVersions.Phase2, p.Version);
+        Assert.True(p.Version >= ErpStatusPayloadVersions.Phase2); // فاز ۳ نسخه را ۳ کرد
         Assert.Equal(2, p.LateTransferDays);
         var ri = Doc(p, "receiptInvoice");
         Assert.Equal((8, 10, 1), (ri.Linked!.Value, ri.Total!.Value, ri.Today!.Value));
@@ -367,7 +367,7 @@ public partial class ErpStatusReportTests
         Assert.False(v.GetProperty("hasAmounts").GetBoolean());
         Assert.Equal(6, v.GetProperty("links").GetProperty("tiles").GetArrayLength());
         Assert.True(v.GetProperty("processGaps").GetProperty("rows").GetArrayLength() > 10);
-        Assert.Equal(11, v.GetProperty("reviewNotes").GetProperty("notes").GetArrayLength());
+        Assert.Equal(12, v.GetProperty("reviewNotes").GetProperty("notes").GetArrayLength());
         Assert.DoesNotContain("400", v.GetProperty("otherDocs").ToString()); // جمع مبلغ ۴ صورتحساب × ۱۰۰ حذف شده
         using var db = Db();
         var file = Assert.IsType<FileContentResult>(await Controller(db, runs, Roles.Viewer).Excel("month", "2026-10-23", "2026-11-21", default));
@@ -384,7 +384,7 @@ public partial class ErpStatusReportTests
         x.Erp.Doc(ErpDocKind.Issuances, L("2026-11-20", 2, 2, 1044, (10, 1m))); // تاریخ آینده (داخل آبان)
         var p = await ErpStatusReportComputer.ComputeAsync(x.Erp, Opt2());
         var notes = p.ReviewNotes!.Notes;
-        Assert.Equal(Enumerable.Range(1, 11), notes.Select(n => n.No));
+        Assert.Equal(Enumerable.Range(1, 12), notes.Select(n => n.No)); // ۱۲ = قاعده‌ی انبار رسید فلو (فاز ۳)
         Assert.Equal(1, Note(p, 4).Value);                // حواله‌ی موقت تولید
         Assert.Contains(Note(p, 4).Details, d => d.StartsWith("حواله "));
         Assert.Equal(2, Note(p, 6).Value);                // محصول نهایی F2 و F9 بدون BOM (واسط BOM دارد)

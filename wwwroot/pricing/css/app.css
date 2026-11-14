@@ -752,6 +752,82 @@ table.cj-prev input[type=checkbox]{width:18px;height:18px}
 .es-heat td.hc{text-align:center;min-width:22px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--ok-chart) calc(var(--v,0) * 70% + 12%),var(--white));color:var(--ink)}
 .es-heat td.hc.z{background:var(--surface-2)}
 .es-heat td.hc.fri{box-shadow:inset 0 2px 0 var(--danger-chart)}
+/* تنظیم «فلوهای گزارش وضعیت ERP» */
+.esf-h{margin:18px 0 8px;font-size:13.5px;color:var(--ink-2)}
+.esf-row{padding:10px 12px;margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface-2)}
+.esf-known{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.esf-chip{all:unset;cursor:pointer;padding:2px 9px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--white);font-size:11.5px;color:var(--ink-3)}
+.esf-chip.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--white));color:var(--primary-ink)}
+.esf-chip:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+/* فاز ۳ «گزارش وضعیت ERP»: بخش ۲ (نمودار)، ۴ (ماتریس برنامه‌ها)، ۵ و ۶ (کارت مراحل) */
+.es-defnote{margin:0 0 10px;padding:6px 12px;border-radius:var(--r-sm);background:var(--warn-tint);border:1px solid var(--warn-line);color:var(--warn-ink);font-size:12px}
+.es-dg-wrap{overflow-x:auto;max-width:100%}
+.es-dg{display:block;width:100%;min-width:760px;height:auto;font-family:inherit}
+.es-dg-band{fill:var(--surface-2);stroke:var(--line)}
+.es-dg-bt{font-size:13px;font-weight:700;fill:var(--ink-2);direction:rtl}
+.es-dg-n rect{fill:var(--white);stroke:var(--primary);stroke-width:1.2}
+.es-dg-n text{direction:rtl;text-anchor:start}
+.es-dg-nt{font-size:12.5px;font-weight:700;fill:var(--ink)}
+.es-dg-nv{font-size:20px;font-weight:800;fill:var(--primary-ink)}
+.es-dg-ns{font-size:10.5px;fill:var(--ink-3)}
+.es-dg-e{stroke:var(--ink-3);stroke-width:1.6}
+.es-dg-e.lg{stroke-dasharray:5 4;stroke:var(--ink-4)}
+.es-dg-ah{fill:var(--ink-3)}
+.es-dg-el{font-size:10.5px;fill:var(--ink-2);paint-order:stroke;stroke:var(--surface-2);stroke-width:4px;direction:rtl}
+.es-legend i.es-dg-lsolid,.es-legend i.es-dg-ldash{width:22px;height:0;border-radius:0;background:none;border-top:2px solid var(--ink-3)}
+.es-legend i.es-dg-ldash{border-top-style:dashed}
+.es-tag{display:inline-block;padding:0 7px;border-radius:var(--r-pill);background:var(--surface-3);color:var(--ink-2);font-size:11px;vertical-align:middle}
+.es-tag.t{background:var(--warn-tint);color:var(--warn-ink)}
+.es-pm-wrap{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:var(--r-sm);max-width:100%}
+.es-pm{font-size:11.5px;border-collapse:collapse;min-width:100%}
+.es-pm th,.es-pm td{padding:4px 6px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.es-pm thead th{position:sticky;top:0;background:var(--surface-2);z-index:2;font-weight:600;color:var(--ink-2)}
+.es-pm thead th.rot{font-size:10.5px}
+.es-pm tbody tr{cursor:pointer}
+.es-pm tbody tr:hover td,.es-pm tbody tr.sel td{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--primary) 8%,transparent)}
+.es-pm tbody tr.sel td:first-child{box-shadow:inset -3px 0 0 var(--primary),inset 0 0 0 999px color-mix(in srgb,var(--primary) 8%,transparent)}
+.es-pm td.ok,.es-pm td.warn,.es-pm td.bad{text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.es-pm td.ok{background:var(--ok-tint);color:var(--ok)}
+.es-pm td.warn{background:var(--warn-tint);color:var(--warn-ink)}
+.es-pm td.bad{background:var(--danger-tint);color:var(--danger)}
+.es-pm td.fri{color:var(--danger);font-weight:700}
+.es-pm td.hc{text-align:center;min-width:26px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--chart-1) calc(var(--v,0) * 55% + 12%),var(--white));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.es-pm td.hc.z{background:transparent}
+.es-print-only{display:none}
+.es-pf-bars{margin-top:8px;gap:16px}
+.es-pf-tiles{margin-top:14px}
+.es-pf-pick{margin-bottom:10px}
+.es-pc-head{margin:0 0 8px;font-size:12.5px;color:var(--ink-2)}
+.es-pc-row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.es-pc{position:relative;background:var(--surface-2);border:1px solid var(--line);border-top:4px solid var(--ink-4);border-radius:var(--r-md);padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2);min-width:0}
+.es-pc.ok{border-top-color:var(--ok-chart)}.es-pc.warn{border-top-color:var(--warn-chart)}.es-pc.bad{border-top-color:var(--danger-chart)}
+.es-pc b{font-size:13px;color:var(--ink)}
+.es-pc-no{position:absolute;inset-inline-end:10px;top:8px;font-size:11px;color:var(--ink-4)}
+.es-pc-dest{display:flex;flex-wrap:wrap;gap:8px}
+.es-pc-d{display:flex;flex-direction:column;padding:6px 12px;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--line);font-size:12px;color:var(--ink-2)}
+.es-pc-d.br{border-color:color-mix(in srgb,var(--chart-1) 50%,var(--line))}
+.es-pc-d b{font-size:12.5px;color:var(--ink)}
+.es-chip{display:inline-block;padding:0 8px;border-radius:var(--r-pill);font-size:11px;font-weight:700;margin-inline-start:auto}
+.es-chip.ok{background:var(--ok-tint);color:var(--ok)}.es-chip.warn{background:var(--warn-tint);color:var(--warn-ink)}
+.es-chip.bad{background:var(--danger-tint);color:var(--danger)}.es-chip.info{background:var(--surface-3);color:var(--ink-2)}
+.es-flow{margin-bottom:16px}
+.es-flow h3{margin:4px 0 2px}
+.es-flow-path{margin:0 0 8px;font-size:12px;color:var(--ink-3)}
+.es-steps{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}
+.es-steps.n3{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr)}
+.es-step-arr{align-self:center;color:var(--ink-4);font-size:16px}
+.es-step{background:var(--surface-2);border:1px solid var(--line);border-inline-start:4px solid var(--danger-chart);border-radius:var(--r-md);padding:10px 12px;min-width:0}
+.es-step.done{border-inline-start-color:var(--ok-chart)}.es-step.partial{border-inline-start-color:var(--warn-chart)}.es-step.unknown{border-inline-start-color:var(--info)}
+.es-step-h{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.es-step-no{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--surface-3);font-size:11px;color:var(--ink-2)}
+.es-step .tv{display:block;font-size:20px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:4px}
+.es-step .tv small{font-size:12px;font-weight:600;color:var(--ink-3)}
+.es-step .tl{display:block;font-size:11.5px;color:var(--ink-2)}
+.es-step ul{margin:6px 0 0;padding-inline-start:16px;font-size:11.5px;color:var(--ink-3)}
+@media (max-width:900px){
+  .es-steps,.es-steps.n3{grid-template-columns:minmax(0,1fr)}
+  .es-step-arr{transform:rotate(-90deg);justify-self:center}
+}
 @media (max-width:640px){
   .es-tile .tv{font-size:20px}
   .es-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -773,4 +849,18 @@ table.cj-prev input[type=checkbox]{width:18px;height:18px}
   body.print-es .es-heat td.hc{min-width:0}
   body.print-es #es-s1,body.print-es #es-s7{break-inside:auto}
   body.print-es .es-note ul{max-height:none;overflow:visible}
+  body.print-es #es-s4{page:es-land;break-before:page;break-after:page}
+  body.print-es #es-s4,body.print-es #es-s2,body.print-es #es-s5{break-inside:auto}
+  body.print-es .es-pm-wrap{max-height:none;overflow:visible;border:0}
+  body.print-es .es-pm{font-size:6.5px;min-width:0;width:100%}
+  body.print-es .es-pm th,body.print-es .es-pm td{padding:1px 2px}
+  body.print-es .es-pm thead th{position:static}
+  body.print-es .es-print-only{display:block}
+  body.print-es .es-pf-pick{display:none}
+  body.print-es .es-dg-wrap{overflow:visible}
+  body.print-es .es-dg{min-width:0}
+  body.print-es .es-dg-band,body.print-es .es-step,body.print-es .es-pc,body.print-es .es-chip{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-es .es-steps{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr)}
+  body.print-es .es-step-arr{transform:none}
+  body.print-es .es-steps.n3{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr)}
 }

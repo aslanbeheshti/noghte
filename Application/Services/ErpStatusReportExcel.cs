@@ -276,9 +276,136 @@ namespace NSShemroonPricingApp.Application.Services
                 }));
             ws.Columns().AdjustToContents(4, 90);
 
+            BuildPhase3(wb, p, div, currency, Fac);
+
             using var ms = new MemoryStream();
             wb.SaveAs(ms);
             return ms.ToArray();
+        }
+
+        /// <summary>شناسه‌های بین FSI/PDI (سرور برای UI می‌گذارد) در اکسل لازم نیست</summary>
+        private static string Plain(string? s) => (s ?? "").Replace(ErpStatusReportAnalysis.IdOpen.ToString(), "").Replace(ErpStatusReportAnalysis.IdClose.ToString(), "");
+
+        private static string StateLabel(string s) => s switch
+        {
+            ErpFlowStepStates.Done => "کامل",
+            ErpFlowStepStates.Partial => "نیمه‌کاره",
+            ErpFlowStepStates.Unknown => "از ERP قابل خواندن نیست",
+            _ => "شروع نشده"
+        };
+
+        /// <summary>فاز ۳: بخش‌های ۲، ۴، ۵ و ۶ — هر کدام یک شیت. گزارش‌های قبلی (Version &lt; 3) پیام «دوباره محاسبه کنید» می‌گیرند.</summary>
+        private static void BuildPhase3(XLWorkbook wb, ErpStatusPayload p, decimal div, string currency, Func<int, string> fac)
+        {
+            var old = p.Version < ErpStatusPayloadVersions.Phase3;
+            const string Recompute = "این گزارش پیش از فاز ۳ محاسبه شده است؛ برای این بخش‌ها دوباره محاسبه کنید.";
+            const string NotRead = "این بخش محاسبه نشد (داده از ERP خوانده نشد؛ هشدارهای «خلاصه» را ببینید).";
+            var flowNote = p.FlowsDefault ? "تعریف فلوها پیش‌فرض است (در «تنظیمات و اتصال» تنظیم نشده)." : "";
+            string PartsText(IEnumerable<ErpStatusPart> parts) => Plain(Parts(parts));
+
+            // ---------- ۲ ----------
+            var ws = Sheet(wb, "فلو تراکنش‌ها");
+            var row = 1;
+            Title(ws, ref row, "۲. فلو تراکنش‌های به‌هم‌پیوسته");
+            if (p.FlowDiagram is not { } dg) ws.Cell(row, 1).Value = old ? Recompute : NotRead;
+            else
+            {
+                static string Band(string b) => b switch { ErpFlowBands.Buy => "۱) خرید و صورتحساب", ErpFlowBands.Plan => "۲) برنامه‌ریزی و تولید", _ => "۳) توزیع به شعب و مصارف" };
+                var heads = p.HasAmounts ? new[] { "نوار", "گره", "تعداد", "توضیح", "تفکیک", "مبلغ صورتحساب‌های تأییدشده (" + currency + ")" } : new[] { "نوار", "گره", "تعداد", "توضیح", "تفکیک" };
+                Table(ws, ref row, heads, dg.Nodes.Select(n =>
+                {
+                    var cells = new List<object?> { Band(n.Band), n.Title, n.Count, n.Sub ?? "", PartsText(n.Parts) };
+                    if (p.HasAmounts) cells.Add(n.Amount is { } a ? Math.Round(a / div, 0) : null);
+                    return cells.ToArray();
+                }));
+                var title = dg.Nodes.GroupBy(n => n.Key).ToDictionary(g => g.Key, g => g.First().Title);
+                Table(ws, ref row, new[] { "از", "به", "تعداد", "توضیح", "نوع پیوند" }, dg.Edges.Select(e => new object?[]
+                {
+                    title.GetValueOrDefault(e.From, e.From), title.GetValueOrDefault(e.To, e.To), e.Count, e.Label ?? "", e.Logical ? "منطقی (خط‌چین)" : "شناسه‌ی ERP (خط ممتد)"
+                }));
+            }
+            ws.Columns().AdjustToContents(8, 70);
+
+            // ---------- ۴ ----------
+            ws = Sheet(wb, "فلو برنامه تولید");
+            row = 1;
+            Title(ws, ref row, "۴. فلو برنامه تولید تا انتقال به شعب");
+            if (p.PlanFlow is not { } pf) ws.Cell(row, 1).Value = old ? Recompute : NotRead;
+            else
+            {
+                if (flowNote.Length > 0) ws.Cell(row++, 1).Value = flowNote;
+                var flowTitle = (p.FlowConfig?.Flows ?? new()).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Title);
+                Table(ws, ref row, new[] { "خط تولید", "کد", "فلو", "برنامه", "محصول برنامه", "برنامه با سند تولید تأییدشده", "زنجیره کامل (مصرف + تولید)", "انبار رسید محصول" },
+                    pf.Lines.Select(l => new object?[]
+                    {
+                        l.Title + (l.Test ? " (آزمایشی)" : ""), l.Code, l.Flow != null && flowTitle.TryGetValue(l.Flow, out var ft) ? ft : "", l.Plans, l.Products, l.WithProduction, l.FullChain, PartsText(l.ReceiptWarehouses)
+                    }).Append(new object?[] { "جمع", null, "", pf.Lines.Sum(l => l.Plans), pf.Lines.Sum(l => l.Products), pf.Lines.Sum(l => l.WithProduction), pf.Lines.Sum(l => l.FullChain), "" }));
+                if (pf.TotalPlans > pf.Rows.Count)
+                    ws.Cell(row++, 1).Value = "ماتریس فقط " + pf.Rows.Count.ToString(CultureInfo.InvariantCulture) + " برنامه‌ی اول از " + pf.TotalPlans.ToString(CultureInfo.InvariantCulture) + " برنامه را دارد.";
+                Title(ws, ref row, "ماتریس برنامه‌ها (وضعیت سند: تأییدشده / تأییدنشده / ثبت نشده؛ انتقال = تعداد کالای رسید که همان روز یا فردا منتقل شد)");
+                DateOnly? from = DateOnly.TryParseExact(p.From, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var f0) ? f0 : null;
+                var st = pf.PlanStatuses.GroupBy(x => x.Code).ToDictionary(g => g.Key, g => g.First().Title);
+                static string Doc(int state) => state == 2 ? "تأییدشده" : state == 1 ? "تأییدنشده" : "ثبت نشده";
+                Table(ws, ref row,
+                    new[] { "شناسه", "تاریخ", "وعده", "خط تولید", "محصول برنامه", "وضعیت", "حواله مصرف تأییدشده", "حواله مصرف تأییدنشده", "انبار مبدأ مصرف", "سند تولید", "کالای تولیدشده", "شماره سند تولید", "رسید تولید", "انبار رسید", "شماره رسید", "انبار مغایر فلو" }
+                        .Concat(pf.Destinations.Select(d => "انتقال به " + Plain(d.Title))).ToArray(),
+                    pf.Rows.Select(r => new object?[]
+                    {
+                        r.Id, from is { } f && r.Day is { } dd ? TehranTime.ToJalali(f.AddDays(dd)) : "—", r.Meal >= 0 && r.Meal < pf.Meals.Count ? pf.Meals[r.Meal] : "",
+                        r.Line >= 0 && r.Line < pf.Lines.Count ? pf.Lines[r.Line].Title : "", r.Products, st.TryGetValue(r.Status, out var t) ? t : r.Status.ToString(CultureInfo.InvariantCulture),
+                        r.Cons, r.ConsOther, r.ConsFacility > 0 ? fac(r.ConsFacility) : "", Doc(r.Prod), r.ProdItems, r.ProdRef ?? "", Doc(r.Rec),
+                        r.RecFacility > 0 ? fac(r.RecFacility) : "", r.RecRef ?? "", r.RecWrong ? "بله" : ""
+                    }.Concat(pf.Destinations.Select((d, i) => (object?)(r.Dest != null && i < r.Dest.Count ? r.Dest[i] : 0))).ToArray()));
+                Title(ws, ref row, "نتیجه‌ی برنامه‌ها، انبار رسید و مقدار تولید");
+                Table(ws, ref row, new[] { "نمودار", "مورد", "تعداد" },
+                    pf.Chain.Select(x => new object?[] { "نتیجه‌ی زنجیره", x.Label, x.Count })
+                        .Concat(pf.ReceiptWarehouses.Select(x => new object?[] { "انبار رسید محصول", Plain(x.Label), x.Count }))
+                        .Concat(pf.Quantity.Select(x => new object?[] { "مقدار تولید در برابر برنامه (ردیف کالا)", x.Label, x.Count })));
+                Table(ws, ref row, new[] { "شاخص", "عدد", "از", "جزئیات" },
+                    pf.Tiles.Select(x => new object?[] { x.Caption, x.Value, x.Of, Plain(string.Join(" · ", x.Details)) }));
+            }
+            ws.Columns().AdjustToContents(4, 50);
+
+            // ---------- ۵ ----------
+            ws = Sheet(wb, "فلوهای هدف");
+            row = 1;
+            Title(ws, ref row, "۵. وضعیت فلوهای هدف");
+            if (p.TargetFlows is not { } tf) ws.Cell(row, 1).Value = old ? Recompute : NotRead;
+            else
+            {
+                if (flowNote.Length > 0) ws.Cell(row++, 1).Value = flowNote;
+                foreach (var f in tf.Flows)
+                {
+                    Title(ws, ref row, Plain(f.Title) + " — " + Plain(f.Path));
+                    Table(ws, ref row, new[] { "مرحله", "عنوان", "وضعیت", "عدد", "از", "شاخص", "جزئیات" }, f.Steps.Select(x => new object?[]
+                    {
+                        x.No, Plain(x.Title), StateLabel(x.State), x.Value, x.Of, Plain(x.Caption), Plain(string.Join(" · ", x.Metrics))
+                    }));
+                }
+            }
+            ws.Columns().AdjustToContents(4, 80);
+
+            // ---------- ۶ ----------
+            ws = Sheet(wb, "ماژول فروش");
+            row = 1;
+            Title(ws, ref row, "۶. ماژول فروش");
+            if (p.Sales is not { } sl) ws.Cell(row, 1).Value = old ? Recompute : NotRead;
+            else
+            {
+                Table(ws, ref row, new[] { "شاخص", "عدد", "تفکیک", "توضیح" }, sl.Kpis.Select(k => new object?[]
+                {
+                    k.Label, k.Value == null ? (object?)(k.Note ?? "—") : k.Value, PartsText(k.Parts), k.Value == null ? "" : k.Note ?? ""
+                }));
+                Table(ws, ref row, new[] { "مرحله", "عنوان", "وضعیت", "عدد", "از", "شاخص", "جزئیات" }, sl.Steps.Select(x => new object?[]
+                {
+                    x.No, x.Title, StateLabel(x.State), x.Value, x.Of, Plain(x.Caption), Plain(string.Join(" · ", x.Metrics))
+                }));
+                foreach (var b in sl.Bars)
+                    Table(ws, ref row, new[] { b.Title + " (" + b.Total.ToString("#,##0", CultureInfo.InvariantCulture) + ")", "تعداد" }, b.Parts.Select(x => new object?[] { x.Label, x.Count }));
+                Table(ws, ref row, new[] { "انبار شعبه بدون حواله‌ی فروش تأییدشده (" + sl.NoSalesBranches.Count.ToString(CultureInfo.InvariantCulture) + " از " + sl.Branches.ToString(CultureInfo.InvariantCulture) + ")" },
+                    sl.NoSalesBranches.Select(x => new object?[] { Plain(x) }));
+            }
+            ws.Columns().AdjustToContents(4, 80);
         }
     }
 }

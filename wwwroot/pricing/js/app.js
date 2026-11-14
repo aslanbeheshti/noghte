@@ -1585,6 +1585,7 @@
       mopts += '<option value="' + mid + '">' + esc(SET.staffMealFacilityTitle || ('انبار #' + mid)) + '</option>';
     ms.innerHTML = mopts; ms.value = String(mid);
     // «هدف حواله‌ی ملزومات مصرفی» ثابت در کد است (۱۰)؛ در تنظیمات انتخاب نمی‌شود
+    esfFillFacilities();
   }
   function renderCostComponents() {
     $('#s-cc').innerHTML = (SET.costComponents || []).map(function (c) {
@@ -1609,7 +1610,7 @@
     J.setJ($('#s-tr-from'), SET.transferAutoIssueFrom || '');
     $('#s-markup').value = SET.defaultMarkupPct != null ? SET.defaultMarkupPct : 0;
     $('#s-es-late').value = SET.erpStatusLateTransferDays != null ? SET.erpStatusLateTransferDays : 2;
-    fillLists(); renderCostComponents(); zcSet(SET.zeroCostCodes); loadBranchesAdmin(); settingsKpis(); loadSepidz(); loadAssistantSettings();
+    fillLists(); renderCostComponents(); zcSet(SET.zeroCostCodes); esfSet(SET); loadBranchesAdmin(); settingsKpis(); loadSepidz(); loadAssistantSettings();
   }
   /* «کالاهای بی‌هزینه»: فهرست کدها (با «ذخیره تنظیمات» ثبت می‌شود) و عنوان از آخرین snapshot (api/settings/zero-cost-items) */
   var ZC = { loaded: false, codes: [], items: {}, seq: 0 };
@@ -1663,6 +1664,76 @@
     inp.value = ''; zcRender(); zcResolve();
     if (!full && !tooLong) toast('برای اعمال، «ذخیره تنظیمات» را بزنید.');
   }
+  /* «فلوهای گزارش وضعیت ERP» (تنظیم ErpStatusFlows): عنوان، کد خطوط و انبار هر فلو؛ خطوط آزمایشی؛ انبارهای «سایر»؛ کانال‌های فروش.
+     گزینه‌ها از آخرین گزارش ذخیره‌شده (erpStatusLines / erpStatusFacilities) و «تست اتصال»؛ بدون تماس اضافه با ERP. */
+  var ESF = { loaded: false, cfg: null };
+  function esfCodes(v) {
+    // ارقام فارسی → لاتین؛ کد نامعتبر = -1 تا سرور پیام فارسی برگرداند
+    // حداکثر ۹ رقم (بزرگ‌تر از int سرور را خراب نکند)؛ نامعتبر = -1 تا سرور پیام فارسی برگرداند
+    return J.toEn(String(v == null ? '' : v)).split(/[,،;؛\s]+/).filter(Boolean).map(function (x) { return /^\d{1,9}$/.test(x) ? Number(x) : -1; });
+  }
+  function esfFacOptions(selected) {
+    // سرور انبار تازه را فقط از انبارهای آخرین گزارش می‌پذیرد: اگر آن فهرست هست، فقط همان؛ وگرنه انبارهای «تست اتصال»
+    var facs = [], seen = {}, fromReport = (SET && SET.erpStatusFacilities) || [];
+    (fromReport.length ? fromReport : (ERP_LISTS ? ERP_LISTS.facilities : [])).forEach(function (f) {
+      if (!seen[f.id]) { seen[f.id] = 1; facs.push(f); }
+    });
+    if (selected && !seen[selected]) facs.push({ id: selected, title: 'انبار #' + selected });
+    return '<option value="">— انتخاب —</option>' + facs.map(function (f) { return '<option value="' + f.id + '">' + esc(f.title) + ' (' + f.id + ')</option>'; }).join('');
+  }
+  function esfChips(row) {
+    var codes = esfCodes(row.querySelector('.esf-lines').value);
+    [].forEach.call(row.querySelectorAll('[data-esf-code]'), function (b) {
+      var on = codes.indexOf(Number(b.dataset.esfCode)) >= 0;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function esfSet(set) {
+    ESF.loaded = true;
+    ESF.cfg = JSON.parse(JSON.stringify(set.erpStatusFlows || { flows: [], testLines: [], channels: [], excludedFacilities: [] }));
+    $('#s-esf-def').hidden = !set.erpStatusFlowsDefault;
+    var known = set.erpStatusLines || [];
+    $('#s-esf').innerHTML = ESF.cfg.flows.map(function (f, i) {
+      return '<div class="esf-row" data-esf="' + i + '"><div class="row">' +
+        '<div class="field" style="flex:1"><label for="s-esf-t' + i + '">عنوان فلو</label><input id="s-esf-t' + i + '" class="esf-title" maxlength="100" value="' + esc(f.title) + '"></div>' +
+        '<div class="field" style="flex:1"><label for="s-esf-f' + i + '">انبار فلو</label><select id="s-esf-f' + i + '" class="esf-fac">' + esfFacOptions(f.facilityId) + '</select></div></div>' +
+        '<div class="field"><label for="s-esf-l' + i + '">کد خطوط تولید</label><input id="s-esf-l' + i + '" class="esf-lines" dir="ltr" autocomplete="off" value="' + esc((f.lines || []).join(', ')) + '"></div>' +
+        (known.length ? '<div class="esf-known" role="group" aria-label="' + esc('خطوط دیده‌شده در آخرین گزارش برای ' + f.title) + '">' + known.map(function (l) {
+          return '<button type="button" class="esf-chip" data-esf-code="' + l.id + '" title="' + esc(l.title) + '"><b dir="ltr">' + l.id + '</b> ' + esc(l.title) + '</button>';
+        }).join('') + '</div>' : '') + '</div>';
+    }).join('');
+    ESF.cfg.flows.forEach(function (f, i) { var s = $('#s-esf-f' + i); s.value = f.facilityId ? String(f.facilityId) : ''; });
+    [].forEach.call(document.querySelectorAll('#s-esf .esf-row'), esfChips);
+    $('#s-esf-test').value = (ESF.cfg.testLines || []).join(', ');
+    $('#s-esf-excl').value = (ESF.cfg.excludedFacilities || []).join(', ');
+    $('#s-esf-ch').value = (ESF.cfg.channels || []).join('، ');
+  }
+  /** بعد از «تست اتصال»: فهرست انبار فلوها با انبارهای ERP (انتخاب فعلی حفظ می‌شود) */
+  function esfFillFacilities() {
+    if (!ESF.loaded) return;
+    [].forEach.call(document.querySelectorAll('#s-esf .esf-fac'), function (s) { var v = s.value; s.innerHTML = esfFacOptions(v ? Number(v) : 0); s.value = v; });
+  }
+  function esfForm() {
+    if (!ESF.loaded) return null; // بارگذاری نشده: سرور مقدار قبلی را نگه می‌دارد
+    return {
+      flows: ESF.cfg.flows.map(function (f, i) {
+        return { key: f.key, title: $('#s-esf-t' + i).value.trim(), lines: esfCodes($('#s-esf-l' + i).value), facilityId: Number($('#s-esf-f' + i).value) || 0 };
+      }),
+      testLines: esfCodes($('#s-esf-test').value),
+      excludedFacilities: esfCodes($('#s-esf-excl').value),
+      channels: $('#s-esf-ch').value.split(/[,،;؛\n]+/).map(function (x) { return x.trim(); }).filter(Boolean)
+    };
+  }
+  function esfToggle(e) {
+    var b = e.target.closest('[data-esf-code]');
+    if (!b) return;
+    var row = b.closest('.esf-row'), inp = row.querySelector('.esf-lines'), code = Number(b.dataset.esfCode);
+    var codes = esfCodes(inp.value), i = codes.indexOf(code);
+    if (i >= 0) codes.splice(i, 1); else codes.push(code);
+    // کد نامعتبر (-1) نگه داشته می‌شود تا ذخیره پیام فارسی سرور را بگیرد، نه این‌که بی‌صدا حذف شود
+    inp.value = codes.sort(function (a, c) { return a - c; }).join(', ');
+    esfChips(row);
+  }
   function baseNote() {
     var has = SET && SET.hasErpBaseUrl;
     $('#s-base').placeholder = has ? 'ذخیره شده (پنهان)' : 'https://…';
@@ -1696,7 +1767,9 @@
       // «کالاهای بی‌هزینه»: null = فهرست بارگذاری نشده (سرور مقدار قبلی را نگه می‌دارد)
       zeroCostCodes: ZC.loaded ? ZC.codes.join(',') : null,
       // «گزارش وضعیت ERP»: آستانه‌ی دیرکرد؛ خالی = مقدار قبلی؛ مقدار نامعتبر = -1 تا سرور پیام فارسی برگرداند
-      erpStatusLateTransferDays: lateDaysField($('#s-es-late'))
+      erpStatusLateTransferDays: lateDaysField($('#s-es-late')),
+      // «فلوهای گزارش وضعیت ERP»: null = بارگذاری نشده (سرور مقدار قبلی را نگه می‌دارد)
+      erpStatusFlows: esfForm()
     };
   }
   function lateDaysField(el) {
@@ -1720,7 +1793,7 @@
     if (!r.ok) return toast((r.data && r.data.message) || 'ذخیره ناموفق بود.', 1);
     SET = r.data; $('#s-pass').value = ''; $('#s-base').value = ''; baseNote();
     $('#s-passnote').textContent = SET.hasErpPassword ? 'رمز ERP ذخیره شده است؛ برای تغییر، رمز جدید را وارد کنید.' : 'رمز ERP هنوز ذخیره نشده.';
-    fillLists(); zcSet(SET.zeroCostCodes);
+    fillLists(); zcSet(SET.zeroCostCodes); esfSet(SET);
     toast('تنظیمات ذخیره شد'); loadPublic();
   }
   async function testConnection() {
@@ -4659,6 +4732,8 @@
   $('#h-xls').onclick = function () { App.download('/api/history/excel?' + historyQuery(), 'price-history.xlsx'); };
   $('#s-save').onclick = saveSettings; $('#s-test').onclick = testConnection;
   $('#s-zc-add').onclick = zcAdd;
+  $('#s-esf').addEventListener('click', esfToggle);
+  $('#s-esf').addEventListener('input', function (e) { var row = e.target.closest('.esf-row'); if (row && e.target.classList.contains('esf-lines')) esfChips(row); });
   $('#s-zc-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); zcAdd(); } });
   $('#s-zc-list').addEventListener('click', function (e) {
     var b = e.target.closest('[data-zc-del]');

@@ -107,6 +107,15 @@ namespace NSShemroonPricingApp.Application.Common
         public const int DefaultErpStatusLateTransferDays = 2;
         public const int MaxErpStatusLateTransferDays = 60;
 
+        /// <summary>
+        /// «فلوهای گزارش وضعیت ERP» (فاز ۳؛ کلید AppSettings «ErpStatusFlows»، JSON): خطوط تولید و انبار هر فلو، خطوط آزمایشی،
+        /// کانال‌های فروش و انبارهای «سایر». null یا مقدار خراب = پیش‌فرض‌ها (<see cref="ErpStatusFlowConfig.Defaults"/>).
+        /// </summary>
+        public ErpStatusFlowConfig? ErpStatusFlows { get; set; }
+
+        /// <summary>تعریف فلوهای مؤثر (تنظیم یا پیش‌فرض)</summary>
+        public ErpStatusFlowConfig ErpStatusFlowsOrDefault => ErpStatusFlows ?? ErpStatusFlowConfig.Defaults();
+
         // اجزای هزینه — فاز ۱ همه غیرفعال (مقدار ۰ و در UI «غیرفعال»)
         public bool WasteEnabled { get; set; }
         public decimal WastePercent { get; set; }

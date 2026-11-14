@@ -90,6 +90,7 @@ namespace NSShemroonPricingApp.Application.Services
             if (Roles.CanSeeMarkup(role)) return p;
             p.HasAmounts = false;
             foreach (var d in p.OtherDocs) d.ConfirmedAmount = null;
+            foreach (var n in p.FlowDiagram?.Nodes ?? new()) n.Amount = null;
             return p;
         }
 
@@ -241,6 +242,8 @@ namespace NSShemroonPricingApp.Application.Services
                         TypeSemi = settings.TypeSemi,
                         TypeFinal = settings.TypeFinal,
                         LateTransferDays = settings.ErpStatusLateTransferDays,
+                        Flows = settings.ErpStatusFlowsOrDefault,
+                        FlowsDefault = settings.ErpStatusFlows == null,
                         CentralFacilityId = settings.ReferenceFacilityId,
                         BranchFacilityIds = branchFacilities.ToHashSet(),
                         By = startedBy

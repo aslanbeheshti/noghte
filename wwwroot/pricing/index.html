@@ -1183,6 +1183,12 @@
           <div id="es-links"></div>
         </div>
         <div class="gap"></div>
+        <div class="card es-sec" id="es-s2">
+          <h2><i class="ti ti-arrows-split" aria-hidden="true"></i>۲. فلو تراکنش‌های به‌هم‌پیوسته</h2>
+          <p class="hint">هر جعبه یک نوع سند با تعدادش در دوره است. خط ممتد = پیوند ثبت‌شده در ERP (شناسه)، خط‌چین = ارتباط منطقی یا مصرف داده.</p>
+          <div id="es-diagram"></div>
+        </div>
+        <div class="gap"></div>
         <div class="card es-sec" id="es-s3">
           <h2><i class="ti ti-building-warehouse" aria-hidden="true"></i>۳. روابط انبارها و شعب</h2>
           <div id="es-branches"></div>
@@ -1190,6 +1196,22 @@
           <div id="es-matrix"></div>
           <h3>ورودی‌ها (رسید تأییدشده) و خروجی‌های (حواله تأییدشده) هر انبار به تفکیک هدف</h3>
           <div id="es-flows"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s4">
+          <h2><i class="ti ti-route" aria-hidden="true"></i>۴. فلو برنامه تولید تا انتقال به شعب</h2>
+          <div id="es-planflow"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s5">
+          <h2><i class="ti ti-target-arrow" aria-hidden="true"></i>۵. وضعیت فلوهای هدف</h2>
+          <p class="hint">هر مرحله با وضعیت فعلی داده‌ها مقایسه شده است: «کامل» = طبق مسیر ثبت می‌شود، «نیمه‌کاره» = بخشی انجام شده یا با مسیر هدف فرق دارد، «شروع نشده» = هنوز داده‌ای نیست. این بخش فلوهای شمرون بورانی و سازمانی (به‌اضافه‌ی MRP تأمین) را نشان می‌دهد؛ فلوهای ایرانی و مرکزی در قاعده‌ی «انبار رسید فلو» (بخش ۱۴) و ماتریس بخش ۴ به کار می‌روند.</p>
+          <div id="es-targets"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s6">
+          <h2><i class="ti ti-shopping-cart" aria-hidden="true"></i>۶. ماژول فروش</h2>
+          <div id="es-sales"></div>
         </div>
         <div class="gap"></div>
         <div class="card es-sec" id="es-s7">
@@ -1328,6 +1350,15 @@
             <div class="field"><label for="s-es-late">آستانه‌ی دیرکرد حواله‌ی انتقال (روز)</label><input id="s-es-late" type="number" min="0" max="60" step="1" inputmode="numeric" dir="ltr" style="width:130px"></div>
           </div>
           <p class="hint">حواله‌ی انتقال تأییدشده‌ای که رسید ندارد و بیش از این تعداد روز تقویمی از صدورش گذشته، در «گزارش وضعیت ERP» «دیرکرد» شمرده می‌شود (۰ تا ۶۰؛ پیش‌فرض ۲). فقط محاسبه‌های بعدی گزارش را عوض می‌کند.</p>
+          <h3 class="esf-h">فلوهای گزارش وضعیت ERP</h3>
+          <p class="es-defnote" id="s-esf-def" hidden>تعریف فلوها پیش‌فرض است؛ با «ذخیره تنظیمات» همین مقادیر ذخیره می‌شوند.</p>
+          <div id="s-esf"></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="s-esf-test">خطوط آزمایشی (فقط در ماتریس)</label><input id="s-esf-test" dir="ltr" autocomplete="off" placeholder="2, 8"></div>
+            <div class="field" style="flex:1"><label for="s-esf-excl">انبارهای «سایر» (نه تولید)</label><input id="s-esf-excl" dir="ltr" autocomplete="off" placeholder="1043"></div>
+          </div>
+          <div class="field"><label for="s-esf-ch">کانال‌های فروش (جدا با ویرگول)</label><input id="s-esf-ch" autocomplete="off" placeholder="مثلاً اسنپ‌فود، سازمانی، آفلاین، حضوری"></div>
+          <p class="hint">هر فلو = خطوط تولید + انبار هدف. برنامه‌ی هر خط به فلوی همان خط وصل می‌شود و رسید محصولش باید در انبار آن فلو ثبت شود. بخش «وضعیت فلوهای هدف» فلوهای شمرون بورانی و سازمانی (به‌اضافه‌ی MRP) را نشان می‌دهد؛ فلوهای ایرانی و مرکزی برای قاعده‌ی «انبار رسید فلو» در نکات قابل بررسی و ماتریس برنامه‌ها به کار می‌روند. کدهای خط از آخرین گزارش وضعیت ERP پیشنهاد می‌شوند؛ کد دیگر را هم می‌توانید بنویسید. فهرست انبارها از آخرین گزارش است (اگر گزارشی نیست، از «تست اتصال»). فقط محاسبه‌های بعدی را عوض می‌کند.</p>
         </div>
       </div>
       <div class="gap"></div>

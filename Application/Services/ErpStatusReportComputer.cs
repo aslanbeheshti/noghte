@@ -23,7 +23,11 @@ namespace NSShemroonPricingApp.Application.Services
         public string By { get; init; } = string.Empty;
         /// <summary>فاز ۲: آستانه‌ی «دیرکرد» حواله‌ی انتقال بدون رسید (روز تقویمی؛ تنظیم ErpStatusLateTransferDays)</summary>
         public int LateTransferDays { get; init; } = PricingSettings.DefaultErpStatusLateTransferDays;
-        /// <summary>فقط آزمون: پیش از هر بخش فاز ۲ با کلید بخش (links / gaps / notes) صدا زده می‌شود</summary>
+        /// <summary>فاز ۳: تعریف فلوها (تنظیم ErpStatusFlows یا پیش‌فرض)</summary>
+        public ErpStatusFlowConfig Flows { get; init; } = ErpStatusFlowConfig.Defaults();
+        /// <summary>فاز ۳: تعریف فلوها از تنظیمات نبود و پیش‌فرض به کار رفت</summary>
+        public bool FlowsDefault { get; init; } = true;
+        /// <summary>فقط آزمون: پیش از هر بخش فاز ۲ و ۳ با کلید بخش (links / gaps / notes / diagram / plans / flows / sales) صدا زده می‌شود</summary>
         internal Action<string>? AnalysisHook { get; init; }
     }
 
@@ -249,13 +253,17 @@ namespace NSShemroonPricingApp.Application.Services
                 var unique = facilities.GroupBy(f => f.Id).Select(g => g.First()).ToList();
                 var central = o.CentralFacilityId is { } cid ? unique.FirstOrDefault(f => f.Id == cid) : null;
                 var centralBranch = Clean(central?.BranchTitle);
+                // فاز ۳: انبارهای «سایر» تنظیم فلوها (مثل ضایعات ۱۰۴۳) فقط به جای «انبار تولید» (هم‌شعبه‌ی انبار مرکزی) «سایر» می‌شوند؛
+                // انبار مرکزی و انبارهای شعبه‌ی dbo.Branches هرگز
+                var excluded = (o.Flows.ExcludedFacilities ?? new()).ToHashSet();
                 p.Facilities = unique.OrderBy(f => f.Id).Select(f => new ErpStatusFacility
                 {
                     Id = f.Id,
                     Title = Clean(f.Title) ?? ("#" + K(f.Id)),
                     BranchTitle = Clean(f.BranchTitle) ?? string.Empty,
                     Kind = central != null && f.Id == central.Id ? ErpFacilityKinds.Central
-                        : centralBranch != null && Clean(f.BranchTitle) == centralBranch ? ErpFacilityKinds.Production
+                        : centralBranch != null && Clean(f.BranchTitle) == centralBranch
+                            ? (excluded.Contains(f.Id) && !o.BranchFacilityIds.Contains(f.Id) ? ErpFacilityKinds.Other : ErpFacilityKinds.Production)
                         : o.BranchFacilityIds.Contains(f.Id) ? ErpFacilityKinds.Branch
                         : ErpFacilityKinds.Other
                 }).ToList();
@@ -380,9 +388,10 @@ namespace NSShemroonPricingApp.Application.Services
             });
 
             // ---------- BOM (بخش ۹) ----------
+            List<ErpEnumOption>? bomEnum = null;
             if (boms != null)
             {
-                var bomEnum = await erp.GetEnumAsync(EnumBomType, ct);
+                bomEnum = await erp.GetEnumAsync(EnumBomType, ct);
                 p.Bom = new ErpStatusBomSection
                 {
                     Total = boms.Count,
@@ -449,8 +458,10 @@ namespace NSShemroonPricingApp.Application.Services
             if (txStatus == null) p.Warnings.Add("برچسب وضعیت سندهای انبار (" + EnumTxStatus + ") از ERP خوانده نشد؛ عنوان خود سندها نشان داده شد.");
 
             // ---------- فاز ۲: بخش‌های ۱، ۷ و ۱۴ (در حافظه؛ هیچ فراخوانی ERP) ----------
-            p.Version = ErpStatusPayloadVersions.Phase2;
+            p.Version = ErpStatusPayloadVersions.Phase3;
             p.LateTransferDays = o.LateTransferDays;
+            p.FlowsDefault = o.FlowsDefault;
+            p.FlowConfig = o.Flows;
             var analysis = new ErpStatusReportAnalysis(new ErpStatusAnalysisInput
             {
                 O = o, LateDays = o.LateTransferDays,
@@ -459,7 +470,11 @@ namespace NSShemroonPricingApp.Application.Services
                 InvoiceLinksKnown = invoiceLinksKnown, InvoiceItemsKnown = invoiceItemsKnown, NotInvoicedIds = notInvoiced,
                 Products = products, Pfas = pfas, Boms = boms, Inventory = inventory, Facilities = p.Facilities, Bom = p.Bom,
                 PlanStatusTitles = Labels(planStatus, (plans ?? new()).Select(d => (d.Status, d.StatusName)), "وضعیت ").ToDictionary(x => x.Code, x => x.Title),
-                ReceiptPurposes = p.ReceiptPurposes, IssuancePurposes = p.IssuancePurposes, Hook = o.AnalysisHook
+                ReceiptPurposes = p.ReceiptPurposes, IssuancePurposes = p.IssuancePurposes, Hook = o.AnalysisHook,
+                // فاز ۳
+                BomTypesKnown = bomEnum is { Count: > 0 },
+                Flows = o.Flows, Statuses = p.Statuses, OtherDocs = p.OtherDocs, PartyCount = parties?.Count,
+                BomTypeTitles = Labels(bomEnum, (boms ?? new()).Select(b => (b.Type, (string?)null)), "نوع ").ToDictionary(x => x.Code, x => x.Title)
             });
             T? Section<T>(string title, Func<T> f) where T : class
             {
@@ -473,6 +488,11 @@ namespace NSShemroonPricingApp.Application.Services
             p.Links = Section("پیوند اسناد و درصد گپ", analysis.ComputeLinks);
             p.ProcessGaps = Section("تحلیل گپ فرایندها", analysis.ComputeProcessGaps);
             p.ReviewNotes = Section("نکات قابل بررسی", analysis.ComputeReviewNotes);
+            // ---------- فاز ۳: بخش‌های ۲، ۴، ۵ و ۶ (در حافظه؛ هیچ فراخوانی ERP) ----------
+            p.FlowDiagram = Section("فلو تراکنش‌های به‌هم‌پیوسته", analysis.ComputeFlowDiagram);
+            p.PlanFlow = Section("فلو برنامه تولید تا انتقال به شعب", analysis.ComputePlanFlow);
+            p.TargetFlows = Section("وضعیت فلوهای هدف", analysis.ComputeTargetFlows);
+            p.Sales = Section("ماژول فروش", analysis.ComputeSales);
             return p;
         }
 

@@ -205,7 +205,11 @@
     wl.hidden = !(p.warnings && p.warnings.length);
     wl.innerHTML = (p.warnings || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
     renderLinks(p);
+    renderDiagram(p);
     renderS3(p);
+    renderPlanFlow(p);
+    renderTargets(p);
+    renderSales(p);
     renderGaps(p);
     renderMaster(p);
     renderBom(p);
@@ -503,12 +507,223 @@
     }).join('') + '</div><p class="hint">داده‌ها هنگام محاسبه‌ی گزارش از ERP خوانده شده و ممکن است بعداً تغییر کنند. قاعده‌ها خودکارند.</p>';
   }
 
+  /* ---------- فاز ۳: بخش‌های ۲، ۴، ۵ و ۶ ---------- */
+  // گزارش‌های قبلی (version < 3) این بخش‌ها را ندارند
+  function isV3(p) { return (p.version || 0) >= 3; }
+  var STATE = { done: ['کامل', 'ok'], partial: ['نیمه‌کاره', 'warn'], none: ['شروع نشده', 'bad'], unknown: ['از ERP قابل خواندن نیست', 'info'] };
+  function chip(state) { var s = STATE[state] || STATE.none; return '<span class="es-chip ' + s[1] + '">' + esc(s[0]) + '</span>'; }
+  function flowNote(p) { return p.flowsDefault ? '<p class="es-defnote">تعریف فلوها پیش‌فرض است (در «تنظیمات و اتصال» تنظیم نشده).</p>' : ''; }
+  /** عنوان کوتاه انبار برای خانه‌های ماتریس (بدون «انبار» و «شعبه») */
+  function facShort(fm, id) { return String(facName(fm, id)).replace(/^انبار\s+/, '').replace(/^شعبه\s+/, '').replace(/^تولید غذای\s+/, ''); }
+  /** تاریخ ردیف ماتریس؛ d == null = برنامه‌ی بدون تاریخ */
+  function rowIso(p, r) { return r.d == null ? null : addDays(p.from, r.d); }
+  function rowDate(p, r) { var iso = rowIso(p, r); return iso ? J.isoToJ(iso) : '—'; }
+  var EST_MOVE = 'تخمینی؛ یک حواله ممکن است برای چند برنامه شمرده شود';
+  function addDays(iso, n) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + (n || 0)); return d.toISOString().slice(0, 10); }
+  function partsTxt(list) {
+    return (list || []).map(function (x) { return x.count == null ? faTxt(x.label) : fa(x.count) + ' ' + faTxt(x.label); }).join(' · ');
+  }
+
+  /* ---------- بخش ۲: نمودار SVG در سه نوار راست‌به‌چپ ---------- */
+  var BANDS = [['buy', '۱) خرید و صورتحساب'], ['plan', '۲) برنامه‌ریزی و تولید'], ['dist', '۳) توزیع به شعب و مصارف']];
+  function svgTxt(s) { return esc(String(s == null ? '' : s).replace(/[⁨⁩]/g, '').replace(/[0-9]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'[+c]; })); }
+  function clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  function renderDiagram(p) {
+    var box = $('#es-diagram');
+    if (!isV3(p)) { box.innerHTML = RECOMPUTE; return; }
+    var D = p.flowDiagram;
+    if (!D) { box.innerHTML = NOT_DONE; return; }
+    var W = 1000, NW = 172, NH = 92, GAP = 22, RH = 118, HEAD = 30, PAD = 14;
+    var y = 0, pos = {}, bandsSvg = '';
+    BANDS.forEach(function (b) {
+      var nodes = D.nodes.filter(function (n) { return n.band === b[0]; });
+      if (!nodes.length) return;
+      var rows = Math.max.apply(null, nodes.map(function (n) { return n.row; })) + 1;
+      var h = HEAD + rows * RH;
+      bandsSvg += '<rect class="es-dg-band" x="4" y="' + (y + 4) + '" width="' + (W - 8) + '" height="' + (h - 8) + '" rx="12"/>' +
+        '<text class="es-dg-bt" x="' + (W - 22) + '" y="' + (y + 24) + '" text-anchor="start">' + esc(b[1]) + '</text>';
+      nodes.forEach(function (n) {
+        var x = W - PAD - 10 - n.col * (NW + GAP) - NW, ny = y + HEAD + n.row * RH + 6;
+        pos[n.key] = { x: x, y: ny, n: n };
+      });
+      y += h;
+    });
+    var H = y;
+    var edges = D.edges.map(function (e) {
+      var a = pos[e.from], c = pos[e.to];
+      if (!a || !c) return '';
+      var x1, y1, x2, y2;
+      if (a.y === c.y) { // هم‌ردیف: از لبه‌ی چپ مبدأ به لبه‌ی راست مقصد (راست‌به‌چپ)
+        if (a.x > c.x) { x1 = a.x; x2 = c.x + NW; } else { x1 = a.x + NW; x2 = c.x; }
+        y1 = y2 = a.y + NH / 2;
+      } else {
+        x1 = a.x + NW / 2; x2 = c.x + NW / 2;
+        if (a.y < c.y) { y1 = a.y + NH; y2 = c.y; } else { y1 = a.y; y2 = c.y + NH; }
+      }
+      var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      var label = e.label || (e.count != null ? fa(e.count) : '');
+      return '<line class="es-dg-e' + (e.logical ? ' lg' : '') + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" marker-end="url(#es-dg-arr)"/>' +
+        (label ? '<text class="es-dg-el" x="' + mx + '" y="' + (my - 6) + '" text-anchor="middle">' + svgTxt(clip(label, 30)) + '</text>' : '');
+    }).join('');
+    var nodes = Object.keys(pos).map(function (k) {
+      var q = pos[k], n = q.n, cx = q.x + NW - 10;
+      var parts = (n.parts || []).map(function (x) { return x.count == null ? x.label : x.count + ' ' + x.label; });
+      var sub = n.sub ? [n.sub].concat(parts) : parts;
+      var line1 = clip(sub.slice(0, 2).join(' · '), 34), line2 = clip(sub.slice(2).join(' · '), 34);
+      var amt = p.hasAmounts && n.amount != null ? money(n.amount) + ' ' + S.currency : '';
+      var tip = n.title + (n.count != null ? ': ' + n.count : '') + (sub.length ? ' — ' + sub.join(' · ') : '') + (amt ? ' — ' + amt : '');
+      return '<g class="es-dg-n"><title>' + svgTxt(tip) + '</title><rect x="' + q.x + '" y="' + q.y + '" width="' + NW + '" height="' + NH + '" rx="10"/>' +
+        '<text class="es-dg-nt" x="' + cx + '" y="' + (q.y + 20) + '">' + svgTxt(clip(n.title, 26)) + '</text>' +
+        '<text class="es-dg-nv" x="' + cx + '" y="' + (q.y + 45) + '">' + (n.count == null ? '—' : svgTxt(n.count.toLocaleString('en-US'))) + '</text>' +
+        (amt ? '<text class="es-dg-ns" x="' + cx + '" y="' + (q.y + 62) + '">' + svgTxt(clip(amt, 30)) + '</text>' : '<text class="es-dg-ns" x="' + cx + '" y="' + (q.y + 62) + '">' + svgTxt(line1) + '</text>') +
+        '<text class="es-dg-ns" x="' + cx + '" y="' + (q.y + 78) + '">' + svgTxt(amt ? line1 : line2) + '</text></g>';
+    }).join('');
+    box.innerHTML = '<div class="es-dg-wrap"><svg class="es-dg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc('فلو تراکنش‌های به‌هم‌پیوسته: ' + D.nodes.map(function (n) { return n.title + ' ' + (n.count == null ? '—' : n.count); }).join('، ')) + '">' +
+      '<defs><marker id="es-dg-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="es-dg-ah"/></marker></defs>' +
+      bandsSvg + edges + nodes + '</svg></div>' +
+      '<div class="es-legend"><span><i class="es-dg-lsolid"></i>پیوند ثبت‌شده در ERP (شناسه)</span><span><i class="es-dg-ldash"></i>ارتباط منطقی / مصرف داده</span>' +
+      (p.hasAmounts ? '' : '<span>مبالغ برای این نقش نمایش داده نمی‌شود</span>') + '</div>';
+  }
+
+  /* ---------- بخش ۴: خطوط، ماتریس برنامه‌ها، نمودارها و نمونه‌ی یک برنامه ---------- */
+  var PF = { id: null };
+  function renderPlanFlow(p) {
+    var box = $('#es-planflow');
+    if (!isV3(p)) { box.innerHTML = RECOMPUTE; return; }
+    var F = p.planFlow;
+    if (!F) { box.innerHTML = NOT_DONE; return; }
+    var fm = facMap(p), flowTitle = {};
+    ((p.flowConfig && p.flowConfig.flows) || []).forEach(function (f) { flowTitle[f.key] = f.title; });
+    var sum = function (k) { return F.lines.reduce(function (s, l) { return s + l[k]; }, 0); };
+    var html = flowNote(p) + '<h3>به تفکیک خط تولید</h3><div class="tbl-wrap"><table><thead><tr><th>خط تولید</th><th class="n">برنامه</th><th class="n">محصول برنامه</th><th class="n">برنامه با سند تولید تأییدشده</th><th class="n">زنجیره کامل (مصرف + تولید)</th><th>انبار رسید محصول</th></tr></thead><tbody>' +
+      F.lines.map(function (l) {
+        return '<tr><td>' + esc(l.title) + (l.code != null ? ' <small class="muted"><bdi dir="ltr">' + esc(String(l.code)) + '</bdi></small>' : '') +
+          (l.flow && flowTitle[l.flow] ? ' <span class="es-tag">' + esc(flowTitle[l.flow]) + '</span>' : '') + (l.test ? ' <span class="es-tag t">آزمایشی</span>' : '') + '</td>' +
+          '<td class="n">' + fa(l.plans) + '</td><td class="n">' + fa(l.products) + '</td><td class="n">' + fa(l.withProduction) + '</td><td class="n">' + fa(l.fullChain) + '</td>' +
+          '<td class="es-parts">' + (l.receiptWarehouses.length ? partsTxt(l.receiptWarehouses) : '<span class="mt">—</span>') + '</td></tr>';
+      }).join('') + '</tbody><tfoot><tr><th>جمع</th><th class="n">' + fa(sum('plans')) + '</th><th class="n">' + fa(sum('products')) + '</th><th class="n">' + fa(sum('withProduction')) + '</th><th class="n">' + fa(sum('fullChain')) + '</th><th></th></tr></tfoot></table></div>';
+
+    // ماتریس
+    var dests = F.destinations || [];
+    var st = {}; (F.planStatuses || []).forEach(function (x) { st[x.code] = x.title; });
+    html += '<h3>ماتریس برنامه‌ها به ترتیب تاریخ <small class="muted">روی هر ردیف بزنید تا زنجیره‌اش در «نمونه‌ی یک برنامه» بیاید</small></h3>' +
+      (F.totalPlans > F.rows.length ? '<p class="es-defnote">ماتریس فقط ' + fa(F.rows.length) + ' برنامه‌ی اول (به ترتیب تاریخ) از ' + fa(F.totalPlans) + ' برنامه را نشان می‌دهد؛ نمودارها و جدول خطوط همه‌ی برنامه‌ها را می‌شمارند.</p>' : '') +
+      '<div class="es-legend"><span><i style="--c:var(--ok-chart)"></i>ثبت‌شده و تأییدشده</span><span><i style="--c:var(--warn-chart)"></i>هست ولی تأییدنشده، تعداد کالا با برنامه فرق دارد یا انبار مغایر فلو</span><span><i style="--c:var(--danger-chart)"></i>ثبت نشده</span><span><i style="--c:var(--chart-1)"></i>تعداد کالای رسید که همان روز یا فردا به آن انبار منتقل شد (' + EST + ' ' + esc(EST_MOVE) + ')</span></div>' +
+      '<div class="es-pm-wrap"><table class="es-pm"><thead><tr><th>شناسه</th><th>تاریخ</th><th>وعده</th><th>خط تولید</th><th class="n">محصول</th><th>وضعیت</th><th>حواله مصرف</th><th>سند تولید</th><th>رسید تولید</th>' +
+      dests.map(function (d) { return '<th class="rot" title="' + esc(d.title + ' — ' + EST_MOVE) + '">' + esc(facShort(fm, d.id)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      F.rows.map(function (r) {
+        var iso = rowIso(p, r), line = F.lines[r.l] || {}, meal = r.m >= 0 ? F.meals[r.m] || '' : '';
+        var n = r.n || 0, c = r.c || 0, cx = r.cx || 0, pr = r.p || 0, pn = r.pn || 0, rs = r.rs || 0;
+        var cons = c ? '<td class="ok">' + fa(c) + '·' + esc(facShort(fm, r.cf || 0)) + '</td>' : cx ? '<td class="warn">تأییدنشده</td>' : '<td class="bad">—</td>';
+        var prod = pr === 2 ? '<td class="' + (pn === n ? 'ok' : 'warn') + '" title="' + esc(pn === n ? '' : 'تعداد کالای تولیدشده با برنامه فرق دارد') + '">' + fa(pn) + ' کالا</td>' : pr === 1 ? '<td class="warn">تأییدنشده</td>' : '<td class="bad">—</td>';
+        var rec = rs === 2 ? '<td class="' + (r.rw ? 'warn' : 'ok') + '"' + (r.rw ? ' title="رسید در انباری غیر از انبار فلوی این خط"' : '') + '>' + esc(facShort(fm, r.r || 0)) + '</td>' : rs === 1 ? '<td class="warn">تأییدنشده</td>' : '<td class="bad">—</td>';
+        var t = r.t || [], max = Math.max.apply(null, [1].concat(t));
+        return '<tr data-plan="' + r.i + '"' + (r.i === PF.id ? ' class="sel"' : '') + '><td><bdi dir="ltr">' + esc(String(r.i)) + '</bdi></td><td class="' + (iso && isFriday(iso) ? 'fri' : '') + '">' + (iso ? jDay(iso) : '<span class="mt">—</span>') + '</td>' +
+          '<td title="' + esc(meal) + '">' + esc(meal.slice(0, 1)) + '</td><td>' + esc(line.title || '') + '</td><td class="n">' + fa(n) + '</td><td>' + esc(st[r.s || 0] || '') + '</td>' + cons + prod + rec +
+          dests.map(function (d, i) { var v = t[i] || 0; return v ? '<td class="hc" style="--v:' + (v / max).toFixed(3) + '">' + fa(v) + '</td>' : '<td class="hc z"></td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div><p class="hint es-print-only">ماتریس در چاپ به عرض صفحه‌ی افقی کوچک شده است؛ نسخه‌ی کامل در اکسل («فلو برنامه تولید»).</p>' +
+      '<p class="hint">«کامل» یعنی حواله‌ی مصرف و سند تولید هر دو تأییدشده باشند. پیوند رسید تولید و حواله‌ی انتقال شناسه ندارد و با انبار، تاریخ (همان روز یا فردا) و کالای مشترک تشخیص داده شده است؛ عددهای ستون‌های مقصد ' + esc(EST_MOVE) + '.</p>';
+
+    // نمودارها و کاشی‌ها
+    var total = function (l) { return l.reduce(function (s, x) { return s + (x.count || 0); }, 0); };
+    html += '<div class="es-grid es-pf-bars"><div><h3>نتیجه‌ی ' + fa(F.totalPlans) + ' برنامه‌ی تولید</h3>' + stack(F.chain) + '</div>' +
+      '<div><h3>انبار رسید محصول <small class="muted">(' + fa(total(F.receiptWarehouses)) + ' برنامه با سند تولید تأییدشده)</small></h3>' + (stack(F.receiptWarehouses) || none()) + '</div>' +
+      '<div><h3>مقدار تولید در برابر برنامه <small class="muted">(' + fa(total(F.quantity)) + ' ردیف کالای برنامه)</small></h3>' + (stack(F.quantity) || none()) + '</div></div>' +
+      '<div class="es-notes es-pf-tiles">' + F.tiles.map(noteCard).join('') + '</div>';
+
+    // نمونه‌ی یک برنامه
+    html += '<h3>نمونه‌ی یک برنامه</h3><div class="row es-pf-pick"><div class="field" style="flex:1;max-width:520px"><label for="es-pf-sel">برنامه</label><select id="es-pf-sel">' +
+      F.rows.map(function (r) {
+        var line = F.lines[r.l] || {};
+        return '<option value="' + r.i + '">' + esc(r.i + ' · ' + rowDate(p, r) + ' · ' + (line.title || '') + (r.m >= 0 && F.meals[r.m] ? ' · ' + F.meals[r.m] : '')) + '</option>';
+      }).join('') + '</select></div></div><div id="es-pf-sample"></div>';
+    box.innerHTML = html;
+    var known = F.rows.some(function (r) { return r.i === PF.id; });
+    if (!known) PF.id = F.samplePlanId != null && F.rows.some(function (r) { return r.i === F.samplePlanId; }) ? F.samplePlanId : (F.rows.length ? F.rows[F.rows.length - 1].i : null);
+    if (PF.id != null) $('#es-pf-sel').value = String(PF.id);
+    renderSample(p);
+  }
+  function noteCard(x) {
+    return '<div class="es-note ' + esc(x.level) + '"><span class="tv">' + (x.value == null ? '—' : fa(x.value) + (x.of != null ? '<small> از ' + fa(x.of) + '</small>' : '')) + '</span>' +
+      '<span class="tl">' + esc(x.caption) + '</span>' +
+      (x.details && x.details.length ? '<ul>' + x.details.map(function (d) { return '<li>' + faTxt(d) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+  }
+  function selectPlan(id) {
+    PF.id = id;
+    var p = S.data && S.data.payload;
+    if (!p) return;
+    [].forEach.call(document.querySelectorAll('#es-planflow tr[data-plan]'), function (tr) { tr.classList.toggle('sel', Number(tr.dataset.plan) === id); });
+    var sel = $('#es-pf-sel'); if (sel) sel.value = String(id);
+    renderSample(p);
+  }
+  function renderSample(p) {
+    var host = $('#es-pf-sample'), F = p.planFlow;
+    if (!host) return;
+    var r = F.rows.filter(function (x) { return x.i === PF.id; })[0];
+    if (!r) { host.innerHTML = none(); return; }
+    var fm = facMap(p), line = F.lines[r.l] || {}, st = {};
+    (F.planStatuses || []).forEach(function (x) { st[x.code] = x.title; });
+    var meal = r.m >= 0 ? F.meals[r.m] : '';
+    function card(no, title, cls, body) { return '<div class="es-pc ' + cls + '"><span class="es-pc-no">' + fa(no) + '</span><b>' + esc(title) + '</b>' + body + '</div>'; }
+    function li(s) { return '<span>' + s + '</span>'; }
+    var c = r.c || 0, pr = r.p || 0, rs = r.rs || 0;
+    var t = r.t || [], dests = (F.destinations || []).map(function (d, i) { return { d: d, v: t[i] || 0 }; }).filter(function (x) { return x.v > 0; });
+    host.innerHTML = '<p class="es-pc-head">' + esc((line.title || '') + '، ' + rowDate(p, r) + (meal ? '، ' + meal : '')) + ' (شناسه <bdi dir="ltr">' + esc(String(r.i)) + '</bdi>)</p><div class="es-pc-row">' +
+      card(1, 'برنامه تولید', 'ok', li(fa(r.n || 0) + ' محصول') + li('خط: ' + esc(line.title || '—')) + li('وضعیت: ' + esc(st[r.s || 0] || '—'))) +
+      card(2, 'حواله مصرف مواد', c ? 'ok' : r.cx ? 'warn' : 'bad',
+        c ? li(fa(c) + ' حواله تأییدشده') + li(fa(r.cm || 0) + ' ماده، ' + fa(r.cl || 0) + ' ردیف') + li('خروج از: ' + esc(facName(fm, r.cf || 0))) : li(r.cx ? fa(r.cx) + ' حواله‌ی تأییدنشده' : 'ثبت نشده')) +
+      card(3, 'سند تولید', pr === 2 ? ((r.pn || 0) === (r.n || 0) ? 'ok' : 'warn') : pr === 1 ? 'warn' : 'bad',
+        pr ? (r.pr ? li('<bdi dir="ltr">' + esc(r.pr) + '</bdi>') : '') + li(pr === 2 ? fa(r.pn || 0) + ' محصول تولیدشده' : 'تأییدنشده') : li('ثبت نشده')) +
+      card(4, 'رسید تولید', rs === 2 ? (r.rw ? 'warn' : 'ok') : rs === 1 ? 'warn' : 'bad',
+        rs ? (r.rr ? li('<bdi dir="ltr">' + esc(r.rr) + '</bdi>') : '') + li(rs === 2 ? fa(r.rn || 0) + ' کالا' : 'تأییدنشده') + li('ورود به: ' + esc(facName(fm, r.r || 0))) + (r.rw ? li('مغایر با انبار فلوی این خط') : '') : li('ثبت نشده')) +
+      '</div>' + (rs === 2 ? '<h3>انتقال از ' + esc(facName(fm, r.r || 0)) + ' <small class="muted">(همان روز یا فردا؛ عدد = تعداد کالای مشترک با رسید)</small> ' + EST + '</h3><p class="hint">' + esc(EST_MOVE) + '.</p>' +
+        (dests.length ? '<div class="es-pc-dest">' + dests.map(function (x) { return '<span class="es-pc-d ' + (x.d.kind === 'branch' ? 'br' : '') + '"><b>' + esc(x.d.title) + '</b>' + fa(x.v) + ' کالا</span>'; }).join('') + '</div>'
+          : '<div class="es-none">انتقالی از انبار رسید در همان روز یا فردا با کالای مشترک پیدا نشد</div>') : '');
+  }
+
+  /* ---------- بخش ۵ و ۶: کارت مراحل ---------- */
+  function stepsHtml(steps) {
+    return '<div class="es-steps' + (steps.length === 3 ? ' n3' : '') + '">' + steps.map(function (s, i) {
+      return (i ? '<span class="es-step-arr" aria-hidden="true">←</span>' : '') + '<div class="es-step ' + esc(s.state) + '"><div class="es-step-h"><span class="es-step-no">' + fa(s.no) + '</span><b>' + faTxt(s.title) + '</b>' + chip(s.state) + '</div>' +
+        '<span class="tv">' + (s.value == null ? '—' : fa(s.value) + (s.of != null ? '<small> از ' + fa(s.of) + '</small>' : '')) + '</span><span class="tl">' + faTxt(s.caption) + '</span>' +
+        (s.metrics && s.metrics.length ? '<ul>' + s.metrics.map(function (m) { return '<li>' + faTxt(m) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function renderTargets(p) {
+    var box = $('#es-targets');
+    if (!isV3(p)) { box.innerHTML = RECOMPUTE; return; }
+    var T = p.targetFlows;
+    if (!T) { box.innerHTML = NOT_DONE; return; }
+    box.innerHTML = flowNote(p) + T.flows.map(function (f) {
+      return '<div class="es-flow"><h3>' + faTxt(f.title) + '</h3><p class="es-flow-path">' + faTxt(f.path) + '</p>' + stepsHtml(f.steps) + '</div>';
+    }).join('');
+  }
+  function renderSales(p) {
+    var box = $('#es-sales');
+    if (!isV3(p)) { box.innerHTML = RECOMPUTE; return; }
+    var X = p.sales;
+    if (!X) { box.innerHTML = NOT_DONE; return; }
+    var html = '<div class="es-kpis">' + X.kpis.map(function (k) {
+      return '<div class="es-kpi"><b>' + (k.value == null ? '<span class="mt">' + esc(k.note || '—') + '</span>' : fa(k.value)) + '</b><span>' + esc(k.label) + '</span>' +
+        (k.parts && k.parts.length ? '<small class="es-parts" style="display:block">' + partsTxt(k.parts) + '</small>' : '') +
+        (k.value != null && k.note ? '<small class="muted" style="display:block">' + esc(k.note) + '</small>' : '') + '</div>';
+    }).join('') + '</div>';
+    html += '<div class="es-flow"><h3>فلو فروش در وضعیت فعلی</h3><p class="es-flow-path">ثبت فروش گروهی (اقلام فروش) ← حواله فروش از انبار شعبه ← شعبه‌های دارای حواله‌ی فروش</p>' + stepsHtml(X.steps) + '</div>';
+    html += '<div class="es-grid es-pf-bars">' + X.bars.map(function (b) { return '<div><h3>' + esc(b.title) + ' <small class="muted">(' + fa(b.total) + ')</small></h3>' + (stack(b.parts) || none()) + '</div>'; }).join('') + '</div>';
+    html += '<div class="es-notes" style="margin-top:12px">' + noteCard({
+      level: X.noSalesBranches.length ? 'warn' : 'ok', value: X.noSalesBranches.length, of: X.branches,
+      caption: 'انبار شعبه بدون هیچ حواله‌ی فروش تأییدشده', details: X.noSalesBranches
+    }) + '</div>';
+    box.innerHTML = html;
+  }
+
   /* ---------- چاپ و اکسل ---------- */
   function print() {
     if (!S.data) return;
     var st = document.getElementById('es-page');
     if (!st) { st = document.createElement('style'); st.id = 'es-page'; document.head.appendChild(st); }
-    st.textContent = '@page{size:A4 portrait;margin:12mm}';
+    // بخش ۴ (ماتریس برنامه‌ها) روی صفحه‌ی A4 افقی (صفحه‌ی نام‌دار es-land در app.css)
+    st.textContent = '@page{size:A4 portrait;margin:12mm}@page es-land{size:A4 landscape;margin:10mm}';
     document.body.classList.add('print-es');
     setTimeout(function () { window.print(); }, 120);
   }
@@ -536,6 +751,11 @@
     $('#es-xls').addEventListener('click', excel);
     $('#es-reload').addEventListener('click', function () { if (S.period) load(S.period); });
     $('#es-cmp').addEventListener('change', function () { if (S.data) renderTiles(); });
+    // بخش ۴: انتخاب برنامه از ماتریس یا فهرست → «نمونه‌ی یک برنامه» (از همان snapshot؛ بدون تماس با ERP)
+    $('#es-planflow').addEventListener('click', function (e) {
+      var tr = e.target.closest('tr[data-plan]'); if (tr) selectPlan(Number(tr.dataset.plan));
+    });
+    $('#es-planflow').addEventListener('change', function (e) { if (e.target.id === 'es-pf-sel') selectPlan(Number(e.target.value)); });
     $('#es-saved').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-p]'); if (!b) return;
       var a = b.dataset.p.split('|');
