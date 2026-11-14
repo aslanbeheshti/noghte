@@ -51,6 +51,12 @@
 - رمز ERP کاربر شعبه فقط نوشتنی است و هرگز نمایش داده نمی‌شود (خالی گذاشتن = بدون تغییر).
 - «ورود به جای کاربر» (impersonation) فقط داخل ماژول شعبه است و نام ادمین ثبت می‌شود.
 
+## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۱۰ (برای بسته‌ی بعدی): دوره‌ی «ماهانه» در «فاکتور تجمیعی»
+
+- در فرم «فاکتور تجمیعی» گزینه‌ی سوم «ماهانه (اول تا آخر ماه)» اضافه شد: همه‌ی فاکتورهای فعال شعبه و نوع انتخاب‌شده از روز اول تا آخر ماه شمسیِ شامل تاریخ (۲۹/۳۰/۳۱ روزه، اسفند کبیسه هم درست).
+- API: `periodType` حالا `day` / `week` / `month` می‌پذیرد؛ `periodLabel` برای ماهانه «ماهانه» است.
+- **دیتابیس: بدون migration** (ستون `PeriodType` از قبل `nvarchar(10)` است).
+
 ## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۰۷ (برای بسته‌ی بعدی): «فاکتور تجمیعی» روزانه و هفتگی
 
 > **نکته‌ی مهم ارتقا:** یک migration تازه در `dbo` (`20261110141803_ConsolidatedInvoices`؛ سه جدول جدید `dbo.ConsolidatedInvoices`، `dbo.ConsolidatedInvoiceLines` و `dbo.ConsolidatedInvoiceMembers`، به‌اضافه‌ی ایندکس یکتای فیلترشده‌ی `IX_ConsolidatedInvoiceMembers_InvoiceId_Active` روی `InvoiceId WHERE [IsActive] = 1`). این سومین migration تازه‌ی `AppDbContext` در این بسته است (بعد از `20261110111659_HifoBrandFoodCostRedline`) و حالا آخرین migration `dbo` است. **پیش از جایگزینی `app/`، `db/schema.sql` بسته را اجرا کنید.** **صفحه‌ی موجود «فاکتورهای صادرشده» به این جدول‌ها وابسته است:** `GET /api/invoices` حالا `ConsolidatedInvoiceMembers` را می‌خواند و بدون این migration ۵۰۰ می‌دهد (فهرست فاکتورها و «اسناد صادرشده»ی غذای پرسنلی خالی/خطا می‌شوند). بعد از اجرا: `SELECT OBJECT_ID('dbo.ConsolidatedInvoices'), OBJECT_ID('dbo.ConsolidatedInvoiceLines'), OBJECT_ID('dbo.ConsolidatedInvoiceMembers');` هیچ‌کدام نباید NULL باشد و `SELECT name FROM sys.indexes WHERE name = 'IX_ConsolidatedInvoiceMembers_InvoiceId_Active';` یک ردیف برگرداند.

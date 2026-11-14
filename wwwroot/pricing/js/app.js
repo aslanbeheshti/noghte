@@ -2563,7 +2563,7 @@
     listInvoices(LISTS.l);
   }
 
-  /** فرم «فاکتور تجمیعی» در کشو: شعبه، نوع، روزانه/هفتگی، تاریخ → پیش‌نمایش با تیک → صدور */
+  /** فرم «فاکتور تجمیعی» در کشو: شعبه، نوع، روزانه/هفتگی/ماهانه، تاریخ → پیش‌نمایش با تیک → صدور */
   function openConsolidate() {
     CJ.prev = null; CJ.viewId = null;
     var active = (INV.branches || []).filter(function (b) { return b.isActive; });
@@ -2575,7 +2575,7 @@
       '<div class="field grow"><label for="cj-branch">شعبه</label><select id="cj-branch"><option value="">— انتخاب شعبه —</option>' +
       active.map(function (b) { return '<option value="' + b.id + '"' + (String(b.id) === lb ? ' selected' : '') + '>' + esc(b.title) + '</option>'; }).join('') + '</select></div>' +
       '<div class="field"><label for="cj-kind">نوع</label><select id="cj-kind"><option value="goods">کالا</option><option value="staff_meal"' + (lk === 'staff_meal' ? ' selected' : '') + '>غذای پرسنلی</option></select></div>' +
-      '<div class="field"><label for="cj-period">دوره</label><select id="cj-period"><option value="day">روزانه</option><option value="week">هفتگی (شنبه تا جمعه)</option></select></div>' +
+      '<div class="field"><label for="cj-period">دوره</label><select id="cj-period"><option value="day">روزانه</option><option value="week">هفتگی (شنبه تا جمعه)</option><option value="month">ماهانه (اول تا آخر ماه)</option></select></div>' +
       '<div class="field"><label for="cj-date">تاریخ ارسال</label><input id="cj-date" class="jdate" autocomplete="off"></div>' +
       '<button class="btn primary" id="cj-preview"><i class="ti ti-eye" aria-hidden="true"></i>پیش‌نمایش</button></div>' +
       '<div id="cj-prev" aria-live="polite"></div>';

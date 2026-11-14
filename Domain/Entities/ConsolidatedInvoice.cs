@@ -24,7 +24,7 @@ namespace NSShemroonPricingApp.Domain.Entities
         /// <summary>goods / staff_meal (InvoiceKinds)</summary>
         public string Kind { get; set; } = InvoiceKinds.Goods;
 
-        /// <summary>day / week (ConsolidatedPeriodTypes)</summary>
+        /// <summary>day / week / month (ConsolidatedPeriodTypes)</summary>
         public string PeriodType { get; set; } = ConsolidatedPeriodTypes.Day;
 
         /// <summary>اول بازه (روز، یا شنبه‌ی هفته)</summary>
@@ -117,8 +117,11 @@ namespace NSShemroonPricingApp.Domain.Entities
         /// <summary>«هفتگی» (شنبه تا جمعه‌ی شمسی)</summary>
         public const string Week = "week";
 
-        public static bool IsValid(string? p) => p is Day or Week;
+        /// <summary>«ماهانه» (اول تا آخر ماه شمسی)</summary>
+        public const string Month = "month";
 
-        public static string Label(string? p) => p == Week ? "هفتگی" : "روزانه";
+        public static bool IsValid(string? p) => p is Day or Week or Month;
+
+        public static string Label(string? p) => p == Week ? "هفتگی" : p == Month ? "ماهانه" : "روزانه";
     }
 }

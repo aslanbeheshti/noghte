@@ -165,6 +165,38 @@ public class ConsolidatedInvoiceTests : IDisposable
         Assert.Equal(inSat.Total + inFri.Total, cj.Total);
     }
 
+    [Theory]
+    [InlineData("2026-11-14", "1405/08/01", "1405/08/30")] // آبان ۱۴۰۵ (۳۰ روزه)
+    [InlineData("2026-09-22", "1405/06/01", "1405/06/31")] // آخرین روز شهریور (۳۱ روزه)
+    [InlineData("2025-03-20", "1403/12/01", "1403/12/30")] // اسفند کبیسه‌ی ۱۴۰۳
+    public void Monthly_PeriodIsWholeJalaliMonth(string iso, string fromJ, string toJ)
+    {
+        var (from, to) = ConsolidatedInvoiceService.PeriodOf(ConsolidatedPeriodTypes.Month, DateOnly.Parse(iso));
+        Assert.Equal(fromJ, NSShemroonPricingApp.Application.Common.TehranTime.ToJalali(from));
+        Assert.Equal(toJ, NSShemroonPricingApp.Application.Common.TehranTime.ToJalali(to));
+    }
+
+    [Fact]
+    public async Task Monthly_GathersWholeJalaliMonth_AndIssues()
+    {
+        var first = new DateOnly(2026, 10, 23); // ۱۴۰۵/۰۸/۰۱
+        var last = new DateOnly(2026, 11, 21);  // ۱۴۰۵/۰۸/۳۰
+        var a = Inv(_t, first);
+        var b = Inv(_t, last);
+        Inv(_t, first.AddDays(-1)); // ۳۱ مهر
+        Inv(_t, last.AddDays(1));   // ۱ آذر
+
+        using var db = Db();
+        var svc = Svc(db);
+        var p = await svc.PreviewAsync(_t, InvoiceKinds.Goods, ConsolidatedPeriodTypes.Month, Iso(new DateOnly(2026, 11, 5)));
+        Assert.Equal(first, p.From); Assert.Equal(last, p.To);
+        Assert.Equal(new[] { a.Id, b.Id }, p.Invoices.Select(i => i.Id));
+        var cj = await svc.CreateAsync(Req(new DateOnly(2026, 11, 5), ConsolidatedPeriodTypes.Month), "fin");
+        Assert.Equal(ConsolidatedPeriodTypes.Month, cj.PeriodType);
+        Assert.Equal("ماهانه", ConsolidatedPeriodTypes.Label(cj.PeriodType));
+        Assert.Equal(a.Total + b.Total, cj.Total);
+    }
+
     // Same item twice / Different price / different unit
     [Fact]
     public void MergeLines_SameItemSamePriceOneRow_DifferentPriceOrUnitSeparateRows_MarkupKeptOnlyWhenUniform()
@@ -320,7 +352,7 @@ public class ConsolidatedInvoiceTests : IDisposable
             Assert.Equal(400, ex.StatusCode);
         }
         Assert.Equal(400, (await Assert.ThrowsAsync<InvoiceException>(() => svc.CreateAsync(Req(Day, kind: InvoiceKinds.CenterConsumption), "fin"))).StatusCode);
-        Assert.Equal(400, (await Assert.ThrowsAsync<InvoiceException>(() => svc.CreateAsync(Req(Day, period: "month"), "fin"))).StatusCode);
+        Assert.Equal(400, (await Assert.ThrowsAsync<InvoiceException>(() => svc.CreateAsync(Req(Day, period: "year"), "fin"))).StatusCode);
         Assert.Equal(400, (await Assert.ThrowsAsync<InvoiceException>(() => svc.CreateAsync(new CreateConsolidatedInvoiceRequest { BranchId = _t, Kind = "goods", PeriodType = "day", Date = "1405/08/19" }, "fin"))).StatusCode);
         Assert.Equal(400, (await Assert.ThrowsAsync<InvoiceException>(() => svc.CreateAsync(Req(Day, branch: 999), "fin"))).StatusCode);
         Assert.Empty(db.ConsolidatedInvoices.AsNoTracking().ToList());

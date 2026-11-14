@@ -91,9 +91,17 @@ namespace NSShemroonPricingApp.Application.Invoices
         /// <summary>فقط تست: بعد از تعیین شماره و پیش از درج صدا زده می‌شود (شبیه‌سازی صدور هم‌زمان).</summary>
         internal Func<string, Task>? BeforeInsertForTest { get; set; }
 
-        /// <summary>بازه‌ی روزانه (همان روز) یا هفتگی (شنبه تا جمعه‌ی شمسیِ شامل روز)</summary>
+        /// <summary>بازه‌ی روزانه (همان روز)، هفتگی (شنبه تا جمعه‌ی شمسیِ شامل روز) یا ماهانه (اول تا آخر ماه شمسیِ شامل روز)</summary>
         public static (DateOnly From, DateOnly To) PeriodOf(string periodType, DateOnly date)
         {
+            if (periodType == ConsolidatedPeriodTypes.Month)
+            {
+                var pc = new System.Globalization.PersianCalendar();
+                var dt = date.ToDateTime(TimeOnly.MinValue);
+                int y = pc.GetYear(dt), m = pc.GetMonth(dt);
+                var first = DateOnly.FromDateTime(pc.ToDateTime(y, m, 1, 0, 0, 0, 0));
+                return (first, first.AddDays(pc.GetDaysInMonth(y, m) - 1));
+            }
             if (periodType != ConsolidatedPeriodTypes.Week) return (date, date);
             // شنبه = ۰ … جمعه = ۶
             var back = ((int)date.DayOfWeek + 1) % 7;
@@ -107,7 +115,7 @@ namespace NSShemroonPricingApp.Application.Invoices
             if (k != InvoiceKinds.Goods && k != InvoiceKinds.StaffMeal)
                 throw new InvoiceException("نوع فاکتور تجمیعی باید «کالا» یا «غذای پرسنلی» باشد.");
             var p = (periodType ?? "").Trim();
-            if (!ConsolidatedPeriodTypes.IsValid(p)) throw new InvoiceException("دوره باید «روزانه» یا «هفتگی» باشد.");
+            if (!ConsolidatedPeriodTypes.IsValid(p)) throw new InvoiceException("دوره باید «روزانه»، «هفتگی» یا «ماهانه» باشد.");
             var d = InvoiceService.ParseDate(date, "تاریخ");
             // تاریخ نزدیک MinValue/MaxValue در محاسبه‌ی هفته AddDays را می‌شکند (۵۰۰)
             if (d < MinDate || d > MaxDate) throw new InvoiceException("تاریخ باید بین سال‌های ۲۰۰۰ تا ۲۱۰۰ میلادی باشد.");
