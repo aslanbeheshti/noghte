@@ -117,6 +117,9 @@ builder.Services.AddScoped<NSShemroonPricingApp.Application.Hifo.IHifoBrandMenuS
     sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<NSShemroonPricingApp.Application.Hifo.IHifoFoodCostService>()));
 // «فودکاست ٪ — مدل دوم»: BOM روز فروش × قیمت HIFO روز ارزیابی؛ محاسبه‌ی پس‌زمینه و کش حافظه (چیزی ذخیره نمی‌شود)
 builder.Services.AddSingleton<NSShemroonPricingApp.Application.Hifo.IHifoModel2RunService, NSShemroonPricingApp.Application.Hifo.HifoModel2RunService>();
+// «گزارش وضعیت ERP» (پنل مرکزی ← گزارش‌ها): محاسبه‌ی پس‌زمینه (فقط GET از ERP) و ذخیره در dbo.ErpStatusReports
+builder.Services.AddSingleton<IErpStatusReportRunService>(sp => new ErpStatusReportRunService(
+    sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<ILogger<ErpStatusReportRunService>>()));
 builder.Services.AddHostedService<SepidzNightlyService>();
 
 // دستیار هوشمند (Gemini): فقط ابزارهای فقط‌خواندنی؛ کلید API رمزنگاری‌شده در AppSettings («Assistant.*»).

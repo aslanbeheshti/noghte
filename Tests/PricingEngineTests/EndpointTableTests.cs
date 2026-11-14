@@ -384,6 +384,31 @@ public class EndpointTableTests
     }
 
     [Fact]
+    public void ErpStatusReport_Routes_ViewAllThree_ComputeAdminFinance_NoPutDelete()
+    {
+        var routes = Table.Value.Where(e => e.Controller == typeof(ErpStatusReportController).FullName)
+            .Select(e => e.Verb + " " + Normalize(e.Route)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        Assert.Equal(new[]
+        {
+            "GET /api/erp-status-report", "GET /api/erp-status-report/excel", "GET /api/erp-status-report/jobs/{}",
+            "GET /api/erp-status-report/report", "POST /api/erp-status-report/compute"
+        }, routes);
+
+        string[] RolesOf(string action)
+        {
+            var m = typeof(ErpStatusReportController).GetMethod(action)!;
+            var attr = (RoleAuthorizeAttribute?)m.GetCustomAttributes(typeof(RoleAuthorizeAttribute), false).SingleOrDefault()
+                       ?? (RoleAuthorizeAttribute)typeof(ErpStatusReportController).GetCustomAttributes(typeof(RoleAuthorizeAttribute), false).Single();
+            var field = typeof(RoleAuthorizeAttribute).GetField("_roles", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            return (string[])field.GetValue(attr)!;
+        }
+        foreach (var a in new[] { "List", "Report", "Excel" })
+            Assert.Equal(new[] { "Admin", "Finance", "Viewer" }, RolesOf(a));
+        foreach (var a in new[] { "Compute", "Job" })
+            Assert.Equal(new[] { "Admin", "Finance" }, RolesOf(a));
+    }
+
+    [Fact]
     public void HifoModel2_Routes_ViewAllThree_ComputeAndExcelAdminFinance_ReadOnly()
     {
         var routes = Table.Value.Where(e => e.Controller == typeof(HifoModel2Controller).FullName)

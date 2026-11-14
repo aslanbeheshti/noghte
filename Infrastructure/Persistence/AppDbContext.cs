@@ -35,10 +35,28 @@ namespace NSShemroonPricingApp.Infrastructure.Persistence
         public DbSet<ConsolidatedInvoice> ConsolidatedInvoices => Set<ConsolidatedInvoice>();
         public DbSet<ConsolidatedInvoiceLine> ConsolidatedInvoiceLines => Set<ConsolidatedInvoiceLine>();
         public DbSet<ConsolidatedInvoiceMember> ConsolidatedInvoiceMembers => Set<ConsolidatedInvoiceMember>();
+        public DbSet<ErpStatusReport> ErpStatusReports => Set<ErpStatusReport>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            // «گزارش وضعیت ERP»: یک ردیف برای هر دوره (افزودنی)
+            modelBuilder.Entity<ErpStatusReport>(entity =>
+            {
+                entity.HasKey(r => r.Id);
+                entity.HasIndex(r => new { r.PeriodType, r.PeriodFrom, r.PeriodTo }).IsUnique();
+                entity.Property(r => r.PeriodType).HasMaxLength(10).IsRequired();
+                entity.Property(r => r.Status).HasMaxLength(10).IsRequired();
+                entity.Property(r => r.ComputedBy).HasMaxLength(100);
+                entity.Property(r => r.StartedBy).HasMaxLength(100);
+                entity.Property(r => r.Error).HasMaxLength(1000);
+                entity.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_ErpStatusReports_PeriodType", "[PeriodType] IN ('month', 'range')");
+                    t.HasCheckConstraint("CK_ErpStatusReports_Status", "[Status] IN ('running', 'done', 'failed')");
+                });
+            });
 
             modelBuilder.Entity<AppUser>(entity =>
             {

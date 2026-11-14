@@ -12,7 +12,15 @@ namespace NSShemroonPricingApp.Infrastructure.ErpClient
     public class ErpReader : IErpReader
     {
         private const int PageSize = 500;
-        private const int MaxPages = 200;
+        private const int DefaultMaxPages = 200;
+
+        /// <summary>سقف صفحه‌ها (فقط آزمون کمترش می‌کند)</summary>
+        internal int MaxPages { get; init; } = DefaultMaxPages;
+
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _truncated = new();
+
+        /// <summary>مسیرهایی که به سقف صفحه رسیدند و ممکن است ناقص خوانده شده باشند</summary>
+        public IReadOnlyCollection<string> TruncatedLists => _truncated.ToArray();
 
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -246,10 +254,139 @@ namespace NSShemroonPricingApp.Infrastructure.ErpClient
             }
         }
 
+        // ------------------------------------------------------------------ «گزارش وضعیت ERP» (فقط GET)
+
+        internal const string Sort = "SortDirection=2&SortPropertyName=Id";
+
+        internal static string DocPath(ErpDocKind kind, DateOnly from, DateOnly to)
+        {
+            // یک روز پهن‌تر از هر طرف: ERP ممکن است From/Thru بدون منطقه را با زمان UTC مقایسه کند (سند ۰۰:۰۰ تا ۰۳:۳۰ تهران روز اول)؛
+            // بازه‌ی دقیق با فیلتر دوباره‌ی روز تهران در اپ اعمال می‌شود
+            var f = from.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T00:00:00";
+            var t = to.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T23:59:59";
+            var occ = "OccuredOnFrom=" + f + "&OccuredOnThru=" + t;
+            var dt = "DateFrom=" + f + "&DateThru=" + t;
+            // مرتب‌سازی پایدار (همه‌ی این مسیرها در swagger پارامتر SortDirection/SortPropertyName دارند) تا ردیف بین صفحه‌ها جابه‌جا نشود
+            const string sort = "&" + Sort;
+            return kind switch
+            {
+                ErpDocKind.Receipts => "receipts?IncludeItems=true&" + occ + sort,
+                ErpDocKind.Issuances => "issuances?IncludeItems=true&" + occ + sort,
+                ErpDocKind.Adjustments => "adjustments?IncludeItems=true&" + occ + sort,
+                ErpDocKind.Productions => "productions?IncludeItems=true&" + occ + sort,
+                ErpDocKind.Plans => "plans?IncludeItems=true&" + dt + sort,
+                ErpDocKind.PurchaseInvoices => "purchase-invoices?" + dt + sort,
+                ErpDocKind.ReturnedPurchaseInvoices => "returned-purchase-invoices?" + dt + sort,
+                ErpDocKind.PurchaseOrders => "purchase-orders?" + dt + sort,
+                ErpDocKind.SalesItems => "sales-items?" + occ + sort,
+                ErpDocKind.Requirements => "requirements?" + Sort,
+                _ => throw new ArgumentOutOfRangeException(nameof(kind))
+            };
+        }
+
+        public async Task<ErpDocList> GetDocumentsAsync(ErpDocKind kind, DateOnly from, DateOnly to, CancellationToken ct = default)
+        {
+            List<ErpDocHeader> all;
+            try
+            {
+                all = await GetPagedAsync<ErpDocHeader>(DocPath(kind, from, to), ct);
+            }
+            catch (JsonException ex)
+            {
+                throw new ErpException("فهرست «" + kind + "» ERP قابل خواندن نبود: " + ex.Message, 422, string.Empty, ex);
+            }
+            // سند تکراری (همان id مثبت در صفحه‌ی بعد) یک بار؛ id صفر/منفی تکراری حساب نمی‌شود؛ فیلتر بازه دوباره در اپ (روز تهران)
+            var unique = all.Where(d => d.Id <= 0).Concat(all.Where(d => d.Id > 0).GroupBy(d => d.Id).Select(g => g.First()));
+            var result = new ErpDocList();
+            foreach (var d in unique)
+            {
+                var day = TehranTime.DayOf(DocDate(kind, d));
+                if (day == null) result.Undated++;
+                else if (day >= from && day <= to) result.Add(d);
+            }
+            return result;
+        }
+
+        /// <summary>تاریخ شمارش هر نوع سند: OccuredOn برای سندهای انبار و قلم فروش، Date برای برنامه/صورتحساب/سفارش، CreationDate برای نیازمندی.</summary>
+        public static string? DocDate(ErpDocKind kind, ErpDocHeader d) => kind switch
+        {
+            ErpDocKind.Plans or ErpDocKind.PurchaseInvoices or ErpDocKind.ReturnedPurchaseInvoices or ErpDocKind.PurchaseOrders => d.Date,
+            ErpDocKind.Requirements => d.CreationDate,
+            _ => d.OccuredOn
+        };
+
+        public async Task<List<ErpEnumOption>?> GetEnumAsync(string enumType, CancellationToken ct = default)
+        {
+            try
+            {
+                var json = await _client.GetAsync("enums/" + Uri.EscapeDataString(enumType), ct);
+                return ReadItems<ErpEnumOption>(Unwrap(json));
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+            catch (ErpException ex) when (!ex.IsFatal)
+            {
+                return null;
+            }
+        }
+
+        public async Task<List<ErpBomInfo>> GetBomInfosAsync(DateOnly date, CancellationToken ct = default)
+        {
+            var json = await _client.GetAsync("boms/" + date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ct);
+            try { return ReadItems<ErpBomInfo>(Unwrap(json)); }
+            catch (JsonException ex) { throw new ErpException("فهرست BOM ERP قابل خواندن نبود: " + ex.Message, 422, string.Empty, ex); }
+        }
+
+        public async Task<List<ErpParty>> GetPartiesAsync(CancellationToken ct = default)
+        {
+            try { return (await GetPagedAsync<ErpParty>("parties?" + Sort, ct)).GroupBy(p => p.Id).Select(g => g.First()).ToList(); }
+            catch (JsonException ex) { throw new ErpException("فهرست طرف حساب‌های ERP قابل خواندن نبود: " + ex.Message, 422, string.Empty, ex); }
+        }
+
+        public async Task<List<ErpNamedItem>> GetMasterListAsync(ErpMasterKind kind, CancellationToken ct = default)
+        {
+            try
+            {
+                switch (kind)
+                {
+                    case ErpMasterKind.Categories:
+                        return ReadItems<ErpNamedItem>(Unwrap(await _client.GetAsync("productcategries", ct)));
+                    case ErpMasterKind.Units:
+                        return ReadItems<ErpNamedItem>(Unwrap(await _client.GetAsync("unit-of-measures", ct)));
+                    case ErpMasterKind.Barcodes:
+                        return (await GetPagedAsync<ErpNamedItem>("barcodes?" + Sort, ct)).GroupBy(p => p.Id).Select(g => g.First()).ToList();
+                    case ErpMasterKind.ProductFeatures:
+                        return (await GetPagedAsync<ErpNamedItem>("product-features?" + Sort, ct)).GroupBy(p => p.Id).Select(g => g.First()).ToList();
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(kind));
+                }
+            }
+            catch (JsonException ex)
+            {
+                throw new ErpException("فهرست داده‌ی پایه‌ی ERP قابل خواندن نبود: " + ex.Message, 422, string.Empty, ex);
+            }
+        }
+
+        public async Task<List<ErpInventoryItem>> GetAllInventoryItemsAsync(CancellationToken ct = default)
+        {
+            try
+            {
+                var all = await GetPagedAsync<ErpInventoryItem>("inventory-items?" + Sort, ct);
+                return all.Where(i => i.Id == null).Concat(all.Where(i => i.Id != null).GroupBy(i => i.Id).Select(g => g.First())).ToList();
+            }
+            catch (JsonException ex)
+            {
+                throw new ErpException("فهرست موجودی ERP قابل خواندن نبود: " + ex.Message, 422, string.Empty, ex);
+            }
+        }
+
         private async Task<List<T>> GetPagedAsync<T>(string path, CancellationToken ct)
         {
             var all = new List<T>();
             var sep = path.Contains('?') ? "&" : "?";
+            var complete = false;
             for (var page = 1; page <= MaxPages; page++)
             {
                 var json = await _client.GetAsync(
@@ -261,12 +398,16 @@ namespace NSShemroonPricingApp.Infrastructure.ErpClient
                 var total = result.ValueKind == JsonValueKind.Object && result.TryGetProperty("totalItems", out var t) && t.ValueKind == JsonValueKind.Number
                     ? t.GetInt32()
                     : 0;
-                if (items.Count == 0) break;
                 // پاسخ بدون پوسته‌ی صفحه (آرایه‌ی خام) صفحه‌بندی نشده؛ صفحه‌ی بعد همان داده را تکرار می‌کند
-                if (result.ValueKind == JsonValueKind.Array) break;
                 // بدون totalItems: تا وقتی صفحه پر است ادامه بده
-                if (total > 0 ? all.Count >= total : items.Count < PageSize) break;
+                if (items.Count == 0 || result.ValueKind == JsonValueKind.Array || (total > 0 ? all.Count >= total : items.Count < PageSize))
+                {
+                    complete = true;
+                    break;
+                }
             }
+            // سقف صفحه با صفحه‌ی پر: فهرست شاید ناقص است (افزودنی: فراخواننده‌ها TruncatedLists را می‌بینند)
+            if (!complete) _truncated.Enqueue(path.Split('?')[0]);
             return all;
         }
 

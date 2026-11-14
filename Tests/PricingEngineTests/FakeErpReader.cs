@@ -254,9 +254,13 @@ public sealed class FakeErpReader : IErpReader
         }).ToList());
     }
 
+    /// <summary>خطای جزئیات یک صورتحساب (مثلاً JsonException برای پاسخ ناخوانا)</summary>
+    public Dictionary<int, Exception> InvoiceDetailErrors { get; } = new();
+
     public Task<ErpPurchaseInvoice?> GetPurchaseInvoiceAsync(int invoiceId, CancellationToken ct = default)
     {
         InvoiceDetailCalls.Add(invoiceId);
+        if (InvoiceDetailErrors.TryGetValue(invoiceId, out var detailError)) return Task.FromException<ErpPurchaseInvoice?>(detailError);
         return Track(() => InvoiceDetails.TryGetValue(invoiceId, out var d) ? d : null);
     }
 
@@ -362,4 +366,62 @@ public sealed class FakeErpReader : IErpReader
         IssuanceDetailCalls.Add(issuanceId);
         return Track(() => IssuanceDetails.TryGetValue(issuanceId, out var d) ? d : null);
     }
+
+    // ------------------------------------------------------------------ «گزارش وضعیت ERP» (فقط خواندن)
+
+    /// <summary>سرسندهای هر نوع (بدون فیلتر؛ فیلتر بازه مثل ErpReader روی تاریخ سند در همین جعلی اعمال می‌شود)</summary>
+    public Dictionary<ErpDocKind, List<ErpDocHeader>> Docs { get; } = new();
+    /// <summary>خطای یک نوع سند (مثلاً خطای غیرکلی سفارش خرید)</summary>
+    public Dictionary<ErpDocKind, Exception> DocErrors { get; } = new();
+    /// <summary>اگر تنظیم شود همه‌ی فراخوانی‌های گزارش وضعیت این خطا را می‌دهند (ERP قطع)</summary>
+    public Exception? StatusReportError { get; set; }
+    /// <summary>اگر تنظیم شود GetDocumentsAsync تا کامل شدن آن منتظر می‌ماند (اجرای «در جریان»)</summary>
+    public Task? DocsGate { get; set; }
+    public Dictionary<string, List<ErpEnumOption>> Enums { get; } = new();
+    public List<ErpBomInfo> BomInfos { get; } = new();
+    public List<ErpParty> Parties { get; } = new();
+    public Dictionary<ErpMasterKind, List<ErpNamedItem>> MasterLists { get; } = new();
+    public List<ErpInventoryItem> AllInventory { get; } = new();
+    public int StatusReportCalls;
+    public List<string> Truncated { get; } = new();
+    public IReadOnlyCollection<string> TruncatedLists => Truncated;
+
+    public FakeErpReader Doc(ErpDocKind kind, ErpDocHeader d)
+    {
+        if (!Docs.TryGetValue(kind, out var list)) Docs[kind] = list = new List<ErpDocHeader>();
+        list.Add(d);
+        return this;
+    }
+
+    private Task<T> Status<T>(Func<T> f)
+    {
+        Interlocked.Increment(ref StatusReportCalls);
+        if (StatusReportError != null) return Task.FromException<T>(StatusReportError);
+        return Task.FromResult(f());
+    }
+
+    public async Task<ErpDocList> GetDocumentsAsync(ErpDocKind kind, DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        if (DocsGate != null) await DocsGate;
+        if (DocErrors.TryGetValue(kind, out var err)) { Interlocked.Increment(ref StatusReportCalls); throw err; }
+        return await Status(() =>
+        {
+            var all = Docs.TryGetValue(kind, out var l) ? l : new List<ErpDocHeader>();
+            var r = new ErpDocList(all.Where(d => TehranTime.DayOf(NSShemroonPricingApp.Infrastructure.ErpClient.ErpReader.DocDate(kind, d)) is { } day && day >= from && day <= to));
+            r.Undated = all.Count(d => TehranTime.DayOf(NSShemroonPricingApp.Infrastructure.ErpClient.ErpReader.DocDate(kind, d)) == null);
+            return r;
+        });
+    }
+
+    public Task<List<ErpEnumOption>?> GetEnumAsync(string enumType, CancellationToken ct = default)
+        => Status(() => Enums.TryGetValue(enumType, out var l) ? l.ToList() : null);
+
+    public Task<List<ErpBomInfo>> GetBomInfosAsync(DateOnly date, CancellationToken ct = default) => Status(() => BomInfos.ToList());
+
+    public Task<List<ErpParty>> GetPartiesAsync(CancellationToken ct = default) => Status(() => Parties.ToList());
+
+    public Task<List<ErpNamedItem>> GetMasterListAsync(ErpMasterKind kind, CancellationToken ct = default)
+        => Status(() => MasterLists.TryGetValue(kind, out var l) ? l.ToList() : new List<ErpNamedItem>());
+
+    public Task<List<ErpInventoryItem>> GetAllInventoryItemsAsync(CancellationToken ct = default) => Status(() => AllInventory.ToList());
 }

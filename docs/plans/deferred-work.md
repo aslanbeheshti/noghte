@@ -137,3 +137,18 @@
 - source_plan: `plan-ns-shemroon-consolidated-invoices.md`
   summary: The branch-invoice list Excel export (/api/invoices/excel) does not include the «تجمیع‌شده در TJ-…» column that the list screen shows.
   evidence: Only the JSON list gained consolidatedNumber; ExcelExportService.BuildInvoices was not changed.
+- source_plan: `plan-ns-shemroon-erp-status-report-phase1.md`
+  summary: ERP status report phase 2: document links and gap % (section 1), the daily process-gap analysis (section 7), and the «نکات قابل بررسی» checks as automatic rules (section 14).
+  evidence: The user chose to build the 14-section report in phases; phase 2 needs agreed heuristic matching rules (production doc→receipt, receipt→onward transfer).
+- source_plan: `plan-ns-shemroon-erp-status-report-phase1.md`
+  summary: ERP status report phase 3: transaction flow diagram (2), production plan → branch transfer matrix (4), target flows Shemroon Borani / Organizational / MRP (5), and the sales module (6).
+  evidence: Needs configured flow definitions (which production lines and warehouses form each flow) and heavy per-plan ERP reads.
+- source_plan: `plan-ns-shemroon-erp-status-report-phase1.md`
+  summary: The pricing panel has no dark theme at all (davur.css defines light tokens only); the ERP status page uses only theme tokens, so it follows the app once a dark theme exists, but «light and dark modes» is not testable today.
+  evidence: No prefers-color-scheme or data-theme rules in wwwroot/shared/css/davur.css or pricing/css/app.css (2026-11-14).
+- source_plan: `plan-ns-shemroon-erp-status-report-phase1.md`
+  summary: Enum names PLAN-STATUS-TYPE, PRODUCTION-STATUS-TYPE, INVOICE-STATUS-TYPE, PURCHASE-ORDER-STATUS-TYPE, REQUIREMENT-STATUS-TYPE, BILL-OF-MATERIAL-TYPE, PARTY-TYPE and PRODUCT-TYPE are not yet confirmed on the real ERP; if one is missing the report falls back to the documents' own statusName/typeName (or «نوع N» for BOM types). Confirm with one real compute and record the confirmed names.
+  evidence: Only ISSUANCE-PURPOSE-TYPE, RECEIPT-PURPOSE-TYPE and INVENTORY-TRANSACTION-STATUS-TYPE are confirmed (handoff-dotnet-v3.md).
+- source_plan: `plan-ns-shemroon-erp-status-report-phase1.md`
+  summary: ERP status report — tests for range Δ base selection (PreviousAsync) and for the 20-minute timeout path (needs an injectable timeout).
+  evidence: Review pass 1; both paths are untested but low impact.

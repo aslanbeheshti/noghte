@@ -65,6 +65,7 @@
     if (v === 'history') history();
     if (v === 'kardex') openKardex();
     if (v === 'sales') openSales();
+    if (v === 'erpstatus' && window.ErpStatusView) window.ErpStatusView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran() });
     if (v === 'openings') { obErrors(null); loadOpenings(); }
     if (v === 'manualprices') openManualPrices();
     if (v === 'hifo' && window.HifoView) window.HifoView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran() });

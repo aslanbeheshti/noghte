@@ -669,3 +669,59 @@ table.cj-prev tr.cj-taken td{color:var(--ink-3,#8a8a99);background:var(--surface
 table.cj-prev input[type=checkbox]{width:18px;height:18px}
 .cj-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
 .empty-note{padding:12px 14px;border-radius:var(--r-sm);background:var(--surface-3);color:var(--ink-2);margin:8px 0}
+/* =====================================================================
+   «گزارش وضعیت ERP» (#v-erpstatus) — فقط توکن‌های تم اپ
+   ===================================================================== */
+#v-erpstatus .es-saved{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--ink-3)}
+#v-erpstatus .es-saved button{all:unset;cursor:pointer;padding:3px 10px;border-radius:var(--r-pill);background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);font-size:12px}
+#v-erpstatus .es-saved button:hover,#v-erpstatus .es-saved button:focus-visible{border-color:var(--primary);color:var(--primary-ink)}
+#v-erpstatus .es-saved button.fail{border-color:var(--danger-line);color:var(--danger)}
+.es-banner{margin:0 0 14px;padding:10px 14px;border-radius:var(--r-sm);background:var(--warn-tint);border:1px solid var(--warn-line);color:var(--warn-ink);font-weight:700;font-size:13px}
+.es-fail{margin:0 0 14px;padding:10px 14px;border-radius:var(--r-sm);background:var(--danger-tint);border:1px solid var(--danger-line);color:var(--danger);font-size:12.5px}
+.es-head .es-meta{font-size:12.5px;color:var(--ink-2);line-height:1.9}
+.es-head .es-meta b{color:var(--ink)}
+.es-cmp{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px;color:var(--ink-3)}
+.es-cmp select{width:auto;min-width:0}
+.es-tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));margin-top:16px}
+.es-tile{background:var(--surface-2);border:1px solid var(--line);border-inline-start:4px solid var(--c,var(--primary));border-radius:var(--r-md);padding:12px 14px;min-width:0}
+.es-tile .tl{font-size:12px;color:var(--ink-3);display:block}
+.es-tile .tv{font-size:24px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;display:block;line-height:1.4}
+.es-tile .ts{font-size:12px;color:var(--ink-2);display:block}
+.es-tile .td{font-size:11.5px;display:inline-block;margin-top:4px;padding:1px 8px;border-radius:var(--r-pill);background:var(--surface-3);color:var(--ink-2)}
+.es-tile .td.up{background:var(--ok-tint);color:var(--ok)}
+.es-tile .td.dn{background:var(--danger-tint);color:var(--danger)}
+.es-sec h2{margin:0 0 12px;font-size:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.es-sec h3{margin:18px 0 8px;font-size:13.5px;color:var(--ink-2)}
+.es-sec table{min-width:0}
+.es-sec .tbl-wrap{max-height:none}
+.es-sec td.mt,.es-sec .mt{color:var(--ink-4)}
+.es-grid{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.es-grid > .card{min-width:0}
+.es-none{padding:14px;text-align:center;color:var(--ink-3);font-size:12.5px;background:var(--surface-2);border-radius:var(--r-sm)}
+.es-mx td.hc{text-align:center;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--primary) calc(var(--v,0) * 55%),var(--white));color:var(--ink);white-space:nowrap}
+.es-mx td.hc.hi{color:var(--white)}
+.es-mx td.hc small{opacity:.75}
+.es-mx th.rot{font-size:11px;white-space:nowrap}
+.es-bar{display:flex;align-items:center;gap:8px}
+.es-bar i{flex:1;height:8px;border-radius:var(--r-pill);background:var(--surface-3);overflow:hidden;position:relative;min-width:60px}
+.es-bar i b{position:absolute;inset:0 auto 0 0;inset-inline-start:0;width:var(--w,0);background:var(--ok-chart);border-radius:var(--r-pill)}
+.es-stack{display:flex;height:10px;border-radius:var(--r-pill);overflow:hidden;background:var(--surface-3);min-width:80px}
+.es-stack span{display:block;height:100%;width:var(--w,0);background:var(--c,var(--primary))}
+.es-parts{font-size:12px;color:var(--ink-2)}
+.es-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--ink-3);margin-top:6px}
+.es-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-inline-end:4px;vertical-align:middle}
+.es-dest{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12.5px}
+.es-dest span{padding:4px 10px;border-radius:var(--r-pill);background:var(--surface-2);border:1px solid var(--line)}
+@media (max-width:640px){
+  .es-tile .tv{font-size:20px}
+  .es-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media print{
+  body.print-es .es-ctrl,body.print-es .es-cmp,body.print-es #es-empty{display:none!important}
+  body.print-es #v-erpstatus .page-head{box-shadow:none;padding:0 0 8px}
+  body.print-es .es-grid{display:block}
+  body.print-es .es-grid > .card{margin-bottom:14px}
+  body.print-es .es-sec,body.print-es .es-head{break-inside:avoid-page}
+  body.print-es .es-tiles{grid-template-columns:repeat(4,1fr)}
+  body.print-es .es-mx td.hc{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

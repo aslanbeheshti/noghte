@@ -321,6 +321,70 @@ namespace NSShemroonPricingApp.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NSShemroonPricingApp.Domain.Entities.ErpStatusReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ComputedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ComputedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Payload")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("PeriodFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("PeriodTo")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PeriodType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime?>("PreviousComputedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PreviousPayload")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("StartedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PeriodType", "PeriodFrom", "PeriodTo")
+                        .IsUnique();
+
+                    b.ToTable("ErpStatusReports", t =>
+                        {
+                            t.HasCheckConstraint("CK_ErpStatusReports_PeriodType", "[PeriodType] IN ('month', 'range')");
+
+                            t.HasCheckConstraint("CK_ErpStatusReports_Status", "[Status] IN ('running', 'done', 'failed')");
+                        });
+                });
+
             modelBuilder.Entity("NSShemroonPricingApp.Domain.Entities.HifoBrand", b =>
                 {
                     b.Property<int>("Id")

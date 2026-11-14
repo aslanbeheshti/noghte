@@ -24,3 +24,4 @@
 | 2026-11-10 | «ردلاین فودکاست» برندهای HIFO و نمودار «فودکاست ٪ برندها» | `plan-ns-shemroon-brand-foodcost-redline.md` |
 | 2026-11-10 | «فاکتور تجمیعی» روزانه و هفتگی از فاکتورهای صادرشده | `plan-ns-shemroon-consolidated-invoices.md` |
 | 2026-11-14 | تجمیع چندسطحی: یک فاکتور در یک تجمیعی فعال از هر نوع (روزانه، هفتگی، ماهانه) | `plan-ns-shemroon-consolidated-invoices-multi-level.md` |
+| 2026-11-14 | «گزارش وضعیت ERP» فاز ۱ (کاشی‌ها و بخش‌های ۳ و ۸ تا ۱۳، ذخیره برای هر ماه/بازه) | `plan-ns-shemroon-erp-status-report-phase1.md` |

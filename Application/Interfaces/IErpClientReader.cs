@@ -67,5 +67,38 @@ namespace NSShemroonPricingApp.Application.Interfaces
         /// پیاده‌سازی پیش‌فرض null است (خواننده‌های آزمایشی قدیمی لازم نیست تغییر کنند).
         /// </summary>
         Task<List<ErpEnumOption>?> GetIssuancePurposesAsync(CancellationToken ct = default) => Task.FromResult<List<ErpEnumOption>?>(null);
+
+        // ------------------------------------------------------------------ «گزارش وضعیت ERP» (افزودنی، فقط GET)
+        // پیاده‌سازی پیش‌فرض: فهرست خالی / null تا خواننده‌های آزمایشی قدیمی لازم نباشد تغییر کنند.
+
+        /// <summary>
+        /// سرسندهای یک نوع سند در بازه‌ی from..to (روز تهران؛ فیلتر تاریخ سمت ERP اگر مسیر داشته باشد و دوباره در اپ).
+        /// رسید، حواله، برنامه، سند تولید و تعدیل با سطرها (IncludeItems). خطاها (کلی و غیرکلی) پرتاب می‌شوند.
+        /// </summary>
+        Task<ErpDocList> GetDocumentsAsync(ErpDocKind kind, DateOnly from, DateOnly to, CancellationToken ct = default)
+            => Task.FromResult(new ErpDocList());
+
+        /// <summary>مسیرهای صفحه‌بندی‌شده‌ای که به سقف صفحه رسیدند (فهرست شاید ناقص است). پیش‌فرض: هیچ.</summary>
+        IReadOnlyCollection<string> TruncatedLists => Array.Empty<string>();
+
+        /// <summary>گزینه‌های یک enum ERP (enums/{type}، مثل INVENTORY-TRANSACTION-STATUS-TYPE). null = خوانده نشد (خطای غیرکلی).</summary>
+        Task<List<ErpEnumOption>?> GetEnumAsync(string enumType, CancellationToken ct = default)
+            => Task.FromResult<List<ErpEnumOption>?>(null);
+
+        /// <summary>BOMهای معتبر یک روز با نوعشان (boms/{date}). خطاها پرتاب می‌شوند.</summary>
+        Task<List<ErpBomInfo>> GetBomInfosAsync(DateOnly date, CancellationToken ct = default)
+            => Task.FromResult(new List<ErpBomInfo>());
+
+        /// <summary>همه‌ی طرف حساب‌ها (parties، صفحه‌بندی‌شده). خطاها پرتاب می‌شوند.</summary>
+        Task<List<ErpParty>> GetPartiesAsync(CancellationToken ct = default)
+            => Task.FromResult(new List<ErpParty>());
+
+        /// <summary>یک فهرست داده‌ی پایه (دسته، بارکد، ویژگی کالا، واحد). خطاها پرتاب می‌شوند.</summary>
+        Task<List<ErpNamedItem>> GetMasterListAsync(ErpMasterKind kind, CancellationToken ct = default)
+            => Task.FromResult(new List<ErpNamedItem>());
+
+        /// <summary>همه‌ی ردیف‌های موجودی همه‌ی انبارها (inventory-items بدون فیلتر، صفحه‌بندی‌شده). خطاها پرتاب می‌شوند.</summary>
+        Task<List<ErpInventoryItem>> GetAllInventoryItemsAsync(CancellationToken ct = default)
+            => Task.FromResult(new List<ErpInventoryItem>());
     }
 }

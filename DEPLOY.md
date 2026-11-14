@@ -51,6 +51,17 @@
 - رمز ERP کاربر شعبه فقط نوشتنی است و هرگز نمایش داده نمی‌شود (خالی گذاشتن = بدون تغییر).
 - «ورود به جای کاربر» (impersonation) فقط داخل ماژول شعبه است و نام ادمین ثبت می‌شود.
 
+## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۱۰ (برای بسته‌ی بعدی): «گزارش وضعیت ERP» (فاز ۱)
+
+> **نکته‌ی مهم ارتقا:** یک migration تازه در `dbo`: `20261114102116_ErpStatusReports` (حالا آخرین migration `dbo`، بعد از `20261114092940_ConsolidatedMemberPeriodType`). فقط **جدول تازه‌ی** `dbo.ErpStatusReports` (یک ردیف برای هر دوره: `PeriodType` month/range، `PeriodFrom`، `PeriodTo`، `Payload` و `PreviousPayload` به‌صورت JSON، `ComputedAt/By`، `Status` running/done/failed، `Error`، `StartedAt/By`) با ایندکس یکتای `IX_ErpStatusReports_PeriodType_PeriodFrom_PeriodTo` و دو قید `CK_ErpStatusReports_PeriodType` و `CK_ErpStatusReports_Status`. هیچ جدول یا ستون موجودی تغییر نمی‌کند. **پیش از جایگزینی `app/`، `db/schema.sql` بسته را اجرا کنید**؛ وگرنه صفحه‌ی تازه ۵۰۰ می‌دهد (بقیه‌ی اپ بی‌اثر است). بررسی: `SELECT OBJECT_ID('dbo.ErpStatusReports');` نباید NULL باشد.
+
+- صفحه‌ی تازه‌ی **«گزارش وضعیت ERP»** در «پنل مرکزی ← گزارش‌ها» (`data-v="erpstatus"`): دوره = ماه شمسی (پیش‌فرض) یا بازه‌ی دلخواه؛ ماه جاری با برچسب «ناقص — ماه جاری تا …».
+- «محاسبه» / «محاسبه‌ی مجدد» (Admin و Finance) در پس‌زمینه با پیشرفت، **فقط با GET** از ERP می‌خواند و نتیجه را برای همان دوره ذخیره می‌کند؛ محاسبه‌ی مجدد نتیجه‌ی قبلی را در `PreviousPayload` نگه می‌دارد. هر دوره در هر لحظه یک محاسبه (درخواست دوم به همان می‌پیوندد)؛ حداکثر ۲ محاسبه‌ی هم‌زمان؛ مهلت ۲۰ دقیقه. خطا یا قطع ERP «ناموفق» با پیام فارسی ثبت می‌شود و گزارش ذخیره‌شده‌ی قبلی همچنان نمایش داده می‌شود.
+- محتوا: کاشی‌های سرِ گزارش با Δ نسبت به گزارش ذخیره‌شده‌ی ماه قبل، بخش‌های ۳ (شعب و انبارها، ماتریس انتقال، ورودی/خروجی هر انبار)، ۸ (داده‌های پایه)، ۹ (BOM و پوشش)، ۱۰ (رسیدها)، ۱۱ (حواله‌ها)، ۱۲ (سایر اسناد) و ۱۳ (موجودی انبارها)؛ «چاپ» (A4) و «خروجی اکسل».
+- Viewer فقط گزارش ذخیره‌شده را می‌بیند و **مبالغ** (جمع صورتحساب‌های خرید/مرجوعی) برایش از API و اکسل حذف می‌شوند؛ «محاسبه» برای Viewer ۴۰۳ است.
+- APIهای تازه: `GET /api/erp-status-report`، `GET /api/erp-status-report/report`، `POST /api/erp-status-report/compute`، `GET /api/erp-status-report/jobs/{id}`، `GET /api/erp-status-report/excel`.
+- مسیرهای ERP که خوانده می‌شوند (همه GET): `receipts`، `issuances` (همه‌ی انبارها)، `plans`، `productions`، `adjustments`، `purchase-invoices` (و در صورت نبود سطر در فهرست، `purchase-invoices/{id}`)، `returned-purchase-invoices`، `purchase-orders`، `sales-items`، `requirements`، `products`، `product-feature-applicabilities`، `boms/{امروز}`، `productcategries`، `barcodes`، `product-features`، `unit-of-measures`، `parties`، `facilities`، `financial-periods`، `inventory-items` و `enums/{type}`. کاربر سرویس ERP باید به این مسیرها دسترسی خواندن داشته باشد؛ مسیری که خطای غیرکلی بدهد فقط هشدار همان بخش است. طرح: `docs/plans/plan-ns-shemroon-erp-status-report-phase1.md`.
+
 ## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۱۰ (برای بسته‌ی بعدی): تجمیع چندسطحی (روزانه، هفتگی، ماهانه)
 
 > **نکته‌ی مهم ارتقا:** یک migration تازه در `dbo`: `20261114092940_ConsolidatedMemberPeriodType` (حالا آخرین migration `dbo`، بعد از `20261110141803_ConsolidatedInvoices`). کارهایش به ترتیب:
