@@ -184,9 +184,15 @@ table.kardex td .warn{max-width:260px}
 @media print{
   body.print-inv .app,body.print-inv .drawer,body.print-inv .toasts,body.print-inv .jdp,body.print-inv dialog{display:none!important}
   body.print-inv #print-area{display:block}
-  body.print-inv #print-area .inv{border:0;margin:0;width:148mm;height:210mm;page-break-after:always;box-shadow:none}
+  /* ارتفاع ثابت یک صفحه نیست (فقط حداقل): فاکتور پرردیف به صفحه‌ی بعد می‌رود و «جمع کل» روی «مبلغ به حروف» نمی‌افتد */
+  body.print-inv #print-area .inv{border:0;margin:0;width:148mm;height:auto;min-height:210mm;page-break-after:always;box-shadow:none}
+  /* جمع کل فقط یک بار در پایان جدول (نه تکرار پایین هر صفحه)؛ سرستون در هر صفحه؛ ردیف‌ها بین دو صفحه نصف نمی‌شوند */
+  body.print-inv #print-area .inv thead{display:table-header-group}
+  body.print-inv #print-area .inv tfoot{display:table-row-group}
+  body.print-inv #print-area .inv tr{break-inside:avoid;page-break-inside:avoid}
+  body.print-inv #print-area .inv .words,body.print-inv #print-area .inv .note,body.print-inv #print-area .inv .sign{flex-shrink:0;break-inside:avoid;page-break-inside:avoid}
   /* A4: همان چیدمان، بزرگ‌تر (۲۱۰×۲۹۷ میلی‌متر) */
-  body.print-inv.print-a4 #print-area .inv{width:210mm;height:297mm;padding:13mm 12mm;font-size:12pt}
+  body.print-inv.print-a4 #print-area .inv{width:210mm;height:auto;min-height:297mm;padding:13mm 12mm;font-size:12pt}
   body.print-inv.print-a4 #print-area .inv .co b{font-size:14pt}
   body.print-inv.print-a4 #print-area .inv .ttl{font-size:16pt}
 }
