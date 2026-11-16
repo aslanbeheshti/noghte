@@ -148,7 +148,7 @@ namespace NSSemroonBranchApp.Application.Services
             return result;
         }
 
-        public async Task<IssueRequirementResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance)
+        public async Task<IssueRequirementResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance, bool dryGoods = false)
         {
             // رسید داخلی از اپ حذف شد (تصمیم ۲۰۲۶-۱۰-۱۲): mode غیر از Issuance قبل از هر تماس ERP رد می‌شود
             // (قبلاً بی‌صدا به حواله‌ی انتقال تبدیل می‌شد). وضعیت محاسبه دست نمی‌خورد.
@@ -205,6 +205,8 @@ namespace NSSemroonBranchApp.Application.Services
             }
 
             var referenceNumbers = new List<string>();
+            // تگ «سفارش‌گذاری بار خشک»: روی هر حواله‌ای که همین صدور می‌فرستد (هر دو حواله‌ی تفکیک، یا فقط باقی‌مانده در ادامه)
+            var description = IssuanceWriter.DescriptionFor(dryGoods);
 
             // حواله‌ی اول (نیمه‌ساخته) که در صدور قبلی ثبت و ذخیره شده: در صدور دوباره تکرار نمی‌شود
             var alreadyIssuedFirstPart = calculation.SemiFinishedIssuanceReferenceNo;
@@ -224,7 +226,7 @@ namespace NSSemroonBranchApp.Application.Services
                     }
                     else if (semiFinishedItems.Count > 0)
                     {
-                        var refNo = await CreateIssuanceAsync(erpClient, FacilityIds.SemiFinished, calculation.FacilityId, dateString, semiFinishedItems);
+                        var refNo = await CreateIssuanceAsync(erpClient, FacilityIds.SemiFinished, calculation.FacilityId, dateString, semiFinishedItems, description);
                         if (refNo != null)
                         {
                             referenceNumbers.Add(refNo);
@@ -236,13 +238,13 @@ namespace NSSemroonBranchApp.Application.Services
 
                     if (normalItems.Count > 0)
                     {
-                        var refNo = await CreateIssuanceAsync(erpClient, FacilityIds.CentralWarehouse, calculation.FacilityId, dateString, normalItems);
+                        var refNo = await CreateIssuanceAsync(erpClient, FacilityIds.CentralWarehouse, calculation.FacilityId, dateString, normalItems, description);
                         if (refNo != null) referenceNumbers.Add(refNo);
                     }
                 }
                 else
                 {
-                    var refNo = await CreateIssuanceAsync(erpClient, FacilityIds.CentralWarehouse, calculation.FacilityId, dateString, itemsToIssue);
+                    var refNo = await CreateIssuanceAsync(erpClient, FacilityIds.CentralWarehouse, calculation.FacilityId, dateString, itemsToIssue, description);
                     if (refNo != null) referenceNumbers.Add(refNo);
                 }
             }
@@ -338,7 +340,8 @@ namespace NSSemroonBranchApp.Application.Services
             int sourceFacilityId,
             int destinationFacilityId,
             string dateString,
-            List<RequirementCalculationItem> items)
+            List<RequirementCalculationItem> items,
+            string? description = null)
         {
             var itemsList = new List<object>();
             foreach (var item in items)
@@ -352,16 +355,36 @@ namespace NSSemroonBranchApp.Application.Services
                 itemsList.Add(itemObj);
             }
 
-            var body = new
+            string response;
+            // بدون description: دقیقاً همان بدنه‌ی قبلی (بدون کلید description)
+            if (description == null)
             {
-                facilityId = sourceFacilityId,
-                destinationFacilityId = destinationFacilityId,
-                purpose = 7,
-                date = dateString,
-                items = itemsList
-            };
+                var body = new
+                {
+                    facilityId = sourceFacilityId,
+                    destinationFacilityId = destinationFacilityId,
+                    purpose = 7,
+                    date = dateString,
+                    items = itemsList
+                };
 
-            var response = await erpClient.PostAsync("issuances", body);
+                response = await erpClient.PostAsync("issuances", body);
+            }
+            else
+            {
+                // تگ «سفارش‌گذاری بار خشک» (۲۰۲۶-۱۱-۱۶): همان بدنه + description در انتها
+                var bodyWithDescription = new
+                {
+                    facilityId = sourceFacilityId,
+                    destinationFacilityId = destinationFacilityId,
+                    purpose = 7,
+                    date = dateString,
+                    items = itemsList,
+                    description = description
+                };
+
+                response = await erpClient.PostAsync("issuances", bodyWithDescription);
+            }
 
             var errorMsg = ExtractErpErrorMessage(response);
             if (errorMsg != null)

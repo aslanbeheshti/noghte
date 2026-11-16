@@ -562,6 +562,9 @@
             // تسویه‌ی کسری فقط با حواله‌ی انتقال از انبار مرکزی (رسید داخلی حذف شد)
             html += '<p class="mode-title">روش تسویه‌ی کسری: <strong>حواله انتقال از انبار مرکزی</strong> — نیاز به تأیید دریافت جداگانه در شعبه دارد.</p>' +
                     '<input type="radio" name="mrpIssuanceMode" value="Issuance" checked hidden>';
+            // تگ اختیاری «سفارش‌گذاری بار خشک» → «توضیحات» حواله‌ی انتقال در ERP (پیش‌فرض خاموش)
+            html += '<label class="chk" style="flex-wrap:wrap"><input type="checkbox" id="mrpDryGoods" onchange="refreshMrpDryGoodsHint()"> سفارش‌گذاری بار خشک' +
+                    '<span class="muted" id="mrpDryGoodsHint" hidden>توضیحات حواله در ERP: سفارش گذاری بار خشک</span></label>';
             html += '<div class="btn-row" style="justify-content:flex-start;">';
             html += '<button type="button" class="btn primary" id="issueBtn" onclick="issueMrp()"><i class="ti ti-check" aria-hidden="true"></i>ثبت</button>';
             html += '<button type="button" class="btn" onclick="exportMrpExcel()"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>';
@@ -596,14 +599,26 @@
         var mode = modeInput ? modeInput.value : 'Issuance';
         var btn = $('issueBtn');
         if (btn) btn.disabled = true;
-        var result = await apiPost('/api/branch/Mrp/' + currentMrpCalculationId + '/issue?mode=' + encodeURIComponent(mode), {});
+        var dryGoodsInput = $('mrpDryGoods');
+        var dryGoods = !!(dryGoodsInput && dryGoodsInput.checked);
+        if (dryGoodsInput) dryGoodsInput.disabled = true;
+        var result = await apiPost('/api/branch/Mrp/' + currentMrpCalculationId + '/issue?mode=' + encodeURIComponent(mode), { dryGoods: dryGoods });
         if (btn) btn.disabled = false;
+        if (dryGoodsInput) dryGoodsInput.disabled = false;
         if (!result) return;
+        // تگ بعد از ارسال موفق به حالت پیش‌فرض (خاموش) برمی‌گردد
+        if (!apiFailed(result) && result.success && dryGoodsInput) { dryGoodsInput.checked = false; refreshMrpDryGoodsHint(); }
         var msgHtml = (!apiFailed(result) && result.success)
             ? '<div class="success-box">' + escHtml(result.message) + ' — شماره سند: ' + escHtml(result.issuanceReferenceNo) + '</div>'
             : '<div class="error-box">' + escHtml(apiErrorMessage(result, 'ثبت ناموفق بود.')) + '</div>';
         // insertAdjacentHTML تا انتخاب روش تسویه و جدول بازسازی نشوند
         $('mrpResult').insertAdjacentHTML('beforeend', msgHtml);
+    }
+
+    /** خط راهنمای تگ بار خشک فقط وقتی تیک خورده دیده می‌شود. */
+    function refreshMrpDryGoodsHint() {
+        var input = $('mrpDryGoods'), hint = $('mrpDryGoodsHint');
+        if (input && hint) hint.hidden = !input.checked;
     }
 
     async function exportMrpExcel() {

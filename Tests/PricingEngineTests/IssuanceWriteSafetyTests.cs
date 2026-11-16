@@ -535,6 +535,97 @@ public class IssuanceWriteSafetyTests : IDisposable
         AssertNoPartial(refusedId);
     }
 
+    // ------------------------------------------------------------------ تگ «سفارش‌گذاری بار خشک» (description حواله)
+
+    private const string DryGoodsText = "سفارش گذاری بار خشک";
+
+    /// <summary>description بدنه‌ی POST (JsonDocument، چون Serialize پیش‌فرض متن فارسی را escape می‌کند)؛ نبود کلید = null.</summary>
+    private static string? DescriptionOf(string body)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(body);
+        return doc.RootElement.TryGetProperty("description", out var d) ? d.GetString() : null;
+    }
+
+    [Fact]
+    public void DryGoodsTag_ConstantIsExactText()
+    {
+        Assert.Equal(DryGoodsText, IssuanceWriter.DryGoodsDescription);
+        Assert.Equal(DryGoodsText, IssuanceWriter.DescriptionFor(true));
+        Assert.Null(IssuanceWriter.DescriptionFor(false));
+    }
+
+    [Fact]
+    public async Task DryGoodsTag_MrpTagged_BodyHasDescription()
+    {
+        var calcId = AddMrpCalc();
+        var erp = new ScriptedWriteErp(Ok("M-1"));
+        using (var db = NewDb())
+        {
+            var r = await new MrpService(new Factory(erp), db).IssueAsync(Clerk(), calcId, IssuanceModes.Issuance, dryGoods: true);
+            Assert.True(r.Success);
+        }
+        Assert.Single(erp.Bodies);
+        Assert.Equal(DryGoodsText, DescriptionOf(erp.Bodies[0]));
+        // بقیه‌ی بدنه همان است (مبدأ، مقصد، purpose، اقلام)
+        Assert.StartsWith("{\"facilityId\":1044,\"destinationFacilityId\":11,\"purpose\":7,\"date\":\"2026-10-12T00:00:00\",\"items\":[{\"productFeatureApplicabilityId\":5,\"unitId\":3,\"qty\":3}],\"description\":", erp.Bodies[0]);
+    }
+
+    [Fact]
+    public async Task DryGoodsTag_MrpUntagged_BodyExactlyAsBefore()
+    {
+        var calcId = AddMrpCalc();
+        var erp = new ScriptedWriteErp(Ok("M-1"));
+        using (var db = NewDb())
+            Assert.True((await new MrpService(new Factory(erp), db).IssueAsync(Clerk(), calcId)).Success);
+        Assert.Equal("{\"facilityId\":1044,\"destinationFacilityId\":11,\"purpose\":7,\"date\":\"2026-10-12T00:00:00\",\"items\":[{\"productFeatureApplicabilityId\":5,\"unitId\":3,\"qty\":3}]}", erp.Bodies.Single());
+    }
+
+    [Fact]
+    public async Task DryGoodsTag_RequirementSplitTagged_BothIssuancesCarryDescription()
+    {
+        Configure(central: 1044, semiFinished: 2000, splitBranch: 11);
+        var calcId = AddRequirementCalc(withSemiFinished: true);
+        var erp = new ScriptedWriteErp(Ok("SF-77"), Ok("N-88"));
+        using (var db = NewDb())
+            Assert.True((await new RequirementCalculationService(db, new Factory(erp), null!).IssueAsync(Clerk(), calcId, IssuanceModes.Issuance, dryGoods: true)).Success);
+        Assert.Equal(2, erp.Bodies.Count);
+        Assert.Contains("\"facilityId\":2000", erp.Bodies[0]);
+        Assert.Contains("\"facilityId\":1044", erp.Bodies[1]);
+        Assert.All(erp.Bodies, b => Assert.Equal(DryGoodsText, DescriptionOf(b)));
+    }
+
+    [Fact]
+    public async Task DryGoodsTag_RequirementResumeTagged_OnlySecondPostedWithDescription()
+    {
+        Configure(central: 1044, semiFinished: 2000, splitBranch: 11);
+        var calcId = AddRequirementCalc(withSemiFinished: true);
+        using (var db = NewDb())
+            await new RequirementCalculationService(db, new Factory(new ScriptedWriteErp(Ok("SF-77"), Refused("no"))), null!).IssueAsync(Clerk(), calcId);
+        AssertPartial(calcId, "SF-77");
+
+        var retryErp = new ScriptedWriteErp(Ok("N-88"));
+        using (var db = NewDb())
+        {
+            var r = await new RequirementCalculationService(db, new Factory(retryErp), null!).IssueAsync(Clerk(), calcId, IssuanceModes.Issuance, dryGoods: true);
+            Assert.True(r.Success);
+            Assert.Equal("SF-77 ، N-88", r.IssuanceReferenceNo);
+        }
+        Assert.Single(retryErp.Bodies);
+        Assert.Contains("\"facilityId\":1044", retryErp.Bodies[0]);
+        Assert.DoesNotContain("\"productFeatureApplicabilityId\":6", retryErp.Bodies[0]);
+        Assert.Equal(DryGoodsText, DescriptionOf(retryErp.Bodies[0]));
+    }
+
+    [Fact]
+    public async Task DryGoodsTag_RequirementUntagged_BodyExactlyAsBefore()
+    {
+        var calcId = AddRequirementCalc();
+        var erp = new ScriptedWriteErp(Ok("N-1"));
+        using (var db = NewDb())
+            Assert.True((await new RequirementCalculationService(db, new Factory(erp), null!).IssueAsync(Clerk(), calcId)).Success);
+        Assert.Equal("{\"facilityId\":1044,\"destinationFacilityId\":11,\"purpose\":7,\"date\":\"2026-10-12T00:00:00\",\"items\":[{\"productFeatureApplicabilityId\":5,\"unitId\":3,\"qty\":3}]}", erp.Bodies.Single());
+    }
+
     // ------------------------------------------------------------------ کمکی‌ها
 
     private static T WithUser<T>(T controller, CurrentUserInfo user) where T : ControllerBase
@@ -551,7 +642,7 @@ public class IssuanceWriteSafetyTests : IDisposable
         public ThrowingMrp(Exception ex) { _ex = ex; }
         public Task<MrpItemsResultDto> GetItemsAsync(CurrentUserInfo user) => throw _ex;
         public Task<MrpRunResultDto> RunAsync(CurrentUserInfo user, DateOnly workingDate) => throw _ex;
-        public Task<IssueMrpResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance) => throw _ex;
+        public Task<IssueMrpResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance, bool dryGoods = false) => throw _ex;
         public Task<byte[]> ExportShortageExcelAsync(CurrentUserInfo user, int calculationId) => throw _ex;
     }
 

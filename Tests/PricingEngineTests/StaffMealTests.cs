@@ -227,6 +227,8 @@ public class StaffMealTests : IDisposable
             .OrderBy(x => x.Item1).ToList();
         Assert.Equal(items.Select(i => (i.Item, 9, i.Qty)).OrderBy(x => x.Item).ToList(), got);
         Assert.Equal(new[] { "date", "destinationFacilityId", "facilityId", "items", "purpose" }, root.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal));
+        // تگ «سفارش‌گذاری بار خشک» هرگز روی حواله‌ی غذای پرسنلی نمی‌نشیند
+        Assert.False(root.TryGetProperty("description", out _));
     }
 
     // ------------------------------------------------------------------ تقویم

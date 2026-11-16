@@ -149,7 +149,7 @@ namespace NSSemroonBranchApp.Application.Services
             return result;
         }
 
-        public async Task<IssueMrpResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance)
+        public async Task<IssueMrpResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance, bool dryGoods = false)
         {
             // رسید داخلی از اپ حذف شد (تصمیم ۲۰۲۶-۱۰-۱۲): mode غیر از Issuance قبل از هر تماس ERP رد می‌شود
             // (قبلاً بی‌صدا به حواله‌ی انتقال تبدیل می‌شد). وضعیت محاسبه دست نمی‌خورد.
@@ -201,7 +201,8 @@ namespace NSSemroonBranchApp.Application.Services
             string? issuanceReferenceNo;
             try
             {
-                issuanceReferenceNo = await CreateDraftIssuanceAsync(erpClient, calculation.FacilityId, dateString, calculation.Items);
+                issuanceReferenceNo = await CreateDraftIssuanceAsync(
+                    erpClient, calculation.FacilityId, dateString, calculation.Items, IssuanceWriter.DescriptionFor(dryGoods));
             }
             catch (ErpRequestFailedException ex)
             {
@@ -283,9 +284,11 @@ namespace NSSemroonBranchApp.Application.Services
             Application.Interfaces.IErpClient erpClient,
             int destinationFacilityId,
             string dateString,
-            List<MrpCalculationItem> shortageItems)
+            List<MrpCalculationItem> shortageItems,
+            string? description = null)
             => IssuanceWriter.CreateDraftIssuanceAsync(
                 erpClient, destinationFacilityId, dateString,
-                shortageItems.Select(i => (i.ItemId, i.UnitId, i.ShortageQty)));
+                shortageItems.Select(i => (i.ItemId, i.UnitId, i.ShortageQty)),
+                description);
     }
 }

@@ -74,7 +74,10 @@ namespace NSSemroonBranchApp.Controllers
         /// حواله‌ی نهایی را برای یک محاسبه‌ی قبلی صادر می‌کند (مسیر نوشتن ERP بدون تغییر در MrpService).
         /// </summary>
         [HttpPost("{calculationId}/issue")]
-        public async Task<IActionResult> Issue(int calculationId, [FromQuery] string mode = IssuanceModes.Issuance)
+        public async Task<IActionResult> Issue(
+            int calculationId,
+            [FromQuery] string mode = IssuanceModes.Issuance,
+            [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] DryGoodsTagRequest? request = null)
         {
             var user = BranchCurrentUser.Get(HttpContext);
             var blocked = Precondition(user);
@@ -88,7 +91,8 @@ namespace NSSemroonBranchApp.Controllers
 
             try
             {
-                return Ok(await _mrpService.IssueAsync(user, calculationId, mode));
+                // بدنه‌ی اختیاری {dryGoods}: بدون بدنه = بدون تگ (کلاینت قدیمی مثل قبل)
+                return Ok(await _mrpService.IssueAsync(user, calculationId, mode, request?.DryGoods == true));
             }
             catch (ErpWriteOutcomeUnknownException ex)
             {

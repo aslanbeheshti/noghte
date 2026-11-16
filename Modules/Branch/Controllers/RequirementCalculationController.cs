@@ -52,7 +52,10 @@ namespace NSSemroonBranchApp.Controllers
         /// مرحله۵: صدور حواله‌ی نهایی برای یک محاسبه‌ی قبلی.
         /// </summary>
         [HttpPost("{calculationId}/issue")]
-        public async Task<IActionResult> Issue(int calculationId, [FromQuery] string mode = IssuanceModes.Issuance)
+        public async Task<IActionResult> Issue(
+            int calculationId,
+            [FromQuery] string mode = IssuanceModes.Issuance,
+            [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] DryGoodsTagRequest? request = null)
         {
             var user = await GetUserFromTokenAsync();
             if (user == null)
@@ -68,7 +71,8 @@ namespace NSSemroonBranchApp.Controllers
 
             try
             {
-                var result = await _calculationService.IssueAsync(user, calculationId, mode);
+                // بدنه‌ی اختیاری {dryGoods}: بدون بدنه = بدون تگ (کلاینت قدیمی مثل قبل)
+                var result = await _calculationService.IssueAsync(user, calculationId, mode, request?.DryGoods == true);
                 return Ok(result);
             }
             catch (ErpWriteOutcomeUnknownException ex)

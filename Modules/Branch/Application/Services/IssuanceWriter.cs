@@ -14,6 +14,15 @@ namespace NSSemroonBranchApp.Application.Services
         /// <summary>purpose حواله‌ی انتقال در ERP</summary>
         public const int TransferPurpose = 7;
 
+        /// <summary>
+        /// متن ثابت تگ «سفارش‌گذاری بار خشک» که در «توضیحات» (description) حواله‌ی انتقال ERP نوشته می‌شود
+        /// (افزوده‌ی ۲۰۲۶-۱۱-۱۶؛ MRP، سفارش‌گذاری و نیازمندی خودکار). تنها محل تعریف این متن.
+        /// </summary>
+        public const string DryGoodsDescription = "سفارش گذاری بار خشک";
+
+        /// <summary>تگ بار خشک → متن توضیحات؛ بدون تگ → null (بدون کلید description، بدنه‌ی قبلی).</summary>
+        public static string? DescriptionFor(bool dryGoods) => dryGoods ? DryGoodsDescription : null;
+
         /// <summary>تاریخ حواله به شکلی که ERP می‌خواهد (همان قالب MRP).</summary>
         public static string DateString(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + "T00:00:00";
 
@@ -22,8 +31,9 @@ namespace NSSemroonBranchApp.Application.Services
             IErpClient erpClient,
             int destinationFacilityId,
             string dateString,
-            IEnumerable<(int ItemId, int UnitId, decimal Qty)> items)
-            => CreateDraftIssuanceAsync(erpClient, FacilityIds.CentralWarehouse, destinationFacilityId, dateString, items);
+            IEnumerable<(int ItemId, int UnitId, decimal Qty)> items,
+            string? description = null)
+            => CreateDraftIssuanceAsync(erpClient, FacilityIds.CentralWarehouse, destinationFacilityId, dateString, items, description);
 
         /// <summary>
         /// حواله‌ی انتقال پیش‌نویس با انبار مبدأ صریح (افزوده‌ی ۲۰۲۶-۱۱-۰۷ برای «سفارش غذای پرسنلی»: مبدأ = انبار غذای پرسنلی).
@@ -34,9 +44,10 @@ namespace NSSemroonBranchApp.Application.Services
             int sourceFacilityId,
             int destinationFacilityId,
             string dateString,
-            IEnumerable<(int ItemId, int UnitId, decimal Qty)> items)
+            IEnumerable<(int ItemId, int UnitId, decimal Qty)> items,
+            string? description = null)
         {
-            var response = await PostDraftIssuanceRawAsync(erpClient, sourceFacilityId, destinationFacilityId, dateString, items);
+            var response = await PostDraftIssuanceRawAsync(erpClient, sourceFacilityId, destinationFacilityId, dateString, items, description);
 
             var errorMsg = ExtractErpErrorMessage(response);
             if (errorMsg != null)
@@ -56,7 +67,8 @@ namespace NSSemroonBranchApp.Application.Services
             int sourceFacilityId,
             int destinationFacilityId,
             string dateString,
-            IEnumerable<(int ItemId, int UnitId, decimal Qty)> items)
+            IEnumerable<(int ItemId, int UnitId, decimal Qty)> items,
+            string? description = null)
         {
             var itemsList = new List<object>();
 
@@ -71,16 +83,32 @@ namespace NSSemroonBranchApp.Application.Services
                 itemsList.Add(itemObj);
             }
 
-            var body = new
+            // بدون description: دقیقاً همان بدنه‌ی قبلی (بدون کلید description) — تست‌های بدنه‌ی دقیق به این وابسته‌اند.
+            if (description == null)
+            {
+                var body = new
+                {
+                    facilityId = sourceFacilityId,
+                    destinationFacilityId = destinationFacilityId,
+                    purpose = TransferPurpose,
+                    date = dateString,
+                    items = itemsList
+                };
+
+                return await erpClient.PostAsync("issuances", body);
+            }
+
+            var bodyWithDescription = new
             {
                 facilityId = sourceFacilityId,
                 destinationFacilityId = destinationFacilityId,
                 purpose = TransferPurpose,
                 date = dateString,
-                items = itemsList
+                items = itemsList,
+                description = description
             };
 
-            return await erpClient.PostAsync("issuances", body);
+            return await erpClient.PostAsync("issuances", bodyWithDescription);
         }
 
         /// <summary>

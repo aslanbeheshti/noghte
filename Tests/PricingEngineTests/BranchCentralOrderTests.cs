@@ -280,6 +280,24 @@ public class BranchCentralOrderTests : IDisposable
         Assert.Equal(("غلات", false, (int?)null), (r5.CategoryTitle, r5.IsPinned, r5.PinOrder));
     }
 
+    /// <summary>تگ «سفارش‌گذاری بار خشک» روی سفارش مرکزی: یک حواله با description؛ بقیه‌ی بدنه همان.</summary>
+    [Fact]
+    public async Task CentralOrder_DryGoodsTagged_OneIssuanceWithDescription()
+    {
+        await SeedList();
+        var id = await ApprovedCentralOrder((7, 3m));
+        var erp = new FakeErp { Get = Erp };
+        erp.PostResults.Enqueue(PostOk("HV-CDG"));
+        using (var db = NewDb())
+            await Svc(db, erp).SendAsync(Clerk(), id, dryGoods: true);
+
+        var body = erp.Bodies.Single();
+        using var doc = JsonDocument.Parse(body);
+        Assert.Equal("سفارش گذاری بار خشک", doc.RootElement.GetProperty("description").GetString());
+        Assert.StartsWith("{\"facilityId\":1044,\"destinationFacilityId\":11,\"purpose\":7,\"date\":\"2026-11-10T00:00:00\",\"items\":[{\"productFeatureApplicabilityId\":7,\"unitId\":3,\"qty\":3}],\"description\":", body);
+        Assert.Equal(new[] { 5, 6, 7 }, ActiveList());
+    }
+
     [Fact]
     public async Task ItemAlreadyActiveInList_CentralOrderStillAllowed_ListEntrySkipped()
     {

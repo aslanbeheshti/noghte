@@ -579,7 +579,7 @@ namespace NSSemroonBranchApp.Application.Services
             return new BranchOrderActionResultDto { Message = "سفارش به پیش‌نویس برگشت.", Order = await ToDtoWithLotsAsync(order) };
         }
 
-        public async Task<BranchOrderActionResultDto> SendAsync(CurrentUserInfo user, int orderId)
+        public async Task<BranchOrderActionResultDto> SendAsync(CurrentUserInfo user, int orderId, bool dryGoods = false)
         {
             EnsureNotSuperAdmin(user);
             await SendLock.WaitAsync();
@@ -648,7 +648,8 @@ namespace NSSemroonBranchApp.Application.Services
                 {
                     referenceNo = await IssuanceWriter.CreateDraftIssuanceAsync(
                         erp, order.FacilityId, IssuanceWriter.DateString(order.RequiredDate),
-                        lines.Select(l => (l.ItemId, l.UnitId, l.Qty)));
+                        lines.Select(l => (l.ItemId, l.UnitId, l.Qty)),
+                        IssuanceWriter.DescriptionFor(dryGoods));
                 }
                 catch (ErpRequestFailedException ex)
                 {

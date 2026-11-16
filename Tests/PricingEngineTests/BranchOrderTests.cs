@@ -488,6 +488,44 @@ public class BranchOrderTests : IDisposable
         Assert.Equal(7, saved.SentByUserId);
     }
 
+    // ------------------------------------------------------------------ تگ «سفارش‌گذاری بار خشک» (description حواله)
+
+    private static string? DescriptionOf(string body)
+    {
+        using var doc = JsonDocument.Parse(body);
+        return doc.RootElement.TryGetProperty("description", out var d) ? d.GetString() : null;
+    }
+
+    [Fact]
+    public async Task Send_DryGoodsTagged_ViaController_OneIssuanceWithDescription()
+    {
+        var id = await NewOrder(BranchOrderStatus.Approved, qty5: 10m);
+        using var db = NewDb();
+        var erp = new FakeErp();
+        erp.PostResults.Enqueue(PostOk("HV-DG1"));
+        var r = await WithUser(new BranchOrderController(Svc(db, erp)), Clerk()).Send(id, new DryGoodsTagRequest { DryGoods = true });
+
+        Assert.Equal(200, (r as ObjectResult)?.StatusCode ?? 200);
+        var body = erp.Bodies.Single();
+        Assert.Equal("سفارش گذاری بار خشک", DescriptionOf(body));
+        Assert.StartsWith("{\"facilityId\":1044,\"destinationFacilityId\":11,\"purpose\":7,\"date\":\"2026-10-25T00:00:00\",\"items\":[{\"productFeatureApplicabilityId\":5,\"unitId\":3,\"qty\":10}],\"description\":", body);
+        Assert.Equal("HV-DG1", Reload(id).ErpReferenceNo);
+    }
+
+    [Fact]
+    public async Task Send_DryGoodsUntaggedOrOldClient_ViaController_BodyExactlyAsBefore()
+    {
+        foreach (var request in new DryGoodsTagRequest?[] { null, new DryGoodsTagRequest(), new DryGoodsTagRequest { DryGoods = false } })
+        {
+            var id = await NewOrder(BranchOrderStatus.Approved, qty5: 10m);
+            using var db = NewDb();
+            var erp = new FakeErp();
+            erp.PostResults.Enqueue(PostOk("HV-N"));
+            await WithUser(new BranchOrderController(Svc(db, erp)), Clerk()).Send(id, request);
+            Assert.Equal("{\"facilityId\":1044,\"destinationFacilityId\":11,\"purpose\":7,\"date\":\"2026-10-25T00:00:00\",\"items\":[{\"productFeatureApplicabilityId\":5,\"unitId\":3,\"qty\":10}]}", erp.Bodies.Single());
+        }
+    }
+
     [Fact]
     public async Task Send_AllQtyZero_400_NoPost()
     {

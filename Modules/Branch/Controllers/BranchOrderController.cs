@@ -122,8 +122,11 @@ namespace NSSemroonBranchApp.Controllers
 
         /// <summary>POST orders/{orderId}/send — ارسال به ERP: یک حواله‌ی انتقال پیش‌نویس از انبار مرکزی با اعتبار ERP خود کاربر شعبه (فقط کاربر همان شعبه).</summary>
         [HttpPost("orders/{orderId}/send")]
-        public Task<IActionResult> Send(int orderId)
-            => Run(user => _service.SendAsync(user, orderId));
+        public Task<IActionResult> Send(
+            int orderId,
+            [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] DryGoodsTagRequest? request = null)
+            // بدنه‌ی اختیاری {dryGoods}: تگ «سفارش‌گذاری بار خشک» → description حواله؛ بدون بدنه = مثل قبل
+            => Run(user => _service.SendAsync(user, orderId, request?.DryGoods == true));
 
         private async Task<IActionResult> Run<T>(Func<CurrentUserInfo, Task<T>> action)
         {

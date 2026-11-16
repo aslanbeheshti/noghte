@@ -32,6 +32,6 @@ namespace NSSemroonBranchApp.Application.Interfaces
 
         Task<BranchOrderActionResultDto> ReturnToDraftAsync(CurrentUserInfo user, int orderId);
 
-        Task<BranchOrderActionResultDto> SendAsync(CurrentUserInfo user, int orderId);
+        Task<BranchOrderActionResultDto> SendAsync(CurrentUserInfo user, int orderId, bool dryGoods = false);
     }
 }

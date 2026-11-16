@@ -13,7 +13,7 @@ namespace NSSemroonBranchApp.Application.Interfaces
 
         Task<MrpRunResultDto> RunAsync(CurrentUserInfo user, DateOnly workingDate);
 
-        Task<IssueMrpResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance);
+        Task<IssueMrpResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance, bool dryGoods = false);
 
         Task<byte[]> ExportShortageExcelAsync(CurrentUserInfo user, int calculationId);
     }

@@ -224,6 +224,7 @@
                 <button type="button" class="btn primary" id="saveBtn" hidden><i class="ti ti-device-floppy" aria-hidden="true"></i>ثبت موقت</button>
                 <button type="button" class="btn primary" id="approveBtn" hidden><i class="ti ti-check" aria-hidden="true"></i>تأیید</button>
                 <button type="button" class="btn" id="returnBtn" hidden><i class="ti ti-arrow-back-up" aria-hidden="true"></i>برگشت به پیش‌نویس</button>
+                <label class="chk" id="dryGoodsWrap" hidden><input type="checkbox" id="dryGoods"> سفارش‌گذاری بار خشک</label>
                 <button type="button" class="btn primary" id="sendBtn" hidden><i class="ti ti-send" aria-hidden="true"></i>ارسال به ERP</button>
               </div>
             </div>
@@ -883,6 +884,9 @@
         $('returnBtn').disabled = S.busy;
         $('sendBtn').hidden = !(!IS_ADMIN && o && o.status === 'Approved');
         $('sendBtn').disabled = S.busy;
+        // تگ اختیاری «سفارش‌گذاری بار خشک» فقط کنار «ارسال به ERP» (سفارش لیست و مرکزی)
+        $('dryGoodsWrap').hidden = $('sendBtn').hidden;
+        $('dryGoods').disabled = S.busy;
     }
 
     var settingDate = false;
@@ -896,6 +900,7 @@
     function resetOrder() {
         S.order = null; S.qty = {}; S.saved = {}; S.forced = {}; S.invalid = {}; S.dirty = false;
         $('actMsg').innerHTML = '';
+        $('dryGoods').checked = false;
         $('flt').value = 'all';
         // تاریخ امروز به وقت محلی (toISOString = UTC و بین ۰۰:۰۰ تا ۰۳:۳۰ تهران دیروز می‌شود)
         var t = new Date();
@@ -920,6 +925,8 @@
             S.qty[l.itemId] = Number(l.requestedQty) > 0 ? Number(l.requestedQty) : Number(l.qty);
         });
         $('actMsg').innerHTML = '';
+        // تگ بار خشک مال همان سفارش است: با باز شدن سفارش دیگر پاک می‌شود
+        $('dryGoods').checked = false;
         $('flt').value = o.status === 'Draft' ? 'all' : 'qty';
         setDate(o.requiredDate);
         S.page = 0;
@@ -998,9 +1005,13 @@
         if (!S.order) return;
         if (confirmOpts && !(await confirmDialog(confirmOpts))) return;
         var id = S.order.id;
+        // تگ «سفارش‌گذاری بار خشک» فقط با «ارسال به ERP» فرستاده می‌شود؛ بقیه‌ی عملیات همان بدنه‌ی {} قبلی
+        var isSend = path === 'send';
+        var body = isSend ? { dryGoods: !!$('dryGoods').checked } : {};
         await act(async function () {
-            var res = await apiPost(API + '/orders/' + id + '/' + path, {});
+            var res = await apiPost(API + '/orders/' + id + '/' + path, body);
             if (!handleResult(res, fallback)) return;
+            if (isSend) $('dryGoods').checked = false;
             var sentCentral = path === 'send' && isCentralOrder(res.order);
             // کالاها حالا در لیست اصلی‌اند: فهرست مرکزی کنار گذاشته می‌شود (پاسخ در راهش هم نادیده گرفته می‌شود)
             if (sentCentral) dropCentralItems();
@@ -1154,7 +1165,8 @@
     $('approveBtn').addEventListener('click', function () { orderAction('approve', { title: 'تأیید سفارش', message: 'بعد از تأیید، سفارش قفل می‌شود و آماده‌ی ارسال به ERP است. تأیید شود؟', confirmText: 'تأیید' }, 'تأیید ناموفق بود.'); });
     $('returnBtn').addEventListener('click', function () { orderAction('return-to-draft', { title: 'برگشت به پیش‌نویس', message: 'سفارش به «ثبت موقت» برمی‌گردد و دوباره قابل ویرایش می‌شود. ادامه می‌دهید؟', confirmText: 'برگشت به پیش‌نویس' }, 'برگشت ناموفق بود.'); });
     $('sendBtn').addEventListener('click', function () {
-        orderAction('send', { title: 'ارسال به ERP', message: 'یک حواله‌ی انتقال پیش‌نویس از انبار مرکزی به این شعبه در ERP ثبت می‌شود (فقط ردیف‌های دارای مقدار). ارسال شود؟', confirmText: 'ارسال به ERP' }, 'ارسال به ERP ناموفق بود.');
+        var tag = $('dryGoods').checked ? ' با تگ «سفارش‌گذاری بار خشک» در توضیحات حواله' : '';
+        orderAction('send', { title: 'ارسال به ERP', message: 'یک حواله‌ی انتقال پیش‌نویس از انبار مرکزی به این شعبه' + tag + ' در ERP ثبت می‌شود (فقط ردیف‌های دارای مقدار). ارسال شود؟', confirmText: 'ارسال به ERP' }, 'ارسال به ERP ناموفق بود.');
     });
     $('reloadOrdersBtn').addEventListener('click', function () { loadOrders(true); });
     $('xlsBtn').addEventListener('click', async function () {

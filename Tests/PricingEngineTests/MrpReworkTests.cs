@@ -339,7 +339,8 @@ public class MrpReworkTests : IDisposable
     {
         public int Calls;
         public Task<RequirementCalculationRunResultDto> RunAsync(CurrentUserInfo user, RunRequirementCalculationRequest request) => throw new NotSupportedException();
-        public Task<IssueRequirementResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance) { Calls++; return Task.FromResult(new IssueRequirementResultDto { Success = true }); }
+        public bool? LastDryGoods;
+        public Task<IssueRequirementResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance, bool dryGoods = false) { Calls++; LastDryGoods = dryGoods; return Task.FromResult(new IssueRequirementResultDto { Success = true }); }
         public Task<byte[]> ExportShortageExcelAsync(CurrentUserInfo user, int calculationId) => Task.FromResult(Array.Empty<byte>());
     }
 
@@ -360,6 +361,101 @@ public class MrpReworkTests : IDisposable
 
         Assert.Equal(200, StatusOf(await Ctl().Issue(1)));
         Assert.Equal(1, spy.Calls);
+    }
+
+    // ------------------------------------------------------------------ تگ «سفارش‌گذاری بار خشک»: بدنه‌ی اختیاری {dryGoods} در کنترلرها
+
+    [Fact]
+    public async Task DryGoodsTag_MrpAndRequirementControllers_PassFlag_MissingBodyMeansNoTag()
+    {
+        var mrp = new SpyMrp();
+        await WithUser(new MrpController(mrp), Clerk()).Issue(1, IssuanceModes.Issuance, new DryGoodsTagRequest { DryGoods = true });
+        Assert.True(mrp.LastDryGoods);
+        await WithUser(new MrpController(mrp), Clerk()).Issue(1, IssuanceModes.Issuance, new DryGoodsTagRequest());
+        Assert.False(mrp.LastDryGoods);
+        await WithUser(new MrpController(mrp), Clerk()).Issue(1);
+        Assert.False(mrp.LastDryGoods);
+
+        var req = new SpyRequirement();
+        RequirementCalculationController Ctl()
+        {
+            var c = WithUser(new RequirementCalculationController(new FixedUser(Clerk()), req), Clerk());
+            c.HttpContext.Request.Headers.Authorization = "Bearer t";
+            return c;
+        }
+        await Ctl().Issue(1, IssuanceModes.Issuance, new DryGoodsTagRequest { DryGoods = true });
+        Assert.True(req.LastDryGoods);
+        await Ctl().Issue(1);
+        Assert.False(req.LastDryGoods);
+        // {} ، false و null همه = بدون تگ
+        foreach (var body in new[] { new DryGoodsTagRequest(), new DryGoodsTagRequest { DryGoods = false }, new DryGoodsTagRequest { DryGoods = null } })
+        {
+            req.LastDryGoods = null;
+            Assert.Equal(200, StatusOf(await Ctl().Issue(1, IssuanceModes.Issuance, body)));
+            Assert.False(req.LastDryGoods);
+        }
+        await WithUser(new MrpController(mrp), Clerk()).Issue(1, IssuanceModes.Issuance, new DryGoodsTagRequest { DryGoods = null });
+        Assert.False(mrp.LastDryGoods);
+    }
+
+    /// <summary>هر سه صفحه چک‌باکس «سفارش‌گذاری بار خشک» (پیش‌فرض خاموش) دارند و وضعیتش را با عمل نهایی می‌فرستند و بعد از موفقیت پاک می‌کنند.</summary>
+    [Fact]
+    public void DryGoodsTag_ThreePages_HaveCheckbox_SentWithFinalAction_ResetAfterSuccess()
+    {
+        static string Page(string name, [System.Runtime.CompilerServices.CallerFilePath] string thisFile = "")
+            => File.ReadAllText(Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "..", "wwwroot", "branch", name));
+
+        // نشانه‌های پایدار: شناسه‌ی چک‌باکس و برچسب، کلید dryGoods در بدنه، خط راهنمای توضیحات
+        var mrp = Page("mrp.html");
+        Assert.Contains("id=\"mrpDryGoods\"", mrp);
+        Assert.Contains("سفارش‌گذاری بار خشک", mrp);
+        Assert.Contains("dryGoods:", mrp);
+        Assert.Contains("id=\"mrpDryGoodsHint\"", mrp);
+        Assert.Contains("توضیحات حواله در ERP: سفارش گذاری بار خشک", mrp);
+
+        var req = Page("requirement.html");
+        Assert.Contains("id=\"requirementDryGoods\"", req);
+        Assert.Contains("dryGoods:", req);
+        Assert.Contains("id=\"requirementDryGoodsHint\"", req);
+        Assert.Contains("id=\"requirementIssueBtn\"", req);
+        Assert.Contains("توضیحات حواله در ERP: سفارش گذاری بار خشک", req);
+
+        var order = Page("order.html");
+        Assert.Contains("id=\"dryGoods\"", order);
+        Assert.Contains("id=\"dryGoodsWrap\"", order);
+        Assert.Contains("dryGoods:", order);
+        // باز شدن سفارش دیگر تگ را پاک می‌کند (تگ سفارش A با سفارش B نرود)
+        var openOrder = order.Substring(order.IndexOf("function openOrder(", StringComparison.Ordinal));
+        openOrder = openOrder.Substring(0, openOrder.IndexOf("\n    }", StringComparison.Ordinal));
+        Assert.Contains("$('dryGoods').checked = false", openOrder);
+        // پیش‌فرض خاموش
+        Assert.DoesNotContain("DryGoods\" checked", mrp + req + order);
+        Assert.DoesNotContain("id=\"dryGoods\" checked", order);
+    }
+
+    /// <summary>کلاینت قدیمی: بدنه‌ی {} یا خالی → بدون تگ؛ پارامتر بدنه روی هر سه endpoint با EmptyBodyBehavior.Allow.</summary>
+    [Fact]
+    public void DryGoodsTag_OldClientBody_NoTag_AndEmptyBodyAllowedOnAllThreeEndpoints()
+    {
+        var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        Assert.Null(System.Text.Json.JsonSerializer.Deserialize<DryGoodsTagRequest>("{}", web)!.DryGoods);
+        // null صریح خطای اعتبارسنجی نمی‌دهد (bool?) و یعنی بدون تگ
+        Assert.Null(System.Text.Json.JsonSerializer.Deserialize<DryGoodsTagRequest>("{\"dryGoods\":null}", web)!.DryGoods);
+        Assert.False(System.Text.Json.JsonSerializer.Deserialize<DryGoodsTagRequest>("{\"dryGoods\":false}", web)!.DryGoods);
+        Assert.True(System.Text.Json.JsonSerializer.Deserialize<DryGoodsTagRequest>("{\"dryGoods\":true}", web)!.DryGoods);
+
+        foreach (var method in new[]
+        {
+            typeof(MrpController).GetMethod(nameof(MrpController.Issue))!,
+            typeof(RequirementCalculationController).GetMethod(nameof(RequirementCalculationController.Issue))!,
+            typeof(BranchOrderController).GetMethod(nameof(BranchOrderController.Send))!
+        })
+        {
+            var p = method.GetParameters().Single(x => x.ParameterType == typeof(DryGoodsTagRequest));
+            Assert.True(p.HasDefaultValue);
+            var fromBody = (Microsoft.AspNetCore.Mvc.FromBodyAttribute)Attribute.GetCustomAttribute(p, typeof(Microsoft.AspNetCore.Mvc.FromBodyAttribute))!;
+            Assert.Equal(Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow, fromBody.EmptyBodyBehavior);
+        }
     }
 
     // ------------------------------------------------------------------ TransferController: فقط خطای ERP → ۵۰۲
@@ -434,7 +530,8 @@ public class MrpReworkTests : IDisposable
         public Exception? Throw;
         public Task<MrpItemsResultDto> GetItemsAsync(CurrentUserInfo user) { Calls++; if (Throw != null) throw Throw; return Task.FromResult(new MrpItemsResultDto { FacilityId = user.FacilityId }); }
         public Task<MrpRunResultDto> RunAsync(CurrentUserInfo user, DateOnly workingDate) { Calls++; if (Throw != null) throw Throw; return Task.FromResult(new MrpRunResultDto()); }
-        public Task<IssueMrpResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance) { Calls++; return Task.FromResult(new IssueMrpResultDto()); }
+        public bool? LastDryGoods;
+        public Task<IssueMrpResultDto> IssueAsync(CurrentUserInfo user, int calculationId, string mode = IssuanceModes.Issuance, bool dryGoods = false) { Calls++; LastDryGoods = dryGoods; return Task.FromResult(new IssueMrpResultDto()); }
         public Task<byte[]> ExportShortageExcelAsync(CurrentUserInfo user, int calculationId) => Task.FromResult(Array.Empty<byte>());
     }
 

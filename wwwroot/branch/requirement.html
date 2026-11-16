@@ -473,6 +473,8 @@
     document.getElementById('workingDate').addEventListener('change', refreshCountInfo);
 
     var currentCalculationId = null;
+    // صدور ناقص (حواله‌ی اول نیمه‌ساخته ثبت شده، دومی نه): صدور دوباره فقط حواله‌ی باقی‌مانده را می‌فرستد
+    var requirementPartialRef = null;
     var shortageItems = [];
     var currentShortagePage = 0;
     var SHORTAGE_PAGE_SIZE = 5;
@@ -512,6 +514,7 @@
         }
 
         currentCalculationId = result.calculationId;
+        requirementPartialRef = null;
         shortageItems = Array.isArray(result.shortageItems) ? result.shortageItems : [];
         currentShortagePage = 0;
         shortageLoaded = true;
@@ -529,9 +532,12 @@
             // تسویه‌ی کسری فقط با حواله‌ی انتقال (رسید داخلی حذف شد)
             html += '<p class="mode-title">روش تسویه‌ی کسری: <strong>حواله انتقال</strong> — از انبار مبدا صادر می‌شود و نیاز به تأیید دریافت جداگانه در شعبه دارد.</p>' +
                     '<input type="radio" name="issuanceMode" value="Issuance" checked hidden>';
+            // تگ اختیاری «سفارش‌گذاری بار خشک» → «توضیحات» هر حواله‌ی انتقال این صدور در ERP (پیش‌فرض خاموش)
+            html += '<label class="chk" style="flex-wrap:wrap"><input type="checkbox" id="requirementDryGoods" onchange="refreshRequirementDryGoodsHint()"> سفارش‌گذاری بار خشک' +
+                    '<span class="muted" id="requirementDryGoodsHint" hidden></span></label>';
             html += '<div class="btn-row">';
             html += '<button type="button" class="btn" onclick="exportShortageExcel()"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>';
-            html += '<button type="button" class="btn primary" onclick="issueRequirement()"><i class="ti ti-check" aria-hidden="true"></i>ثبت</button>';
+            html += '<button type="button" class="btn primary" id="requirementIssueBtn" onclick="issueRequirement()"><i class="ti ti-check" aria-hidden="true"></i>ثبت</button>';
             html += '</div>';
         }
 
@@ -587,15 +593,42 @@
         var mode = modeInput ? modeInput.value : 'Issuance';
 
         var resultBox = document.getElementById('calcResult');
-        var result = await apiPost('/api/branch/RequirementCalculation/' + currentCalculationId + '/issue?mode=' + mode, {});
+        var dryGoodsInput = document.getElementById('requirementDryGoods');
+        var dryGoods = !!(dryGoodsInput && dryGoodsInput.checked);
+        var btn = document.getElementById('requirementIssueBtn');
+        if (btn) btn.disabled = true;
+        if (dryGoodsInput) dryGoodsInput.disabled = true;
+        var result = await apiPost('/api/branch/RequirementCalculation/' + currentCalculationId + '/issue?mode=' + mode, { dryGoods: dryGoods });
+        if (btn) btn.disabled = false;
+        if (dryGoodsInput) dryGoodsInput.disabled = false;
 
         if (!result) return;
+        if (!apiFailed(result) && result.success) {
+            // تگ بعد از صدور موفق به حالت پیش‌فرض (خاموش) برمی‌گردد
+            requirementPartialRef = null;
+            if (dryGoodsInput) dryGoodsInput.checked = false;
+        } else if (apiFailed(result) && Array.isArray(result.createdReferenceNumbers) && result.createdReferenceNumbers.length > 0) {
+            requirementPartialRef = result.createdReferenceNumbers[0]; // تایم‌اوت حواله‌ی دوم
+        } else if (!apiFailed(result) && result.issuanceReferenceNo && String(result.message || '').indexOf('حواله‌ی اول') >= 0) {
+            requirementPartialRef = result.issuanceReferenceNo; // رد صریح حواله‌ی دوم
+        }
+        refreshRequirementDryGoodsHint();
 
         var msgHtml = (!apiFailed(result) && result.success)
             ? '<div class="success-box">' + escHtml(result.message) + ' — شماره سند: ' + escHtml(result.issuanceReferenceNo) + '</div>'
             : errorBox(apiErrorMessage(result, 'ثبت ناموفق بود.'));
 
         resultBox.insertAdjacentHTML('beforeend', msgHtml);
+    }
+
+    /** خط راهنمای تگ بار خشک: متن «توضیحات» ERP؛ در صدور دوباره بعد از صدور ناقص، فقط حواله‌ی باقی‌مانده تگ می‌گیرد. */
+    function refreshRequirementDryGoodsHint() {
+        var input = document.getElementById('requirementDryGoods');
+        var hint = document.getElementById('requirementDryGoodsHint');
+        if (!input || !hint) return;
+        hint.hidden = !input.checked;
+        hint.textContent = 'توضیحات حواله در ERP: سفارش گذاری بار خشک' +
+            (requirementPartialRef ? ' — حواله‌ی اول (شماره ' + requirementPartialRef + ') قبلاً ثبت شده؛ فقط حواله‌ی باقی‌مانده این تگ را می‌گیرد.' : '');
     }
 
     async function exportShortageExcel() {
