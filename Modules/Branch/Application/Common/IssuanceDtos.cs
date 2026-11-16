@@ -40,6 +40,8 @@
         public DateOnly Date { get; set; }
         public List<RegisterIssuanceItemInput> Items { get; set; } = new();
         public int? WasteReason { get; set; }
+        /// <summary>کد «مرکز هزینه» (enums/COST-CENTER)؛ فقط برای دلیل پرسنلی (۴) و ملزومات مصرفی (۱۰) الزامی و ارسالی است.</summary>
+        public int? CostCenter { get; set; }
     }
 
     public class RegisterIssuanceResultDto
@@ -57,6 +59,10 @@
         public string PurposeTitle { get; set; } = string.Empty;
         public string DestinationFacilityTitle { get; set; } = string.Empty;
         public string StatusName { get; set; } = string.Empty;
+        /// <summary>کد مرکز هزینه‌ی حواله در ERP (اگر داشته باشد).</summary>
+        public int? CostCenter { get; set; }
+        /// <summary>عنوان مرکز هزینه (از enums/COST-CENTER، یا costCenterTitle اگر ERP بدهد).</summary>
+        public string? CostCenterTitle { get; set; }
     }
 
     public class IssuanceFilterRequest
@@ -86,6 +92,10 @@
         public string DestinationFacilityTitle { get; set; } = string.Empty;
         public string StatusName { get; set; } = string.Empty;
         public int Status { get; set; }
+        /// <summary>کد مرکز هزینه‌ی حواله در ERP (اگر داشته باشد).</summary>
+        public int? CostCenter { get; set; }
+        /// <summary>عنوان مرکز هزینه (از enums/COST-CENTER، یا costCenterTitle اگر ERP بدهد).</summary>
+        public string? CostCenterTitle { get; set; }
         public List<IssuanceDetailItemDto> Items { get; set; } = new();
     }
 }

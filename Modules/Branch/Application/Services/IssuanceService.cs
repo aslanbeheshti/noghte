@@ -14,6 +14,24 @@ namespace NSSemroonBranchApp.Application.Services
     {
         private const int TransferPurposeCode = 7; // ✅ تایید‌شده روی ERP واقعی (/enums/ISSUANCE-PURPOSE-TYPE)
         private const int WastePurposeCode = 2; // ✅ تایید‌شده روی ERP واقعی (/enums/ISSUANCE-PURPOSE-TYPE)
+        public const int StaffPurposeCode = 4; // ✅ «پرسنلی» (/enums/ISSUANCE-PURPOSE-TYPE، بررسی ۲۰۲۶-۱۱-۱۶)
+        public const int ConsumablesPurposeCode = 10; // ✅ «ملزومات مصرفی» (/enums/ISSUANCE-PURPOSE-TYPE، بررسی ۲۰۲۶-۱۱-۱۶)
+        private const string CostCenterEnumPath = "enums/COST-CENTER";
+
+        /// <summary>دلیل‌هایی که در ERP «مرکز هزینه»ی الزامی دارند (پرسنلی و ملزومات مصرفی).</summary>
+        public static bool RequiresCostCenter(int purpose) => purpose == StaffPurposeCode || purpose == ConsumablesPurposeCode;
+
+        /// <summary>
+        /// خطاهای «خواندن enum مراکز هزینه از ERP ممکن نشد» (شبکه، HTTP غیرموفق، پاسخ خراب، تایم‌اوت).
+        /// این سرویس توکن لغو از فراخوان نمی‌گیرد، پس TaskCanceledException اینجا فقط تایم‌اوت HttpClient است.
+        /// ErpException همان خطای «پاسخ HTTP غیرموفق» کلاینت ERP شعبه است.
+        /// </summary>
+        public static bool IsCostCenterReadFailure(Exception ex) =>
+            ex is HttpRequestException
+            || ex is InvalidOperationException
+            || ex is JsonException
+            || ex is TaskCanceledException
+            || ex is Infrastructure.ErpClient.ErpException;
 
         private readonly IErpClientFactory _erpClientFactory;
 
@@ -105,6 +123,52 @@ namespace NSSemroonBranchApp.Application.Services
             return result;
         }
 
+        /// <summary>
+        /// مراکز هزینه‌ی فعال از ERP (فقط GET /enums/COST-CENTER)، به ترتیب فیلد order خود ERP.
+        /// </summary>
+        public async Task<List<PurposeOptionDto>> GetCostCentersAsync(CurrentUserInfo user)
+        {
+            var erpClient = _erpClientFactory.CreateForBranch(user.ErpUsername, user.ErpPasswordDecrypted);
+            return (await ReadCostCentersAsync(erpClient))
+                .Where(c => c.IsActive)
+                .Select(c => new PurposeOptionDto { Code = c.Code, Title = c.Title })
+                .ToList();
+        }
+
+        private sealed record CostCenterEnumItem(int Code, string Title, bool IsActive);
+
+        /// <summary>همه‌ی ردیف‌های enum مرکز هزینه (فعال و غیرفعال)، مرتب با order (پایدار؛ بدون order = ترتیب آرایه).</summary>
+        private static async Task<List<CostCenterEnumItem>> ReadCostCentersAsync(IErpClient erpClient)
+        {
+            var json = await erpClient.GetAsync(CostCenterEnumPath);
+
+            var rows = new List<(CostCenterEnumItem Item, int Order, int Index)>();
+
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("result", out var resultEl) || resultEl.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidOperationException("پاسخ ERP برای فهرست مراکز هزینه قابل‌خواندن نبود.");
+            }
+
+            var index = 0;
+            foreach (var el in resultEl.EnumerateArray())
+            {
+                index++;
+                if (el.ValueKind != JsonValueKind.Object) continue;
+                if (!el.TryGetProperty("code", out var codeProp) || codeProp.ValueKind != JsonValueKind.Number || !codeProp.TryGetInt32(out var code)) continue;
+
+                var title = el.TryGetProperty("title", out var titleProp) && titleProp.ValueKind == JsonValueKind.String ? titleProp.GetString() ?? "" : "";
+                var isActive = el.TryGetProperty("isActive", out var activeProp) && activeProp.ValueKind == JsonValueKind.True;
+                var order = el.TryGetProperty("order", out var orderProp) && orderProp.ValueKind == JsonValueKind.Number && orderProp.TryGetInt32(out var o) ? o : int.MaxValue;
+
+                rows.Add((new CostCenterEnumItem(code, title, isActive), order, index));
+            }
+
+            return rows.OrderBy(r => r.Order).ThenBy(r => r.Index).Select(r => r.Item).ToList();
+        }
+
         public async Task<List<StatusOptionDto>> GetStatusesAsync(CurrentUserInfo user)
         {
             var erpClient = _erpClientFactory.CreateForBranch(user.ErpUsername, user.ErpPasswordDecrypted);
@@ -183,7 +247,32 @@ namespace NSSemroonBranchApp.Application.Services
                 return new RegisterIssuanceResultDto { Success = false, Message = "برای دلیل «ضایعات»، انتخاب ریزعلت الزامی است." };
             }
 
+            var requiresCostCenter = RequiresCostCenter(request.Purpose);
+            if (requiresCostCenter && request.CostCenter == null)
+            {
+                // هیچ تماسی با ERP زده نمی‌شود
+                return new RegisterIssuanceResultDto { Success = false, Message = "مرکز هزینه را انتخاب کنید" };
+            }
+
             var erpClient = _erpClientFactory.CreateForBranch(user.ErpUsername, user.ErpPasswordDecrypted);
+
+            if (requiresCostCenter)
+            {
+                List<CostCenterEnumItem> costCenters;
+                try
+                {
+                    costCenters = await ReadCostCentersAsync(erpClient);
+                }
+                catch (Exception ex) when (IsCostCenterReadFailure(ex))
+                {
+                    return new RegisterIssuanceResultDto { Success = false, Message = "فهرست مراکز هزینه از ERP دریافت نشد؛ حواله ثبت نشد. لطفاً دوباره تلاش کنید." };
+                }
+
+                if (!costCenters.Any(c => c.IsActive && c.Code == request.CostCenter))
+                {
+                    return new RegisterIssuanceResultDto { Success = false, Message = "مرکز هزینه معتبر نیست" };
+                }
+            }
 
             var itemsPayload = new List<object>();
             foreach (var item in request.Items)
@@ -199,15 +288,20 @@ namespace NSSemroonBranchApp.Application.Services
             var destinationToSend = request.Purpose == TransferPurposeCode ? request.DestinationFacilityId : null;
             var wasteReasonToSend = request.Purpose == WastePurposeCode ? request.WasteReason : null;
 
-            var body = new
+            // همان کلیدها و ترتیب قبلی؛ costCenter فقط برای پرسنلی (۴) و ملزومات مصرفی (۱۰) اضافه می‌شود.
+            var body = new Dictionary<string, object?>
             {
-                facilityId = user.FacilityId,
-                destinationFacilityId = destinationToSend,
-                purpose = request.Purpose,
-                date = request.Date.ToString("yyyy-MM-dd") + "T00:00:00",
-                items = itemsPayload,
-                wasteReason = wasteReasonToSend
+                ["facilityId"] = user.FacilityId,
+                ["destinationFacilityId"] = destinationToSend,
+                ["purpose"] = request.Purpose,
+                ["date"] = request.Date.ToString("yyyy-MM-dd") + "T00:00:00",
+                ["items"] = itemsPayload,
+                ["wasteReason"] = wasteReasonToSend
             };
+            if (requiresCostCenter)
+            {
+                body["costCenter"] = request.CostCenter!.Value;
+            }
 
             var createResponse = await erpClient.PostAsync("issuances", body);
 
@@ -346,11 +440,52 @@ namespace NSSemroonBranchApp.Application.Services
                 if (el.TryGetProperty("purposeTitle", out var purposeProp)) dto.PurposeTitle = purposeProp.GetString() ?? "";
                 if (el.TryGetProperty("destinationFacilityTitle", out var destProp)) dto.DestinationFacilityTitle = destProp.GetString() ?? "";
                 if (el.TryGetProperty("statusName", out var statusProp)) dto.StatusName = statusProp.GetString() ?? "";
+                (dto.CostCenter, dto.CostCenterTitle) = ReadCostCenterFields(el);
 
                 result.Add(dto);
             }
 
+            if (result.Any(r => r.CostCenter.HasValue && r.CostCenterTitle == null))
+            {
+                var titles = await TryReadCostCenterTitlesAsync(erpClient);
+                foreach (var r in result)
+                {
+                    if (r.CostCenter.HasValue && r.CostCenterTitle == null && titles.TryGetValue(r.CostCenter.Value, out var title)) r.CostCenterTitle = title;
+                }
+            }
+
             return result;
+        }
+
+        /// <summary>
+        /// costCenter (فقط عدد مثبت) و costCenterTitle (اگر ERP بدهد؛ مستقل از costCenter) از یک ردیف حواله.
+        /// ✅ ردیف‌های واقعی ERP (۲۰۲۶-۱۱-۱۶) costCenter دارند ولی costCenterTitle ندارند؛ عنوان از enum می‌آید.
+        /// </summary>
+        private static (int? Code, string? Title) ReadCostCenterFields(JsonElement el)
+        {
+            int? code = el.TryGetProperty("costCenter", out var ccProp) && ccProp.ValueKind == JsonValueKind.Number && ccProp.TryGetInt32(out var cc) && cc > 0 ? cc : null;
+            string? title = el.TryGetProperty("costCenterTitle", out var tProp) && tProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(tProp.GetString()) ? tProp.GetString() : null;
+            return (code, title);
+        }
+
+        /// <summary>
+        /// کد ← عنوان مراکز هزینه از enum (یک GET؛ شامل غیرفعال‌ها برای حواله‌های قدیمی؛ عنوان خالی رد می‌شود).
+        /// اگر enum خوانده نشود، دیکشنری خالی برمی‌گردد و فهرست/جزئیات بدون عنوان مرکز هزینه نمایش داده می‌شود.
+        /// </summary>
+        private static async Task<Dictionary<int, string>> TryReadCostCenterTitlesAsync(IErpClient erpClient)
+        {
+            var titles = new Dictionary<int, string>();
+            try
+            {
+                foreach (var c in await ReadCostCentersAsync(erpClient))
+                {
+                    if (!string.IsNullOrWhiteSpace(c.Title)) titles.TryAdd(c.Code, c.Title);
+                }
+            }
+            catch (Exception ex) when (IsCostCenterReadFailure(ex))
+            {
+            }
+            return titles;
         }
 
         public async Task<IssuanceDetailDto?> GetDetailAsync(CurrentUserInfo user, int issuanceId)
@@ -374,6 +509,12 @@ namespace NSSemroonBranchApp.Application.Services
             if (resultEl.TryGetProperty("destinationFacilityTitle", out var destTitleProp)) dto.DestinationFacilityTitle = destTitleProp.GetString() ?? "";
             if (resultEl.TryGetProperty("statusName", out var statusProp)) dto.StatusName = statusProp.GetString() ?? "";
             if (resultEl.TryGetProperty("status", out var statusCodeProp) && statusCodeProp.ValueKind == JsonValueKind.Number) dto.Status = statusCodeProp.GetInt32();
+            (dto.CostCenter, dto.CostCenterTitle) = ReadCostCenterFields(resultEl);
+            if (dto.CostCenter.HasValue && dto.CostCenterTitle == null)
+            {
+                var titles = await TryReadCostCenterTitlesAsync(erpClient);
+                if (titles.TryGetValue(dto.CostCenter.Value, out var ccTitle)) dto.CostCenterTitle = ccTitle;
+            }
 
             if (resultEl.TryGetProperty("items", out var lineItemsEl) && lineItemsEl.ValueKind == JsonValueKind.Array)
             {

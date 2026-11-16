@@ -2,6 +2,7 @@
 using NSSemroonBranchApp.Domain.Entities;
 using NSSemroonBranchApp.Application.Common;
 using NSSemroonBranchApp.Application.Interfaces;
+using NSSemroonBranchApp.Application.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace NSSemroonBranchApp.Controllers
@@ -51,6 +52,23 @@ namespace NSSemroonBranchApp.Controllers
 
             var result = await _issuanceService.GetWasteReasonsAsync(user);
             return Ok(result);
+        }
+
+        [HttpGet("cost-centers")]
+        public async Task<IActionResult> GetCostCenters()
+        {
+            var user = await GetUserFromTokenAsync();
+            if (user == null) return Unauthorized(new { message = "توکن نامعتبر یا موجود نیست." });
+
+            try
+            {
+                var result = await _issuanceService.GetCostCentersAsync(user);
+                return Ok(result);
+            }
+            catch (Exception ex) when (IssuanceService.IsCostCenterReadFailure(ex))
+            {
+                return StatusCode(StatusCodes.Status502BadGateway, new { message = "دریافت مراکز هزینه از ERP ناموفق بود؛ دوباره تلاش کنید." });
+            }
         }
 
         [HttpGet("statuses")]

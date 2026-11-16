@@ -10,6 +10,8 @@ namespace NSSemroonBranchApp.Application.Interfaces
 
         Task<List<PurposeOptionDto>> GetWasteReasonsAsync(CurrentUserInfo user);
 
+        Task<List<PurposeOptionDto>> GetCostCentersAsync(CurrentUserInfo user);
+
         Task<List<StatusOptionDto>> GetStatusesAsync(CurrentUserInfo user);
 
         Task<List<ItemSearchResultDto>> SearchItemsAsync(CurrentUserInfo user, string query);
