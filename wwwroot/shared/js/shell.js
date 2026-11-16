@@ -149,7 +149,7 @@
     var me = null;
     try { me = await res.json(); } catch (e) { return; }
     if (!me) return;
-    S.save({ username: me.username, displayName: me.displayName, role: me.role, modules: me.modules, facilityId: me.facilityId, facilityName: me.facilityName });
+    S.save({ username: me.username, displayName: me.displayName, role: me.role, modules: me.modules, facilityId: me.facilityId, facilityName: me.facilityName, canEditReceipts: me.canEditReceipts === true });
     var name = who();
     var el = d.getElementById('who'); if (el) { el.textContent = name; el.hidden = nameDupOfBranch(module); }
     el = d.getElementById('who-av'); if (el) el.textContent = name.trim().charAt(0);

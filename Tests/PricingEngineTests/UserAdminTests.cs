@@ -320,6 +320,117 @@ public class UserAdminTests : IDisposable
         Assert.Equal("new-erp", _protector.Decrypt(Enc()));
     }
 
+    // ------------------------------------------------------------------ اجازه‌ی «ثبت اصلاحات رسید»
+
+    private bool ProfileCanEditReceipts(int userId)
+        => InScope(sp => sp.GetRequiredService<BranchDbContext>().BranchProfiles.Where(p => p.AppUserId == userId).Select(p => p.CanEditReceipts).SingleAsync()).Result;
+
+    private async Task<bool> MeCanEditReceipts(string token)
+        => (await InScope(sp => sp.GetRequiredService<IAuthService>().DescribeSessionAsync(token)))!.CanEditReceipts;
+
+    private async Task<bool> BranchUserCanEditReceipts(string token)
+        => (await InScope(sp => sp.GetRequiredService<BranchCurrentUserSvc>().GetCurrentUserAsync(token)))!.CanEditReceipts;
+
+    [Fact]
+    public async Task CanEditReceipts_DefaultOn_ForExistingAndNewBranchUsers()
+    {
+        var boss = AddUser("boss", Roles.Admin, SuperAdmin());
+        var clerk = AddUser("clerk", null, Clerk(11));
+        Assert.True(ProfileCanEditReceipts(clerk));
+        Assert.True((await InScope(sp => sp.GetRequiredService<UserAdminService>().GetAsync(clerk)))!.Branch!.CanEditReceipts);
+        Assert.True(await MeCanEditReceipts(await Token("clerk", AppModules.Branch)));
+
+        // کاربر تازه بدون فیلد → روشن
+        var created = await Svc(s => s.CreateAsync(Caller(boss).Result, new CreateAdminUserRequest
+        {
+            Username = "newbranch", Password = Pass, Branch = new BranchAccessRequest { Role = BranchRoles.Branch, FacilityId = 44, ErpUsername = "erp-44", ErpPassword = "p" }
+        }));
+        Assert.True(created.Ok, created.Message);
+        var newId = await InScope(sp => sp.GetRequiredService<AppDbContext>().AppUsers.Where(u => u.Username == "newbranch").Select(u => u.Id).SingleAsync());
+        Assert.True(ProfileCanEditReceipts(newId));
+    }
+
+    [Fact]
+    public async Task CanEditReceipts_TurnOff_RevokesSessions_MeFalse_ImpersonationTrue_AdminTrue_TurnBackOn()
+    {
+        var boss = AddUser("boss", Roles.Admin, SuperAdmin());
+        var clerk = AddUser("clerk", null, Clerk(11));
+        var caller = await Caller(boss);
+        var before = await Token("clerk", AppModules.Branch);
+
+        var off = await Svc(s => s.SetBranchAsync(caller, clerk, new BranchAccessRequest { Role = BranchRoles.Branch, FacilityId = 11, ErpUsername = "erp-11", CanEditReceipts = false }));
+        Assert.True(off.Ok, off.Message);
+        Assert.False(ProfileCanEditReceipts(clerk));
+        Assert.False(((AdminUserDto)off.Data!).Branch!.CanEditReceipts);
+        Assert.True(await IsRevoked(before)); // تنظیم فوراً اعمال می‌شود (ورود دوباره)
+
+        var clerkToken = await Token("clerk", AppModules.Branch);
+        Assert.False(await MeCanEditReceipts(clerkToken));
+        Assert.False(await BranchUserCanEditReceipts(clerkToken));
+
+        // ادمین کل همیشه
+        Assert.True(await MeCanEditReceipts(await Token("boss", AppModules.Branch)));
+
+        // ادمین به‌جای همین شعبه → مجاز، هر تنظیمی که شعبه دارد
+        var bossBranch = await Token("boss", AppModules.Branch);
+        var imp = await Svc(async s => await s.ImpersonateAsync(await Caller(boss, AppModules.Branch, bossBranch), clerk));
+        Assert.True(imp.Ok, imp.Message);
+        var impToken = ((ImpersonationDto)imp.Data!).Token;
+        Assert.True(await MeCanEditReceipts(impToken));
+        var impUser = await InScope(sp => sp.GetRequiredService<BranchCurrentUserSvc>().GetCurrentUserAsync(impToken));
+        Assert.True(BranchRoles.MayEditReceipts(impUser!.Role, impUser.ImpersonatorUserId != null, impUser.CanEditReceipts));
+
+        // کلاینت قدیمی (بدون فیلد) → بدون تغییر
+        Assert.True((await Svc(s => s.SetBranchAsync(caller, clerk, new BranchAccessRequest { Role = BranchRoles.Branch, FacilityId = 11, ErpUsername = "erp-11" }))).Ok);
+        Assert.False(ProfileCanEditReceipts(clerk));
+
+        // روشن کردن دوباره → بعد از ورود دوباره مجاز
+        Assert.True((await Svc(s => s.SetBranchAsync(caller, clerk, new BranchAccessRequest { Role = BranchRoles.Branch, FacilityId = 11, ErpUsername = "erp-11", CanEditReceipts = true }))).Ok);
+        Assert.True(ProfileCanEditReceipts(clerk));
+        Assert.True(await IsRevoked(clerkToken));
+        Assert.True(await MeCanEditReceipts(await Token("clerk", AppModules.Branch)));
+    }
+
+    [Fact]
+    public async Task CanEditReceipts_Me_FalseForPricingSession()
+    {
+        AddUser("both", Roles.Finance, Clerk(11));
+        Assert.False(await MeCanEditReceipts(await Token("both", AppModules.Pricing)));
+        Assert.True(await MeCanEditReceipts(await Token("both", AppModules.Branch)));
+    }
+
+    [Fact]
+    public async Task CanEditReceipts_SuperAdminSaveWithNull_KeepsStoredValue()
+    {
+        var boss = AddUser("boss", Roles.Admin, SuperAdmin());
+        var sa = SuperAdmin();
+        sa.CanEditReceipts = false;
+        var other = AddUser("other", null, sa);
+        var r = await Svc(async s => await s.SetBranchAsync(await Caller(boss), other, new BranchAccessRequest { Role = BranchRoles.SuperAdmin, HasAllFacilityAccess = true, CanEditReceipts = null }));
+        Assert.True(r.Ok, r.Message);
+        Assert.False(ProfileCanEditReceipts(other));
+    }
+
+    [Fact]
+    public void Deploy_DocumentsSchemaCheckForCanEditReceipts()
+    {
+        var deploy = File.ReadAllText(Path.Combine(SourceRoot(), "DEPLOY.md"));
+        Assert.Contains("SELECT COL_LENGTH('branch.BranchProfiles','CanEditReceipts');", deploy);
+    }
+
+    private static string SourceRoot([System.Runtime.CompilerServices.CallerFilePath] string thisFile = "")
+        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile)!, "..", ".."));
+
+    [Fact]
+    public async Task CanEditReceipts_FalseOnInsert_IsStored()
+    {
+        // Sentinel: مقدار false در درج مستقیم هم ذخیره می‌شود (پیش‌فرض دیتابیس جایش را نمی‌گیرد)
+        var p = Clerk(11);
+        p.CanEditReceipts = false;
+        var clerk = AddUser("clerk", null, p);
+        Assert.False(ProfileCanEditReceipts(clerk));
+    }
+
     [Fact]
     public async Task Validation_FacilityRoleAndModules()
     {

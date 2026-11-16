@@ -58,6 +58,9 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
                 entity.Property(p => p.FacilityName).HasMaxLength(200);
                 entity.Property(p => p.ErpUsername).HasMaxLength(200);
                 entity.Property(p => p.ErpPasswordEncrypted).IsRequired();
+                // پیش‌فرض روشن: ردیف‌های موجود و پروفایل‌های تازه بدون تغییر رفتار (اجازه‌ی ثبت اصلاحات رسید).
+                // Sentinel=true: مقدار false در درج صریح فرستاده می‌شود (وگرنه پیش‌فرض دیتابیس آن را true می‌کرد).
+                entity.Property(p => p.CanEditReceipts).HasDefaultValue(true).HasSentinel(true);
                 entity.HasIndex(p => p.FacilityId);
             });
 

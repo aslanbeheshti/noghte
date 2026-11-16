@@ -107,6 +107,19 @@
     var isAdmin = localStorage.getItem('role') === 'SuperAdmin';
     // ثبت/ویرایش دریافتی: ادمین کل و کاربر شعبه (سرور فقط حواله‌های مقصد شعبه‌ی خود کاربر را می‌پذیرد)
     var canReceive = isAdmin || localStorage.getItem('role') === 'Branch';
+    // «ثبت اصلاحات»: تنظیم هر شعبه در «مدیریت کاربران»؛ منبع اصلی canEditReceipts از /api/auth/me (رویداد shell:me).
+    // تا رسیدن پاسخ: ادمین کل و نشست «ورود به‌جای کاربر» مجاز؛ بقیه مقدار ذخیره‌شده‌ی آخرین me (Session.save)؛
+    // اگر هنوز نامعلوم است دکمه پنهان و راهنما خنثی. سرور هم دریافت با اصلاحات را جداگانه رد می‌کند.
+    var storedCanEdit = localStorage.getItem('canEditReceipts');
+    var canEditReceiptsKnown = isAdmin || !!(window.Session && Session.isImpersonating && Session.isImpersonating()) ||
+        storedCanEdit === 'true' || storedCanEdit === 'false';
+    var canEditReceipts = isAdmin || !!(window.Session && Session.isImpersonating && Session.isImpersonating()) || storedCanEdit === 'true';
+    window.addEventListener('shell:me', function (e) {
+        var me = e.detail || {};
+        canEditReceiptsKnown = true;
+        canEditReceipts = me.canEditReceipts === true;
+        applyCorrectionsPermission();
+    });
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -131,10 +144,50 @@
     }
     renderKpis();
 
-    document.getElementById('transferHint').textContent = canReceive
-        ? 'روی هر ردیف کلیک کنید تا اقلام آن باز شود؛ مقدار دریافتی همان مقدار حواله است. برای تغییر، «ثبت اصلاحات» و بعد «تأیید اصلاحات» را بزنید و سپس «دریافت». دکمه‌ی «دریافت» کنار هر ردیف، حواله را با همان مقدار اصلی ثبت می‌کند.' +
-          (isAdmin ? '' : ' فقط حواله‌هایی که مقصدشان انبار شعبه‌ی شماست قابل دریافت‌اند.')
-        : 'روی هر ردیف کلیک کنید تا اقلام آن را ببینید.';
+    function renderHint() {
+        document.getElementById('transferHint').textContent = canReceive
+            ? 'روی هر ردیف کلیک کنید تا اقلام آن باز شود؛ مقدار دریافتی همان مقدار حواله است. ' +
+              (canEditReceipts
+                ? 'برای تغییر، «ثبت اصلاحات» و بعد «تأیید اصلاحات» را بزنید و سپس «دریافت». '
+                : canEditReceiptsKnown
+                  ? 'ثبت اصلاحات رسید برای این شعبه غیرفعال است؛ حواله فقط با همان مقدار ارسالی دریافت می‌شود. '
+                  : 'اجازه‌ی «ثبت اصلاحات» هنوز از سرور خوانده نشده است؛ اگر دکمه‌ی آن ظاهر نشد، صفحه را دوباره بارگذاری کنید. ') +
+              'دکمه‌ی «دریافت» کنار هر ردیف، حواله را با همان مقدار اصلی ثبت می‌کند.' +
+              (isAdmin ? '' : ' فقط حواله‌هایی که مقصدشان انبار شعبه‌ی شماست قابل دریافت‌اند.')
+            : 'روی هر ردیف کلیک کنید تا اقلام آن را ببینید.';
+    }
+    renderHint();
+
+    // نمایش/پنهان «ثبت اصلاحات» با اجازه‌ی فعلی؛ اگر اجازه نیست، اصلاحات در جریان/تأییدشده دور ریخته می‌شود
+    // تا مسیر «دریافت» هرگز اقلام ویرایش‌شده نفرستد.
+    var CORRECTIONS_CLEARED_MSG = 'ثبت اصلاحات برای این شعبه غیرفعال شد؛ مقادیر به مقدار حواله برگشت.';
+
+    // مقادیر یک ردیف به مقدار حواله برمی‌گردد و حالت اصلاح پاک می‌شود؛ پیام (اگر باشد) زیر همان ردیف
+    function resetRowCorrections(index, message) {
+        var p = detailParts(index);
+        p.inputs.forEach(function (input) { input.value = input.getAttribute('data-original-qty'); input.removeAttribute('aria-invalid'); });
+        editState[index] = undefined;
+        setEditing(index, false);
+        if (p.msg) p.msg.innerHTML = message ? '<span class="msg-err">' + esc(message) + '</span>' : '';
+    }
+
+    function applyCorrectionsPermission() {
+        renderHint();
+        (transfersData || []).forEach(function (t, index) {
+            var edit = document.getElementById('edit-' + index);
+            if (!edit) return;
+            if (!canEditReceipts && editState[index]) resetRowCorrections(index, CORRECTIONS_CLEARED_MSG);
+            if (editState[index] !== 'editing') edit.hidden = !canEditReceipts;
+        });
+    }
+
+    // پاسخ سرور «ثبت اصلاحات غیرفعال است» (مثلاً تنظیم وسط کار عوض شده): اجازه خاموش و ردیف‌ها برگردانده می‌شوند
+    function markCorrectionsDisabled() {
+        canEditReceiptsKnown = true;
+        canEditReceipts = false;
+        try { localStorage.setItem('canEditReceipts', 'false'); } catch (e) { }
+        applyCorrectionsPermission();
+    }
 
     function switchTab(name) {
         var isPending = name === 'pending';
@@ -298,7 +351,7 @@
 
             var footerHtml = canReceive
                 ? '<div class="btn-row" style="justify-content:flex-start;margin-top:14px;">' +
-                  '<button type="button" class="btn soft" id="edit-' + index + '" onclick="startCorrections(' + index + ')"><i class="ti ti-pencil" aria-hidden="true"></i>ثبت اصلاحات</button>' +
+                  '<button type="button" class="btn soft" id="edit-' + index + '" onclick="startCorrections(' + index + ')"' + (canEditReceipts ? '' : ' hidden') + '><i class="ti ti-pencil" aria-hidden="true"></i>ثبت اصلاحات</button>' +
                   '<button type="button" class="btn soft" id="confirm-' + index + '" onclick="confirmCorrections(' + index + ')" hidden><i class="ti ti-pencil-check" aria-hidden="true"></i>تأیید اصلاحات</button>' +
                   '<button type="button" class="btn ghost" id="cancel-' + index + '" onclick="cancelCorrections(' + index + ')" hidden><i class="ti ti-x" aria-hidden="true"></i>انصراف</button>' +
                   '<button type="button" class="btn primary" id="receive-' + index + '" onclick="finalReceive(' + index + ', this)"><i class="ti ti-package-import" aria-hidden="true"></i>دریافت</button>' +
@@ -339,7 +392,7 @@
     function setEditing(index, on) {
         var p = detailParts(index);
         p.inputs.forEach(function (input) { input.disabled = !on; });
-        p.edit.hidden = on;
+        p.edit.hidden = on || !canEditReceipts;
         p.confirm.hidden = !on;
         p.cancel.hidden = !on;
         p.receive.disabled = on;
@@ -347,6 +400,7 @@
     }
 
     function startCorrections(index) {
+        if (!canEditReceipts) return;
         var p = detailParts(index);
         editState[index] = 'editing';
         setEditing(index, true);
@@ -419,12 +473,24 @@
         });
         if (!ok) return;
 
+        // مقادیر اصلاح شده ولی اجازه خاموش است (مثلاً وسط پنجره‌ی تأیید): چیزی فرستاده نمی‌شود، نه حتی دریافت کامل
+        if (anyEdited && !canEditReceipts) {
+            resetRowCorrections(index, CORRECTIONS_CLEARED_MSG);
+            return;
+        }
+
         msgEl.textContent = 'در حال ثبت...';
 
         var body = anyEdited ? { items: itemsPayload } : { items: null };
         var result = await apiPost('/api/branch/Transfer/' + t.issuanceId + '/receive', body);
 
         if (!result) return;
+
+        if (apiFailed(result) && result.status === 403 && result.code === 'receipt_corrections_disabled') {
+            markCorrectionsDisabled();
+            resetRowCorrections(index, apiErrorMessage(result, CORRECTIONS_CLEARED_MSG));
+            return;
+        }
 
         if (!apiFailed(result) && result.success) {
             msgEl.innerHTML = '<span class="msg-ok">' + esc(result.message) + (result.receiptReferenceNo ? ' — ' + esc(result.receiptReferenceNo) : '') + '</span>';

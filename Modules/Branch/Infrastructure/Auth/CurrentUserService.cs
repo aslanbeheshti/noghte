@@ -61,7 +61,8 @@ namespace NSSemroonBranchApp.Infrastructure.Auth
                         ErpPasswordDecrypted = Decrypt(profile.ErpPasswordEncrypted, row.Id),
                         Role = profile.BranchRole,
                         ImpersonatorUserId = row.ImpersonatorUserId,
-                        HasAllFacilityAccess = profile.BranchRole == BranchRoles.SuperAdmin && profile.HasAllFacilityAccess
+                        HasAllFacilityAccess = profile.BranchRole == BranchRoles.SuperAdmin && profile.HasAllFacilityAccess,
+                        CanEditReceipts = profile.CanEditReceipts
                     };
                     // دسترسی ادمین کل محدود به شعب AdminFacilityAccesses (برای FacilityScope و نمای همه‌ی شعب)
                     if (profile.BranchRole == BranchRoles.SuperAdmin && !profile.HasAllFacilityAccess)

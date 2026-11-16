@@ -101,6 +101,11 @@ namespace NSSemroonBranchApp.Controllers
             {
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message, code = "forbidden_facility" });
             }
+            catch (NSSemroonBranchApp.Application.Services.ReceiptCorrectionsDisabledException ex)
+            {
+                // «ثبت اصلاحات رسید» برای این شعبه خاموش است (بدون هیچ تماس ERP)
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message, code = "receipt_corrections_disabled" });
+            }
             catch (NSSemroonBranchApp.Application.Services.ErpWriteOutcomeUnknownException ex)
             {
                 // تایم‌اوت/۵xx حین POST یا PUT: نتیجه نامعلوم → ۵۰۴ erp_write_unknown (همان پاسخ MRP)

@@ -20,6 +20,8 @@ namespace NSShemroonPricingApp.Application.Users
         public bool HasAllFacilityAccess { get; set; }
         public List<int> AllowedFacilityIds { get; set; } = new();
         public bool IsActive { get; set; }
+        /// <summary>«اجازه‌ی ثبت اصلاحات رسید» (تنظیم پروفایل؛ ادمین کل و ورود به‌جای کاربر همیشه مجازند)</summary>
+        public bool CanEditReceipts { get; set; } = true;
     }
 
     public class AdminUserDto
@@ -46,6 +48,8 @@ namespace NSShemroonPricingApp.Application.Users
         public string? ErpPassword { get; set; }
         public bool HasAllFacilityAccess { get; set; }
         public List<int> AllowedFacilityIds { get; set; } = new();
+        /// <summary>«اجازه‌ی ثبت اصلاحات رسید»؛ null (کلاینت قدیمی/فیلد نفرستاده) = بدون تغییر (پروفایل تازه: true)</summary>
+        public bool? CanEditReceipts { get; set; }
     }
 
     public class CreateAdminUserRequest
@@ -154,7 +158,8 @@ namespace NSShemroonPricingApp.Application.Users
                 HasErpPassword = !string.IsNullOrEmpty(p.ErpPasswordEncrypted),
                 HasAllFacilityAccess = p.HasAllFacilityAccess,
                 AllowedFacilityIds = p.BranchRole == BranchRoles.SuperAdmin && !p.HasAllFacilityAccess ? allowed ?? new List<int>() : new List<int>(),
-                IsActive = p.IsActive
+                IsActive = p.IsActive,
+                CanEditReceipts = p.CanEditReceipts
             }
         };
 
@@ -357,6 +362,7 @@ namespace NSShemroonPricingApp.Application.Users
             profile.ErpUsername = (r.ErpUsername ?? "").Trim();
             if (!string.IsNullOrEmpty(r.ErpPassword)) profile.ErpPasswordEncrypted = _protector.Encrypt(r.ErpPassword);
             profile.HasAllFacilityAccess = r.Role == BranchRoles.SuperAdmin && r.HasAllFacilityAccess;
+            if (r.CanEditReceipts.HasValue) profile.CanEditReceipts = r.CanEditReceipts.Value;
             profile.IsActive = true;
             await _branchDb.SaveChangesAsync();
 

@@ -30,6 +30,12 @@ namespace NSSemroonBranchApp.Domain.Entities
         /// <summary>غیرفعال = بدون دسترسی به ماژول شعبه (حساب کاربری و دسترسی قیمت‌گذاری دست‌نخورده می‌ماند)</summary>
         public bool IsActive { get; set; } = true;
 
+        /// <summary>
+        /// «اجازه‌ی ثبت اصلاحات رسید» در صفحه‌ی «رسیدهای دریافتی» (دریافت با مقدار ویرایش‌شده). پیش‌فرض true.
+        /// ادمین کل و نشست «ورود به‌جای کاربر» همیشه مجازند (BranchRoles.MayEditReceipts).
+        /// </summary>
+        public bool CanEditReceipts { get; set; } = true;
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 
@@ -41,5 +47,12 @@ namespace NSSemroonBranchApp.Domain.Entities
         public static readonly string[] All = { Branch, SuperAdmin };
 
         public static bool IsValid(string? role) => role != null && All.Contains(role);
+
+        /// <summary>
+        /// قاعده‌ی «ثبت اصلاحات رسید»: ادمین کل همیشه؛ نشست «ورود به‌جای کاربر» همیشه (هر تنظیمی که شعبه دارد)؛
+        /// وگرنه همان تنظیم پروفایل شعبه (CanEditReceipts).
+        /// </summary>
+        public static bool MayEditReceipts(string? role, bool impersonated, bool profileCanEditReceipts)
+            => role == SuperAdmin || impersonated || profileCanEditReceipts;
     }
 }

@@ -291,4 +291,82 @@ public class TransferReceiveTests
         var attr = (BranchAuthorizeAttribute)Assert.Single(m.GetCustomAttributes(typeof(BranchAuthorizeAttribute), false));
         Assert.Equal(new[] { BranchRoles.Branch, BranchRoles.SuperAdmin }, attr.AllowedRoles.ToArray());
     }
+
+    // ------------------------------------------------------------------ اجازه‌ی «ثبت اصلاحات رسید» برای هر شعبه
+
+    private static CurrentUserInfo ClerkNoCorrections(int? impersonator = null)
+    {
+        var u = Clerk();
+        u.CanEditReceipts = false;
+        u.ImpersonatorUserId = impersonator;
+        return u;
+    }
+
+    [Fact]
+    public async Task CorrectionsOff_EditedReceive_Forbidden_NoErpCall()
+    {
+        var erp = new ReceiveFakeErp();
+        var r = await Ctl(ClerkNoCorrections(), erp, out var factory).Receive(IssuanceId, Edited(2m));
+
+        Assert.Equal(403, StatusOf(r));
+        Assert.Equal("ثبت اصلاحات رسید برای این شعبه غیرفعال است", Prop(r, "message"));
+        Assert.Equal("receipt_corrections_disabled", Prop(r, "code"));
+        Assert.Equal(0, factory.Created);
+        Assert.Empty(erp.Gets);
+        Assert.Empty(erp.Posts);
+        Assert.Empty(erp.Puts);
+    }
+
+    [Fact]
+    public async Task CorrectionsOff_FullReceive_StillWorks()
+    {
+        foreach (var request in new[] { new ReceiveTransferRequest { Items = null }, new ReceiveTransferRequest { Items = new() } })
+        {
+            var erp = new ReceiveFakeErp();
+            var r = await Ctl(ClerkNoCorrections(), erp, out _).Receive(IssuanceId, request);
+
+            Assert.Equal(200, StatusOf(r));
+            Assert.True(((ReceiveTransferResultDto)((ObjectResult)r).Value!).Success);
+            Assert.Equal(new[] { "receipts/transfer-from/" + IssuanceId }, erp.Posts.Select(p => p.Path));
+        }
+    }
+
+    [Fact]
+    public async Task CorrectionsOff_AdminImpersonating_EditedReceive_Allowed()
+    {
+        var erp = new ReceiveFakeErp();
+        var r = await Ctl(ClerkNoCorrections(impersonator: 1), erp, out _).Receive(IssuanceId, Edited(2m));
+
+        Assert.Equal(200, StatusOf(r));
+        Assert.Equal("receipts", Assert.Single(erp.Posts).Path);
+    }
+
+    [Fact]
+    public async Task CorrectionsOff_SuperAdmin_EditedReceive_Allowed()
+    {
+        var admin = Admin();
+        admin.CanEditReceipts = false; // ادمین کل همیشه مجاز است، هر مقداری که پروفایلش داشته باشد
+        var erp = new ReceiveFakeErp();
+        var r = await Ctl(admin, erp, out _).Receive(IssuanceId, Edited(2m));
+
+        Assert.Equal(200, StatusOf(r));
+        Assert.Equal("receipts", Assert.Single(erp.Posts).Path);
+    }
+
+    [Fact]
+    public async Task CorrectionsOn_Default_EditedReceive_Allowed()
+    {
+        Assert.True(Clerk().CanEditReceipts);
+        var erp = new ReceiveFakeErp();
+        var r = await Ctl(Clerk(), erp, out _).Receive(IssuanceId, Edited(2m));
+        Assert.Equal(200, StatusOf(r));
+    }
+
+    [Theory]
+    [InlineData(BranchRoles.Branch, false, true, true)]
+    [InlineData(BranchRoles.Branch, false, false, false)]
+    [InlineData(BranchRoles.Branch, true, false, true)]
+    [InlineData(BranchRoles.SuperAdmin, false, false, true)]
+    public void MayEditReceipts_Rule(string role, bool impersonated, bool profileFlag, bool expected)
+        => Assert.Equal(expected, BranchRoles.MayEditReceipts(role, impersonated, profileFlag));
 }

@@ -161,8 +161,18 @@ namespace NSSemroonBranchApp.Application.Services
 
         public async Task<ReceiveTransferResultDto> ReceiveTransferAsync(CurrentUserInfo user, int issuanceId, ReceiveTransferRequest request)
         {
-            var erpClient = _erpClientFactory.CreateForBranch(user.ErpUsername, user.ErpPasswordDecrypted);
             var isFullReceive = request.Items == null || request.Items.Count == 0;
+
+            // «ثبت اصلاحات رسید» برای این شعبه خاموش است → دریافت با اقلام ویرایش‌شده رد می‌شود، قبل از هر تماس ERP.
+            // ادمین کل و نشست «ورود به‌جای کاربر» همیشه مجازند. دریافت کامل (items خالی/null) دست‌نخورده است.
+            if (!isFullReceive && !Domain.Entities.BranchRoles.MayEditReceipts(user.Role, user.ImpersonatorUserId != null, user.CanEditReceipts))
+            {
+                _logger.LogWarning("کاربر {Username} (شعبه {FacilityId}) دریافت با اصلاحات حواله‌ی {IssuanceId} را فرستاد ولی ثبت اصلاحات رسید برایش غیرفعال است — رد شد.",
+                    user.Username, user.FacilityId, issuanceId);
+                throw new ReceiptCorrectionsDisabledException();
+            }
+
+            var erpClient = _erpClientFactory.CreateForBranch(user.ErpUsername, user.ErpPasswordDecrypted);
 
             // گارد امنیتی: کاربر شعبه فقط حواله‌ای را دریافت می‌کند که مقصدش انبار خود اوست (حدس زدن شناسه‌ی
             // حواله‌ی شعبه‌ی دیگر نباید رسید بسازد). قبل از هر POST/PUT؛ خطای خواندن به کنترلر می‌رسد (۵۰۲).
@@ -564,5 +574,13 @@ namespace NSSemroonBranchApp.Application.Services
         public const string DefaultMessage = "این حواله مقصدش انبار شعبه‌ی شما نیست؛ فقط حواله‌های ارسالی به شعبه‌ی خودتان را می‌توانید دریافت کنید.";
 
         public TransferAccessDeniedException() : base(DefaultMessage) { }
+    }
+
+    /// <summary>«ثبت اصلاحات رسید» برای شعبه‌ی کاربر خاموش است و درخواست دریافت اقلام ویرایش‌شده دارد → ۴۰۳.</summary>
+    public class ReceiptCorrectionsDisabledException : Exception
+    {
+        public const string DefaultMessage = "ثبت اصلاحات رسید برای این شعبه غیرفعال است";
+
+        public ReceiptCorrectionsDisabledException() : base(DefaultMessage) { }
     }
 }

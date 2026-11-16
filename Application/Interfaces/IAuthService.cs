@@ -24,6 +24,8 @@ namespace NSShemroonPricingApp.Application.Interfaces
         public bool Impersonated { get; set; }
         /// <summary>فقط /api/auth/me: آیا صفحه‌ی مشترک کاربران برای این نشست باز است (UserAdminRights)</summary>
         public bool CanManageUsers { get; set; }
+        /// <summary>فقط /api/auth/me، ماژول شعبه: «ثبت اصلاحات رسید» مجاز است (BranchRoles.MayEditReceipts)</summary>
+        public bool CanEditReceipts { get; set; }
 
         public static LoginResult Fail(int status, string message) => new() { Success = false, Status = status, ErrorMessage = message };
     }

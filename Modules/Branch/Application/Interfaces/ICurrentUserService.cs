@@ -21,6 +21,9 @@
         /// <summary>فقط SuperAdmin: true = دسترسی به داده‌ی همه‌ی شعب (پروفایل HasAllFacilityAccess)</summary>
         public bool HasAllFacilityAccess { get; set; }
 
+        /// <summary>تنظیم پروفایل شعبه «اجازه‌ی ثبت اصلاحات رسید» (پیش‌فرض true). قاعده‌ی کامل: BranchRoles.MayEditReceipts</summary>
+        public bool CanEditReceipts { get; set; } = true;
+
         /// <summary>فقط SuperAdmin بدون دسترسی کامل: شعب مجاز از AdminFacilityAccesses</summary>
         public IReadOnlyList<int> AllowedFacilityIds { get; set; } = Array.Empty<int>();
 

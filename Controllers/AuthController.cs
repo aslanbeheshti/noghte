@@ -123,7 +123,8 @@ namespace NSShemroonPricingApp.Controllers
                 facilityId = d.FacilityId,
                 facilityName = d.FacilityName,
                 impersonated = d.Impersonated,
-                canManageUsers = d.CanManageUsers
+                canManageUsers = d.CanManageUsers,
+                canEditReceipts = d.CanEditReceipts
             });
         }
 

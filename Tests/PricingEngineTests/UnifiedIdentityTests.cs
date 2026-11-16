@@ -284,9 +284,10 @@ public class UnifiedIdentityTests : IDisposable
         Assert.Equal("انبار شعبه تجریش", sw.GetProperty("facilityName").GetString());
         Assert.Equal("/branch/dashboard.html", sw.GetProperty("redirect").GetString());
 
-        // me (نشست شعبه): بدون token/redirect، با impersonated و canManageUsers
+        // me (نشست شعبه): بدون token/redirect، با impersonated، canManageUsers و canEditReceipts (پیش‌فرض روشن)
         var me = Body(await InScope(sp => Controller(sp, branchToken).Me()));
-        Assert.Equal(new[] { "canManageUsers", "displayName", "facilityId", "facilityName", "impersonated", "module", "modules", "role", "userId", "username" }, Names(me));
+        Assert.Equal(new[] { "canEditReceipts", "canManageUsers", "displayName", "facilityId", "facilityName", "impersonated", "module", "modules", "role", "userId", "username" }, Names(me));
+        Assert.True(me.GetProperty("canEditReceipts").GetBoolean());
         Assert.Equal("both", me.GetProperty("username").GetString());
         Assert.Equal("both", me.GetProperty("displayName").GetString());
         Assert.Equal("branch", me.GetProperty("module").GetString());

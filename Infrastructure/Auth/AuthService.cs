@@ -182,6 +182,9 @@ namespace NSShemroonPricingApp.Infrastructure.Auth
             if (result.Impersonated) result.Modules = new List<string> { AppModules.Branch };
             // صفحه‌ی مشترک کاربران: هرگز در نشست «به‌جای کاربر»
             result.CanManageUsers = !result.Impersonated && UserAdminRights.Of(user, profile).CanOpenPage;
+            // «ثبت اصلاحات رسید» (صفحه‌ی رسیدهای دریافتی): همان قاعده‌ی گارد سرور در TransferService
+            result.CanEditReceipts = session.Module == AppModules.Branch && profile != null
+                && BranchRoles.MayEditReceipts(profile.BranchRole, result.Impersonated, profile.CanEditReceipts);
             return result;
         }
 
