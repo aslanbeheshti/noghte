@@ -63,7 +63,10 @@ namespace NSShemroonPricingApp.Infrastructure.BackgroundJobs
                 using (var scope = _scopes.CreateScope())
                 {
                     var svc = scope.ServiceProvider.GetService<ISepidzItemSalesService>();
-                    missing = svc == null ? null : await svc.MissingDaysAsync(yesterday.AddDays(-(ItemBackfillDays - 1)), yesterday, ct);
+                    var start = yesterday.AddDays(-(ItemBackfillDays - 1));
+                    missing = svc == null ? null : await svc.MissingDaysAsync(start, yesterday, ct);
+                    // + روزهایی که فروش کالا دارند ولی بخش «فروش به تفکیک کانال» یک شعبه‌شان ناموفق ماند (دریافت دوباره بی‌خطر است)
+                    if (missing != null) missing = missing.Union(await svc!.ChannelMissingDaysAsync(start, yesterday, ct)).ToList();
                 }
                 foreach (var (from, to) in Contiguous(missing ?? new List<DateOnly>()))
                 {

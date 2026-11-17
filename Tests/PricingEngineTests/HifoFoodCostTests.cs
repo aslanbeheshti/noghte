@@ -572,8 +572,37 @@ public class HifoFoodCostTests : IDisposable
         public Dictionary<string, int> FailDay = new();
         public bool FailBranchSales;
         public Action? OnItems;
+        /// <summary>«مرور فروش» صریح: (شروع روز UTC، شعبه) → فاکتورها / ردیف‌های کالای فاکتور</summary>
+        public Dictionary<(string, int), List<object>> Invoices = new();
+        public Dictionary<(string, int), List<object>> Lines = new();
+        public Dictionary<string, int> FailInvoices = new();
+        public Dictionary<string, int> FailInvoiceItems = new();
+        /// <summary>«مرور فروش» بدون TotalPage (صفحه‌بندی فقط تا صفحه‌ی خالی)</summary>
+        public bool NoTotalPage;
 
         public IEnumerable<Call> To(string path) => Calls.Where(c => c.Path == path);
+
+        /// <summary>ردیف «خلاصه فروش به تفکیک کالا» → ردیف کالای فاکتور با کد فاکتور ۱</summary>
+        private static object DerivedLine(object itemRow)
+        {
+            var n = JsonSerializer.SerializeToNode(itemRow)!.AsObject();
+            // شکل واقعی «مرور فروش» (۲۰۲۶-۱۱-۱۷): TotalPrice ردیف فاکتور (اینجا) بعد از تخفیف است؛ ناخالص از UnitPrice × Quantity
+            var gross = n["TotalPrice"] is JsonValue g && g.TryGetValue<decimal>(out var gv) ? gv : 0m;
+            var disc = n["TotalDiscount"] is JsonValue dd && dd.TryGetValue<decimal>(out var dv) ? dv : 0m;
+            var o = new JsonObject
+            {
+                ["ItemNumber"] = n["Number"]?.DeepClone(),
+                ["InvoiceCode"] = 1,
+                ["ItemTitle"] = n["ItemTitle"]?.DeepClone(),
+                ["Quantity"] = n["ItemQuantity"]?.DeepClone(),
+                ["UnitPrice"] = n["UnitPrice"]?.DeepClone(),
+                ["TotalPrice"] = gross - disc,
+                ["TotalDiscount"] = n["TotalDiscount"]?.DeepClone(),
+                ["TotalTax"] = n["TotalTax"]?.DeepClone(),
+                ["TotalService"] = n["TotalService"]?.DeepClone()
+            };
+            return o;
+        }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
         {
@@ -609,6 +638,28 @@ public class HifoFoodCostTests : IDisposable
                     var take = Math.Min((int)f[0]!["Take"]!, MaxRowsPerPage);
                     var rows = Rows.TryGetValue((start, branch), out var l) ? l : new List<object>();
                     return Json(200, new { Data = rows.Skip(skip).Take(take).ToList(), TotalPage = rows.Count });
+                }
+                case "api/SaleReview/InvoiceSalesSummaryList":
+                case "api/SaleReview/InvoiceItemSalesSummaryList":
+                {
+                    // «مرور فروش»: اگر صریح داده نشده، از همان ردیف‌های فروش کالا ساخته می‌شود (یک فاکتور «سالن» در روز و شعبه)
+                    if (!authed) return Json(401, "");
+                    var f = JsonNode.Parse(body!)!.AsArray();
+                    var start = (string)f.First(x => (string?)x!["Filed"] == "VoucherDate")!["Value"]!;
+                    var branch = (int)f.First(x => (string?)x!["Filed"] == "BranchIds")!["Value"]!.AsArray()[0]!;
+                    var invoiceLevel = path.EndsWith("InvoiceSalesSummaryList", StringComparison.Ordinal) && !path.Contains("Item");
+                    if ((invoiceLevel ? FailInvoices : FailInvoiceItems).TryGetValue(start, out var st)) return Json(st, "");
+                    var skip = (int)f[0]!["Skip"]!;
+                    var take = Math.Min((int)f[0]!["Take"]!, MaxRowsPerPage);
+                    List<object> rows;
+                    if (invoiceLevel)
+                        rows = Invoices.TryGetValue((start, branch), out var inv) ? inv
+                            : Rows.ContainsKey((start, branch)) ? new List<object> { new { Code = 1, SaleMethodTitle = "سالن", Status = 1 } } : new List<object>();
+                    else
+                        rows = Lines.TryGetValue((start, branch), out var ln) ? ln
+                            : Rows.TryGetValue((start, branch), out var src) ? src.Select(DerivedLine).ToList() : new List<object>();
+                    var page = rows.Skip(skip).Take(take).ToList();
+                    return NoTotalPage ? Json(200, new { Data = page }) : Json(200, new { Data = page, TotalPage = rows.Count });
                 }
                 default:
                     return Json(404, "");
@@ -764,9 +815,12 @@ public class HifoFoodCostTests : IDisposable
         using var db = Db();
         var r = await (await ItemService(db, fake)).FetchRangeAsync(D0803, D0803, "a", null, CancellationToken.None);
         Assert.Equal(1, r.Rows);
-        var w = Assert.Single(r.Warnings);
+        // هشدار فروش کالا + همان ردیف‌ها در «مرور فروش» (فروش به تفکیک کانال)
+        Assert.Equal(2, r.Warnings.Count);
+        var w = r.Warnings[0];
         Assert.StartsWith("3 ردیف", w);
         Assert.Contains("1,750", w);
+        Assert.StartsWith("3 ردیف کالای فاکتور", r.Warnings[1]);
         using var check = Db();
         Assert.Single(check.SepidzItemSales.AsNoTracking());
         Assert.DoesNotContain(check.SepidzItemMaps.AsNoTracking(), m => m.ItemNumber <= 0);
@@ -890,7 +944,14 @@ public class HifoFoodCostTests : IDisposable
         // ترتیب: فروش شعب، بعد فروش کالا (هر کدام ورود و خروج خودش)
         var paths = fake.Calls.Select(c => c.Path).Where(p => p.StartsWith("api/SaleReview/")).ToList();
         Assert.Equal(SepidzClient.PathBranchSales, paths[0]);
-        Assert.Equal(SepidzClient.PathItemSales, paths[^1]);
+        // بعد فروش کالا و پشت سرش «مرور فروش» (فاکتور و ردیف کالا) برای فروش به تفکیک کانال، با همان ورود
+        // (هر روز: فروش کالای همه‌ی شعب، بعد فاکتورها و ردیف‌های فاکتور هر شعبه؛ همه صفحه‌ی اول کافی است)
+        Assert.Equal(SepidzClient.PathInvoiceItemSales, paths[^1]);
+        Assert.True(paths.IndexOf(SepidzClient.PathItemSales) < paths.IndexOf(SepidzClient.PathInvoiceSales));
+        Assert.Equal(paths.Count(p => p == SepidzClient.PathItemSales), paths.Count(p => p == SepidzClient.PathInvoiceSales));
+        Assert.Equal(paths.Count(p => p == SepidzClient.PathItemSales), paths.Count(p => p == SepidzClient.PathInvoiceItemSales));
+        using (var db = Db())
+            Assert.Equal(2m, Assert.Single(db.SepidzItemChannelSales.AsNoTracking()).Quantity);
         Assert.Equal(2, fake.To(SepidzClient.PathLogout).Count());
         using (var db = Db())
         {
@@ -920,6 +981,13 @@ public class HifoFoodCostTests : IDisposable
         Sale(new DateOnly(2026, 10, 10), 2, 1, 1, 100m);
         Sale(new DateOnly(2026, 10, 12), 11, 1, 1, 100m);
         Sale(new DateOnly(2026, 10, 8), 5, 1, 1, 100m);
+        // فروش کانال همان شعبه‌-روزها هم هست (وگرنه جبران شبانه‌ی کانال آن‌ها را هم دوباره می‌گیرد)
+        using (var cdb = Db())
+        {
+            foreach (var (d, b) in new[] { (new DateOnly(2026, 10, 10), 2), (new DateOnly(2026, 10, 12), 11) })
+                cdb.SepidzItemChannelSales.Add(new SepidzItemChannelSale { SaleDate = d, SepidzBranchId = b, ItemNumber = 1, SaleMethodTitle = "سالن", Quantity = 1, GrossTotal = 100m, NetSales = 100m, FetchedBy = "t" });
+            cdb.SaveChanges();
+        }
         var nightly = new SepidzNightlyService(sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<ISepidzFetchRunner>(), NullLogger<SepidzNightlyService>.Instance);
 
         await nightly.TickAsync(new DateTime(2026, 10, 14, 5, 0, 0), default);

@@ -57,6 +57,8 @@ namespace NSShemroonPricingApp.Application.Sepidz
         Task<SepidzFetchResult> FetchRangeAsync(DateOnly from, DateOnly to, string by, IProgress<SepidzFetchProgress>? progress, CancellationToken ct);
         /// <summary>upsert یک روز برای شعب داده‌شده (همان روز و شعبه = حقیقت؛ کالایی که دیگر برنگشت حذف می‌شود)</summary>
         Task<int> UpsertDayAsync(DateOnly day, IReadOnlyDictionary<int, List<SepidzItemSaleRow>> byBranch, string by, CancellationToken ct = default);
+        /// <summary>فروش به تفکیک روش فروش یک روز: حذف و درج دوباره‌ی ردیف‌های همان روز و شعب داده‌شده (تراکنش)</summary>
+        Task<int> UpsertChannelDayAsync(DateOnly day, IReadOnlyDictionary<int, SepidzChannelAggregation.Result> byBranch, string by, CancellationToken ct = default);
         Task<List<SepidzItemMapRow>> GetMapsAsync(CancellationToken ct = default);
         /// <returns>پیام خطا یا null</returns>
         Task<string?> SaveMapsAsync(IReadOnlyList<SepidzItemMapUpdate> updates, string by, CancellationToken ct = default);
@@ -64,6 +66,8 @@ namespace NSShemroonPricingApp.Application.Sepidz
         Task<List<HifoLinkCandidate>> CandidatesAsync(CancellationToken ct = default);
         /// <summary>روزهای بازه که هیچ ردیف فروش کالایی برای شعب نگاشت‌شده ندارند (برای جبران شبانه)</summary>
         Task<List<DateOnly>> MissingDaysAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
+        /// <summary>روزهای بازه که برای یک شعبه‌ی نگاشت‌شده فروش کالا دارند ولی فروش به تفکیک کانال ندارند (برای جبران شبانه‌ی بخش کانال)</summary>
+        Task<List<DateOnly>> ChannelMissingDaysAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
     }
 
     public class SepidzItemSalesService : ISepidzItemSalesService
@@ -101,6 +105,13 @@ namespace NSShemroonPricingApp.Application.Sepidz
             string? firstError = null;
             int invalidRows = 0;
             decimal invalidGross = 0;
+            var channelFailedDays = new List<DateOnly>();
+            string? channelError = null;
+            int orphanLines = 0;
+            decimal orphanNet = 0;
+            int invalidLines = 0, codeConflicts = 0;
+            decimal invalidLinesNet = 0;
+            var parityIssues = new List<string>();
             await using var client = _factory.Create(conn);
             try
             {
@@ -125,6 +136,50 @@ namespace NSShemroonPricingApp.Application.Sepidz
                     invalidGross += bad.Sum(r => r.GrossTotal);
                     result.Rows += await UpsertDayAsync(d, day, by, ct);
                     result.Days++;
+
+                    // فروش به تفکیک کانال (همان ورود، همان روز و شعب). خطا فقط هشدار است؛ فروش کالای همین روز ذخیره شده می‌ماند.
+                    var channel = new Dictionary<int, SepidzChannelAggregation.Result>();
+                    try
+                    {
+                        foreach (var b in branches)
+                        {
+                            var invoices = await client.GetInvoiceSalesAsync(d, b, ct);
+                            var lines = await client.GetInvoiceItemSalesAsync(d, b, ct);
+                            var info = day[b].Where(r => r.Number > 0).GroupBy(r => r.Number).ToDictionary(g => g.Key, g => g.First());
+                            channel[b] = SepidzChannelAggregation.Aggregate(invoices, lines, info);
+                        }
+                    }
+                    catch (Exception ex) when (ex is SepidzException or HttpRequestException ||
+                                               (ex is TaskCanceledException && !ct.IsCancellationRequested))
+                    {
+                        channelFailedDays.Add(d);
+                        channelError ??= ex is SepidzException ? ex.Message : "ارتباط با سرور سپیدز برقرار نشد.";
+                        continue;
+                    }
+                    try
+                    {
+                        await UpsertChannelDayAsync(d, channel, by, ct);
+                    }
+                    catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException ||
+                                               (ex is OperationCanceledException && !ct.IsCancellationRequested) ||
+                                               ex is System.Data.Common.DbException)
+                    {
+                        // خطای دیتابیس (مثلاً هم‌زمانی دو دریافت یا timeout): فقط کانال همین روز؛ فروش کالا ذخیره شده می‌ماند
+                        _db.ChangeTracker.Clear();
+                        channelFailedDays.Add(d);
+                        channelError ??= "ذخیره‌ی فروش کانال در دیتابیس ناموفق بود.";
+                        continue;
+                    }
+                    foreach (var (b, agg) in channel)
+                    {
+                        orphanLines += agg.OrphanLines;
+                        orphanNet += agg.OrphanNet;
+                        invalidLines += agg.InvalidLines;
+                        invalidLinesNet += agg.InvalidNet;
+                        codeConflicts += agg.CodeConflicts;
+                        var diff = SepidzChannelAggregation.Parity(day[b], agg.Rows);
+                        if (diff != null) parityIssues.Add(TehranTime.ToJalali(d) + " شعبه‌ی سپیدز #" + b + ": " + diff);
+                    }
                 }
                 progress?.Report(new SepidzFetchProgress { Done = processed, Total = total, Rows = result.Rows });
             }
@@ -143,6 +198,21 @@ namespace NSShemroonPricingApp.Application.Sepidz
             if (invalidRows > 0)
                 result.Warnings.Add(invalidRows + " ردیف فروش کالا بدون کد کالای معتبر (Number) از سپیدز آمد و ذخیره نشد؛ جمع ناخالص آن‌ها " +
                                     invalidGross.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture) + " ریال.");
+            if (channelFailedDays.Count > 0)
+                result.Warnings.Add("فروش به تفکیک کانال " + channelFailedDays.Count + " روز دریافت نشد (" +
+                                    string.Join("، ", channelFailedDays.Select(TehranTime.ToJalali)) + "): " + channelError +
+                                    " فروش کالای این روزها ذخیره شد؛ برای کانال‌ها دوباره دریافت کنید.");
+            if (orphanLines > 0)
+                result.Warnings.Add(orphanLines + " ردیف کالای فاکتور بدون فاکتور متناظر در همان روز و شعبه بود و زیر «" + SepidzItemChannelSale.UnknownMethod +
+                                    "» ذخیره شد؛ فروش خالص آن‌ها " + orphanNet.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture) + " ریال.");
+            if (invalidLines > 0)
+                result.Warnings.Add(invalidLines + " ردیف کالای فاکتور («مرور فروش») بدون کد کالای معتبر (ItemNumber) آمد و در فروش به تفکیک کانال ذخیره نشد؛ فروش خالص آن‌ها " +
+                                    invalidLinesNet.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture) + " ریال.");
+            if (codeConflicts > 0)
+                result.Warnings.Add(codeConflicts + " کد فاکتور در یک روز و شعبه با روش‌های فروش متفاوت تکرار شد؛ ردیف‌های آن‌ها زیر روش فروش اولین فاکتور ذخیره شدند.");
+            if (parityIssues.Count > 0)
+                result.Warnings.Add("جمع فروش به تفکیک کانال با «خلاصه فروش به تفکیک کالا» در " + parityIssues.Count + " شعبه‌-روز برابر نیست: " +
+                                    string.Join("؛ ", parityIssues.Take(5)) + (parityIssues.Count > 5 ? "؛ …" : "") + ".");
 
             // کالاهای فروخته‌شده‌ی بازه بدون اتصال تأییدشده (نه «نادیده»)
             var sold = await _db.SepidzItemSales.AsNoTracking()
@@ -196,6 +266,35 @@ namespace NSShemroonPricingApp.Application.Sepidz
             return seen.Count;
         }
 
+        /// <summary>
+        /// فروش کانال یک روز برای شعب داده‌شده: ردیف‌های قبلی همان روز و شعبه حذف و ردیف‌های جدید درج می‌شوند (در یک تراکنش).
+        /// </summary>
+        public async Task<int> UpsertChannelDayAsync(DateOnly day, IReadOnlyDictionary<int, SepidzChannelAggregation.Result> byBranch, string by, CancellationToken ct = default)
+        {
+            var branchIds = byBranch.Keys.ToList();
+            var now = DateTime.UtcNow;
+            var who = Trim(by, 100);
+            await using var tx = await _db.Database.BeginTransactionAsync(ct);
+            var old = await _db.SepidzItemChannelSales.Where(s => s.SaleDate == day && branchIds.Contains(s.SepidzBranchId)).ToListAsync(ct);
+            _db.SepidzItemChannelSales.RemoveRange(old);
+            await _db.SaveChangesAsync(ct);
+            var count = 0;
+            foreach (var (branch, agg) in byBranch)
+                foreach (var r in agg.Rows)
+                {
+                    _db.SepidzItemChannelSales.Add(new SepidzItemChannelSale
+                    {
+                        SaleDate = day, SepidzBranchId = branch, ItemNumber = r.ItemNumber, GoodsCode = r.GoodsCode, ItemTitle = r.ItemTitle,
+                        SaleMethodTitle = r.SaleMethodTitle, Quantity = r.Quantity, GrossTotal = r.GrossTotal, TotalDiscount = r.TotalDiscount,
+                        TotalTax = r.TotalTax, TotalService = r.TotalService, NetSales = r.NetSales, FetchedAt = now, FetchedBy = who
+                    });
+                    count++;
+                }
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return count;
+        }
+
         /// <summary>کالاهای جدید سپیدز با پیشنهاد اتصال به جدول اتصال اضافه می‌شوند؛ اتصال‌های موجود دست نمی‌خورند (فقط عنوان به‌روز می‌شود).</summary>
         private async Task EnsureMapsAsync(IReadOnlyList<SepidzItemSaleRow> rows, string by, CancellationToken ct)
         {
@@ -234,6 +333,19 @@ namespace NSShemroonPricingApp.Application.Sepidz
             var list = new List<DateOnly>();
             for (var d = from; d <= to; d = d.AddDays(1)) if (!have.Contains(d)) list.Add(d);
             return list;
+        }
+
+        public async Task<List<DateOnly>> ChannelMissingDaysAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+        {
+            var mapped = await _db.SepidzBranchMaps.AsNoTracking().Where(m => !m.Ignored && m.BranchId != null).Select(m => m.SepidzBranchId).ToListAsync(ct);
+            var items = await _db.SepidzItemSales.AsNoTracking()
+                .Where(s => s.SaleDate >= from && s.SaleDate <= to && mapped.Contains(s.SepidzBranchId))
+                .Select(s => new { s.SaleDate, s.SepidzBranchId }).Distinct().ToListAsync(ct);
+            var have = (await _db.SepidzItemChannelSales.AsNoTracking()
+                    .Where(s => s.SaleDate >= from && s.SaleDate <= to)
+                    .Select(s => new { s.SaleDate, s.SepidzBranchId }).Distinct().ToListAsync(ct))
+                .Select(x => (x.SaleDate, x.SepidzBranchId)).ToHashSet();
+            return items.Where(x => !have.Contains((x.SaleDate, x.SepidzBranchId))).Select(x => x.SaleDate).Distinct().OrderBy(d => d).ToList();
         }
 
         /// <summary>فقط محصولات نهایی (غذا) آخرین اجرای HIFO ذخیره‌شده</summary>

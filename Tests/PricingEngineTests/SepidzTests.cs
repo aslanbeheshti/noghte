@@ -355,11 +355,13 @@ public class SepidzTests : IDisposable
             Assert.Equal(m!.Method, c.Method);
         });
         // تنها POSTها: ورود، خروج و دو گزارش (خواندنی؛ «خلاصه فروش به تفکیک کالا» از ۲۰۲۶-۱۰-۲۵ برای فودکاست HIFO)
-        Assert.Equal(new[] { SepidzClient.PathLogin, SepidzClient.PathLogout, SepidzClient.PathBranchSales, SepidzClient.PathItemSales },
+        // + دو گزارش «مرور فروش» (فاکتور و ردیف کالا) از ۲۰۲۶-۱۱-۱۷ برای فروش به تفکیک کانال — همه خواندنی
+        Assert.Equal(new[] { SepidzClient.PathLogin, SepidzClient.PathLogout, SepidzClient.PathBranchSales,
+                SepidzClient.PathInvoiceItemSales, SepidzClient.PathInvoiceSales, SepidzClient.PathItemSales },
             SepidzClient.AllowedEndpoints.Where(e => e.Value == HttpMethod.Post).Select(e => e.Key).OrderBy(x => x, StringComparer.Ordinal));
-        Assert.Equal(9, SepidzClient.AllowedEndpoints.Count);
+        Assert.Equal(11, SepidzClient.AllowedEndpoints.Count);
         // سرویس‌ها فقط از ISepidzClient استفاده می‌کنند و آن هیچ متد نوشتنی ندارد
-        Assert.Equal(new[] { "GetBranchSalesAsync", "GetBranchesAsync", "GetItemSalesAsync", "LoginAsync", "LogoutAsync" },
+        Assert.Equal(new[] { "GetBranchSalesAsync", "GetBranchesAsync", "GetInvoiceItemSalesAsync", "GetInvoiceSalesAsync", "GetItemSalesAsync", "LoginAsync", "LogoutAsync" },
             typeof(ISepidzClient).GetMethods().Select(m => m.Name).Where(n => n != "DisposeAsync").OrderBy(x => x, StringComparer.Ordinal));
     }
 

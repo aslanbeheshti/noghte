@@ -19,6 +19,8 @@ namespace NSShemroonPricingApp.Infrastructure.Sepidz
     /// پاسخ { Data, TotalPage } که TotalPage = تعداد کل ردیف‌ها (total گرید Kendo) است.</item>
     /// <item>فروش کالا: POST api/SaleReview/ItemSalesSummaryList با همان فیلترها + BranchIds و IncludeCancelled=false
     /// (و فراداده‌ی ستون‌ها GET api/SaleReview/GetItemSaleSummaryModelInfo).</item>
+    /// <item>«مرور فروش» (فروش کالا به تفکیک کانال، ۲۰۲۶-۱۱-۱۷): POST api/SaleReview/InvoiceSalesSummaryList (فاکتور + SaleMethodTitle) و
+    /// POST api/SaleReview/InvoiceItemSalesSummaryList (ردیف کالای فاکتور + InvoiceCode)، با همان بدنه‌ی فروش کالا.</item>
     /// <item>خروج: POST api/Authorization/Logout?ComputerName=….</item>
     /// </list>
     /// هر مسیری بیرون از <see cref="AllowedEndpoints"/> (یا با متد دیگر) پیش از ارسال رد می‌شود. پیام خطاها آدرس سرور را ندارند.
@@ -47,6 +49,12 @@ namespace NSShemroonPricingApp.Infrastructure.Sepidz
         public const string PathItemSales = "api/SaleReview/ItemSalesSummaryList";
         /// <summary>فراداده‌ی ستون‌های «خلاصه فروش به تفکیک کالا» (فقط خواندن)</summary>
         public const string PathItemSalesModelInfo = "api/SaleReview/GetItemSaleSummaryModelInfo";
+        /// <summary>«مرور فروش» — سطح فاکتور (روش فروش هر فاکتور: SaleMethodTitle). گزارش فقط‌خواندنی (POST گرید).</summary>
+        public const string PathInvoiceSales = "api/SaleReview/InvoiceSalesSummaryList";
+        /// <summary>«مرور فروش» — سطح ردیف کالای فاکتور (ItemNumber، InvoiceCode، Quantity، …). گزارش فقط‌خواندنی (POST گرید).</summary>
+        public const string PathInvoiceItemSales = "api/SaleReview/InvoiceItemSalesSummaryList";
+        /// <summary>سقف صفحه‌های ردیف‌های فاکتور (هر صفحه ۱۰۰ ردیف) برای یک شعبه در یک روز</summary>
+        public const int MaxInvoicePages = 200;
 
         /// <summary>تنها فراخوانی‌های مجاز (مسیر → متد). هیچ نوشتنی در سپیدز.</summary>
         public static readonly IReadOnlyDictionary<string, HttpMethod> AllowedEndpoints = new Dictionary<string, HttpMethod>(StringComparer.Ordinal)
@@ -59,7 +67,9 @@ namespace NSShemroonPricingApp.Infrastructure.Sepidz
             [PathFiscalYears] = HttpMethod.Get,
             [PathBranchSales] = HttpMethod.Post,
             [PathItemSales] = HttpMethod.Post,
-            [PathItemSalesModelInfo] = HttpMethod.Get
+            [PathItemSalesModelInfo] = HttpMethod.Get,
+            [PathInvoiceSales] = HttpMethod.Post,
+            [PathInvoiceItemSales] = HttpMethod.Post
         };
 
         private static readonly PersianCalendar Persian = new();
@@ -326,6 +336,78 @@ namespace NSShemroonPricingApp.Infrastructure.Sepidz
         }
 
         /// <summary>
+        /// فاکتورهای «مرور فروش» یک روز برای یک شعبه (همان بدنه‌ی <see cref="BuildItemSalesFilter"/>: روز + BranchIds + IncludeCancelled=false).
+        /// فقط کد فاکتور و روش فروش برای جوین با ردیف‌های کالا.
+        /// </summary>
+        public async Task<List<SepidzInvoiceRow>> GetInvoiceSalesAsync(DateOnly day, int sepidzBranchId, CancellationToken ct = default)
+            => await PagedAsync(PathInvoiceSales, day, sepidzBranchId, "مرور فروش (فاکتورها)", r => new SepidzInvoiceRow
+            {
+                Code = (Str(r, "Code") ?? "").Trim(),
+                SaleMethodTitle = (Str(r, "SaleMethodTitle") ?? "").Trim(),
+                Status = (Str(r, "Status") ?? "").Trim()
+            }, ct);
+
+        /// <summary>
+        /// ردیف‌های کالای فاکتورهای «مرور فروش» یک روز برای یک شعبه (همان بدنه‌ی <see cref="BuildItemSalesFilter"/>).
+        /// ItemNumber نامعتبر = ۰ (سرویس ذخیره نمی‌کند).
+        /// </summary>
+        public async Task<List<SepidzInvoiceLineRow>> GetInvoiceItemSalesAsync(DateOnly day, int sepidzBranchId, CancellationToken ct = default)
+            => await PagedAsync(PathInvoiceItemSales, day, sepidzBranchId, "مرور فروش (ردیف‌های فاکتور)", r =>
+            {
+                var number = Long(r, "ItemNumber");
+                // کشف زنده‌ی ۲۰۲۶-۱۱-۱۷ (مقایسه‌ی ردیف به ردیف با «خلاصه فروش به تفکیک کالا»):
+                // - تخفیف ردیف از TotalPrice کم شده است (فی ۸٬۰۰۰٬۰۰۰، تخفیف ۲٬۰۰۰٬۰۰۰ → TotalPrice ۶٬۰۰۰٬۰۰۰)؛
+                // - تخفیف سطح فاکتور کم نشده است (TotalPrice = فی × مقدار ولی TotalDiscount > 0)؛
+                // - افزودنی (AdditiveAndDescription) در TotalPrice هست ولی در فی نیست (فی ۴٬۰۵۰٬۰۰۰ → TotalPrice ۴٬۵۵۰٬۰۰۰).
+                // ناخالص گزارش کالا = فی × مقدار + افزودنی؛ پس ناخالص ردیف = بیشینه‌ی (فی × مقدار، TotalPrice) و فروش خالص = ناخالص − TotalDiscount.
+                // (ردیفی که هم افزودنی و هم تخفیف ردیف دارد ممکن است کمی کم بیاید؛ هشدار تطبیق روزانه آن را نشان می‌دهد.) بی فی → TotalPrice.
+                // مرجوعی (مقدار منفی): ناخالص = کمینه (منفی‌تر)، نه بیشینه
+                var discount = Dec(r, "TotalDiscount");
+                var qty = DecOrNull(r, "Quantity") ?? Dec(r, "ItemQuantity");
+                var unit = DecOrNull(r, "UnitPrice");
+                var tp = Dec(r, "TotalPrice");
+                var gross = unit == null ? tp : qty < 0 ? Math.Min(unit.Value * qty, tp) : Math.Max(unit.Value * qty, tp);
+                return new SepidzInvoiceLineRow
+                {
+                    ItemNumber = number is > 0 ? number.Value : 0,
+                    InvoiceCode = (Str(r, "InvoiceCode") ?? "").Trim(),
+                    ItemTitle = (Str(r, "ItemTitle") ?? "").Trim(),
+                    GoodsCode = (Str(r, "GoodsCode") ?? "").Trim(),
+                    Quantity = qty,
+                    GrossTotal = gross,
+                    TotalDiscount = discount,
+                    TotalTax = Dec(r, "TotalTax"),
+                    TotalService = Dec(r, "TotalService")
+                };
+            }, ct);
+
+        /// <summary>صفحه‌به‌صفحه (Skip/Take = <see cref="PageSize"/>) تا TotalPage ردیف، حداکثر <see cref="MaxInvoicePages"/> صفحه.</summary>
+        private async Task<List<T>> PagedAsync<T>(string path, DateOnly day, int sepidzBranchId, string what, Func<JsonElement, T> read, CancellationToken ct)
+        {
+            await LoginAsync(ct);
+            var fy = await FiscalYearIdAsync(day, ct);
+            var rows = new List<T>();
+            var skip = 0;
+            for (var page = 0; ; page++)
+            {
+                if (page >= MaxInvoicePages) throw new SepidzException("گزارش «" + what + "» سپیدز بیش از " + MaxInvoicePages + " صفحه است؛ دریافت متوقف شد.");
+                var body = await AuthedAsync(HttpMethod.Post, path, null, BuildItemSalesFilter(fy, day, sepidzBranchId, skip, PageSize), what, ct);
+                using var doc = ParseJson(body);
+                var root = doc.RootElement;
+                int? total = null;
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("TotalPage", out var tp) && tp.ValueKind == JsonValueKind.Number)
+                    total = (int)tp.GetDouble();
+                var data = Items(root).ToList();
+                foreach (var r in data) rows.Add(read(r));
+                if (data.Count == 0) break;
+                skip += data.Count;
+                // بی TotalPage: تا صفحه‌ی خالی (سرور ممکن است کمتر از Take بدهد)؛ با TotalPage: تا رسیدن به آن، مگر صفحه پر آمده باشد
+                if (total != null && skip >= total && data.Count < PageSize) break;
+            }
+            return rows;
+        }
+
+        /// <summary>
         /// بدنه‌ی grid «خلاصه فروش به تفکیک کالا»: همان چهار فیلتر روز (<see cref="BuildSalesFilter"/>) به‌علاوه‌ی
         /// BranchIds (contains، آرایه) و IncludeCancelled=false (فاکتورهای باطل‌شده بیرون)، با Skip/Take روی هر فیلتر.
         /// </summary>
@@ -546,6 +628,15 @@ namespace NSShemroonPricingApp.Infrastructure.Sepidz
             if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var v)) return null;
             if (v.ValueKind == JsonValueKind.Number) return v.TryGetInt64(out var i) ? i : (long)v.GetDouble();
             if (v.ValueKind == JsonValueKind.String && long.TryParse(v.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var j)) return j;
+            return null;
+        }
+
+        /// <summary>عدد فقط اگر واقعاً عدد است (نبود، null یا متن غیرعددی = null)</summary>
+        private static decimal? DecOrNull(JsonElement e, string name)
+        {
+            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var v)) return null;
+            if (v.ValueKind == JsonValueKind.Number) return v.TryGetDecimal(out var d) ? d : (decimal)v.GetDouble();
+            if (v.ValueKind == JsonValueKind.String && decimal.TryParse(v.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var s)) return s;
             return null;
         }
 

@@ -870,3 +870,9 @@ table.cj-prev input[type=checkbox]{width:18px;height:18px}
   body.print-es .es-step-arr{transform:none}
   body.print-es .es-steps.n3{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr)}
 }
+/* «فروش کالا به تفکیک کانال» (#v-chsales) */
+.cs-tbl tr.sel td{background:var(--primary-tint)}
+.cs-tbl tbody tr[data-i]:hover td{background:var(--surface-2)}
+.cs-map td .chk{white-space:nowrap}
+.cs-ch{display:inline-block;padding:1px 8px;margin:0 0 2px 4px;border-radius:999px;background:var(--primary-tint);font-size:12px}
+@media (max-width:600px){.cs-map td .chk{display:flex!important;margin:2px 0!important}}

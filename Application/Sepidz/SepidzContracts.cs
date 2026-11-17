@@ -58,6 +58,40 @@ namespace NSShemroonPricingApp.Application.Sepidz
     }
 
     /// <summary>
+    /// یک فاکتور گزارش «مرور فروش» سپیدز (SaleReview/InvoiceSalesSummaryList) برای یک روز و یک شعبه —
+    /// فقط آنچه برای «فروش کالا به تفکیک کانال» لازم است: کد فاکتور و روش فروش (SaleMethodTitle). کشف زنده‌ی ۲۰۲۶-۱۱-۱۷.
+    /// </summary>
+    public class SepidzInvoiceRow
+    {
+        /// <summary>کد فاکتور (Code)؛ با InvoiceCode ردیف‌های کالای فاکتور جوین می‌شود</summary>
+        public string Code { get; set; } = string.Empty;
+        /// <summary>روش فروش سپیدز (مثل «اسنپ فود»، «سالن»، «مشترکین»)</summary>
+        public string SaleMethodTitle { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// یک ردیف کالای فاکتور از «مرور فروش» سپیدز (SaleReview/InvoiceItemSalesSummaryList) برای یک روز و یک شعبه.
+    /// همان فرمول فروش خالص <see cref="SepidzItemSaleRow"/>: TotalPrice − TotalDiscount.
+    /// </summary>
+    public class SepidzInvoiceLineRow
+    {
+        /// <summary>کد کالای سپیدز (ItemNumber)؛ ۰ = نامعتبر (ذخیره نمی‌شود)</summary>
+        public long ItemNumber { get; set; }
+        public string InvoiceCode { get; set; } = string.Empty;
+        public string ItemTitle { get; set; } = string.Empty;
+        public string GoodsCode { get; set; } = string.Empty;
+        public decimal Quantity { get; set; }
+        /// <summary>ناخالص = بیشینه‌ی (UnitPrice × Quantity، TotalPrice): TotalPrice این گزارش بعد از تخفیف ردیف و با افزودنی است — کشف زنده‌ی ۲۰۲۶-۱۱-۱۷</summary>
+        public decimal GrossTotal { get; set; }
+        public decimal TotalDiscount { get; set; }
+        public decimal TotalTax { get; set; }
+        public decimal TotalService { get; set; }
+
+        public decimal Net => GrossTotal - TotalDiscount;
+    }
+
+    /// <summary>
     /// کلاینت فقط‌خواندنی سپیدز. فقط این فراخوانی‌ها مجازند (هیچ نوشتنی): فهرست کاربران فرم ورود و ورود،
     /// فهرست شعب، سال مالی، گزارش «مقایسه فروش شعب»، خروج. توکن در خود نمونه کش می‌شود؛ روی ۴۰۱ یک‌بار دوباره وارد می‌شود.
     /// </summary>
@@ -70,6 +104,10 @@ namespace NSShemroonPricingApp.Application.Sepidz
         Task<List<SepidzBranchSale>> GetBranchSalesAsync(DateOnly day, CancellationToken ct = default);
         /// <summary>«خلاصه فروش به تفکیک کالا» یک روز تهران برای یک شعبه‌ی سپیدز (همه‌ی صفحه‌ها؛ فاکتورهای باطل‌شده بیرون)</summary>
         Task<List<SepidzItemSaleRow>> GetItemSalesAsync(DateOnly day, int sepidzBranchId, CancellationToken ct = default);
+        /// <summary>فاکتورهای «مرور فروش» یک روز تهران برای یک شعبه (همه‌ی صفحه‌ها؛ باطل‌شده‌ها بیرون) — برای روش فروش هر فاکتور</summary>
+        Task<List<SepidzInvoiceRow>> GetInvoiceSalesAsync(DateOnly day, int sepidzBranchId, CancellationToken ct = default);
+        /// <summary>ردیف‌های کالای فاکتورهای «مرور فروش» یک روز تهران برای یک شعبه (همه‌ی صفحه‌ها؛ باطل‌شده‌ها بیرون)</summary>
+        Task<List<SepidzInvoiceLineRow>> GetInvoiceItemSalesAsync(DateOnly day, int sepidzBranchId, CancellationToken ct = default);
         /// <summary>خروج (اگر وارد شده بود)؛ خطا را نادیده می‌گیرد</summary>
         Task LogoutAsync(CancellationToken ct = default);
     }

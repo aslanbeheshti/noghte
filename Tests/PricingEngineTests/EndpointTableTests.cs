@@ -353,6 +353,27 @@ public class EndpointTableTests
     }
 
     [Fact]
+    public void SepidzChannelSales_Routes_ViewAllThree_MapEditAdminFinance()
+    {
+        var routes = Table.Value.Where(e => e.Controller == typeof(SepidzChannelSalesController).FullName)
+            .Select(e => e.Verb + " " + Normalize(e.Route)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        Assert.Equal(new[] { "GET /api/sepidz-channel-sales", "GET /api/sepidz-channel-sales/map", "PUT /api/sepidz-channel-sales/map" }, routes);
+
+        string[] RolesOf(string action)
+        {
+            var m = typeof(SepidzChannelSalesController).GetMethod(action)!;
+            var attr = (RoleAuthorizeAttribute?)m.GetCustomAttributes(typeof(RoleAuthorizeAttribute), false).SingleOrDefault()
+                       ?? (RoleAuthorizeAttribute)typeof(SepidzChannelSalesController).GetCustomAttributes(typeof(RoleAuthorizeAttribute), false).Single();
+            var field = typeof(RoleAuthorizeAttribute).GetField("_roles", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            return (string[])field.GetValue(attr)!;
+        }
+        foreach (var a in new[] { "Report", "GetMap" })
+            Assert.Equal(new[] { "Admin", "Finance", "Viewer" }, RolesOf(a));
+        // Viewer نگاشت را ویرایش نمی‌کند (۴۰۳)
+        Assert.Equal(new[] { "Admin", "Finance" }, RolesOf("SaveMap"));
+    }
+
+    [Fact]
     public void HifoBrandMenu_Routes_ViewAllThree_EditAdminFinance()
     {
         var routes = Table.Value.Where(e => e.Controller == typeof(HifoBrandMenuController).FullName)

@@ -33,7 +33,7 @@ public class PricingUiDeclutterTests
         // عضویت و ترتیب هر گروه (بخش هر گروه تا شروع گروه بعدی؛ مستقل از عناصر تودرتو)
         Assert.Equal(new[] { "pricing", "hifo" }, GroupItems(html, "prices"));
         Assert.Equal(new[] { "transfers", "meals", "invoice", "invoices" }, GroupItems(html, "invoices"));
-        Assert.Equal(new[] { "history", "kardex", "sales", "erpstatus" }, GroupItems(html, "reports"));
+        Assert.Equal(new[] { "history", "kardex", "sales", "chsales", "erpstatus" }, GroupItems(html, "reports"));
         Assert.Equal(new[] { "openings", "manualprices", "settings", "users" }, GroupItems(html, "base"));
     }
 

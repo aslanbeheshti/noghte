@@ -51,6 +51,7 @@
           <button data-v="history" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-history" aria-hidden="true"></i><span>سابقه قیمت‌ها</span></button>
           <button data-v="kardex" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-list-search" aria-hidden="true"></i><span>کاردکس قیمت کالا</span></button>
           <button data-v="sales" data-roles="Admin,Finance" hidden><i class="ti ti-chart-arrows-vertical" aria-hidden="true"></i><span>مقایسه فروش و بهای ارسالی</span></button>
+          <button data-v="chsales" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-arrows-split-2" aria-hidden="true"></i><span>فروش کالا به تفکیک کانال</span></button>
           <button data-v="erpstatus" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-report-analytics" aria-hidden="true"></i><span>گزارش وضعیت ERP</span></button>
         </div>
       </div>
@@ -1049,6 +1050,65 @@
       </div>
     </section>
 
+    <!-- «فروش کالا به تفکیک کانال» (فاز A هزینه‌ی کانال) — فقط از api/sepidz-channel-sales (دیتابیس اپ). منطق در js/chsales.js.
+         داده با همان «دریافت فروش کالا از سپیدز» (تب «فودکاست ٪ (سپیدز)» و دریافت شبانه) پر می‌شود. -->
+    <section class="view" id="v-chsales">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-arrows-split-2"></i></span><div>
+          <h1>فروش کالا به تفکیک کانال</h1>
+          <p class="sub">فروش هر کالای سپیدز به تفکیک «روش فروش» فاکتور (گزارش «مرور فروش» سپیدز، فاکتورهای باطل‌شده بیرون) و کانال ERP نگاشت‌شده‌ی آن. فروش خالص = ناخالص − تخفیف (بدون مالیات، سرویس و کرایه)، همان قاعده‌ی «فودکاست ٪ (سپیدز)». فقط برای بررسی؛ هیچ عددی از فودکاست فعلی را تغییر نمی‌دهد.</p></div>
+        </div>
+      </div>
+      <div class="kpis" id="cs-kpis"></div>
+      <div class="card">
+        <div class="filters">
+          <div class="field"><label for="cs-from">از تاریخ</label><input id="cs-from" class="jdate" autocomplete="off"></div>
+          <div class="field"><label for="cs-to">تا تاریخ</label><input id="cs-to" class="jdate" autocomplete="off"></div>
+          <div class="field grow"><label for="cs-branch">شعبه</label><select id="cs-branch"><option value="">همه‌ی شعب</option></select></div>
+          <button class="btn primary" id="cs-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <div class="chips" data-from="cs-from" data-to="cs-to" data-go="cs-go"></div>
+        <p class="hint">داده با «دریافت فروش کالا از سپیدز» (تب «فودکاست ٪ (سپیدز)» صفحه‌ی «بهای تمام‌شده HIFO») و دریافت شبانه پر می‌شود. «نامشخص» = ردیف کالایی که فاکتورش در همان روز و شعبه پیدا نشد. «بدون کانال» در هزینه‌ی کانال نمی‌آید.</p>
+        <div class="status" id="cs-status" role="status"></div>
+        <ul class="warns" id="cs-warn" hidden></ul>
+      </div>
+      <div class="gap"></div>
+      <div id="cs-body" hidden>
+        <div class="card">
+          <div class="card-head"><h2><i class="ti ti-chart-pie" aria-hidden="true"></i>جمع به تفکیک کانال ERP</h2></div>
+          <div class="tbl-wrap"><table class="cs-tbl">
+            <thead><tr><th>کانال ERP</th><th>روش‌های فروش سپیدز</th><th class="n">مقدار</th><th class="n">فروش خالص</th><th class="n">سهم ٪</th></tr></thead>
+            <tbody id="cs-groups"></tbody></table></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card">
+          <div class="card-head"><h2><i class="ti ti-list-details" aria-hidden="true"></i>روش‌های فروش سپیدز</h2></div>
+          <div class="tbl-wrap"><table class="cs-tbl">
+            <thead><tr><th>روش فروش</th><th>کانال ERP</th><th class="n">مقدار</th><th class="n">ناخالص</th><th class="n">تخفیف</th><th class="n">فروش خالص</th></tr></thead>
+            <tbody id="cs-methods"></tbody></table></div>
+          <p class="hint">برای دیدن کالاهای یک روش فروش، روی ردیف آن بزنید.</p>
+        </div>
+        <div class="gap"></div>
+        <div class="card" id="cs-items-card" hidden>
+          <div class="card-head"><h2 id="cs-items-h">کالاها</h2></div>
+          <div class="tbl-wrap"><table class="cs-tbl">
+            <thead><tr><th>کد سپیدز</th><th>کالا</th><th class="n">مقدار</th><th class="n">ناخالص</th><th class="n">تخفیف</th><th class="n">فروش خالص</th></tr></thead>
+            <tbody id="cs-items"></tbody></table></div>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="card-head"><h2><i class="ti ti-arrows-exchange" aria-hidden="true"></i>نگاشت روش فروش سپیدز به کانال ERP</h2></div>
+        <p class="hint">هر روش فروش سپیدز به یک یا چند کانال ERP (کانال‌های ردیف‌های BOM پکیج فروش). روش بدون کانال («بدون کانال») ذخیره می‌شود ولی در هزینه‌ی کانال نمی‌آید. روش فروش تازه‌ای که در داده دیده شود تا نگاشت نشود «بدون کانال» است.</p>
+        <div class="status" id="cs-map-status" role="status"></div>
+        <div class="tbl-wrap"><table class="cs-tbl cs-map">
+          <thead><tr><th>روش فروش سپیدز</th><th>کانال‌های ERP</th><th>آخرین فروش</th></tr></thead>
+          <tbody id="cs-map"></tbody></table></div>
+        <div class="btn-row" data-csw hidden><button class="btn primary" id="cs-map-save"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره‌ی نگاشت کانال‌ها</button></div>
+      </div>
+    </section>
+
     <!-- SALES vs SHIPPED (مقایسه فروش و بهای ارسالی) — فروش از سپیدز (ذخیره‌شده در اپ)، بهای ارسالی از فاکتورهای فعال شعب -->
     <section class="view" id="v-sales">
       <div class="page-head">
@@ -1482,6 +1542,7 @@
 <script src="/shared/js/ui.js"></script>
 <script src="js/hifo.js"></script>
 <script src="js/erpstatus.js"></script>
+<script src="js/chsales.js"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>

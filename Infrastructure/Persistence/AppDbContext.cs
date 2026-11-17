@@ -27,6 +27,7 @@ namespace NSShemroonPricingApp.Infrastructure.Persistence
         public DbSet<HifoRunItem> HifoRunItems => Set<HifoRunItem>();
         public DbSet<SepidzItemSale> SepidzItemSales => Set<SepidzItemSale>();
         public DbSet<SepidzItemMap> SepidzItemMaps => Set<SepidzItemMap>();
+        public DbSet<SepidzItemChannelSale> SepidzItemChannelSales => Set<SepidzItemChannelSale>();
         public DbSet<HifoBrand> HifoBrands => Set<HifoBrand>();
         public DbSet<HifoMenu> HifoMenus => Set<HifoMenu>();
         public DbSet<HifoMenuAssignment> HifoMenuAssignments => Set<HifoMenuAssignment>();
@@ -314,6 +315,24 @@ namespace NSShemroonPricingApp.Infrastructure.Persistence
                 entity.HasIndex(s => new { s.ItemNumber, s.SaleDate });
                 entity.Property(s => s.ItemTitle).HasMaxLength(200);
                 entity.Property(s => s.GoodsCode).HasMaxLength(50);
+                entity.Property(s => s.Quantity).HasPrecision(18, 3);
+                entity.Property(s => s.GrossTotal).HasPrecision(18, 2);
+                entity.Property(s => s.TotalDiscount).HasPrecision(18, 2);
+                entity.Property(s => s.TotalTax).HasPrecision(18, 2);
+                entity.Property(s => s.TotalService).HasPrecision(18, 2);
+                entity.Property(s => s.NetSales).HasPrecision(18, 2);
+                entity.Property(s => s.FetchedBy).HasMaxLength(100);
+            });
+
+            // فروش کالای سپیدز به تفکیک روش فروش (کانال)، از «مرور فروش» (فاز A هزینه‌ی کانال؛ افزودنی، جدا از SepidzItemSales)
+            modelBuilder.Entity<SepidzItemChannelSale>(entity =>
+            {
+                entity.HasKey(s => s.Id);
+                entity.HasIndex(s => new { s.SaleDate, s.SepidzBranchId, s.ItemNumber, s.SaleMethodTitle }).IsUnique();
+                entity.HasIndex(s => new { s.SaleMethodTitle, s.SaleDate });
+                entity.Property(s => s.ItemTitle).HasMaxLength(200);
+                entity.Property(s => s.GoodsCode).HasMaxLength(50);
+                entity.Property(s => s.SaleMethodTitle).HasMaxLength(100).IsRequired();
                 entity.Property(s => s.Quantity).HasPrecision(18, 3);
                 entity.Property(s => s.GrossTotal).HasPrecision(18, 2);
                 entity.Property(s => s.TotalDiscount).HasPrecision(18, 2);
