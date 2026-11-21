@@ -414,7 +414,7 @@ table.sz-maps{min-width:0}
 .tree.hf-three .node.hf-chosen{background:var(--primary-tint);border-radius:10px;padding-inline:10px}
 @media (max-width:640px){.hf-head{align-items:stretch}.hf-head .pills{width:100%}}
 /* ===== محاسبات بهای تمام‌شده: صفحه‌ی اول = بنر کوتاه + دو ردیف «جریان» از گره‌های گرد با پیکان (#hf-home، کلاس home-mode روی #v-hifo) ===== */
-#v-hifo.home-mode #hf-runcard,#v-hifo.home-mode .page-actions,#v-hifo.home-mode #hf-kpis,#v-hifo.home-mode #hf-tabcard,#v-hifo.home-mode > .gap{display:none!important}
+#v-hifo.home-mode #hf-runcard,#v-hifo.home-mode .page-actions,#v-hifo.home-mode #hf-kpis,#v-hifo.home-mode #hf-tabcard,#v-hifo.home-mode #hf-tabbar,#v-hifo.home-mode > .gap{display:none!important}
 #v-hifo:not(.home-mode) .hf-sub-home,#v-hifo.home-mode .hf-sub-tab{display:none}
 .hf-home{display:flex;flex-direction:column;gap:18px;min-width:0}
 .hf-home[hidden],.hf-card[hidden]{display:none}
@@ -980,3 +980,6 @@ table.cj-prev input[type=checkbox]{width:18px;height:18px}
 .cf-toggles{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
 .cf-toggles .pills button[aria-pressed=true]{background:var(--white);color:var(--primary-ink);box-shadow:0 4px 12px rgba(29,27,50,.08)}
 .cf-total td{font-weight:800}
+/* نوار تب‌های «محاسبات بهای تمام‌شده» بالای صفحه */
+#hf-tabbar{margin-bottom:14px;padding:10px 14px}
+#hf-tabbar .hf-head{margin:0}

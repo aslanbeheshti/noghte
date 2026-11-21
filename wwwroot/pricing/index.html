@@ -313,6 +313,22 @@
           <button class="btn" id="hf-save" data-hfw disabled hidden><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره</button>
         </div>
       </div>
+      <!-- نوار تب‌ها در بالای صفحه برای همه‌ی بخش‌ها (در صفحه‌ی کارت‌ها پنهان) -->
+      <div class="card hf-tabbar" id="hf-tabbar">
+        <div class="hf-head">
+          <div class="pills" role="tablist" aria-label="بخش‌های HIFO" id="hf-tabs">
+            <button type="button" role="tab" data-hftab="home" aria-selected="false" aria-controls="hf-home" id="hf-t-home" class="hf-tab-home"><i class="ti ti-layout-grid" aria-hidden="true"></i>همه‌ی بخش‌ها</button>
+            <button type="button" role="tab" data-hftab="raw" aria-selected="true" aria-controls="hf-p-raw" id="hf-t-raw">قیمت مواد اولیه</button>
+            <button type="button" role="tab" data-hftab="prod" aria-selected="false" aria-controls="hf-p-prod" id="hf-t-prod">بهای تمام‌شده محصولات</button>
+            <button type="button" role="tab" data-hftab="saved" aria-selected="false" aria-controls="hf-p-saved" id="hf-t-saved">اجراهای ذخیره‌شده</button>
+            <button type="button" role="tab" data-hftab="fc" aria-selected="false" aria-controls="hf-p-fc" id="hf-t-fc">فودکاست ٪ (سپیدز)</button>
+            <button type="button" role="tab" data-hftab="bm" aria-selected="false" aria-controls="hf-p-bm" id="hf-t-bm">برند و منو</button>
+            <button type="button" role="tab" data-hftab="m2" aria-selected="false" aria-controls="hf-p-m2" id="hf-t-m2" class="m2-tabbtn">فودکاست ٪ — مدل دوم</button>
+            <button type="button" role="tab" data-hftab="cf" aria-selected="false" aria-controls="hf-p-cf" id="hf-t-cf">فودکاست به تفکیک کانال</button>
+          </div>
+          <div class="muted" id="hf-src" role="status"></div>
+        </div>
+      </div>
       <div class="kpis" id="hf-kpis"></div>
       <div class="card" id="hf-runcard" data-hfw hidden>
         <div class="pills pr-mode" role="tablist" aria-label="حالت محاسبه‌ی HIFO" id="hf-mode">
@@ -367,19 +383,6 @@
       </nav>
       <div class="gap"></div>
       <div class="card" id="hf-tabcard">
-        <div class="hf-head">
-          <div class="pills" role="tablist" aria-label="بخش‌های HIFO" id="hf-tabs">
-            <button type="button" role="tab" data-hftab="home" aria-selected="false" aria-controls="hf-home" id="hf-t-home" class="hf-tab-home"><i class="ti ti-layout-grid" aria-hidden="true"></i>همه‌ی بخش‌ها</button>
-            <button type="button" role="tab" data-hftab="raw" aria-selected="true" aria-controls="hf-p-raw" id="hf-t-raw">قیمت مواد اولیه</button>
-            <button type="button" role="tab" data-hftab="prod" aria-selected="false" aria-controls="hf-p-prod" id="hf-t-prod">بهای تمام‌شده محصولات</button>
-            <button type="button" role="tab" data-hftab="saved" aria-selected="false" aria-controls="hf-p-saved" id="hf-t-saved">اجراهای ذخیره‌شده</button>
-            <button type="button" role="tab" data-hftab="fc" aria-selected="false" aria-controls="hf-p-fc" id="hf-t-fc">فودکاست ٪ (سپیدز)</button>
-            <button type="button" role="tab" data-hftab="bm" aria-selected="false" aria-controls="hf-p-bm" id="hf-t-bm">برند و منو</button>
-            <button type="button" role="tab" data-hftab="m2" aria-selected="false" aria-controls="hf-p-m2" id="hf-t-m2" class="m2-tabbtn">فودکاست ٪ — مدل دوم</button>
-            <button type="button" role="tab" data-hftab="cf" aria-selected="false" aria-controls="hf-p-cf" id="hf-t-cf">فودکاست به تفکیک کانال</button>
-          </div>
-          <div class="muted" id="hf-src" role="status"></div>
-        </div>
 
         <div id="hf-p-raw" role="tabpanel" aria-labelledby="hf-t-raw">
           <div class="tbl-tools">
