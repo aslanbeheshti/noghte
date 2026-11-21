@@ -33,7 +33,7 @@
         <button type="button" class="nav-label nav-gh" id="ng-prices-h" aria-expanded="true" aria-controls="ng-prices"><i class="ti ti-tag nav-gi" aria-hidden="true"></i><span class="nl-t">قیمت‌ها</span><i class="ti ti-chevron-down nav-chev" aria-hidden="true"></i></button>
         <div class="nav-items" id="ng-prices" role="group" aria-labelledby="ng-prices-h">
           <button data-v="pricing" data-roles="Admin,Finance" hidden><i class="ti ti-calculator" aria-hidden="true"></i><span>قیمت‌گذاری روز</span></button>
-          <button data-v="hifo" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-stack-2" aria-hidden="true"></i><span>بهای تمام‌شده HIFO</span></button>
+          <button data-v="hifo" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-stack-2" aria-hidden="true"></i><span>محاسبات بهای تمام‌شده</span></button>
         </div>
       </div>
       <div class="nav-group" data-ng="invoices">
@@ -184,7 +184,7 @@
         <div class="card-head">
           <h2><i class="ti ti-chart-dots-3" aria-hidden="true"></i>بهای تمام‌شده و فودکاست</h2>
           <div class="btn-row ds-act">
-            <button type="button" class="btn ghost sm" data-goto="hifo">بهای تمام‌شده HIFO<i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+            <button type="button" class="btn ghost sm" data-goto="hifo">محاسبات بهای تمام‌شده<i class="ti ti-arrow-left" aria-hidden="true"></i></button>
           </div>
         </div>
         <div class="filters dc-ctl">
@@ -298,13 +298,15 @@
       </div>
     </section>
 
-    <!-- HIFO (بهای تمام‌شده HIFO) — ماژول جدا: api/hifo، جدول‌های خودش؛ قیمت‌گذاری روز و snapshot دست نمی‌خورند. منطق در js/hifo.js -->
+    <!-- محاسبات بهای تمام‌شده (HIFO؛ شناسه‌ی view همان hifo) — ماژول جدا: api/hifo، جدول‌های خودش؛ قیمت‌گذاری روز و snapshot دست نمی‌خورند. منطق در js/hifo.js.
+         صفحه‌ی اول (#hifo) کارت‌های بخش‌هاست (#hf-home)؛ هر کارت تب خودش را باز می‌کند (#hifo/<tab>). -->
     <section class="view" id="v-hifo">
       <div class="page-head">
         <div class="ph-text">
           <span class="ph-ic" aria-hidden="true"><i class="ti ti-stack-2"></i></span><div>
-          <h1>بهای تمام‌شده HIFO</h1>
-          <p class="sub">برای هر ماده اولیه سه قیمت در تاریخ مبنا محاسبه می‌شود: آخرین قیمت خرید، میانگین متحرک و میانگین وزنی ۳ خرید آخر؛ بیشترینِ آن‌ها «قیمت انتخابی HIFO» است. بهای نیمه‌ساخته‌ها و محصولات نهایی از همین قیمت‌ها، از روی BOM چندسطحی تا مواد اولیه ساخته می‌شود. فقط برای گزارش است و در فاکتورها استفاده نمی‌شود.</p></div>
+          <h1>محاسبات بهای تمام‌شده</h1>
+          <p class="sub hf-sub-home">قیمت مواد اولیه و بهای تمام‌شده‌ی محصولات به روش HIFO، و فودکاست ٪ غذاها، برندها و کانال‌های فروش. یک بخش را انتخاب کنید.</p>
+          <p class="sub hf-sub-tab">برای هر ماده اولیه سه قیمت در تاریخ مبنا محاسبه می‌شود: آخرین قیمت خرید، میانگین متحرک و میانگین وزنی ۳ خرید آخر؛ بیشترینِ آن‌ها «قیمت انتخابی HIFO» است. بهای نیمه‌ساخته‌ها و محصولات نهایی از همین قیمت‌ها، از روی BOM چندسطحی تا مواد اولیه ساخته می‌شود. فقط برای گزارش است و در فاکتورها استفاده نمی‌شود.</p></div>
         </div>
         <div class="page-actions">
           <button class="btn ghost" id="hf-xls" data-hfw disabled hidden><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
@@ -342,10 +344,21 @@
           <ul class="pr-days" id="hfr-days" aria-label="نتیجه‌ی روزها"></ul>
         </div>
       </div>
+      <!-- صفحه‌ی اول ماژول: یک کارت برای هر تب، به ترتیب تب‌ها؛ کارتی که تبش برای نقش پنهان است پنهان می‌شود (hifo.js) -->
+      <nav class="hf-home" id="hf-home" aria-label="بخش‌های محاسبات بهای تمام‌شده" hidden>
+        <button type="button" class="hf-card" data-hfcard="raw"><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-leaf"></i></span><span class="hf-card-t"><b>قیمت مواد اولیه</b><span>سه قیمت هر ماده اولیه در تاریخ مبنا و قیمت انتخابی HIFO (بیشترینِ آن‌ها)؛ روز یا بازه</span></span><i class="ti ti-arrow-left hf-card-go" aria-hidden="true"></i></button>
+        <button type="button" class="hf-card" data-hfcard="prod"><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-package"></i></span><span class="hf-card-t"><b>بهای تمام‌شده محصولات</b><span>بهای نیمه‌ساخته‌ها و محصولات نهایی از روی BOM چندسطحی تا مواد اولیه</span></span><i class="ti ti-arrow-left hf-card-go" aria-hidden="true"></i></button>
+        <button type="button" class="hf-card" data-hfcard="saved"><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-history"></i></span><span class="hf-card-t"><b>اجراهای ذخیره‌شده</b><span>فهرست اجراهای HIFO ذخیره‌شده؛ باز کردن هر اجرا و خروجی اکسل</span></span><i class="ti ti-arrow-left hf-card-go" aria-hidden="true"></i></button>
+        <button type="button" class="hf-card" data-hfcard="fc"><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-percentage"></i></span><span class="hf-card-t"><b>فودکاست ٪ (سپیدز)</b><span>فودکاست ٪ هر غذا از بهای HIFO در برابر فروش خالص سپیدز</span></span><i class="ti ti-arrow-left hf-card-go" aria-hidden="true"></i></button>
+        <button type="button" class="hf-card" data-hfcard="bm"><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-building-store"></i></span><span class="hf-card-t"><b>برند و منو</b><span>تعریف برند و منو، تخصیص غذاها و فودکاست ٪ هر منو و برند</span></span><i class="ti ti-arrow-left hf-card-go" aria-hidden="true"></i></button>
+        <button type="button" class="hf-card m2-card" data-hfcard="m2"><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-chart-donut"></i></span><span class="hf-card-t"><b>فودکاست ٪ — مدل دوم</b><span>فودکاست ٪ با BOM روز فروش و قیمت HIFO یک روز ارزیابی</span></span><i class="ti ti-arrow-left hf-card-go" aria-hidden="true"></i></button>
+        <button type="button" class="hf-card" data-hfcard="cf"><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-arrows-split"></i></span><span class="hf-card-t"><b>فودکاست به تفکیک کانال</b><span>فودکاست ٪ هر کانال فروش با مدل اول یا دوم</span></span><i class="ti ti-arrow-left hf-card-go" aria-hidden="true"></i></button>
+      </nav>
       <div class="gap"></div>
-      <div class="card">
+      <div class="card" id="hf-tabcard">
         <div class="hf-head">
           <div class="pills" role="tablist" aria-label="بخش‌های HIFO" id="hf-tabs">
+            <button type="button" role="tab" data-hftab="home" aria-selected="false" aria-controls="hf-home" id="hf-t-home" class="hf-tab-home"><i class="ti ti-layout-grid" aria-hidden="true"></i>همه‌ی بخش‌ها</button>
             <button type="button" role="tab" data-hftab="raw" aria-selected="true" aria-controls="hf-p-raw" id="hf-t-raw">قیمت مواد اولیه</button>
             <button type="button" role="tab" data-hftab="prod" aria-selected="false" aria-controls="hf-p-prod" id="hf-t-prod">بهای تمام‌شده محصولات</button>
             <button type="button" role="tab" data-hftab="saved" aria-selected="false" aria-controls="hf-p-saved" id="hf-t-saved">اجراهای ذخیره‌شده</button>
@@ -1131,7 +1144,7 @@
           <button class="btn primary" id="cs-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
         </div>
         <div class="chips" data-from="cs-from" data-to="cs-to" data-go="cs-go"></div>
-        <p class="hint">داده با «دریافت فروش کالا از سپیدز» (تب «فودکاست ٪ (سپیدز)» صفحه‌ی «بهای تمام‌شده HIFO») و دریافت شبانه پر می‌شود. «نامشخص» = ردیف کالایی که فاکتورش در همان روز و شعبه پیدا نشد. «بدون کانال» در هزینه‌ی کانال نمی‌آید.</p>
+        <p class="hint">داده با «دریافت فروش کالا از سپیدز» (تب «فودکاست ٪ (سپیدز)» صفحه‌ی «محاسبات بهای تمام‌شده») و دریافت شبانه پر می‌شود. «نامشخص» = ردیف کالایی که فاکتورش در همان روز و شعبه پیدا نشد. «بدون کانال» در هزینه‌ی کانال نمی‌آید.</p>
         <div class="status" id="cs-status" role="status"></div>
         <ul class="warns" id="cs-warn" hidden></ul>
       </div>

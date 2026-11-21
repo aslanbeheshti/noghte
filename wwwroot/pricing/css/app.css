@@ -413,6 +413,30 @@ table.sz-maps{min-width:0}
 .tree.hf-three .node{grid-template-columns:1fr 90px 150px}
 .tree.hf-three .node.hf-chosen{background:var(--primary-tint);border-radius:10px;padding-inline:10px}
 @media (max-width:640px){.hf-head{align-items:stretch}.hf-head .pills{width:100%}}
+/* ===== محاسبات بهای تمام‌شده: صفحه‌ی اول = کارت بخش‌ها (#hf-home، کلاس home-mode روی #v-hifo) ===== */
+#v-hifo.home-mode #hf-runcard,#v-hifo.home-mode .page-actions,#v-hifo.home-mode #hf-kpis,#v-hifo.home-mode #hf-tabcard,#v-hifo.home-mode > .gap{display:none!important}
+#v-hifo:not(.home-mode) .hf-sub-home,#v-hifo.home-mode .hf-sub-tab{display:none}
+.hf-home{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.hf-home[hidden],.hf-card[hidden]{display:none}
+.hf-card{display:flex;align-items:center;gap:14px;min-width:0;text-align:start;font:inherit;color:var(--ink);background:var(--surface);border:1px solid transparent;border-radius:var(--r);padding:20px;box-shadow:var(--shadow);cursor:pointer;transition:box-shadow .3s var(--ease),transform .3s var(--ease),border-color .2s}
+.hf-card:hover{box-shadow:var(--shadow-hover);border-color:var(--primary-tint-3)}
+.hf-card:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.hf-card-ic{width:52px;height:52px;border-radius:16px;background:var(--primary-tint);color:var(--primary);display:grid;place-items:center;flex:none}
+.hf-card-ic .ti{font-size:24px}
+html:not(.icons-ok) .hf-card-ic{display:none}
+.hf-card-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.hf-card-t b{font-size:15px;font-weight:800;color:var(--ink)}
+.hf-card-t span{font-size:12.5px;line-height:1.7;color:var(--ink-3)}
+.hf-card-go{flex:none;font-size:20px;color:var(--ink-3);transition:transform .25s var(--ease),color .2s}
+.hf-card:hover .hf-card-go{color:var(--primary)}
+.hf-card.m2-card .hf-card-ic{background:var(--m2-tint);color:var(--m2)}
+.hf-tab-home .ti{margin-inline-end:4px}
+@media (prefers-reduced-motion:no-preference){
+  .hf-card:hover{transform:translateY(-3px)}
+  .hf-card:hover .hf-card-go{transform:translateX(-4px)}
+}
+@media (max-width:1100px){.hf-home{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.hf-home{grid-template-columns:minmax(0,1fr);gap:12px}.hf-card{padding:16px;gap:12px}.hf-card-ic{width:44px;height:44px;border-radius:13px}}
 /* ===== HIFO: فودکاست ٪ (سپیدز) (#hf-p-fc) ===== */
 #v-hifo.fc-mode #hf-runcard,#v-hifo.fc-mode .page-actions,#v-hifo.fc-mode #hf-kpis,#v-hifo.fc-mode #hf-src{display:none!important}
 .fc-filters{align-items:flex-end;flex-wrap:wrap}

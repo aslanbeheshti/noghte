@@ -36,12 +36,16 @@
     $('#top-msg').hidden = !canSee('invoices');
   }
   function canSee(v) { return allowedViews().indexOf(v) >= 0; }
-  function show(v) {
+  /** sub: زیربخش اختیاری view (فعلاً فقط تب «محاسبات بهای تمام‌شده» از #hifo/<tab>) */
+  function show(v, sub) {
     var allowed = allowedViews();
     // «کاربران» صفحه‌ی مشترک دو ماژول است، نه یک view این SPA
     if (v === 'users' && allowed.indexOf(v) >= 0) { window.location.href = '/users.html'; return; }
     if (allowed.indexOf(v) < 0) v = allowed[0];
     if (!v) return;
+    // نشانی #hifo/<tab> فقط تا وقتی همان صفحه باز است بماند؛ با رفتن به صفحه‌ی دیگر پاک می‌شود تا تازه‌سازی به آن برنگردد
+    if (v !== 'hifo' && /^#hifo(\/|$)/.test(window.location.hash) && window.history.replaceState)
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     $$('#nav button[data-v]').forEach(function (b) {
       var on = b.dataset.v === v;
       b.classList.toggle('on', on);
@@ -69,7 +73,7 @@
     if (v === 'erpstatus' && window.ErpStatusView) window.ErpStatusView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran() });
     if (v === 'openings') { obErrors(null); loadOpenings(); }
     if (v === 'manualprices') openManualPrices();
-    if (v === 'hifo' && window.HifoView) window.HifoView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran() });
+    if (v === 'hifo' && window.HifoView) window.HifoView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran(), tab: sub || null });
     if (v === 'settings') loadSettings();
     window.scrollTo(0, 0);
   }
@@ -4956,8 +4960,10 @@
       });
     });
     // /pricing/#view (پیوندهای منوی صفحه‌ی مشترک کاربران): همان صفحه، اگر نقش اجازه دارد
-    var hv = (window.location.hash || '').slice(1);
-    show(hv && hv !== 'users' && allowedViews().indexOf(hv) >= 0 ? hv : allowedViews()[0]);
+    // #hifo/<tab>: همان تب «محاسبات بهای تمام‌شده» (تازه‌سازی روی همان بخش می‌ماند)
+    var hp = (window.location.hash || '').slice(1).split('/'), hv = hp[0];
+    if (hv && hv !== 'users' && allowedViews().indexOf(hv) >= 0) show(hv, hv === 'hifo' ? hp[1] : null);
+    else show(allowedViews()[0]);
     // ارتفاع دکمه‌های منو بعد از لود فونت عوض می‌شود: نشانگر دوباره جا بیفتد
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(UI.navIndicator);
     window.addEventListener('load', UI.navIndicator);

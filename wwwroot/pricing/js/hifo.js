@@ -1,5 +1,6 @@
-/* ماژول «بهای تمام‌شده HIFO» (#v-hifo) — فقط از api/hifo. شش تب: قیمت مواد اولیه، بهای تمام‌شده محصولات، اجراهای ذخیره‌شده، فودکاست ٪ (سپیدز)، برند و منو، فودکاست ٪ — مدل دوم.
-   Admin/Finance: محاسبه، ذخیره و اکسل؛ Viewer: فقط اجراهای ذخیره‌شده. app.js با show('hifo') → HifoView.open(...) صدا می‌زند. */
+/* ماژول «محاسبات بهای تمام‌شده» (پیش‌تر «بهای تمام‌شده HIFO»؛ #v-hifo) — فقط از api/hifo. صفحه‌ی اول کارت بخش‌هاست (#hf-home)، و هفت تب:
+   قیمت مواد اولیه، بهای تمام‌شده محصولات، اجراهای ذخیره‌شده، فودکاست ٪ (سپیدز)، برند و منو، فودکاست ٪ — مدل دوم، فودکاست به تفکیک کانال.
+   Admin/Finance: محاسبه، ذخیره و اکسل؛ Viewer: فقط اجراهای ذخیره‌شده. app.js با show('hifo', tab) → HifoView.open({..., tab}) صدا می‌زند (#hifo یا #hifo/<tab>). */
 (function (w) {
   'use strict';
   var $ = App.$, $$ = App.$$, fa = App.fa, fa2 = App.fa2, esc = App.esc, toast = App.toast;
@@ -124,8 +125,28 @@
   }
 
   /* ---------- تب‌ها ---------- */
+  // ترتیب تب‌ها = ترتیب کارت‌های صفحه‌ی اول؛ 'home' = صفحه‌ی اول (کارت بخش‌ها)
+  var TABS = ['raw', 'prod', 'saved', 'fc', 'bm', 'm2', 'cf'];
+  /** تبی که وجود دارد و برای این نقش پنهان نیست */
+  function tabOk(tab) { var b = TABS.indexOf(tab) >= 0 && $('#hf-t-' + tab); return !!b && !b.hidden; }
+  /** نشانی #hifo یا #hifo/<tab> تا تازه‌سازی روی همان بخش بماند (فقط وقتی همین صفحه باز است؛ بدون ردیف تازه در تاریخچه) */
+  function syncHash(tab) {
+    if (!$('#v-hifo').classList.contains('on') || !w.history || !w.history.replaceState) return;
+    var h = tab === 'home' ? '#hifo' : '#hifo/' + tab;
+    if (w.location.hash !== h) w.history.replaceState(w.history.state, '', h);
+  }
+  /** صفحه‌ی اول: کارت هر تب، مگر تبش برای نقش پنهان باشد */
+  function homeCards() {
+    $$('#hf-home [data-hfcard]').forEach(function (c) { c.hidden = !tabOk(c.dataset.hfcard); });
+  }
   function setTab(tab) {
+    if (tab !== 'home' && !tabOk(tab)) tab = 'home';
     H.tab = tab;
+    var home = tab === 'home';
+    $('#v-hifo').classList.toggle('home-mode', home);
+    $('#hf-home').hidden = !home;
+    if (home) homeCards();
+    syncHash(tab);
     $$('#hf-tabs [data-hftab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.hftab === tab)); });
     $('#hf-p-raw').hidden = tab !== 'raw';
     $('#hf-p-prod').hidden = tab !== 'prod';
@@ -1730,7 +1751,24 @@
     $('#hfr-start').onclick = hfrStart;
     $('#hfr-stop').onclick = hfrStop;
     $('#hfr-days').addEventListener('click', function (e) { var b = e.target.closest('[data-hfrday]'); if (b) hfrOpenDay(b.dataset.hfrday); });
-    $('#hf-tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-hftab]'); if (b) setTab(b.dataset.hftab); });
+    $('#hf-tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-hftab]'); if (!b) return;
+      var prev = H.tab;
+      setTab(b.dataset.hftab);
+      // «همه‌ی بخش‌ها»: برگشت به کارت‌ها؛ فوکوس روی کارت همان بخشی که از آن برگشتیم
+      if (H.tab === 'home') {
+        w.scrollTo(0, 0);
+        var c = $('#hf-home [data-hfcard="' + prev + '"]:not([hidden])') || $('#hf-home [data-hfcard]:not([hidden])');
+        if (c) c.focus({ preventScroll: true });
+      }
+    });
+    // کارت‌های صفحه‌ی اول: باز کردن همان تب (با نوار تب برای جابه‌جایی)
+    $('#hf-home').addEventListener('click', function (e) {
+      var c = e.target.closest('[data-hfcard]'); if (!c) return;
+      setTab(c.dataset.hfcard);
+      w.scrollTo(0, 0);
+      var t = $('#hf-t-' + H.tab); if (t) t.focus({ preventScroll: true });
+    });
     $('#hf-rq').addEventListener('input', function () { H.page.raw = 1; renderRaw(); });
     $('#hf-rwin').addEventListener('change', function () { winSummary(); H.page.raw = 1; renderRaw(); });
     $('#hf-rwin-clear').addEventListener('click', function () {
@@ -1763,14 +1801,14 @@
         init();
         J.setJ($('#hf-date'), H.today);
         J.setJ($('#hfr-from'), hfrIsoAdd(H.today, -6)); J.setJ($('#hfr-to'), H.today);
-        // Viewer فقط اجراهای ذخیره‌شده را می‌بیند
-        if (!canWrite()) H.tab = 'saved';
       }
       applyRole();
       hfModeSet(HR.mode); // applyRole دکمه‌ی «ذخیره» را دوباره نشان می‌دهد؛ در حالت بازه پنهان بماند
       hfrResume();
       render();
-      setTab(H.tab); // تب «اجراهای ذخیره‌شده» هر بار فهرست را تازه می‌کند
+      // باز کردن ماژول (منو یا #hifo) = صفحه‌ی اول کارت‌ها؛ o.tab از #hifo/<tab> همان تب را باز می‌کند
+      // (تب نامعتبر یا پنهان برای نقش → کارت‌ها). تب «اجراهای ذخیره‌شده» هر بار فهرست را تازه می‌کند.
+      setTab(o.tab || 'home');
     }
   };
 })(window);

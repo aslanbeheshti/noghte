@@ -909,7 +909,9 @@ public sealed class HifoTests
         var html = File.ReadAllText(Path.Combine(SourceRoot(), "wwwroot", "pricing", "index.html"));
         Assert.Contains("data-v=\"hifo\" data-roles=\"Admin,Finance,Viewer\"", html);
         Assert.Contains("id=\"v-hifo\"", html);
-        Assert.Contains("بهای تمام‌شده HIFO", html);
+        // نام ماژول در منو و عنوان صفحه (پیش‌تر «بهای تمام‌شده HIFO»؛ شناسه‌ها و نشانی‌ها همان hifo)
+        Assert.Contains("<span>محاسبات بهای تمام‌شده</span>", html);
+        Assert.Contains("<h1>محاسبات بهای تمام‌شده</h1>", html);
         // «محاسبه» و «ذخیره» فقط برای نقش‌های نویسنده (hifo.js آن‌ها را برای Viewer پنهان می‌کند)
         Assert.Matches("id=\"hf-save\"[^>]*data-hfw", html);
         Assert.Matches("id=\"hf-runcard\"[^>]*data-hfw", html);
