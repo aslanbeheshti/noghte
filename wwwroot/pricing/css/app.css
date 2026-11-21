@@ -413,30 +413,90 @@ table.sz-maps{min-width:0}
 .tree.hf-three .node{grid-template-columns:1fr 90px 150px}
 .tree.hf-three .node.hf-chosen{background:var(--primary-tint);border-radius:10px;padding-inline:10px}
 @media (max-width:640px){.hf-head{align-items:stretch}.hf-head .pills{width:100%}}
-/* ===== محاسبات بهای تمام‌شده: صفحه‌ی اول = کارت بخش‌ها (#hf-home، کلاس home-mode روی #v-hifo) ===== */
+/* ===== محاسبات بهای تمام‌شده: صفحه‌ی اول = بنر + کارت بخش‌ها در دو گروه (#hf-home، کلاس home-mode روی #v-hifo) ===== */
 #v-hifo.home-mode #hf-runcard,#v-hifo.home-mode .page-actions,#v-hifo.home-mode #hf-kpis,#v-hifo.home-mode #hf-tabcard,#v-hifo.home-mode > .gap{display:none!important}
 #v-hifo:not(.home-mode) .hf-sub-home,#v-hifo.home-mode .hf-sub-tab{display:none}
-.hf-home{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.hf-home{display:flex;flex-direction:column;gap:22px;min-width:0}
 .hf-home[hidden],.hf-card[hidden]{display:none}
-.hf-card{display:flex;align-items:center;gap:14px;min-width:0;text-align:start;font:inherit;color:var(--ink);background:var(--surface);border:1px solid transparent;border-radius:var(--r);padding:20px;box-shadow:var(--shadow);cursor:pointer;transition:box-shadow .3s var(--ease),transform .3s var(--ease),border-color .2s}
-.hf-card:hover{box-shadow:var(--shadow-hover);border-color:var(--primary-tint-3)}
-.hf-card:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
-.hf-card-ic{width:52px;height:52px;border-radius:16px;background:var(--primary-tint);color:var(--primary);display:grid;place-items:center;flex:none}
-.hf-card-ic .ti{font-size:24px}
+/* بنر: نیلی ← بنفش ← سبزآبی (متن سفید روی هر سه رنگ AA)؛ دایره‌ها و ستاره‌ها تزئینی (SVG درون‌خطی) */
+.hf-hero{position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;gap:20px;min-width:0;padding:30px 32px;border-radius:calc(var(--r) + 4px);color:#fff;
+  background:radial-gradient(90% 140% at 0% 100%,rgba(20,184,166,.5) 0%,rgba(20,184,166,0) 60%),linear-gradient(to left,#3632B8 0%,#5B4CF0 42%,#6D3FE0 68%,#0F766E 100%);
+  box-shadow:0 18px 40px -18px rgba(54,50,184,.6)}
+.hf-hero-deco{position:absolute;z-index:-1;top:0;bottom:0;left:0;width:min(460px,60%);height:100%;pointer-events:none}
+.hf-hero-ic{flex:none;width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 12px 26px -10px rgba(16,12,80,.55)}
+.hf-hero-ic .ti{font-size:32px}
+html:not(.icons-ok) .hf-hero-ic{display:none}
+.hf-hero-t{min-width:0;max-width:720px}
+.hf-hero-t h2{margin:0 0 6px;font-size:24px;font-weight:800;line-height:1.5;color:#fff;text-shadow:0 2px 12px rgba(16,12,80,.25)}
+.hf-hero-t p{margin:0;font-size:14px;line-height:1.9;color:rgba(255,255,255,.94)}
+.hf-hero-tags{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+.hf-hero-tags li{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 12px;border-radius:var(--r-pill);background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.24)}
+.hf-hero-tags .ti{font-size:15px}
+html:not(.icons-ok) .hf-hero-tags .ti{display:none}
+/* گروه‌ها: گروهی که کارت پیدایی ندارد (نقش) پنهان */
+.hf-sec{min-width:0}
+.hf-sec:not(:has(.hf-card:not([hidden]))){display:none}
+.hf-sec-h{display:flex;align-items:center;gap:8px;margin:0 2px 12px;font-size:14px;font-weight:800;color:var(--ink-2)}
+.hf-sec-h::after{content:"";flex:1;height:1px;background:linear-gradient(to left,var(--line-2),transparent)}
+.hf-sec-h .ti{font-size:18px;color:var(--primary)}
+.hf-grid{display:grid;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr))}
+/* رنگ هر کارت: --ac متن/مرز (AA روی سفید و روی --ac-tint)، --ac-2 انتهای گرادیان (فقط تزئینی)، --ac-rgb برای سایه و درخشش */
+.hf-card{--ac:#5B4CF0;--ac-2:#8B7CF6;--ac-tint:#EEEBFF;--ac-rgb:91,76,240}
+.hf-card[data-hfcard="prod"]{--ac:#6D28D9;--ac-2:#A78BFA;--ac-tint:#F1EAFE;--ac-rgb:109,40,217}
+.hf-card[data-hfcard="saved"]{--ac:#0369A1;--ac-2:#38BDF8;--ac-tint:#E3F3FC;--ac-rgb:3,105,161}
+.hf-card[data-hfcard="fc"]{--ac:#BE185D;--ac-2:#F472B6;--ac-tint:#FDEAF3;--ac-rgb:190,24,93}
+.hf-card[data-hfcard="bm"]{--ac:#B45309;--ac-2:#FBBF24;--ac-tint:#FFF3E2;--ac-rgb:217,119,6}
+.hf-card[data-hfcard="m2"]{--ac:var(--m2);--ac-2:#2DD4BF;--ac-tint:var(--m2-tint);--ac-rgb:15,118,110}
+.hf-card[data-hfcard="cf"]{--ac:#1D4ED8;--ac-2:#60A5FA;--ac-tint:#E8EFFE;--ac-rgb:29,78,216}
+.hf-card{position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;align-items:stretch;gap:14px;min-width:0;text-align:start;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 20px 16px;box-shadow:var(--shadow);cursor:pointer;
+  transition:box-shadow .35s var(--ease),transform .35s var(--ease),border-color .25s}
+/* نوار گرادیان بالا و درخشش گوشه */
+.hf-card::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(to left,var(--ac),var(--ac-2))}
+.hf-card::after{content:"";position:absolute;z-index:-1;top:-70px;left:-70px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(var(--ac-rgb),.16) 0%,rgba(var(--ac-rgb),0) 70%);opacity:.7;transition:opacity .35s var(--ease),transform .5s var(--ease)}
+.hf-card:hover,.hf-card:focus-visible{border-color:rgba(var(--ac-rgb),.35);box-shadow:0 2px 4px rgba(29,27,50,.05),0 20px 40px -12px rgba(var(--ac-rgb),.38)}
+.hf-card:hover::after,.hf-card:focus-visible::after{opacity:1}
+.hf-card:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.hf-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.hf-card-ic{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff;background:linear-gradient(135deg,var(--ac-2) 0%,var(--ac) 100%);
+  box-shadow:0 0 0 6px var(--ac-tint),0 12px 24px -8px rgba(var(--ac-rgb),.6);transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+.hf-card-ic .ti{font-size:26px}
 html:not(.icons-ok) .hf-card-ic{display:none}
+.hf-card:hover .hf-card-ic,.hf-card:focus-visible .hf-card-ic{box-shadow:0 0 0 8px var(--ac-tint),0 16px 30px -8px rgba(var(--ac-rgb),.7)}
+.hf-card-n{margin-inline-start:auto;min-width:30px;height:30px;padding:0 8px;border-radius:var(--r-pill);display:grid;place-items:center;font-size:14px;font-weight:800;color:var(--ac);background:var(--ac-tint)}
 .hf-card-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.hf-card-t b{font-size:15px;font-weight:800;color:var(--ink)}
-.hf-card-t span{font-size:12.5px;line-height:1.7;color:var(--ink-3)}
-.hf-card-go{flex:none;font-size:20px;color:var(--ink-3);transition:transform .25s var(--ease),color .2s}
-.hf-card:hover .hf-card-go{color:var(--primary)}
-.hf-card.m2-card .hf-card-ic{background:var(--m2-tint);color:var(--m2)}
+.hf-card-t b{font-size:16px;font-weight:800;color:var(--ink)}
+.hf-card-t span{font-size:12.5px;line-height:1.8;color:var(--ink-3)}
+.hf-card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px dashed var(--line-2)}
+.hf-chip{font-size:11.5px;font-weight:700;padding:2px 10px;border-radius:var(--r-pill);color:var(--ac);background:var(--ac-tint);white-space:nowrap}
+.hf-card-go{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--ac);background:var(--ac-tint);transition:transform .3s var(--ease),background-color .25s,color .25s}
+.hf-card-go .ti{font-size:18px}
+.hf-card:hover .hf-card-go,.hf-card:focus-visible .hf-card-go{background:var(--ac);color:#fff}
 .hf-tab-home .ti{margin-inline-end:4px}
 @media (prefers-reduced-motion:no-preference){
-  .hf-card:hover{transform:translateY(-3px)}
-  .hf-card:hover .hf-card-go{transform:translateX(-4px)}
+  .hf-card:hover,.hf-card:focus-visible{transform:translateY(-4px)}
+  .hf-card:hover .hf-card-ic,.hf-card:focus-visible .hf-card-ic{transform:scale(1.08) rotate(-4deg)}
+  .hf-card:hover .hf-card-go,.hf-card:focus-visible .hf-card-go{transform:translateX(-5px)}
+  .hf-card:hover::after,.hf-card:focus-visible::after{transform:scale(1.15)}
+  /* ورود: بنر، سرگروه‌ها و کارت‌ها پله‌ای (با هر بار نمایش صفحه‌ی اول دوباره اجرا می‌شود) */
+  .hf-home .hf-hero,.hf-home .hf-sec-h,.hf-home .hf-card{animation:fade-up .55s var(--ease) backwards;animation-delay:calc(var(--i,0) * 60ms)}
+  .hf-home .hf-sec + .hf-sec .hf-sec-h{--i:4}
+  .hf-card[data-hfcard="raw"]{--i:1}.hf-card[data-hfcard="prod"]{--i:2}.hf-card[data-hfcard="saved"]{--i:3}
+  .hf-card[data-hfcard="fc"]{--i:5}.hf-card[data-hfcard="bm"]{--i:6}.hf-card[data-hfcard="m2"]{--i:7}.hf-card[data-hfcard="cf"]{--i:8}
 }
-@media (max-width:1100px){.hf-home{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){.hf-home{grid-template-columns:minmax(0,1fr);gap:12px}.hf-card{padding:16px;gap:12px}.hf-card-ic{width:44px;height:44px;border-radius:13px}}
+@media (max-width:1100px){.hf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+  .hf-home{gap:18px}
+  .hf-hero{flex-direction:column;align-items:flex-start;gap:12px;padding:20px 18px}
+  .hf-hero-ic{width:48px;height:48px;border-radius:15px}
+  .hf-hero-ic .ti{font-size:24px}
+  .hf-hero-t h2{font-size:19px}
+  .hf-hero-t p{font-size:13px;line-height:1.8}
+  .hf-hero-deco{width:100%}
+  .hf-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .hf-card{padding:16px 16px 12px;gap:12px}
+  .hf-card-ic{width:46px;height:46px}
+  .hf-card-ic .ti{font-size:22px}
+}
 /* ===== HIFO: فودکاست ٪ (سپیدز) (#hf-p-fc) ===== */
 #v-hifo.fc-mode #hf-runcard,#v-hifo.fc-mode .page-actions,#v-hifo.fc-mode #hf-kpis,#v-hifo.fc-mode #hf-src{display:none!important}
 .fc-filters{align-items:flex-end;flex-wrap:wrap}
