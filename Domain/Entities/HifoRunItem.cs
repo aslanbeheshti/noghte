@@ -46,5 +46,12 @@ namespace NSShemroonPricingApp.Domain.Entities
 
         /// <summary>درخت هزینه (JSON) با ستون‌های HIFO</summary>
         public string DetailJson { get; set; } = string.Empty;
+
+        /// <summary>
+        /// افزودنی (هزینه‌ی کانال، فاز B): گروه‌های هزینه‌ی ردیف‌های سطح اول BOM به شکل فشرده‌ی [{"p":bool,"m":mask,"c":unitCost}]
+        /// (p = بسته‌بندی، m = ماسک کانال‌ها با ۰ = همه، c = بهای واحد). فقط کالای BOM‌دار؛ null = اجرای ذخیره‌شده پیش از این قابلیت
+        /// (گزارش کانال برای آن روز «دوباره محاسبه کنید» نشان می‌دهد).
+        /// </summary>
+        public string? ChannelCostJson { get; set; }
     }
 }

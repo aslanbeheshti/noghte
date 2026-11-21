@@ -34,6 +34,12 @@ namespace NSShemroonPricingApp.Application.Common
         public int Version { get; set; }
         public string? Title { get; set; }
         /// <summary>
+        /// افزودنی (هزینه‌ی کانال، فاز B): نوع BOM در ERP؛ ۳ «پکیج فروش (با برنامه)»، ۴ «پکیج فروش (هنگام تقاضا)»، ۲ خط تولید.
+        /// ۰ = ERP نداد (ناشناخته).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientErpIntConverter))]
+        public int Type { get; set; }
+        /// <summary>
         /// ERP واقعی در boms/{date} همیشه null برمی‌گرداند (آزمایش ۲۰۲۶-۱۰-۰۴)؛ اجزا از
         /// product-feature-applicabilities/{id}/boms/{date}/ingredients خوانده می‌شوند (PricingEngine).
         /// </summary>
@@ -49,6 +55,127 @@ namespace NSShemroonPricingApp.Application.Common
         public string? ProductTitle { get; set; }
         public string? UnitTitle { get; set; }
         public List<int>? ProductFeatureApplicabilities { get; set; }
+
+        // ---- افزودنی (هزینه‌ی کانال، فاز B): فقط ردیف‌های BOM پکیج فروش این‌ها را دارند؛ BOM خط تولید خالی/null ----
+
+        /// <summary>کانال‌های فروش ERP این ردیف (۱ اسنپ‌فود، ۲ سالن، ۳ سایت آنلاین، ۴ مشترکین، ۵ سازمانی)؛ خالی یا null = همه‌ی کانال‌ها</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientErpIntListConverter))]
+        public List<int>? SalesChannels { get; set; }
+        /// <summary>نوع جزء؛ ۵ = «بسته‌بندی»</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientErpNullableIntConverter))]
+        public int? IngredientType { get; set; }
+        public string? IngredientTypeTitle { get; set; }
+        public bool? ExcludedFromWaste { get; set; }
+    }
+
+    /// <summary>نوع‌های BOM و جزء ERP که هزینه‌ی کانال به آن‌ها نگاه می‌کند.</summary>
+    public static class ErpBomTypes
+    {
+        public const int SalesPackageScheduled = 3;
+        public const int SalesPackageOnDemand = 4;
+        /// <summary>ingredientType «بسته‌بندی»</summary>
+        public const int PackagingIngredient = 5;
+
+        public static bool IsSalesPackage(int type) => type is SalesPackageScheduled or SalesPackageOnDemand;
+    }
+
+    /// <summary>
+    /// عدد ERP با تحمل شکل: عدد، رشته‌ی عددی یا شیء {id|value: n}؛ هر شکل دیگر = ۰ (خواندن BOM به خاطر یک فیلد افزودنی نشکند).
+    /// </summary>
+    public sealed class LenientErpIntConverter : System.Text.Json.Serialization.JsonConverter<int>
+    {
+        public override int Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+            => LenientErpJson.ReadInt(ref reader) ?? 0;
+
+        public override void Write(System.Text.Json.Utf8JsonWriter writer, int value, System.Text.Json.JsonSerializerOptions options)
+            => writer.WriteNumberValue(value);
+    }
+
+    /// <summary>همان <see cref="LenientErpIntConverter"/> برای int?؛ null یا شکل ناشناخته = null.</summary>
+    public sealed class LenientErpNullableIntConverter : System.Text.Json.Serialization.JsonConverter<int?>
+    {
+        public override bool HandleNull => true;
+
+        public override int? Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+            => LenientErpJson.ReadInt(ref reader);
+
+        public override void Write(System.Text.Json.Utf8JsonWriter writer, int? value, System.Text.Json.JsonSerializerOptions options)
+        {
+            if (value.HasValue) writer.WriteNumberValue(value.Value); else writer.WriteNullValue();
+        }
+    }
+
+    /// <summary>
+    /// فهرست عدد ERP با تحمل شکل: [1,2]، ["1"] یا [{id:1,…}]؛ null = null؛ [] = []؛ عضو یا مقدار ناخوانا = <see cref="Unreadable"/>
+    /// (شناسه‌ی نامعتبر، تا فهرست ناتهی هرگز «همه‌ی کانال‌ها» نشود).
+    /// </summary>
+    public sealed class LenientErpIntListConverter : System.Text.Json.Serialization.JsonConverter<List<int>?>
+    {
+        public const int Unreadable = -1;
+
+        public override bool HandleNull => true;
+
+        public override List<int>? Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+        {
+            if (reader.TokenType == System.Text.Json.JsonTokenType.Null) return null;
+            if (reader.TokenType != System.Text.Json.JsonTokenType.StartArray)
+            {
+                // یک مقدار تنها (نه آرایه): همان یک عدد؛ ناخوانا = Unreadable
+                var one = LenientErpJson.ReadInt(ref reader);
+                return new List<int> { one ?? Unreadable };
+            }
+            var list = new List<int>();
+            while (reader.Read() && reader.TokenType != System.Text.Json.JsonTokenType.EndArray)
+            {
+                var v = LenientErpJson.ReadInt(ref reader);
+                list.Add(v ?? Unreadable);
+            }
+            return list;
+        }
+
+        public override void Write(System.Text.Json.Utf8JsonWriter writer, List<int>? value, System.Text.Json.JsonSerializerOptions options)
+        {
+            if (value == null) { writer.WriteNullValue(); return; }
+            writer.WriteStartArray();
+            foreach (var v in value) writer.WriteNumberValue(v);
+            writer.WriteEndArray();
+        }
+    }
+
+    internal static class LenientErpJson
+    {
+        /// <summary>توکن جاری → عدد صحیح (عدد، رشته‌ی عددی، شیء با id/value)؛ توکن‌های تودرتو کامل رد می‌شوند.</summary>
+        public static int? ReadInt(ref System.Text.Json.Utf8JsonReader reader)
+        {
+            switch (reader.TokenType)
+            {
+                case System.Text.Json.JsonTokenType.Number:
+                    if (reader.TryGetInt32(out var n)) return n;
+                    return reader.TryGetDecimal(out var d) && d == decimal.Truncate(d) && d >= int.MinValue && d <= int.MaxValue ? (int)d : null;
+                case System.Text.Json.JsonTokenType.String:
+                    return int.TryParse(reader.GetString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : null;
+                case System.Text.Json.JsonTokenType.StartObject:
+                    int? found = null;
+                    var depth = reader.CurrentDepth;
+                    while (reader.Read() && !(reader.TokenType == System.Text.Json.JsonTokenType.EndObject && reader.CurrentDepth == depth))
+                    {
+                        if (reader.TokenType == System.Text.Json.JsonTokenType.PropertyName && reader.CurrentDepth == depth + 1)
+                        {
+                            var name = reader.GetString();
+                            reader.Read();
+                            if (found == null && (string.Equals(name, "id", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "value", StringComparison.OrdinalIgnoreCase)))
+                                found = ReadInt(ref reader);
+                            else reader.Skip();
+                        }
+                    }
+                    return found;
+                case System.Text.Json.JsonTokenType.StartArray:
+                    reader.Skip();
+                    return null;
+                default:
+                    return null;
+            }
+        }
     }
 
     public class ErpFacility

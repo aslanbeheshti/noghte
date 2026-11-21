@@ -95,6 +95,9 @@ namespace NSShemroonPricingApp.Application.Hifo
         /// <summary>برای مقایسه: بهای HIFO واحد همان روز در مدل اول (اجرای معتبر روز فروش)</summary>
         public decimal? Model1UnitCost { get; set; }
         public string? Model1RunDate { get; set; }
+        /// <summary>افزودنی (هزینه‌ی کانال، فاز B): گروه‌های بهای واحد همان روز (فقط پوشش‌دار)؛ در JSON نمی‌آید</summary>
+        [JsonIgnore]
+        public List<ChannelCostGroup>? ChannelGroups { get; set; }
     }
 
     /// <summary>یک غذا در کل بازه با مدل دوم، به‌همراه فودکاست مدل اول برای مقایسه.</summary>
@@ -486,6 +489,7 @@ namespace NSShemroonPricingApp.Application.Hifo
                         // کالای نهایی بدون BOM (خریدنی: نوشیدنی، دسر…): قیمت خودش در اجرای روز ارزیابی
                         unit = direct;
                         day.SourceNote = DirectPriceNote;
+                        day.ChannelGroups = new List<ChannelCostGroup> { new() { Packaging = false, Mask = 0, Cost = direct } };
                     }
                     else if (row == null) { day.Reason = ReasonNoBom; noBom++; }
                     else if (row.HifoPrice is not > 0) { day.Reason = ReasonNoPrice; noPrice++; }
@@ -497,6 +501,7 @@ namespace NSShemroonPricingApp.Application.Hifo
                         if (string.IsNullOrEmpty(line.Unit)) line.Unit = row.Unit;
                         unit = row.HifoPrice.Value;
                         dayIncomplete = row.IncompleteHifo;
+                        day.ChannelGroups = row.ChannelGroups;
                     }
                     if (unit != null)
                     {
@@ -785,7 +790,7 @@ namespace NSShemroonPricingApp.Application.Hifo
 
         private static ErpBom Clone(ErpBom b) => new()
         {
-            Id = b.Id, ProductFeatureApplicabilityId = b.ProductFeatureApplicabilityId, ApplyingDate = b.ApplyingDate, Version = b.Version,
+            Id = b.Id, ProductFeatureApplicabilityId = b.ProductFeatureApplicabilityId, ApplyingDate = b.ApplyingDate, Version = b.Version, Type = b.Type,
             Title = b.Title, Ingredients = b.Ingredients?.ToList()
         };
 

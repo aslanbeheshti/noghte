@@ -95,6 +95,8 @@ namespace NSShemroonPricingApp.Application.Hifo
         public List<HifoRowView>? Rows { get; set; }
         /// <summary>درخت هزینه‌ی هر PFA به شکل JSON (همان رشته‌ای که ذخیره می‌شود)</summary>
         public Dictionary<int, string> Details { get; set; } = new();
+        /// <summary>افزودنی (هزینه‌ی کانال): ChannelCostJson هر PFA BOM‌دار (همان رشته‌ای که ذخیره می‌شود)</summary>
+        public Dictionary<int, string> ChannelCosts { get; set; } = new();
         public bool Saved { get; set; }
     }
 
@@ -197,6 +199,8 @@ namespace NSShemroonPricingApp.Application.Hifo
             run.RunWarnings = result.RunWarnings.ToList();
             run.Details = result.Rows.GroupBy(r => r.PfaId).ToDictionary(g => g.Key, g => JsonSerializer.Serialize(g.First().Detail, SnapshotService.DetailJsonOptions));
             run.Rows = result.Rows.GroupBy(r => r.PfaId).Select(g => HifoRowView.From(g.First())).ToList();
+            run.ChannelCosts = result.Rows.GroupBy(r => r.PfaId).Where(g => g.First().ChannelGroups != null)
+                .ToDictionary(g => g.Key, g => ChannelCostGroup.Serialize(g.First().ChannelGroups!));
         }
 
         public HifoRunState? Get(Guid id)
@@ -291,7 +295,8 @@ namespace NSShemroonPricingApp.Application.Hifo
                     HifoSource = r.HifoSource,
                     Incomplete = r.Incomplete,
                     Warnings = string.Join("\n", r.Warnings),
-                    DetailJson = run.Details.TryGetValue(r.PfaId, out var d) ? d : string.Empty
+                    DetailJson = run.Details.TryGetValue(r.PfaId, out var d) ? d : string.Empty,
+                    ChannelCostJson = run.ChannelCosts.TryGetValue(r.PfaId, out var cc) ? cc : null
                 }).ToList()
             };
 

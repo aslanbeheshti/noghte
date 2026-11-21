@@ -876,3 +876,7 @@ table.cj-prev input[type=checkbox]{width:18px;height:18px}
 .cs-map td .chk{white-space:nowrap}
 .cs-ch{display:inline-block;padding:1px 8px;margin:0 0 2px 4px;border-radius:999px;background:var(--primary-tint);font-size:12px}
 @media (max-width:600px){.cs-map td .chk{display:flex!important;margin:2px 0!important}}
+/* فودکاست به تفکیک کانال: دو کلید «مدل ۱/۲» و «با/بدون بسته‌بندی» */
+.cf-toggles{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
+.cf-toggles .pills button[aria-pressed=true]{background:var(--white);color:var(--primary-ink);box-shadow:0 4px 12px rgba(29,27,50,.08)}
+.cf-total td{font-weight:800}

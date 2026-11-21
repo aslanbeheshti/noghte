@@ -102,6 +102,8 @@
     $$('#v-hifo [data-bmw]').forEach(function (el) { el.hidden = !canWrite(); });
     // مدل دوم: «محاسبه» و اکسل برای Admin/Finance؛ Viewer فقط نتیجه‌ی محاسبه‌شده را می‌بیند
     $$('#v-hifo [data-m2w]').forEach(function (el) { el.hidden = !canWrite(); });
+    // فودکاست به تفکیک کانال: «محاسبه‌ی مدل ۲» و اکسل برای Admin/Finance؛ Viewer فقط گزارش
+    $$('#v-hifo [data-cfw]').forEach(function (el) { el.hidden = !canWrite(); });
     // HIFO بازه‌ای: روزها خودکار ذخیره می‌شوند؛ «ذخیره»ی یک روز در حالت بازه پنهان
     if (HR.mode === 'range') $('#hf-save').hidden = true;
   }
@@ -131,12 +133,16 @@
     $('#hf-p-fc').hidden = tab !== 'fc';
     $('#hf-p-bm').hidden = tab !== 'bm';
     $('#hf-p-m2').hidden = tab !== 'm2';
-    // تب‌های فودکاست، برند و منو و مدل دوم از اجرای جاری مستقل‌اند: کارت محاسبه، KPIها و دکمه‌های ذخیره/اکسل اجرا پنهان
-    $('#v-hifo').classList.toggle('fc-mode', tab === 'fc' || tab === 'bm' || tab === 'm2');
+    $('#hf-p-cf').hidden = tab !== 'cf';
+    // تب‌های فودکاست، برند و منو، مدل دوم و کانال از اجرای جاری مستقل‌اند: کارت محاسبه، KPIها و دکمه‌های ذخیره/اکسل اجرا پنهان
+    $('#v-hifo').classList.toggle('fc-mode', tab === 'fc' || tab === 'bm' || tab === 'm2' || tab === 'cf');
     if (tab === 'saved') loadSaved();
     if (tab === 'fc') FC.open();
     if (tab === 'bm') BM.open();
     if (tab === 'm2') M2.open();
+    // فودکاست به تفکیک کانال (js/chfc.js)
+    if (tab === 'cf' && w.ChannelFoodCostView) { applyRole(); w.ChannelFoodCostView.open({ role: H.role, currency: H.currency, today: H.today }); }
+    else if (w.ChannelFoodCostView) w.ChannelFoodCostView.leave();
   }
 
   /* ---------- KPI و جدول‌ها ---------- */

@@ -93,7 +93,7 @@ public sealed class FakeErpReader : IErpReader
         // BOMهای تاریخ‌دار (افزودنی): اگر برای این روز تعریف شده‌اند همان‌ها، وگرنه فهرست ثابت قبلی
         if (BomsByDate.TryGetValue(date, out var dated)) return Task.FromResult(dated.Select(b => new ErpBom
         {
-            Id = b.Id, ProductFeatureApplicabilityId = b.ProductFeatureApplicabilityId, ApplyingDate = b.ApplyingDate, Version = b.Version,
+            Id = b.Id, ProductFeatureApplicabilityId = b.ProductFeatureApplicabilityId, ApplyingDate = b.ApplyingDate, Version = b.Version, Type = b.Type,
             Title = b.Title, Ingredients = b.Ingredients?.ToList()
         }).ToList());
         return Task.FromResult(Boms.ToList());

@@ -120,6 +120,88 @@ namespace NSShemroonPricingApp.Application.Pricing
         public bool IncompleteHifo { get; set; }
         /// <summary>هشدارهای مسیر HIFO (جدا از Warnings تا خروجی قیمت‌گذاری روز عوض نشود)</summary>
         public List<string>? HifoWarnings { get; set; }
+
+        /// <summary>
+        /// افزودنی (هزینه‌ی کانال، فاز B؛ فقط کالای BOM‌دار با مسیر HIFO روشن): بهای HIFO ردیف‌های سطح اول BOM انتخاب‌شده،
+        /// گروه‌بندی‌شده به (بسته‌بندی/غذا، مجموعه‌ی کانال). BOM غیر پکیج فروش = یک گروه «غذا، همه‌ی کانال‌ها».
+        /// Σ گروه‌ها = <see cref="HifoPrice"/> (پیش از گرد کردن). در JSON پاسخ‌ها نمی‌آید.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public List<ChannelCostGroup>? ChannelGroups { get; set; }
+    }
+
+    /// <summary>
+    /// یک گروه هزینه‌ی کانال: ردیف‌های سطح اول BOM با یک نوع (بسته‌بندی یا غذا) و یک مجموعه‌ی کانال.
+    /// شکل فشرده‌ی ذخیره در HifoRunItems.ChannelCostJson: {"p":bool,"m":mask,"c":unitCost}.
+    /// </summary>
+    public sealed class ChannelCostGroup
+    {
+        /// <summary>بسته‌بندی (ingredientType = ۵)</summary>
+        [System.Text.Json.Serialization.JsonPropertyName("p")]
+        public bool Packaging { get; set; }
+        /// <summary>ماسک بیتی کانال‌ها (بیت ۱&lt;&lt;کانال)؛ ۰ = همه‌ی کانال‌ها</summary>
+        [System.Text.Json.Serialization.JsonPropertyName("m")]
+        public int Mask { get; set; }
+        /// <summary>بهای واحد (همان مبنای UnitBasis قیمت HIFO کالا)</summary>
+        [System.Text.Json.Serialization.JsonPropertyName("c")]
+        public decimal Cost { get; set; }
+
+        /// <summary>
+        /// ماسک «هیچ کانال»: بیت ۰ که هیچ کانال فروشی (۱..۳۰) ندارد؛ برای ردیفی که کانال‌هایش همه نامعتبرند (نه «همه‌ی کانال‌ها»).
+        /// </summary>
+        public const int NoChannelMask = 1;
+
+        /// <summary>
+        /// مجموعه‌ی کانال → ماسک. null یا [] = ۰ = همه‌ی کانال‌ها. شناسه‌های بیرون از ۱..۳۰ (یا توکن ناخوانا که خواننده‌ی ERP
+        /// به -۱ تبدیل می‌کند) نادیده؛ اگر فهرست ناتهی هیچ شناسه‌ی معتبری نداشت = <see cref="NoChannelMask"/> (با هیچ کانالی جور نمی‌شود).
+        /// </summary>
+        public static int MaskOf(IEnumerable<int>? channels)
+        {
+            var m = 0;
+            var any = false;
+            foreach (var c in channels ?? Enumerable.Empty<int>())
+            {
+                any = true;
+                if (c is >= 1 and <= 30) m |= 1 << c;
+            }
+            return any && m == 0 ? NoChannelMask : m;
+        }
+
+        /// <summary>شناسه‌های نامعتبر (بیرون از ۱..۳۰) یک فهرست کانال، برای هشدار</summary>
+        public static List<int> InvalidIds(IEnumerable<int>? channels)
+            => (channels ?? Enumerable.Empty<int>()).Where(c => c is < 1 or > 30).Distinct().ToList();
+
+        /// <summary>این گروه در مجموعه‌ی کانال فروش (ماسک) فعال است: «همه‌ی کانال‌ها» یا اشتراک ناتهی</summary>
+        public bool ActiveIn(int saleMask) => Mask == 0 || (Mask & saleMask) != 0;
+
+        /// <summary>(غذا، بسته‌بندی) برای مجموعه‌ی کانال فروش: جمع گروه‌هایی که در «هر کدام» از کانال‌ها فعال‌اند</summary>
+        public static (decimal Food, decimal Packaging) For(IEnumerable<ChannelCostGroup> groups, int saleMask)
+        {
+            decimal food = 0, pack = 0;
+            foreach (var g in groups)
+            {
+                if (!g.ActiveIn(saleMask)) continue;
+                if (g.Packaging) pack += g.Cost; else food += g.Cost;
+            }
+            return (food, pack);
+        }
+
+        private static readonly System.Text.Json.JsonSerializerOptions CompactJson = new();
+
+        /// <summary>شکل ذخیره‌ی HifoRunItems.ChannelCostJson (بها گرد به ۴ رقم اعشار)</summary>
+        public static string Serialize(IEnumerable<ChannelCostGroup> groups)
+            => System.Text.Json.JsonSerializer.Serialize(groups.Select(g => new ChannelCostGroup
+            {
+                Packaging = g.Packaging, Mask = g.Mask, Cost = Math.Round(g.Cost, 4, MidpointRounding.AwayFromZero)
+            }).ToList(), CompactJson);
+
+        /// <summary>ChannelCostJson ذخیره‌شده → گروه‌ها؛ null، خالی یا خراب = null (اجرای قدیمی / بدون داده‌ی کانال)</summary>
+        public static List<ChannelCostGroup>? Parse(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            try { return System.Text.Json.JsonSerializer.Deserialize<List<ChannelCostGroup>>(json, CompactJson); }
+            catch (System.Text.Json.JsonException) { return null; }
+        }
     }
 
     /// <summary>

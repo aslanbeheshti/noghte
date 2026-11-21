@@ -352,6 +352,7 @@
             <button type="button" role="tab" data-hftab="fc" aria-selected="false" aria-controls="hf-p-fc" id="hf-t-fc">فودکاست ٪ (سپیدز)</button>
             <button type="button" role="tab" data-hftab="bm" aria-selected="false" aria-controls="hf-p-bm" id="hf-t-bm">برند و منو</button>
             <button type="button" role="tab" data-hftab="m2" aria-selected="false" aria-controls="hf-p-m2" id="hf-t-m2" class="m2-tabbtn">فودکاست ٪ — مدل دوم</button>
+            <button type="button" role="tab" data-hftab="cf" aria-selected="false" aria-controls="hf-p-cf" id="hf-t-cf">فودکاست به تفکیک کانال</button>
           </div>
           <div class="muted" id="hf-src" role="status"></div>
         </div>
@@ -578,6 +579,65 @@
             <thead><tr><th>برند / منو / غذا</th><th class="n">فروش خالص</th><th class="n">فروش پوشش‌دار</th><th class="n">بهای مدل دوم</th><th class="n">فودکاست ٪</th><th class="n">غذاها</th></tr></thead>
             <tbody id="m2-bbody"></tbody>
           </table></div>
+        </div>
+
+        <!-- فودکاست به تفکیک کانال (هزینه‌ی کانال، فاز B): بهای غذا و بسته‌بندی هر کانال از BOM پکیج فروش. منطق در js/chfc.js -->
+        <div id="hf-p-cf" role="tabpanel" aria-labelledby="hf-t-cf" hidden>
+          <p class="hint">فروش هر غذا به تفکیک روش فروش سپیدز (نگاشت روش فروش → کانال ERP در «فروش کالا به تفکیک کانال»). بهای هر کانال = ردیف‌های سطح اول BOM پکیج فروش که در <b>هر کدام</b> از کانال‌های آن روش فعال‌اند (کانال خالی = همه)؛ ردیف «بسته‌بندی» جدا در ستون «هزینه بسته‌بندی». BOM غیر پکیج = همه‌ی ردیف‌ها غذا. فودکاست ٪ = بها ÷ فروش خالص روزهای پوشش‌دار؛ روش‌های «بدون کانال» جدا و بیرون از جمع کانال‌ها.</p>
+          <div class="row fc-filters">
+            <div class="field"><label for="cf-from">از تاریخ</label><input id="cf-from" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="cf-to">تا تاریخ</label><input id="cf-to" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="cf-branch">شعبه</label><select id="cf-branch"><option value="">همه‌ی شعب</option></select></div>
+            <div class="field"><label for="cf-channel">کانال</label><select id="cf-channel"><option value="">همه‌ی کانال‌ها</option></select></div>
+            <div class="field" id="cf-evalbox" hidden><label for="cf-eval">تاریخ ارزیابی (مدل ۲)</label><input id="cf-eval" class="jdate" autocomplete="off"></div>
+            <button class="btn primary" id="cf-go"><i class="ti ti-search" aria-hidden="true"></i>نمایش</button>
+            <button class="btn" id="cf-m2run" data-cfw hidden><i class="ti ti-player-play" aria-hidden="true"></i>محاسبه‌ی مدل ۲</button>
+            <button class="btn ghost" id="cf-xls" data-cfw hidden disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+          </div>
+          <div class="row cf-toggles">
+            <div class="pills" role="group" aria-label="مدل قیمت" id="cf-model">
+              <button type="button" data-cfmodel="1" aria-pressed="true">مدل ۱</button>
+              <button type="button" data-cfmodel="2" aria-pressed="false">مدل ۲</button>
+            </div>
+            <div class="pills" role="group" aria-label="بسته‌بندی در فودکاست" id="cf-pack">
+              <button type="button" data-cfpack="0" aria-pressed="true">بدون بسته‌بندی</button>
+              <button type="button" data-cfpack="1" aria-pressed="false">با بسته‌بندی</button>
+            </div>
+          </div>
+          <div class="chips" data-from="cf-from" data-to="cf-to" data-go="cf-go"></div>
+          <div class="progress" id="cf-prog" hidden><b></b></div>
+          <div class="status" id="cf-status" role="status"></div>
+          <ul class="warns" id="cf-warns" hidden></ul>
+          <div class="kpis" id="cf-kpis"></div>
+
+          <h2 class="fc-h"><i class="ti ti-arrows-split-2" aria-hidden="true"></i>جمع کانال‌ها</h2>
+          <div class="tbl-wrap"><table class="fc-table">
+            <thead><tr><th>کانال</th><th>روش‌های فروش</th><th class="n">مقدار</th><th class="n">فروش خالص</th><th class="n">بهای غذا</th><th class="n">هزینه بسته‌بندی</th><th class="n">فودکاست ٪</th></tr></thead>
+            <tbody id="cf-tbody"></tbody>
+          </table></div>
+
+          <div class="gap"></div>
+          <div class="tbl-tools">
+            <div class="left">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="cf-q" class="sr-only">جستجو</label><input id="cf-q" type="search" placeholder="جستجوی نام یا کد غذا"></div>
+            </div>
+            <div class="muted" id="cf-cur"></div>
+          </div>
+          <div class="tbl-wrap"><table class="fc-table">
+            <thead><tr><th>کانال</th><th>کد</th><th>غذا</th><th class="n">مقدار</th><th class="n">فروش خالص</th><th class="n">بهای غذا</th><th class="n">هزینه بسته‌بندی</th><th class="n">فودکاست ٪</th></tr></thead>
+            <tbody id="cf-body"></tbody>
+          </table></div>
+          <div class="hf-pager" id="cf-pager"></div>
+
+          <div id="cf-nobox" hidden>
+            <div class="gap"></div>
+            <h2 class="fc-h"><i class="ti ti-help-circle" aria-hidden="true"></i>روش‌های فروش بدون کانال</h2>
+            <p class="hint">روش‌هایی که به کانال ERP نگاشت نشده‌اند؛ در جمع کانال‌ها نیستند. بها با همه‌ی ردیف‌های BOM حساب شده است.</p>
+            <div class="tbl-wrap"><table class="fc-table">
+              <thead><tr><th>روش‌های فروش</th><th>کد</th><th>غذا</th><th class="n">مقدار</th><th class="n">فروش خالص</th><th class="n">بهای غذا</th><th class="n">هزینه بسته‌بندی</th><th class="n">فودکاست ٪</th></tr></thead>
+              <tbody id="cf-nbody"></tbody>
+            </table></div>
+          </div>
         </div>
       </div>
     </section>
@@ -1543,6 +1603,7 @@
 <script src="js/hifo.js"></script>
 <script src="js/erpstatus.js"></script>
 <script src="js/chsales.js"></script>
+<script src="js/chfc.js"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>

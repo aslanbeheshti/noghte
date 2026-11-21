@@ -570,8 +570,64 @@ namespace NSShemroonPricingApp.Application.Pricing
                 row.Detail.HifoSource = row.HifoSource;
                 row.Detail.IncompleteHifo = row.IncompleteHifo;
                 row.Detail.HifoWarnings = row.HifoWarnings;
+                var (groups, channelWarnings) = ChannelGroupsOf(pfaId, sum.Lines, factor);
+                row.ChannelGroups = groups;
+                foreach (var w in channelWarnings) if (!row.HifoWarnings!.Contains(w)) row.HifoWarnings.Add(w);
             }
             return row;
+        }
+
+        public const string ChannelLinesMismatch = "هزینه‌ی کانال: ردیف‌های BOM با خطوط هزینه جفت نشدند؛ این غذا داده‌ی کانال ندارد.";
+
+        /// <summary>
+        /// هزینه‌ی کانال (فاز B): ردیف‌های سطح اول BOM انتخاب‌شده‌ی همین PFA، جفت با خطوط هزینه‌ی SumBom (همان ترتیب، و بررسی
+        /// تعداد و شناسه‌ی کالای هر جفت؛ ناهمخوانی = null، یعنی بدون داده‌ی کانال، با هشدار). گروه‌بندی به (بسته‌بندی = ingredientType ۵،
+        /// مجموعه‌ی کانال؛ [] یا null = همه، شناسه‌های همه نامعتبر = هیچ کانال با هشدار). هر گروه = UnitBasis(Σ LineHifo, unitFactor)،
+        /// همان ریاضی HifoPrice. BOM غیر پکیج فروش = یک گروه «غذا، همه‌ی کانال‌ها». بازگشت، memo و HifoPrice دست نمی‌خورند.
+        /// </summary>
+        private (List<ChannelCostGroup>? Groups, List<string> Warnings) ChannelGroupsOf(int pfaId, List<CostNode> lines, decimal factor)
+            => GroupLines(_boms[pfaId], Ingredients(pfaId), lines, factor);
+
+        /// <summary>هسته‌ی <see cref="ChannelGroupsOf"/> (بدون حالت موتور؛ برای آزمون).</summary>
+        internal static (List<ChannelCostGroup>? Groups, List<string> Warnings) GroupLines(ErpBom bom, List<ErpIngredient> ings, List<CostNode> lines, decimal factor)
+        {
+            var warnings = new List<string>();
+            if (ings.Count != lines.Count || ings.Where((ing, i) => ing.ProductId != lines[i].ProductId).Any())
+            {
+                warnings.Add(ChannelLinesMismatch);
+                return (null, warnings);
+            }
+            var package = IsSalesPackageBom(bom, ings);
+            var sums = new Dictionary<(bool Packaging, int Mask), decimal>();
+            var order = new List<(bool, int)>();
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var ing = ings[i];
+                var key = (false, 0);
+                if (package)
+                {
+                    key = (ing.IngredientType == ErpBomTypes.PackagingIngredient, ChannelCostGroup.MaskOf(ing.SalesChannels));
+                    var bad = ChannelCostGroup.InvalidIds(ing.SalesChannels);
+                    if (bad.Count > 0)
+                        warnings.Add("هزینه‌ی کانال: کانال نامعتبر در ردیف BOM «" + lines[i].Title + "» (" + string.Join("، ", bad) + ")" +
+                                     (key.Item2 == ChannelCostGroup.NoChannelMask ? "؛ این ردیف در هیچ کانالی حساب نمی‌شود." : "؛ نادیده گرفته شد."));
+                }
+                if (!sums.ContainsKey(key)) { sums[key] = 0; order.Add(key); }
+                sums[key] += lines[i].LineHifo ?? 0m;
+            }
+            if (order.Count == 0) return (new List<ChannelCostGroup> { new() { Packaging = false, Mask = 0, Cost = 0 } }, warnings);
+            return (order.Select(k => new ChannelCostGroup { Packaging = k.Item1, Mask = k.Item2, Cost = UnitBasis(sums[k], factor) }).ToList(), warnings);
+        }
+
+        /// <summary>
+        /// BOM پکیج فروش: نوع ۳ یا ۴. اگر ERP نوع را نداد (۰)، ردیفی با کانال یا نوع «بسته‌بندی» نشانه‌ی پکیج است
+        /// (BOM خط تولید این فیلدها را خالی دارد).
+        /// </summary>
+        internal static bool IsSalesPackageBom(ErpBom bom, List<ErpIngredient> ings)
+        {
+            if (ErpBomTypes.IsSalesPackage(bom.Type)) return true;
+            if (bom.Type != 0) return false;
+            return ings.Any(i => i.SalesChannels is { Count: > 0 } || i.IngredientType == ErpBomTypes.PackagingIngredient);
         }
 
         private static void CollectHifoWarnings(List<CostNode> nodes, List<string> into)

@@ -460,6 +460,27 @@ public class EndpointTableTests
     }
 
     [Fact]
+    public void HifoChannelFoodCost_Routes_ReportAllThree_ExcelAdminFinance_ReadOnly()
+    {
+        var routes = Table.Value.Where(e => e.Controller == typeof(HifoChannelFoodCostController).FullName)
+            .Select(e => e.Verb + " " + Normalize(e.Route)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        Assert.Equal(new[] { "GET /api/hifo/channel-food-cost", "GET /api/hifo/channel-food-cost/excel" }, routes);
+        var all = Table.Value.Where(e => e.Route.StartsWith("/api/hifo", StringComparison.OrdinalIgnoreCase)).Select(e => e.Verb + " " + Normalize(e.Route)).ToList();
+        Assert.Equal(all.Count, all.Distinct().Count());
+
+        string[] RolesOf(string action)
+        {
+            var m = typeof(HifoChannelFoodCostController).GetMethod(action)!;
+            var attr = (RoleAuthorizeAttribute?)m.GetCustomAttributes(typeof(RoleAuthorizeAttribute), false).SingleOrDefault()
+                       ?? (RoleAuthorizeAttribute)typeof(HifoChannelFoodCostController).GetCustomAttributes(typeof(RoleAuthorizeAttribute), false).Single();
+            var field = typeof(RoleAuthorizeAttribute).GetField("_roles", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            return (string[])field.GetValue(attr)!;
+        }
+        Assert.Equal(new[] { "Admin", "Finance", "Viewer" }, RolesOf("Report"));
+        Assert.Equal(new[] { "Admin", "Finance" }, RolesOf("Excel"));
+    }
+
+    [Fact]
     public void HifoCostTrend_Routes_ViewAllThree_StartModel2AdminFinance_NoWarehouse()
     {
         var routes = Table.Value.Where(e => e.Controller == typeof(HifoCostTrendController).FullName)
