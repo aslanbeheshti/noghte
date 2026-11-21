@@ -25,6 +25,27 @@ namespace NSShemroonPricingApp.Application.Hifo
         public int Model { get; init; } = 1;
         /// <summary>فقط مدل ۲: تاریخ ارزیابی</summary>
         public DateOnly? EvalDate { get; init; }
+        /// <summary>برند (HifoBrands)؛ هر منوی این برند. null = همه</summary>
+        public int? BrandId { get; init; }
+        /// <summary>منو (HifoMenus)؛ اگر برند هم داده شده باید متعلق به همان باشد. null = همه</summary>
+        public int? MenuId { get; init; }
+    }
+
+    /// <summary>گزینه‌ی فیلتر برند</summary>
+    public sealed class ChannelFoodCostBrandOption
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public bool IsActive { get; set; }
+    }
+
+    /// <summary>گزینه‌ی فیلتر منو (فهرست منو در UI از برند انتخاب‌شده پیروی می‌کند)</summary>
+    public sealed class ChannelFoodCostMenuOption
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public int BrandId { get; set; }
+        public bool IsActive { get; set; }
     }
 
     /// <summary>یک غذا در یک مجموعه‌ی کانال (یا «بدون کانال») در کل بازه.</summary>
@@ -89,6 +110,10 @@ namespace NSShemroonPricingApp.Application.Hifo
         public string? Channel { get; set; }
         public int Model { get; set; } = 1;
         public string? EvalDate { get; set; }
+        /// <summary>فیلتر برند (null = همه)</summary>
+        public int? BrandId { get; set; }
+        /// <summary>فیلتر منو (null = همه)</summary>
+        public int? MenuId { get; set; }
         /// <summary>ردیف‌های غذا × مجموعه‌ی کانال (فقط کانال‌دار)</summary>
         public List<ChannelFoodCostLine> Rows { get; set; } = new();
         /// <summary>ردیف‌های روش‌های «بدون کانال» (جدا؛ در جمع کانال‌ها نیستند)</summary>
@@ -106,6 +131,10 @@ namespace NSShemroonPricingApp.Application.Hifo
         public List<FoodCostBranchOption> BranchOptions { get; set; } = new();
         /// <summary>گزینه‌های فیلتر کانال: مجموعه‌های کانال روش‌های نگاشت‌شده + «بدون کانال»</summary>
         public List<ChannelFoodCostTotal> ChannelOptions { get; set; } = new();
+        /// <summary>گزینه‌های فیلتر برند: فعال‌ها + غیرفعال‌هایی که در بازه تخصیص دارند</summary>
+        public List<ChannelFoodCostBrandOption> BrandOptions { get; set; } = new();
+        /// <summary>گزینه‌های فیلتر منو (با برند): فعال‌ها + غیرفعال‌هایی که در بازه تخصیص دارند</summary>
+        public List<ChannelFoodCostMenuOption> MenuOptions { get; set; } = new();
         public List<string> Warnings { get; set; } = new();
     }
 
@@ -127,6 +156,9 @@ namespace NSShemroonPricingApp.Application.Hifo
         public const string RecomputeMessage = "برای این تاریخ دوباره محاسبه کنید";
         public const string ReasonModel2NoChannel = "بدون داده‌ی کانال؛ مدل ۲ را دوباره محاسبه کنید";
         public const string InvalidChannelMessage = "کانال نامعتبر است.";
+        public const string InvalidBrandMessage = "برند نامعتبر است.";
+        public const string InvalidMenuMessage = "منو نامعتبر است.";
+        public const string MenuBrandMismatchMessage = "منوی انتخاب‌شده متعلق به این برند نیست.";
         /// <summary>واحد نامعلوم (غذای بیرون از اجرا)</summary>
         public const string NoUnit = "—";
 
@@ -160,6 +192,19 @@ namespace NSShemroonPricingApp.Application.Hifo
         {
             _db = db;
             _channels = channels;
+        }
+
+        /// <summary>
+        /// بررسی فیلتر برند/منو: برند یا منوی ناموجود → پیام خطا؛ منویی که متعلق به برند داده‌شده نیست → پیام خطا؛ درست → null.
+        /// پیش از جست‌وجوی کش مدل ۲ در کنترلر هم صدا زده می‌شود.
+        /// </summary>
+        public async Task<string?> CheckBrandMenuAsync(int? brandId, int? menuId, CancellationToken ct = default)
+        {
+            if (brandId != null && !await _db.HifoBrands.AsNoTracking().AnyAsync(b => b.Id == brandId, ct)) return InvalidBrandMessage;
+            if (menuId == null) return null;
+            var menu = await _db.HifoMenus.AsNoTracking().Where(m => m.Id == menuId).Select(m => new { m.BrandId }).FirstOrDefaultAsync(ct);
+            if (menu == null) return InvalidMenuMessage;
+            return brandId != null && menu.BrandId != brandId ? MenuBrandMismatchMessage : null;
         }
 
         private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -199,6 +244,24 @@ namespace NSShemroonPricingApp.Application.Hifo
             if (q.Model is not (1 or 2)) return (null, "مدل باید ۱ یا ۲ باشد.");
             if (q.Model == 2 && model2 == null) return (null, "نتیجه‌ی مدل دوم برای این بازه پیدا نشد.");
             if (!TryFilter(q.Channel, out var filter)) return (null, InvalidChannelMessage);
+            var bmError = await CheckBrandMenuAsync(q.BrandId, q.MenuId, ct);
+            if (bmError != null) return (null, bmError);
+
+            // ---- برند و منو: یک بار در هر درخواست؛ منوی هر (غذا، روز) = آخرین تخصیص با EffectiveFrom ≤ روز (همان قاعده‌ی تب «برند و منو») ----
+            var brands = await _db.HifoBrands.AsNoTracking().ToListAsync(ct);
+            var menus = await _db.HifoMenus.AsNoTracking().ToListAsync(ct);
+            var assignments = (await _db.HifoMenuAssignments.AsNoTracking().Select(a => new { a.PfaId, a.MenuId, a.EffectiveFrom }).ToListAsync(ct))
+                .GroupBy(a => a.PfaId).ToDictionary(g => g.Key, g => g.OrderBy(a => a.EffectiveFrom).Select(a => (a.EffectiveFrom, a.MenuId)).ToList());
+            HashSet<int>? allowedMenus = q.MenuId != null ? new HashSet<int> { q.MenuId.Value }
+                : q.BrandId != null ? menus.Where(m => m.BrandId == q.BrandId).Select(m => m.Id).ToHashSet()
+                : null;
+            int? MenuOn(int pfa, DateOnly day)
+            {
+                if (!assignments.TryGetValue(pfa, out var list)) return null;
+                int? m = null;
+                foreach (var (eff, menu) in list) { if (eff <= day) m = menu; else break; }
+                return m;
+            }
 
             var branchMap = await _db.SepidzBranchMaps.AsNoTracking()
                 .Where(m => !m.Ignored && m.BranchId != null)
@@ -308,7 +371,9 @@ namespace NSShemroonPricingApp.Application.Hifo
                 if (map is { Ignored: true }) continue;
                 if (map == null || !map.Confirmed || map.PfaId == null) { unlinkedNet += s.NetSales; continue; }
                 var pfa = map.PfaId.Value;
-                var channels = s.SaleMethodTitle == SepidzItemChannelSale.UnknownMethod ? new List<int>() : config.ChannelsOf(s.SaleMethodTitle);
+                // فیلتر برند/منو روی منوی روز فروش؛ غذای بدون منو در آن روز بیرون می‌ماند
+                if (allowedMenus != null && !(MenuOn(pfa, s.SaleDate) is int saleMenu && allowedMenus.Contains(saleMenu))) continue;
+                var channels =s.SaleMethodTitle == SepidzItemChannelSale.UnknownMethod ? new List<int>() : config.ChannelsOf(s.SaleMethodTitle);
                 var key = KeyOf(channels);
                 if (!methodsByKey.TryGetValue(key, out var ms)) methodsByKey[key] = ms = new SortedSet<string>(StringComparer.Ordinal);
                 ms.Add(s.SaleMethodTitle);
@@ -327,6 +392,7 @@ namespace NSShemroonPricingApp.Application.Hifo
             {
                 From = Iso(q.From), To = Iso(q.To), BranchId = q.BranchId, Channel = filter == null ? null : filter.Length == 0 ? NoChannelKey : filter,
                 Model = q.Model, EvalDate = q.Model == 2 ? model2?.EvalDate : null,
+                BrandId = q.BrandId, MenuId = q.MenuId,
                 UnlinkedNetSales = unlinkedNet,
                 RecomputeDays = recomputeDays.Select(Iso).ToList(),
                 MissingChannelDays = itemDays.Where(x => !channelDays.Contains((x.SaleDate, x.SepidzBranchId)))
@@ -346,6 +412,23 @@ namespace NSShemroonPricingApp.Application.Hifo
                 Methods = (config.Methods ?? new()).Where(m => m != null && KeyOf(m.Channels ?? new()) == KeyOf(l)).Select(m => m.Title).ToList()
             }).ToList();
             result.ChannelOptions.Add(new ChannelFoodCostTotal { ChannelKey = NoChannelKey, NoChannel = true, ChannelLabel = ErpSalesChannels.NoChannelLabel });
+
+            // گزینه‌های برند و منو: فعال‌ها + غیرفعال‌هایی که در بازه تخصیص دارند (+ همان برند/منوی انتخاب‌شده)
+            var menusInRange = new HashSet<int>();
+            foreach (var list in assignments.Values)
+                for (var i = 0; i < list.Count; i++)
+                    if (list[i].EffectiveFrom <= q.To && (i + 1 == list.Count || list[i + 1].EffectiveFrom > q.From)) menusInRange.Add(list[i].MenuId);
+            var brandById = brands.ToDictionary(b => b.Id);
+            var shownMenus = menus.Where(m => m.Id == q.MenuId || menusInRange.Contains(m.Id) || (m.IsActive && brandById.TryGetValue(m.BrandId, out var mb) && mb.IsActive)).ToList();
+            var shownBrands = brands.Where(b => b.Id == q.BrandId || b.IsActive || shownMenus.Any(m => m.BrandId == b.Id && menusInRange.Contains(m.Id))
+                                                || (q.MenuId != null && shownMenus.Any(m => m.Id == q.MenuId && m.BrandId == b.Id)))
+                .OrderBy(b => b.SortOrder).ThenBy(b => b.Title, StringComparer.Ordinal).ToList();
+            var brandOrder = shownBrands.Select((b, i) => (b.Id, i)).ToDictionary(x => x.Id, x => x.i);
+            result.BrandOptions = shownBrands.Select(b => new ChannelFoodCostBrandOption { Id = b.Id, Title = b.Title, IsActive = b.IsActive }).ToList();
+            result.MenuOptions = shownMenus.Where(m => brandOrder.ContainsKey(m.BrandId))
+                .OrderBy(m => brandOrder[m.BrandId]).ThenBy(m => m.SortOrder).ThenBy(m => m.Title, StringComparer.Ordinal)
+                .Select(m => new ChannelFoodCostMenuOption { Id = m.Id, Title = m.Title, BrandId = m.BrandId, IsActive = m.IsActive })
+                .ToList();
 
             foreach (var ((pfa, key), acc) in accs)
             {
@@ -574,6 +657,8 @@ namespace NSShemroonPricingApp.Application.Hifo
                 ("شعبه", branchTitle ?? "همه‌ی شعب"),
                 ("مدل", r.Model == 2 ? "مدل ۲ — BOM روز فروش × قیمت HIFO روز ارزیابی " + (r.EvalDate != null ? J(r.EvalDate) : "") : "مدل ۱ — آخرین اجرای HIFO ذخیره‌شده تا روز فروش"),
                 ("فیلتر کانال", r.Channel == null ? "همه" : r.Channel == ChannelFoodCostService.NoChannelKey ? ErpSalesChannels.NoChannelLabel : ErpSalesChannels.Label(ChannelFoodCostService.Parse(r.Channel))),
+                ("فیلتر برند", r.BrandId == null ? "همه" : r.BrandOptions.FirstOrDefault(o => o.Id == r.BrandId)?.Title ?? "#" + r.BrandId),
+                ("فیلتر منو", r.MenuId == null ? "همه" : r.MenuOptions.FirstOrDefault(o => o.Id == r.MenuId)?.Title ?? "#" + r.MenuId),
                 ("نمایش صفحه", withPackaging ? "با بسته‌بندی" : "بدون بسته‌بندی"),
                 ("بهای کانال", "ردیف‌های سطح اول BOM پکیج فروش که در «هر کدام» از کانال‌های روش فروش فعال‌اند (کانال خالی = همه)؛ بسته‌بندی = نوع جزء «بسته‌بندی»؛ BOM غیر پکیج = همه غذا"),
                 ("فودکاست ٪ بدون بسته‌بندی", "Σ بهای غذا ÷ Σ فروش خالص پوشش‌دار × ۱۰۰"),

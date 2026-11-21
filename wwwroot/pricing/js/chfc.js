@@ -12,7 +12,7 @@
   function saveState() {
     try {
       localStorage.setItem(KEY, JSON.stringify({ from: J.jval($('#cf-from')), to: J.jval($('#cf-to')), evalDate: J.jval($('#cf-eval')),
-        branch: $('#cf-branch').value, channel: $('#cf-channel').value, model: C.model, pack: C.pack }));
+        branch: $('#cf-branch').value, channel: $('#cf-channel').value, brand: $('#cf-brand').value, menu: $('#cf-menu').value, model: C.model, pack: C.pack }));
     } catch (e) { /* مرورگر اجازه نداد؛ مهم نیست */ }
   }
   function readState() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
@@ -35,15 +35,16 @@
   }
 
   function inputs() {
-    var b = $('#cf-branch').value, ch = $('#cf-channel').value;
+    var b = $('#cf-branch').value, ch = $('#cf-channel').value, br = $('#cf-brand').value, mn = $('#cf-menu').value;
     return {
-      from: J.jval($('#cf-from')), to: J.jval($('#cf-to')), branchId: b ? +b : null, channel: ch || null,
+      from: J.jval($('#cf-from')), to: J.jval($('#cf-to')), branchId: b ? +b : null, channel: ch || null, brandId: br ? +br : null, menuId: mn ? +mn : null,
       model: C.model, evalDate: C.model === 2 ? J.jval($('#cf-eval')) : null
     };
   }
   function qsOf(p) {
     return 'from=' + encodeURIComponent(p.from) + '&to=' + encodeURIComponent(p.to) + '&model=' + p.model +
       (p.branchId ? '&branchId=' + encodeURIComponent(p.branchId) : '') + (p.channel ? '&channel=' + encodeURIComponent(p.channel) : '') +
+      (p.brandId ? '&brandId=' + encodeURIComponent(p.brandId) : '') + (p.menuId ? '&menuId=' + encodeURIComponent(p.menuId) : '') +
       (p.evalDate ? '&evalDate=' + encodeURIComponent(p.evalDate) : '');
   }
   function validate(p) {
@@ -136,6 +137,30 @@
     if (cc && !(d.channelOptions || []).some(function (o) { return o.channelKey === cc; }))
       cs.insertAdjacentHTML('beforeend', '<option value="' + esc(cc) + '">' + esc(cc) + '</option>');
     cs.value = cc;
+    // برند و منو: فعال‌ها + غیرفعال‌های دارای تخصیص در بازه (از سرور)؛ فهرست منو از برند انتخاب‌شده پیروی می‌کند
+    C.brandOpts = d.brandOptions || []; C.menuOpts = d.menuOptions || [];
+    var bs = $('#cf-brand'), bc = bs.value;
+    bs.innerHTML = '<option value="">همه‌ی برندها</option>' + C.brandOpts.map(function (o) {
+      return '<option value="' + o.id + '">' + esc(o.title) + (o.isActive ? '' : ' (غیرفعال)') + '</option>';
+    }).join('');
+    if (bc && !C.brandOpts.some(function (o) { return String(o.id) === bc; }))
+      bs.insertAdjacentHTML('beforeend', '<option value="' + esc(bc) + '">#' + esc(bc) + '</option>');
+    bs.value = bc;
+    menuOptions();
+  }
+  /** گزینه‌های منو برای برند انتخاب‌شده (بدون برند: همه‌ی منوها با نام برند) */
+  function menuOptions() {
+    var ms = $('#cf-menu'), mc = ms.value, bc = $('#cf-brand').value;
+    var brandTitle = {}; (C.brandOpts || []).forEach(function (b) { brandTitle[b.id] = b.title; });
+    var list = (C.menuOpts || []).filter(function (o) { return !bc || String(o.brandId) === bc; });
+    ms.innerHTML = '<option value="">همه‌ی منوها</option>' + list.map(function (o) {
+      return '<option value="' + o.id + '">' + (bc ? '' : esc(brandTitle[o.brandId] || '') + ' — ') + esc(o.title) + (o.isActive ? '' : ' (غیرفعال)') + '</option>';
+    }).join('');
+    // منوی انتخاب‌شده‌ای که در گزینه‌ها نیست (هنوز پاسخی نرسیده) بماند؛ منوی برند دیگر نه
+    if (mc && !list.some(function (o) { return String(o.id) === mc; }) && !(C.menuOpts || []).some(function (o) { return String(o.id) === mc; }))
+      ms.insertAdjacentHTML('beforeend', '<option value="' + esc(mc) + '">#' + esc(mc) + '</option>');
+    ms.value = mc;
+    if (ms.value !== mc) ms.value = '';
   }
 
   function render() {
@@ -221,6 +246,8 @@
       // شعبه/کانال ذخیره‌شده تا رسیدن گزینه‌ها به‌صورت گزینه‌ی موقت می‌ماند (options() آن را نگه می‌دارد)
       if (st.branch) $('#cf-branch').insertAdjacentHTML('beforeend', '<option value="' + esc(st.branch) + '">#' + esc(st.branch) + '</option>'), $('#cf-branch').value = st.branch;
       if (st.channel) $('#cf-channel').insertAdjacentHTML('beforeend', '<option value="' + esc(st.channel) + '">' + esc(st.channel) + '</option>'), $('#cf-channel').value = st.channel;
+      if (st.brand) $('#cf-brand').insertAdjacentHTML('beforeend', '<option value="' + esc(st.brand) + '">#' + esc(st.brand) + '</option>'), $('#cf-brand').value = st.brand;
+      if (st.menu) $('#cf-menu').insertAdjacentHTML('beforeend', '<option value="' + esc(st.menu) + '">#' + esc(st.menu) + '</option>'), $('#cf-menu').value = st.menu;
       if (st.pack) setPack(true);
     }
     $('#cf-go').addEventListener('click', load);
@@ -235,6 +262,9 @@
     $('#cf-pager').addEventListener('click', function (e) { var b = e.target.closest('[data-cfpg]'); if (b && !b.disabled) { C.page = +b.dataset.cfpg; render(); } });
     $('#cf-channel').addEventListener('change', function () { load(); });
     $('#cf-branch').addEventListener('change', function () { load(); });
+    // تغییر برند: منوی برند دیگر پاک می‌شود و فهرست منو همان برند را نشان می‌دهد
+    $('#cf-brand').addEventListener('change', function () { menuOptions(); load(); });
+    $('#cf-menu').addEventListener('change', function () { load(); });
     C.inited = true;
     return st;
   }

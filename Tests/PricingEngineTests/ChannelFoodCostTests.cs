@@ -125,16 +125,18 @@ public sealed class ChannelFoodCostTests : IDisposable
         db.SaveChanges();
     }
 
-    private async Task<(ChannelFoodCostResult? Result, string? Error)> TryReport(DateOnly from, DateOnly to, int model = 1, Model2Result? m2 = null, string? channel = null, int? branch = null)
+    private async Task<(ChannelFoodCostResult? Result, string? Error)> TryReport(DateOnly from, DateOnly to, int model = 1, Model2Result? m2 = null, string? channel = null, int? branch = null,
+        int? brand = null, int? menu = null)
     {
         using var db = Db();
         return await new ChannelFoodCostService(db, new SepidzChannelSalesService(db))
-            .BuildAsync(new ChannelFoodCostQuery { From = from, To = to, Model = model, Channel = channel, BranchId = branch, EvalDate = model == 2 ? Eval : null }, m2);
+            .BuildAsync(new ChannelFoodCostQuery { From = from, To = to, Model = model, Channel = channel, BranchId = branch, EvalDate = model == 2 ? Eval : null, BrandId = brand, MenuId = menu }, m2);
     }
 
-    private async Task<ChannelFoodCostResult> Report(DateOnly from, DateOnly to, int model = 1, Model2Result? m2 = null, string? channel = null, int? branch = null)
+    private async Task<ChannelFoodCostResult> Report(DateOnly from, DateOnly to, int model = 1, Model2Result? m2 = null, string? channel = null, int? branch = null,
+        int? brand = null, int? menu = null)
     {
-        var (r, err) = await TryReport(from, to, model, m2, channel, branch);
+        var (r, err) = await TryReport(from, to, model, m2, channel, branch, brand, menu);
         Assert.Null(err);
         return r!;
     }
@@ -555,6 +557,225 @@ public sealed class ChannelFoodCostTests : IDisposable
         Assert.Equal(3m, JsonSerializer.Deserialize<ErpIngredient>("{\"ingredientType\":[1,[2]],\"qty\":3}", o)!.Qty);
     }
 
+    // ======================= فیلتر برند و منو (plan-ns-shemroon-channel-food-cost-brand-menu-filter.md) =======================
+
+    /// <summary>غذای دوم: کالای سپیدز 2 → PFA 6000</summary>
+    private const int Soup = 6000;
+
+    private void SeedSoup()
+    {
+        using var db = Db();
+        db.SepidzItemMaps.Add(new SepidzItemMap { ItemNumber = 2, ItemTitle = "سوپ", PfaId = Soup, PfaCode = "5003002", PfaTitle = "سوپ", Confirmed = true, Source = SepidzItemMapSources.Manual });
+        db.SaveChanges();
+    }
+
+    private int AddBrand(string title, bool active = true, int sort = 1)
+    {
+        using var db = Db();
+        var b = new HifoBrand { Title = title, IsActive = active, SortOrder = sort };
+        db.HifoBrands.Add(b);
+        db.SaveChanges();
+        return b.Id;
+    }
+
+    private int AddMenu(int brandId, string title, bool active = true, int sort = 1)
+    {
+        using var db = Db();
+        var m = new HifoMenu { BrandId = brandId, Title = title, IsActive = active, SortOrder = sort };
+        db.HifoMenus.Add(m);
+        db.SaveChanges();
+        return m.Id;
+    }
+
+    private void Assign(int pfa, int menuId, DateOnly from)
+    {
+        using var db = Db();
+        db.HifoMenuAssignments.Add(new HifoMenuAssignment { PfaId = pfa, MenuId = menuId, EffectiveFrom = from, CreatedBy = "t" });
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task BrandFilter_OnlyBrandDishes_InRowsNoChannelRowsAndTotals()
+    {
+        SeedSoup();
+        var a = AddBrand("شیکاگو گریل", sort: 1);
+        var b = AddBrand("فرش باکس", sort: 2);
+        var ma = AddMenu(a, "منوی اصلی");
+        var mb = AddMenu(b, "منوی اصلی");
+        Assign(Pasta, ma, new DateOnly(2026, 9, 1));
+        Assign(Soup, mb, new DateOnly(2026, 9, 1));
+        SeedRun(Oct(1), 35_000m, PastaJson());
+        ChannelSale(Oct(2), "سالن", 10, 1_000_000m);
+        ChannelSale(Oct(2), "ناهار تایم", 1, 100_000m);
+        ChannelSale(Oct(2), "سالن", 4, 400_000m, item: 2);
+        ChannelSale(Oct(2), "ناهار تایم", 2, 200_000m, item: 2);
+
+        var ra = await Report(Oct(1), Oct(3), brand: a);
+        Assert.Equal(Pasta, Assert.Single(ra.Rows).PfaId);
+        Assert.Equal(Pasta, Assert.Single(ra.NoChannelRows).PfaId);
+        Assert.Equal(10m, ra.Total.Quantity);
+        Assert.Equal(1_000_000m, ra.Total.NetSales);
+        Assert.Equal(1m, ra.NoChannelTotal!.Quantity);
+        Assert.Equal(10m, Assert.Single(ra.Channels).Quantity);
+        Assert.Equal(a, ra.BrandId);
+
+        var rb = await Report(Oct(1), Oct(3), brand: b);
+        Assert.Equal(Soup, Assert.Single(rb.Rows).PfaId);
+        Assert.Equal(4m, rb.Total.Quantity);
+        Assert.Equal(2m, rb.NoChannelTotal!.Quantity);
+
+        // اکسل همان ردیف‌ها و فیلتر را دارد
+        var bytes = ChannelFoodCostExcel.Build(ra, null, false, "ریال");
+        using var wb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(bytes));
+        var lines = wb.Worksheet("غذا به تفکیک کانال");
+        Assert.Equal("5003001", lines.Cell(2, 2).GetString());
+        Assert.True(lines.Cell(3, 1).IsEmpty());
+        var spec = wb.Worksheet("مشخصات");
+        Assert.Contains(spec.Column(1).CellsUsed(), c => c.GetString() == "فیلتر برند" && c.CellRight().GetString() == "شیکاگو گریل");
+
+        // گزینه‌ها: هر دو برند و منوها با شناسه‌ی برند، به ترتیب برند
+        Assert.Equal(new[] { a, b }, ra.BrandOptions.Select(o => o.Id));
+        Assert.Equal(new[] { (ma, a), (mb, b) }, ra.MenuOptions.Select(o => (o.Id, o.BrandId)));
+    }
+
+    [Fact]
+    public async Task MenuFilter_OnlyDishesInThatMenu_BrandCoversAllItsMenus()
+    {
+        SeedSoup();
+        var a = AddBrand("شیکاگو گریل");
+        var m1 = AddMenu(a, "منوی ناهار", sort: 1);
+        var m2 = AddMenu(a, "منوی شام", sort: 2);
+        Assign(Pasta, m1, Oct(1));
+        Assign(Soup, m2, Oct(1));
+        ChannelSale(Oct(2), "سالن", 10, 1_000_000m);
+        ChannelSale(Oct(2), "سالن", 4, 400_000m, item: 2);
+        Assert.Equal(Pasta, Assert.Single((await Report(Oct(1), Oct(3), menu: m1)).Rows).PfaId);
+        Assert.Equal(Soup, Assert.Single((await Report(Oct(1), Oct(3), menu: m2)).Rows).PfaId);
+        Assert.Equal(Pasta, Assert.Single((await Report(Oct(1), Oct(3), brand: a, menu: m1)).Rows).PfaId);
+        Assert.Equal(14m, (await Report(Oct(1), Oct(3), brand: a)).Total.Quantity);
+    }
+
+    [Fact]
+    public async Task EffectiveDate_DishMovedOnDay10_EarlierDaysOldMenu_LaterDaysNewMenu_Model1And2()
+    {
+        var a = AddBrand("شیکاگو گریل");
+        var m1 = AddMenu(a, "منوی ۱", sort: 1);
+        var m2 = AddMenu(a, "منوی ۲", sort: 2);
+        Assign(Pasta, m1, Oct(1));
+        Assign(Pasta, m2, Oct(10));
+        SeedRun(Oct(1), 35_000m, PastaJson());
+        ChannelSale(Oct(5), "سالن", 3, 300_000m);
+        ChannelSale(Oct(9), "سالن", 2, 200_000m);
+        ChannelSale(Oct(10), "سالن", 7, 700_000m);
+        ChannelSale(Oct(12), "سالن", 1, 100_000m);
+
+        var r1 = await Report(Oct(1), Oct(15), menu: m1);
+        var l1 = Assert.Single(r1.Rows);
+        Assert.Equal(5m, l1.Quantity);
+        Assert.Equal(2, l1.SalesDays);
+        Assert.Equal(150_000m, l1.FoodCost);   // ۵ × ۳۰٬۰۰۰
+        Assert.Equal(8m, Assert.Single((await Report(Oct(1), Oct(15), menu: m2)).Rows).Quantity);
+        Assert.Equal(13m, Assert.Single((await Report(Oct(1), Oct(15), brand: a)).Rows).Quantity);
+
+        // مدل ۲: همان قاعده روی روزهای نتیجه‌ی کش‌شده
+        var groups = ChannelCostGroup.Parse(PastaJson());
+        var m2r = new Model2Result
+        {
+            EvalDate = "2026-10-20",
+            Dishes = new() { new Model2Line { PfaId = Pasta, Code = "5003001", Title = "پاستا", Unit = "عدد",
+                Days = new[] { 5, 9, 10, 12 }.Select(d => new Model2DayRow { Date = "2026-10-" + d.ToString("00"), Covered = true, UnitCost = 35_000m, ChannelGroups = groups }).ToList() } }
+        };
+        var r2 = await Report(Oct(1), Oct(15), 2, m2r, menu: m2);
+        var l2 = Assert.Single(r2.Rows);
+        Assert.Equal(8m, l2.Quantity);
+        Assert.Equal(240_000m, l2.FoodCost);   // ۸ × ۳۰٬۰۰۰
+        Assert.Equal(2, r2.Model);
+    }
+
+    [Fact]
+    public async Task NoMenuOnSaleDay_ExcludedWhenBrandOrMenuSet_IncludedWithoutFilter()
+    {
+        SeedSoup();
+        var a = AddBrand("شیکاگو گریل");
+        var m1 = AddMenu(a, "منوی اصلی");
+        Assign(Pasta, m1, Oct(3));          // پیش از ۳ مهر منو ندارد
+        ChannelSale(Oct(2), "سالن", 6, 600_000m);
+        ChannelSale(Oct(3), "سالن", 1, 100_000m);
+        ChannelSale(Oct(2), "سالن", 4, 400_000m, item: 2);   // سوپ هیچ تخصیصی ندارد
+        var r = await Report(Oct(1), Oct(3), brand: a);
+        var line = Assert.Single(r.Rows);
+        Assert.Equal(Pasta, line.PfaId);
+        Assert.Equal(1m, line.Quantity);
+        Assert.Equal(1m, (await Report(Oct(1), Oct(3), menu: m1)).Total.Quantity);
+        Assert.Equal(11m, (await Report(Oct(1), Oct(3))).Total.Quantity);
+    }
+
+    [Fact]
+    public async Task InvalidBrandMenu_UnknownOrMismatch_Rejected_ServiceAndController()
+    {
+        var a = AddBrand("شیکاگو گریل");
+        var b = AddBrand("فرش باکس");
+        var ma = AddMenu(a, "منوی اصلی");
+        AddMenu(b, "منوی اصلی");
+        ChannelSale(Oct(2), "سالن", 1, 100_000m);
+        foreach (var (brand, menu, msg) in new (int?, int?, string)[]
+                 {
+                     (999, null, ChannelFoodCostService.InvalidBrandMessage),
+                     (null, 999, ChannelFoodCostService.InvalidMenuMessage),
+                     (0, null, ChannelFoodCostService.InvalidBrandMessage),
+                     (b, ma, ChannelFoodCostService.MenuBrandMismatchMessage)
+                 })
+        {
+            var (res, err) = await TryReport(Oct(1), Oct(3), brand: brand, menu: menu);
+            Assert.Null(res);
+            Assert.Equal(msg, err);
+            using var db = Db();
+            var ctl = new HifoChannelFoodCostController(db, new SepidzChannelSalesService(db), null!, null!, null!);
+            var bad = Assert.IsType<BadRequestObjectResult>(await ctl.Report("2026-10-01", "2026-10-03", null, null, brand, menu, 1, null, CancellationToken.None));
+            Assert.Equal(msg, bad.Value!.GetType().GetProperty("message")!.GetValue(bad.Value));
+        }
+        Assert.Null((await TryReport(Oct(1), Oct(3), brand: a, menu: ma)).Error);
+    }
+
+    [Fact]
+    public async Task NoFilter_SameTotalsAsBefore_InactiveOptionsOnlyWithAssignmentsInRange()
+    {
+        SeedSoup();
+        SeedRun(Oct(1), 35_000m, PastaJson());
+        ChannelSale(Oct(2), "سالن", 10, 1_000_000m);
+        ChannelSale(Oct(2), "ناهار تایم", 1, 100_000m);
+        ChannelSale(Oct(2), "سالن", 4, 400_000m, item: 2);
+        var before = await Report(Oct(1), Oct(3));
+        Assert.Empty(before.BrandOptions);
+
+        var active = AddBrand("فعال", sort: 1);
+        var oldBrand = AddBrand("قدیمی با تخصیص", active: false, sort: 2);
+        var goneBrand = AddBrand("قدیمی بی‌تخصیص", active: false, sort: 3);
+        var mActive = AddMenu(active, "منوی فعال", sort: 1);
+        var mInactiveUsed = AddMenu(active, "منوی غیرفعال با تخصیص", active: false, sort: 2);
+        var mInactiveUnused = AddMenu(active, "منوی غیرفعال بی‌تخصیص", active: false, sort: 3);
+        var mOld = AddMenu(oldBrand, "منوی برند قدیمی", active: false);
+        var mGone = AddMenu(goneBrand, "منوی برند حذفی", active: false);
+        Assign(Pasta, mInactiveUsed, new DateOnly(2026, 9, 1));
+        Assign(Soup, mOld, Oct(1));
+        Assign(Soup, mGone, new DateOnly(2026, 8, 1));   // پیش از شروع بازه جایگزین شد → در بازه نیست
+        Assign(Pasta, mInactiveUnused, Oct(20));         // بعد از بازه
+
+        var after = await Report(Oct(1), Oct(3));
+        Assert.Equal(before.Total.Quantity, after.Total.Quantity);
+        Assert.Equal(before.Total.NetSales, after.Total.NetSales);
+        Assert.Equal(before.Total.FoodCost, after.Total.FoodCost);
+        Assert.Equal(before.Rows.Count, after.Rows.Count);
+        Assert.Equal(before.NoChannelTotal!.Quantity, after.NoChannelTotal!.Quantity);
+        Assert.Null(after.BrandId);
+        Assert.Null(after.MenuId);
+
+        Assert.Equal(new[] { active, oldBrand }, after.BrandOptions.Select(o => o.Id));
+        Assert.False(after.BrandOptions[1].IsActive);
+        Assert.Equal(new[] { mActive, mInactiveUsed, mOld }, after.MenuOptions.Select(o => o.Id));
+        Assert.DoesNotContain(after.MenuOptions, o => o.Id == mGone || o.Id == mInactiveUnused);
+    }
+
     // ======================= مسیرها، نقش‌ها و UI =======================
 
     [Fact]
@@ -592,6 +813,12 @@ public sealed class ChannelFoodCostTests : IDisposable
         var js = File.ReadAllText(Path.Combine(root, "wwwroot", "pricing", "js", "chfc.js"));
         Assert.Contains("/api/hifo/channel-food-cost", js);
         Assert.Contains("foodCostPctWithPackaging", js);
+        // فیلتر برند و منو
+        Assert.Contains("id=\"cf-brand\"", html);
+        Assert.Contains("id=\"cf-menu\"", html);
+        Assert.Contains("&brandId=", js);
+        Assert.Contains("&menuId=", js);
+        Assert.Contains("menuOptions", js);
     }
 
     private static string SourceRoot([System.Runtime.CompilerServices.CallerFilePath] string thisFile = "")

@@ -36,7 +36,7 @@ namespace NSShemroonPricingApp.Controllers
             _settings = settings;
         }
 
-        private async Task<(ChannelFoodCostResult? Result, IActionResult? Error)> BuildAsync(string? from, string? to, int? branchId, string? channel,
+        private async Task<(ChannelFoodCostResult? Result, IActionResult? Error)> BuildAsync(string? from, string? to, int? branchId, string? channel, int? brandId, int? menuId,
             int? model, string? evalDate, CancellationToken ct)
         {
             if (!SepidzController.TryDay(from, out var f) || !SepidzController.TryDay(to, out var t))
@@ -48,6 +48,8 @@ namespace NSShemroonPricingApp.Controllers
             if (t.DayNumber - f.DayNumber + 1 > ChannelFoodCostService.MaxRangeDays)
                 return (null, BadRequest(new { message = "حداکثر " + ChannelFoodCostService.MaxRangeDays + " روز در هر گزارش." }));
             if (!ChannelFoodCostService.TryFilter(channel, out _)) return (null, BadRequest(new { message = ChannelFoodCostService.InvalidChannelMessage }));
+            var bmError = await new ChannelFoodCostService(_db, _channels).CheckBrandMenuAsync(brandId, menuId, ct);
+            if (bmError != null) return (null, BadRequest(new { message = bmError }));
             var branch = branchId is > 0 ? branchId : null;
             Model2Result? m2 = null;
             DateOnly? eval = null;
@@ -69,25 +71,25 @@ namespace NSShemroonPricingApp.Controllers
             }
             var (r, err) = await new ChannelFoodCostService(_db, _channels).BuildAsync(new ChannelFoodCostQuery
             {
-                From = f, To = t, BranchId = branch, Channel = channel, Model = m, EvalDate = eval
+                From = f, To = t, BranchId = branch, Channel = channel, Model = m, EvalDate = eval, BrandId = brandId, MenuId = menuId
             }, m2, ct);
             return r == null ? (null, BadRequest(new { message = err })) : (r, null);
         }
 
         [HttpGet]
         [RoleAuthorize(Roles.Admin, Roles.Finance, Roles.Viewer)]
-        public async Task<IActionResult> Report([FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? branchId, [FromQuery] string? channel,
+        public async Task<IActionResult> Report([FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? branchId, [FromQuery] string? channel, [FromQuery] int? brandId, [FromQuery] int? menuId,
             [FromQuery] int? model, [FromQuery] string? evalDate, CancellationToken ct)
         {
-            var (r, error) = await BuildAsync(from, to, branchId, channel, model, evalDate, ct);
+            var (r, error) = await BuildAsync(from, to, branchId, channel, brandId, menuId, model, evalDate, ct);
             return error ?? Ok(r);
         }
 
         [HttpGet("excel")]
-        public async Task<IActionResult> Excel([FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? branchId, [FromQuery] string? channel,
+        public async Task<IActionResult> Excel([FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? branchId, [FromQuery] string? channel, [FromQuery] int? brandId, [FromQuery] int? menuId,
             [FromQuery] int? model, [FromQuery] string? evalDate, [FromQuery] bool? packaging, CancellationToken ct)
         {
-            var (r, error) = await BuildAsync(from, to, branchId, channel, model, evalDate, ct);
+            var (r, error) = await BuildAsync(from, to, branchId, channel, brandId, menuId, model, evalDate, ct);
             if (error != null) return error;
             var settings = await _settings.GetAsync(ct);
             var branchTitle = r!.BranchId == null ? null
