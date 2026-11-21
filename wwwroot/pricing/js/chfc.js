@@ -6,7 +6,16 @@
   var $ = App.$, fa = App.fa, fa2 = App.fa2, esc = App.esc, toast = App.toast;
   var API = '/api/hifo/channel-food-cost';
   var PAGE = 50;
-  var C = { inited: false, role: null, currency: 'ریال', today: null, data: null, lastQs: null, seq: 0, model: 1, pack: false, page: 1, timer: null, jobId: null };
+  var C = { inited: false, role: null, currency: 'ریال', today: null, data: null, lastQs: null, seq: 0, model: 1, pack: false, page: 1, timer: null, jobId: null, cache: {} };
+  /* آخرین فیلترها و انتخاب‌ها در مرورگر می‌ماند تا با رفرش/برگشت به تب، همان گزارش دوباره نمایش داده شود */
+  var KEY = 'ui.hifo.chfc';
+  function saveState() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ from: J.jval($('#cf-from')), to: J.jval($('#cf-to')), evalDate: J.jval($('#cf-eval')),
+        branch: $('#cf-branch').value, channel: $('#cf-channel').value, model: C.model, pack: C.pack }));
+    } catch (e) { /* مرورگر اجازه نداد؛ مهم نیست */ }
+  }
+  function readState() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
 
   function canWrite() { return C.role === 'Admin' || C.role === 'Finance'; }
   function inCur(n) { return n == null ? n : Math.round(C.currency === 'تومان' ? n / 10 : n); }
@@ -49,10 +58,12 @@
     var p = inputs();
     if (!validate(p)) return;
     var q = qsOf(p), seq = ++C.seq;
+    saveState();
     UI.status($('#cf-status'), 'در حال دریافت…');
     var r = await App.get(API + '?' + q);
     if (seq !== C.seq) return;
     if (!r.ok || !r.data) {
+      delete C.cache[p.model];
       setData(null);
       var m = (r.data && r.data.message) || 'دریافت گزارش ناموفق بود.';
       if (r.data && r.data.notComputed && !canWrite()) m = 'مدل دوم برای این بازه هنوز محاسبه نشده؛ از مدیر مالی بخواهید «محاسبه‌ی مدل ۲» را بزند.';
@@ -60,6 +71,7 @@
       return;
     }
     UI.status($('#cf-status'), '');
+    C.cache[p.model] = { data: r.data, qs: q };
     setData(r.data, q);
   }
   function setData(d, qs) {
@@ -189,19 +201,28 @@
     [].forEach.call(document.querySelectorAll('#cf-model [data-cfmodel]'), function (b) { b.setAttribute('aria-pressed', String(+b.dataset.cfmodel === m)); });
     $('#cf-evalbox').hidden = m !== 2;
     $('#cf-m2run').hidden = m !== 2 || !canWrite();
+    // نتیجه‌ی قبلی همین مدل با همین فیلترها فوراً نمایش داده می‌شود؛ وگرنه خودکار دریافت می‌شود (نیازی به زدن «نمایش» نیست)
+    var p = inputs(), hit = C.cache[m];
+    if (hit && hit.qs === qsOf(p)) { UI.status($('#cf-status'), ''); setData(hit.data, hit.qs); saveState(); return; }
+    if (C.inited && p.from && p.to && (m === 1 || p.evalDate)) { load(); return; }
     setData(null);
-    UI.status($('#cf-status'), m === 2 ? 'مدل ۲ از نتیجه‌ی محاسبه‌شده‌ی تب «فودکاست ٪ — مدل دوم» با همین بازه، شعبه و تاریخ ارزیابی است؛ اگر محاسبه نشده «محاسبه‌ی مدل ۲» را بزنید.' : '');
   }
   function setPack(on) {
     C.pack = on;
     [].forEach.call(document.querySelectorAll('#cf-pack [data-cfpack]'), function (b) { b.setAttribute('aria-pressed', String((b.dataset.cfpack === '1') === on)); });
-    render();
+    saveState();
+    render(); // هر دو درصد در پاسخ هست؛ فقط نمایش عوض می‌شود
   }
 
   function init() {
-    C.inited = true;
-    var mr = J.jRange('month');
-    J.setJ($('#cf-from'), mr[0]); J.setJ($('#cf-to'), C.today); J.setJ($('#cf-eval'), C.today);
+    var mr = J.jRange('month'), st = readState();
+    J.setJ($('#cf-from'), (st && st.from) || mr[0]); J.setJ($('#cf-to'), (st && st.to) || C.today); J.setJ($('#cf-eval'), (st && st.evalDate) || C.today);
+    if (st) {
+      // شعبه/کانال ذخیره‌شده تا رسیدن گزینه‌ها به‌صورت گزینه‌ی موقت می‌ماند (options() آن را نگه می‌دارد)
+      if (st.branch) $('#cf-branch').insertAdjacentHTML('beforeend', '<option value="' + esc(st.branch) + '">#' + esc(st.branch) + '</option>'), $('#cf-branch').value = st.branch;
+      if (st.channel) $('#cf-channel').insertAdjacentHTML('beforeend', '<option value="' + esc(st.channel) + '">' + esc(st.channel) + '</option>'), $('#cf-channel').value = st.channel;
+      if (st.pack) setPack(true);
+    }
     $('#cf-go').addEventListener('click', load);
     $('#cf-m2run').addEventListener('click', runModel2);
     $('#cf-xls').addEventListener('click', function () {
@@ -212,14 +233,17 @@
     $('#cf-pack').addEventListener('click', function (e) { var b = e.target.closest('[data-cfpack]'); if (b) setPack(b.dataset.cfpack === '1'); });
     $('#cf-q').addEventListener('input', function () { C.page = 1; render(); });
     $('#cf-pager').addEventListener('click', function (e) { var b = e.target.closest('[data-cfpg]'); if (b && !b.disabled) { C.page = +b.dataset.cfpg; render(); } });
-    $('#cf-channel').addEventListener('change', function () { if (C.data) load(); });
-    $('#cf-branch').addEventListener('change', function () { if (C.data) load(); });
+    $('#cf-channel').addEventListener('change', function () { load(); });
+    $('#cf-branch').addEventListener('change', function () { load(); });
+    C.inited = true;
+    return st;
   }
 
   w.ChannelFoodCostView = {
     open: function (o) {
       C.role = o.role; C.currency = o.currency || 'ریال'; C.today = o.today || J.todayTehran();
-      if (!C.inited) { init(); setModel(1); load(); }
+      // بار اول: فیلترها و مدل آخرین بار برمی‌گردد و گزارش خودکار نمایش داده می‌شود؛ برگشت به تب: همان نتیجه می‌ماند
+      if (!C.inited) { var st = init(); setModel(st && st.model === 2 ? 2 : 1); }
       else $('#cf-m2run').hidden = C.model !== 2 || !canWrite();
     },
     /** ترک تب: کار مدل ۲ در جریان رها می‌شود (نتیجه‌اش با ورودی‌های تازه بار نمی‌شود) */
