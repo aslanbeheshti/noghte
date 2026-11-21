@@ -983,3 +983,5 @@ table.cj-prev input[type=checkbox]{width:18px;height:18px}
 /* نوار تب‌های «محاسبات بهای تمام‌شده» بالای صفحه */
 #hf-tabbar{margin-bottom:14px;padding:10px 14px}
 #hf-tabbar .hf-head{margin:0}
+/* کاشی‌های مواد اولیه/برنده‌ها/نیمه‌ساخته/ناقص در «محاسبات بهای تمام‌شده» نمایش داده نمی‌شوند (درخواست کاربر ۱۴۰۵/۰۸/۳۰؛ سه تب اول — بقیه‌ی تب‌ها از قبل پنهان بودند) */
+#v-hifo #hf-kpis{display:none!important}
