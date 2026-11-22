@@ -49,6 +49,9 @@
     @media (prefers-reduced-motion: reduce){
         .av-tbl .ti-chevron-down{transition:none}
     }
+        /* مبلغ‌های بزرگ (مثل خالص انحراف) بریده نشوند و علامت منفی دیده شود */
+        #avKpis .kv{white-space:normal;overflow:visible;text-overflow:clip}
+        #avKpis .kv .kn{font-size:clamp(17px,1.7vw,26px);white-space:nowrap;direction:ltr;unicode-bidi:isolate}
 </style>
 </head>
 <body>
