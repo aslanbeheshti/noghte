@@ -89,6 +89,8 @@ namespace NSSemroonBranchApp
                 sp.GetRequiredService<BranchDbContext>(), sp.GetRequiredService<IErpClientFactory>(), sp.GetRequiredService<IFacilityErpCredentialResolver>(),
                 sp.GetRequiredService<NSShemroonPricingApp.Application.Sepidz.IConsumptionVarianceSource>(),
                 sp.GetService<ILogger<ConsumptionVarianceService>>()));
+            // «جمع‌بندی انحراف مصرف شعب» (فاز ۲، ۲۰۲۶-۱۱-۲۲): فقط خواندن snapshotهای ذخیره‌شده؛ بدون ERP و سپیدز
+            services.AddScoped<IConsumptionVarianceAggregationService>(sp => new ConsumptionVarianceAggregationService(sp.GetRequiredService<BranchDbContext>()));
             // داشبورد شعبه «فروش در برابر مواد ارسالی از مرکز» (۲۰۲۶-۱۱-۰۹): SalesComparisonService پنل مرکزی، فقط ماه‌های تأیید نهایی
             services.AddScoped<BranchSalesShippedService>();
             // داشبورد شعبه: بخش دیتابیس (فوری) و بخش ERP (کش ۵ دقیقه‌ای هر شعبه در IMemoryCache)

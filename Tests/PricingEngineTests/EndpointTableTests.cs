@@ -197,6 +197,23 @@ public class EndpointTableTests
         foreach (var a in new[] { "Get", "FetchSales", "Preview", "PostSalesIssuance", "CheckSalesIssuance", "Compute", "Close", "Excel" })
             Assert.Empty(RolesOf(cv, a));
         Assert.Equal(new[] { "SuperAdmin" }, RolesOf(cv, "Reopen"));
+        // «جمع‌بندی انحراف مصرف شعب» (فاز ۲): همه‌ی actionها فقط ادمین کل
+        var acv = types.Single(t => t.Name == "AdminConsumptionVarianceController");
+        foreach (var a in new[] { "Branches", "Summary", "Export" })
+            Assert.Equal(new[] { "SuperAdmin" }, RolesOf(acv, a));
+    }
+
+    [Fact]
+    public void AdminConsumptionVariance_Routes_AreReadOnlyAndFacilityScoped()
+    {
+        var eps = Table.Value.Where(e => e.Route.StartsWith("/api/branch/adminconsumptionvariance", StringComparison.OrdinalIgnoreCase)).ToList();
+        Assert.Equal(new[]
+        {
+            "GET /api/branch/adminconsumptionvariance/branches",
+            "GET /api/branch/adminconsumptionvariance/summary",
+            "GET /api/branch/adminconsumptionvariance/summary/export"
+        }, eps.Select(e => e.Verb + " " + Normalize(e.Route)).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        Assert.All(eps, e => Assert.Contains(e.Descriptor.FilterDescriptors, f => f.Filter is FacilityScopeAttribute));
     }
 
     [Fact]

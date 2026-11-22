@@ -31,6 +31,7 @@
     { label: 'مدیریت', items: [
       { href: '/users.html', key: 'users', icon: 'users', text: 'مدیریت کاربران', id: 'navUserManagement', users: true },
       { href: '/branch/admin-shortage.html', key: 'admin-shortage', icon: 'report-analytics', text: 'جمع‌بندی کسری شعب', id: 'navAdminShortage', role: 'SuperAdmin' },
+      { href: '/branch/admin-variance.html', key: 'admin-variance', icon: 'chart-histogram', text: 'جمع‌بندی انحراف مصرف شعب', id: 'navAdminVariance', role: 'SuperAdmin' },
       { href: '/branch/lotsize.html', key: 'lotsize', icon: 'packages', text: 'لات سایز کالاها', id: 'navLotSize', role: 'SuperAdmin' }
     ] }
   ];
