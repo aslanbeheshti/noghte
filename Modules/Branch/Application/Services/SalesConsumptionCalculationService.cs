@@ -61,6 +61,8 @@ namespace NSSemroonBranchApp.Application.Services
 
             if (rootItems.Count == 0)
             {
+                // تصمیم کاربر ۲۰۲۶-۱۱-۲۲ «محاسبهٔ مصرف، روز را کامل از نو بسازد»: بدون فروش = بدون مصرف (ردیف‌های کهنه‌ی روز حذف)
+                await RebuildDayAsync(user.FacilityId, date, new List<SalesConsumptionEntry>());
                 return new SalesConsumptionRunResultDto
                 {
                     Success = true,
@@ -75,44 +77,28 @@ namespace NSSemroonBranchApp.Application.Services
             var leaves = await _bomExplosionService.ExplodeManyAsync(erpClient, rootItems, date, isIranianBranch);
             var metadataByItemId = await _metadataLookupService.GetForFacilityAsync(erpClient, user.FacilityId);
 
+            // تصمیم کاربر ۲۰۲۶-۱۱-۲۲ «محاسبهٔ مصرف، روز را کامل از نو بسازد»: همه‌ی ردیف‌های مصرف این شعبه و روز حذف و برگ‌های تازه
+            // در یک تراکنش درج می‌شوند (کالایی که دیگر در فروش نیست، برگ کهنه‌ای در مصرف باقی نمی‌گذارد)
+            var newEntries = new List<SalesConsumptionEntry>();
             foreach (var leaf in leaves)
             {
                 metadataByItemId.TryGetValue(leaf.PfaId, out var metadata);
-
-                var existing = await _db.SalesConsumptionEntries.FirstOrDefaultAsync(c =>
-                    c.FacilityId == user.FacilityId &&
-                    c.ItemId == leaf.PfaId &&
-                    c.ConsumptionDate == date);
-
-                if (existing != null)
+                var newEntry = new SalesConsumptionEntry
                 {
-                    existing.ItemName = leaf.Title;
-                    existing.UnitId = leaf.UnitId;
-                    existing.ConsumedQty = leaf.TotalQty;
-                    existing.IsSemiFinishedException = leaf.IsSemiFinishedException;
-                    ApplyMetadata(existing, metadata);
-                    existing.CalculatedAt = DateTime.UtcNow;
-                    existing.UpdatedAt = DateTime.UtcNow;
-                }
-                else
-                {
-                    var newEntry = new SalesConsumptionEntry
-                    {
-                        FacilityId = user.FacilityId,
-                        ItemId = leaf.PfaId,
-                        ItemName = leaf.Title,
-                        UnitId = leaf.UnitId,
-                        ConsumptionDate = date,
-                        ConsumedQty = leaf.TotalQty,
-                        IsSemiFinishedException = leaf.IsSemiFinishedException,
-                        CalculatedAt = DateTime.UtcNow
-                    };
-                    ApplyMetadata(newEntry, metadata);
-                    _db.SalesConsumptionEntries.Add(newEntry);
-                }
+                    FacilityId = user.FacilityId,
+                    ItemId = leaf.PfaId,
+                    ItemName = leaf.Title,
+                    UnitId = leaf.UnitId,
+                    ConsumptionDate = date,
+                    ConsumedQty = leaf.TotalQty,
+                    IsSemiFinishedException = leaf.IsSemiFinishedException,
+                    CalculatedAt = DateTime.UtcNow
+                };
+                ApplyMetadata(newEntry, metadata);
+                newEntries.Add(newEntry);
             }
 
-            await _db.SaveChangesAsync();
+            await RebuildDayAsync(user.FacilityId, date, newEntries);
 
             return new SalesConsumptionRunResultDto
             {
@@ -120,6 +106,26 @@ namespace NSSemroonBranchApp.Application.Services
                 Message = "مصرف مواد برای " + leaves.Count.ToString() + " قلم کالا محاسبه شد.",
                 ItemCount = leaves.Count
             };
+        }
+
+        /// <summary>حذف همه‌ی ردیف‌های مصرف یک شعبه و روز و درج ردیف‌های تازه در یک تراکنش (حذف قبل از درج، به‌خاطر ایندکس یکتا).</summary>
+        private async Task RebuildDayAsync(int facilityId, DateOnly date, List<SalesConsumptionEntry> newEntries)
+        {
+            await using var tx = await _db.Database.BeginTransactionAsync();
+            var old = await _db.SalesConsumptionEntries
+                .Where(c => c.FacilityId == facilityId && c.ConsumptionDate == date)
+                .ToListAsync();
+            if (old.Count > 0)
+            {
+                _db.SalesConsumptionEntries.RemoveRange(old);
+                await _db.SaveChangesAsync();
+            }
+            if (newEntries.Count > 0)
+            {
+                _db.SalesConsumptionEntries.AddRange(newEntries);
+                await _db.SaveChangesAsync();
+            }
+            await tx.CommitAsync();
         }
 
         public async Task<List<SalesConsumptionItemDto>> GetDayAsync(int facilityId, DateOnly date)

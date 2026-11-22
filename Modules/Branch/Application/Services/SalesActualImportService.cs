@@ -369,7 +369,7 @@ namespace NSSemroonBranchApp.Application.Services
             return result;
         }
 
-        private static void ApplyMetadata(SalesActualEntry entry, ItemMetadataDto? metadata)
+        internal static void ApplyMetadata(SalesActualEntry entry, ItemMetadataDto? metadata)
         {
             if (metadata == null) return;
 
@@ -386,7 +386,7 @@ namespace NSSemroonBranchApp.Application.Services
         /// (چون محصول نهایی فروخته‌شده معمولاً کالای انباری نیست)، یک‌بار fallback به
         /// product-feature-applicabilities/{id} می‌زند که فقط unit/product می‌دهد، نه categoryTitle.
         /// </summary>
-        private static async Task<ItemMetadataDto?> GetMetadataAsync(
+        internal static async Task<ItemMetadataDto?> GetMetadataAsync(
             IErpClient erpClient, int pfaId,
             Dictionary<int, ItemMetadataDto> primaryMetadata,
             Dictionary<int, ItemMetadataDto?> fallbackCache)

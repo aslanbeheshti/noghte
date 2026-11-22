@@ -44,6 +44,28 @@ namespace NSShemroonPricingApp.Application.Sepidz
         public decimal ChannelSalesQuantity { get; set; }
         public DateTime? FetchedAt { get; set; }
         public List<BranchDaySaleLine> Lines { get; set; } = new();
+        /// <summary>فروش به تفکیک کالا (بدون روش فروش، از SepidzItemSales) با جمع ناخالص و وضعیت اتصال (افزوده‌ی ۲۰۲۶-۱۱-۲۲)</summary>
+        public List<BranchDayItemLine> ItemLines { get; set; } = new();
+    }
+
+    /// <summary>
+    /// فروش یک کالای سپیدز در یک روز و یک شعبه‌ی ERP از «خلاصه فروش به تفکیک کالا» (SepidzItemSales، جمع شعب سپیدز نگاشت‌شده).
+    /// افزوده‌ی ۲۰۲۶-۱۱-۲۲ برای «فروش واقعی ← دریافت از سپیدز» (جمع ناخالص برای فی).
+    /// </summary>
+    public class BranchDayItemLine
+    {
+        public long ItemNumber { get; set; }
+        public string ItemTitle { get; set; } = string.Empty;
+        public string GoodsCode { get; set; } = string.Empty;
+        public decimal Quantity { get; set; }
+        /// <summary>جمع ناخالص (فی × مقدار) به ریال</summary>
+        public decimal GrossTotal { get; set; }
+        /// <summary>PFA اتصال تأییدشده؛ null = بدون اتصال تأییدشده یا «نادیده»</summary>
+        public int? PfaId { get; set; }
+        /// <summary>نام PFA در اتصال (فقط نمایش)</summary>
+        public string PfaTitle { get; set; } = string.Empty;
+        /// <summary>confirmed / unconfirmed / ignored / none</summary>
+        public string MapState { get; set; } = BranchDaySaleMapStates.None;
     }
 
     /// <summary>
@@ -107,9 +129,33 @@ namespace NSShemroonPricingApp.Application.Sepidz
 
             var itemRows = await _db.SepidzItemSales.AsNoTracking()
                 .Where(s => s.SaleDate == day && ids.Contains(s.SepidzBranchId))
-                .Select(s => new { s.Quantity, s.FetchedAt }).ToListAsync(ct);
+                .Select(s => new { s.ItemNumber, s.ItemTitle, s.GoodsCode, s.Quantity, s.GrossTotal, s.FetchedAt }).ToListAsync(ct);
             result.HasItemSales = itemRows.Count > 0;
             result.ItemSalesQuantity = itemRows.Sum(r => r.Quantity);
+            if (itemRows.Count > 0)
+            {
+                var itemNumbers = itemRows.Select(r => r.ItemNumber).Distinct().ToList();
+                var itemMaps = await _db.SepidzItemMaps.AsNoTracking()
+                    .Where(m => itemNumbers.Contains(m.ItemNumber))
+                    .ToDictionaryAsync(m => m.ItemNumber, ct);
+                foreach (var g in itemRows.GroupBy(r => r.ItemNumber))
+                {
+                    itemMaps.TryGetValue(g.Key, out var map);
+                    var state = MapStateOf(map);
+                    result.ItemLines.Add(new BranchDayItemLine
+                    {
+                        ItemNumber = g.Key,
+                        ItemTitle = map != null && !string.IsNullOrWhiteSpace(map.ItemTitle) ? map.ItemTitle : g.First().ItemTitle,
+                        GoodsCode = g.First().GoodsCode,
+                        Quantity = g.Sum(x => x.Quantity),
+                        GrossTotal = g.Sum(x => x.GrossTotal),
+                        PfaId = state == BranchDaySaleMapStates.Confirmed ? map!.PfaId : null,
+                        PfaTitle = map?.PfaTitle ?? string.Empty,
+                        MapState = state
+                    });
+                }
+                result.ItemLines = result.ItemLines.OrderBy(l => l.ItemTitle, StringComparer.Ordinal).ThenBy(l => l.ItemNumber).ToList();
+            }
 
             var channelRows = await _db.SepidzItemChannelSales.AsNoTracking()
                 .Where(s => s.SaleDate == day && ids.Contains(s.SepidzBranchId))
@@ -152,6 +198,12 @@ namespace NSShemroonPricingApp.Application.Sepidz
             result.Lines = result.Lines.OrderBy(l => l.ItemTitle, StringComparer.Ordinal).ThenBy(l => l.SaleMethodTitle, StringComparer.Ordinal).ToList();
             return result;
         }
+
+        private static string MapStateOf(SepidzItemMap? map)
+            => map == null ? BranchDaySaleMapStates.None
+                : map.Ignored ? BranchDaySaleMapStates.Ignored
+                : map.Confirmed && map.PfaId != null ? BranchDaySaleMapStates.Confirmed
+                : BranchDaySaleMapStates.Unconfirmed;
 
         public async Task<Dictionary<int, decimal>> LatestHifoPricesAsync(DateOnly asOf, IReadOnlyCollection<int> pfaIds, CancellationToken ct = default)
         {

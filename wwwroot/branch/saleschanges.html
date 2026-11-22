@@ -48,6 +48,22 @@
   .facility-row-body{display:none;margin:0 0 14px;padding:16px;background:var(--surface);border-top:1px solid var(--line);border-radius:0 0 var(--r-md) var(--r-md);box-shadow:var(--shadow)}
   .sc-closure-box{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 
+  /* «دریافت از سپیدز»: پنل نتیجه و اکسل به‌عنوان روش جایگزین (تاشو) */
+  .sc-sepidz-result:empty{display:none}
+  .sc-sepidz-result{margin-bottom:12px}
+  .sc-sepidz-stats{display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0 8px;font-size:13px}
+  .sc-sepidz-stats b{font-weight:700}
+  .sc-unmapped{margin:8px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);font-size:13px}
+  .sc-unmapped ul{margin:6px 0 0;padding-inline-start:18px;max-height:220px;overflow:auto}
+  .sc-unmapped li{overflow-wrap:anywhere}
+  .sc-unmapped .muted{color:var(--ink-3)}
+  details.sc-alt{margin:4px 0 12px;border:1px solid var(--line);border-radius:var(--r-sm)}
+  details.sc-alt summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:13.5px;color:var(--ink-2,inherit)}
+  details.sc-alt summary::-webkit-details-marker{display:none}
+  details.sc-alt summary .chev{margin-inline-start:auto;transition:transform .2s}
+  details.sc-alt[open] summary .chev{transform:rotate(180deg)}
+  details.sc-alt .sc-alt-body{padding:4px 12px 2px}
+
   @media (max-width:860px){
     .sc-toolbar .field,.sc-toolbar .field.sc-file{flex:1 1 140px}
     .view .sc-filters select{max-width:none}
@@ -57,7 +73,7 @@
     .sc-pager .btn{flex:1 1 auto}
   }
   @media (prefers-reduced-motion:reduce){
-    .facility-row,.facility-row-chevron{transition:none}
+    .facility-row,.facility-row-chevron,details.sc-alt summary .chev{transition:none}
   }
 </style>
 </head>
@@ -97,23 +113,34 @@
                 <label for="salesDate">تاریخ</label>
                 <input type="date" id="salesDate">
               </div>
-              <div class="field sc-file">
-                <label for="salesExcelFile">فایل اکسل فروش</label>
-                <input type="file" id="salesExcelFile" accept=".xlsx">
-              </div>
             </div>
             <div class="sc-actions">
-              <button type="button" class="btn primary" onclick="uploadSalesExcel()"><i class="ti ti-upload" aria-hidden="true"></i>آپلود</button>
+              <button type="button" class="btn primary" id="sepidzFetchBtn" onclick="fetchSalesFromSepidz()"><i class="ti ti-cloud-download" aria-hidden="true"></i>دریافت از سپیدز</button>
               <button type="button" class="btn soft" onclick="loadSalesDay()"><i class="ti ti-refresh" aria-hidden="true"></i>نمایش/به‌روزرسانی</button>
-              <button type="button" class="btn" onclick="downloadSalesTemplate()"><i class="ti ti-file-download" aria-hidden="true"></i>دانلود تمپلیت اکسل</button>
             </div>
+            <div id="sepidzResult" class="sc-sepidz-result" aria-live="polite"></div>
+            <details class="sc-alt" id="salesExcelAlt">
+              <summary><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>روش جایگزین: آپلود اکسل<i class="ti ti-chevron-down chev" aria-hidden="true"></i></summary>
+              <div class="sc-alt-body">
+                <div class="row sc-toolbar">
+                  <div class="field sc-file">
+                    <label for="salesExcelFile">فایل اکسل فروش</label>
+                    <input type="file" id="salesExcelFile" accept=".xlsx">
+                  </div>
+                </div>
+                <div class="sc-actions">
+                  <button type="button" class="btn soft" onclick="uploadSalesExcel()"><i class="ti ti-upload" aria-hidden="true"></i>آپلود</button>
+                  <button type="button" class="btn" onclick="downloadSalesTemplate()"><i class="ti ti-file-download" aria-hidden="true"></i>دانلود تمپلیت اکسل</button>
+                </div>
+              </div>
+            </details>
             <div id="salesMsg"></div>
           </div>
 
           <div class="sc-result">
             <div id="salesLoading" class="loading" style="display:none;">در حال بارگذاری...</div>
             <div id="salesEmpty" class="empty-state panel" style="display:none;">
-              <div class="empty-st"><span class="ei" aria-hidden="true"><i class="ti ti-receipt-off"></i></span><b>فروشی برای این روز ثبت نشده.</b><span>فایل اکسل فروش را آپلود کنید یا تاریخ دیگری انتخاب کنید.</span></div>
+              <div class="empty-st"><span class="ei" aria-hidden="true"><i class="ti ti-receipt-off"></i></span><b>فروشی برای این روز ثبت نشده.</b><span>«دریافت از سپیدز» را بزنید (یا اکسل فروش را آپلود کنید) یا تاریخ دیگری انتخاب کنید.</span></div>
             </div>
             <div class="tbl-wrap" style="display:none;">
               <table id="salesTable" style="display:none;">
@@ -332,6 +359,7 @@
     async function uploadSalesExcel() {
         var fileInput = document.getElementById('salesExcelFile');
         var msgBox = document.getElementById('salesMsg');
+        clearSalesMessages();
         if (!fileInput.files || fileInput.files.length === 0) {
             msgBox.innerHTML = msgHtml(false, 'لطفاً یک فایل انتخاب کنید.');
             return;
@@ -349,8 +377,101 @@
         loadSalesDay();
     }
 
-    async function loadSalesDay() {
-        var date = document.getElementById('salesDate').value;
+    // «دریافت از سپیدز» (۲۰۲۶-۱۱-۲۲): فروش همین شعبه و روز از سپیدز → جایگزینی کامل ردیف‌های روز (با تأیید اگر ردیف دارد)
+    function utcWhen(iso) {
+        if (!iso) return '—';
+        var s = String(iso);
+        if (!/[zZ]|[+-]\d\d:?\d\d$/.test(s)) s += 'Z'; // زمان UTC سرور بدون پسوند منطقه
+        try { return new Date(s).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return '—'; }
+    }
+
+    function renderSepidzResult(r) {
+        var box = document.getElementById('sepidzResult');
+        var ok = !!r.success;
+        var h = '<div class="' + (ok ? 'success-box' : 'error-box') + '">' + escHtml(r.message || '');
+        if (ok) {
+            h += '<div class="sc-sepidz-stats">' +
+                '<span>کالای ذخیره‌شده: <b>' + faNum(r.savedCount) + '</b></span>' +
+                '<span>جمع تعداد: <b>' + faNum(r.totalQuantity) + '</b></span>' +
+                (r.replacedCount ? '<span>ردیف قبلی جایگزین‌شده: <b>' + faNum(r.replacedCount) + '</b></span>' : '') +
+                '<span>زمان دریافت از سپیدز: <b>' + escHtml(utcWhen(r.fetchedAt)) + '</b></span>' +
+                (r.skippedZeroQtyCount ? '<span>ردشده با جمع مقدار صفر/منفی (مرجوعی): <b>' + faNum(r.skippedZeroQtyCount) + '</b></span>' : '') +
+                '</div>';
+            if (r.recomputeNeeded) h += '<div><b>مصرف مواد این روز را دوباره محاسبه کنید</b> (تب «مصرف مواد (BOM)» ← «محاسبه»).</div>';
+        } else if (r.skippedZeroQtyCount) {
+            h += '<div class="sc-sepidz-stats"><span>ردشده با جمع مقدار صفر/منفی (مرجوعی): <b>' + faNum(r.skippedZeroQtyCount) + '</b></span></div>';
+        }
+        h += '</div>';
+        var warns = Array.isArray(r.warnings) ? r.warnings : [];
+        if (warns.length) {
+            h += '<div class="sc-unmapped"><b>هشدار سپیدز</b><ul>';
+            warns.forEach(function (w) { h += '<li>' + escHtml(w) + '</li>'; });
+            h += '</ul></div>';
+        }
+        var un = Array.isArray(r.unmapped) ? r.unmapped : [];
+        if (un.length) {
+            h += '<div class="sc-unmapped"><b>کالای بدون نگاشت (' + faNum(un.length) + ' کالا، جمع ' + faNum(r.unmappedQuantity) + ')</b> — ذخیره نشد.' +
+                ' <span class="muted">برای آمدن در فروش واقعی، در پنل مرکزی بخش «نگاشت کالاهای سپیدز» (اتصال کالاهای سپیدز) را تأیید کنید و دوباره دریافت کنید.</span><ul>';
+            un.forEach(function (u) {
+                h += '<li>' + escHtml(u.itemTitle || ('کد ' + u.itemNumber)) + ' — ' + faNum(u.quantity) +
+                    (u.mapState === 'unconfirmed' ? ' <span class="muted">(پیشنهاد تأییدنشده)</span>' : '') + '</li>';
+            });
+            h += '</ul></div>';
+        }
+        box.innerHTML = h;
+    }
+
+    // پیام‌های تب فروش واقعی مال یک روز و یک عمل‌اند: با عوض شدن تاریخ و شروع هر عمل پاک می‌شوند
+    function clearSalesMessages() {
+        document.getElementById('sepidzResult').innerHTML = '';
+        document.getElementById('salesMsg').innerHTML = '';
+    }
+    document.getElementById('salesDate').addEventListener('change', clearSalesMessages);
+
+    async function fetchSalesFromSepidz() {
+        var dateInput = document.getElementById('salesDate');
+        var date = dateInput.value;
+        var btn = document.getElementById('sepidzFetchBtn');
+        var box = document.getElementById('sepidzResult');
+        clearSalesMessages();
+        if (!date) { box.innerHTML = msgHtml(false, 'تاریخ را انتخاب کنید.'); return; }
+        var body = { facilityId: facilityId || 0, date: date, confirmReplace: false, confirmedCount: null };
+        btn.disabled = true;
+        dateInput.disabled = true;
+        try {
+            box.innerHTML = '<div class="loading">در حال دریافت از سپیدز...</div>';
+            var result = await apiPost('/api/branch/SalesActual/fetch-sepidz', body);
+            if (result === null) { box.innerHTML = ''; return; }
+            // جایگزینی: تأیید همان تعدادی که کاربر دید؛ اگر بین تأیید و ثبت عوض شد، سرور دوباره با تعداد تازه می‌پرسد
+            for (var round = 0; round < 3 && apiFailed(result) && result.status === 409 && result.code === 'confirm_replace'; round++) {
+                box.innerHTML = '';
+                var n = result.existingCount || 0;
+                var yes = await UI.confirm({
+                    title: 'جایگزینی فروش این روز',
+                    message: faNum(n) + ' ردیف جایگزین می‌شود. ردیف‌های فعلی این روز (اکسل یا دریافت قبلی) حذف و فروش سپیدز جای آن‌ها ذخیره می‌شود.',
+                    confirmText: 'جایگزین کن', cancelText: 'انصراف', danger: true
+                });
+                if (!yes) return;
+                body.confirmReplace = true;
+                body.confirmedCount = n;
+                box.innerHTML = '<div class="loading">در حال دریافت از سپیدز...</div>';
+                result = await apiPost('/api/branch/SalesActual/fetch-sepidz', body);
+                if (result === null) { box.innerHTML = ''; return; }
+            }
+            if (apiFailed(result)) {
+                box.innerHTML = msgHtml(false, escHtml(apiErrorMessage(result, 'دریافت از سپیدز ناموفق بود.')));
+                return;
+            }
+            renderSepidzResult(result);
+            if (result.success) loadSalesDay(body.date);
+        } finally {
+            btn.disabled = false;
+            dateInput.disabled = false;
+        }
+    }
+
+    async function loadSalesDay(dateOverride) {
+        var date = (typeof dateOverride === 'string' && dateOverride) ? dateOverride : document.getElementById('salesDate').value;
         document.getElementById('salesLoading').style.display = 'block';
         document.getElementById('salesEmpty').style.display = 'none';
         showTable('salesTable', false);

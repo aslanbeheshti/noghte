@@ -1,6 +1,7 @@
 ﻿using NSSemroonBranchApp.Infrastructure.Auth;
 using NSSemroonBranchApp.Application.Common;
 using NSSemroonBranchApp.Application.Interfaces;
+using NSSemroonBranchApp.Application.Services;
 using NSSemroonBranchApp.Domain.Entities;
 using NSSemroonBranchApp.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -20,15 +21,40 @@ namespace NSSemroonBranchApp.Controllers
         private readonly BranchDbContext _db;
         private readonly ICurrentUserService _currentUserService;
         private readonly ISalesActualImportService _importService;
+        private readonly ISalesActualSepidzService _sepidzService;
 
         public SalesActualController(
             BranchDbContext db,
             ICurrentUserService currentUserService,
-            ISalesActualImportService importService)
+            ISalesActualImportService importService,
+            ISalesActualSepidzService sepidzService)
         {
             _db = db;
             _currentUserService = currentUserService;
             _importService = importService;
+            _sepidzService = sepidzService;
+        }
+
+        /// <summary>
+        /// POST fetch-sepidz {facilityId, date, confirmReplace} — «دریافت از سپیدز» (۲۰۲۶-۱۱-۲۲): فروش همین شعبه و روز از سپیدز
+        /// (فقط خواندن؛ ERP فقط GET متادیتا) و جایگزینی کامل ردیف‌های همان روز در یک تراکنش.
+        /// روزی که ردیف دارد بدون confirmReplace = ۴۰۹ confirm_replace با existingCount؛ خطای سپیدز/بی‌نگاشت = پیام فارسی بدون تغییر.
+        /// </summary>
+        [HttpPost("fetch-sepidz")]
+        public async Task<IActionResult> FetchSepidz([FromBody] SalesActualSepidzRequest request)
+        {
+            var user = BranchCurrentUser.Get(HttpContext);
+            try
+            {
+                return Ok(await _sepidzService.FetchAsync(user, request));
+            }
+            catch (BranchOrderException ex)
+            {
+                object body = ex.Code == "confirm_replace"
+                    ? new { message = ex.Message, code = ex.Code, existingCount = ex.Details as int? ?? 0 }
+                    : new { message = ex.Message, code = ex.Code };
+                return new ObjectResult(body) { StatusCode = ex.StatusCode };
+            }
         }
 
         [HttpGet]

@@ -89,6 +89,12 @@ namespace NSSemroonBranchApp
                 sp.GetRequiredService<BranchDbContext>(), sp.GetRequiredService<IErpClientFactory>(), sp.GetRequiredService<IFacilityErpCredentialResolver>(),
                 sp.GetRequiredService<NSShemroonPricingApp.Application.Sepidz.IConsumptionVarianceSource>(),
                 sp.GetService<ILogger<ConsumptionVarianceService>>()));
+            // «فروش واقعی ← دریافت از سپیدز» (۲۰۲۶-۱۱-۲۲): همان پل سپیدز (فقط خواندن) + متادیتای ERP ایمپورت اکسل (فقط GET)
+            services.AddScoped<ISalesActualSepidzService>(sp => new SalesActualSepidzService(
+                sp.GetRequiredService<BranchDbContext>(), sp.GetRequiredService<IErpClientFactory>(), sp.GetRequiredService<IFacilityErpCredentialResolver>(),
+                sp.GetRequiredService<IItemMetadataLookupService>(),
+                sp.GetRequiredService<NSShemroonPricingApp.Application.Sepidz.IConsumptionVarianceSource>(),
+                sp.GetService<ILogger<SalesActualSepidzService>>()));
             // «جمع‌بندی انحراف مصرف شعب» (فاز ۲، ۲۰۲۶-۱۱-۲۲): فقط خواندن snapshotهای ذخیره‌شده؛ بدون ERP و سپیدز
             services.AddScoped<IConsumptionVarianceAggregationService>(sp => new ConsumptionVarianceAggregationService(sp.GetRequiredService<BranchDbContext>()));
             // داشبورد شعبه «فروش در برابر مواد ارسالی از مرکز» (۲۰۲۶-۱۱-۰۹): SalesComparisonService پنل مرکزی، فقط ماه‌های تأیید نهایی

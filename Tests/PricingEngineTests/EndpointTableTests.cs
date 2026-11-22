@@ -236,6 +236,27 @@ public class EndpointTableTests
     }
 
     [Fact]
+    public void SalesActual_Routes_IncludeFetchSepidz_FacilityScoped_AnyBranchUser()
+    {
+        // «فروش واقعی ← دریافت از سپیدز» (۲۰۲۶-۱۱-۲۲): همان دسترسی ایمپورت اکسل (BranchAuthorize کلاس بدون نقش خاص + FacilityScope)
+        var eps = Table.Value.Where(e => e.Route.StartsWith("/api/branch/salesactual", StringComparison.OrdinalIgnoreCase)).ToList();
+        Assert.Equal(new[]
+        {
+            "GET /api/branch/salesactual",
+            "GET /api/branch/salesactual/period",
+            "GET /api/branch/salesactual/template",
+            "POST /api/branch/salesactual",
+            "POST /api/branch/salesactual/fetch-sepidz",
+            "POST /api/branch/salesactual/import-excel"
+        }, eps.Select(e => e.Verb + " " + Normalize(e.Route)).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        var fetch = eps.Single(e => e.Route.EndsWith("/fetch-sepidz", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("FetchSepidz", fetch.Action);
+        Assert.Contains(fetch.Descriptor.FilterDescriptors, f => f.Filter is FacilityScopeAttribute);
+        Assert.Contains(fetch.Descriptor.EndpointMetadata, m => m is BranchAuthorizeAttribute);
+        Assert.DoesNotContain(fetch.Descriptor.EndpointMetadata, m => m is BranchAuthorizeAttribute a && a.AllowedRoles.Count > 0);
+    }
+
+    [Fact]
     public void ItemLotSize_Routes()
     {
         var routes = Table.Value.Where(e => e.Route.StartsWith("/api/branch/itemlotsize", StringComparison.OrdinalIgnoreCase))
