@@ -46,6 +46,70 @@ public class SepidzChannelSalesTests : IDisposable
 
     private AppDbContext Db() => new(_options);
 
+    // ======================= «انحراف مصرف روزانه»: دریافت تک‌شعبه و جبران شبانه به تفکیک شعبه =======================
+
+    /// <summary>یک شعبه‌ی نگاشت‌شده‌ی دوم (سپیدز ۵ → نیاوران) با فروش ذخیره‌شده‌ی قبلی در D1.</summary>
+    private void AddSecondBranchWithRows()
+    {
+        using var db = Db();
+        var other = new Branch { Title = "انبار شعبه نیاوران", ErpFacilityId = 44 };
+        db.Branches.Add(other);
+        db.SaveChanges();
+        db.SepidzBranchMaps.Add(new SepidzBranchMap { SepidzBranchId = 5, SepidzTitle = "نیاوران", BranchId = other.Id, Source = SepidzMapSources.Manual });
+        db.SepidzItemSales.Add(new SepidzItemSale { SaleDate = D1, SepidzBranchId = 5, ItemNumber = 777, ItemTitle = "x", Quantity = 9, FetchedBy = "t" });
+        db.SepidzItemChannelSales.Add(new SepidzItemChannelSale { SaleDate = D1, SepidzBranchId = 5, ItemNumber = 777, ItemTitle = "x", SaleMethodTitle = "سالن", Quantity = 9, FetchedBy = "t" });
+        db.SaveChanges();
+    }
+
+    private static List<int> QueriedBranches(FakeItems fake)
+    {
+        var list = new List<int>();
+        foreach (var c in fake.Calls.Where(c => c.Body != null && c.Body.Contains("BranchIds")))
+        {
+            var node = JsonNode.Parse(c.Body!);
+            var filters = node as JsonArray ?? node?["Filters"] as JsonArray ?? node?["filters"] as JsonArray;
+            var f = filters?.FirstOrDefault(x => (string?)x?["Filed"] == "BranchIds");
+            if (f?["Value"] is JsonArray ids) list.AddRange(ids.Select(i => (int)i!));
+        }
+        return list.Distinct().ToList();
+    }
+
+    [Fact]
+    public async Task FetchBranchesDay_OnlyRequestedBranch_QueriedAndUpserted_OtherBranchRowsStay()
+    {
+        AddSecondBranchWithRows();
+        var fake = SampleDay();
+        using var db = Db();
+        var s = new SepidzSettingsService(db, _protector);
+        Assert.Null(await s.SaveAsync(new SepidzSettingsUpdate { BaseUrl = BaseUrl, Username = "report", Password = Password, LoginBranchId = 1, LoginBranchTitle = "دفتر مرکزی" }, "admin"));
+        await new SepidzItemSalesService(db, s, new Factory(fake), () => Today).FetchBranchesDayAsync(D1, new[] { 2 }, "clerk", CancellationToken.None);
+
+        var queried = QueriedBranches(fake);
+        Assert.NotEmpty(queried);
+        Assert.Equal(new List<int> { 2 }, queried);
+        using var check = Db();
+        Assert.Equal(3, check.SepidzItemSales.Count(x => x.SaleDate == D1 && x.SepidzBranchId == 2));
+        Assert.Equal(3, check.SepidzItemChannelSales.Count(x => x.SaleDate == D1 && x.SepidzBranchId == 2));
+        // شعبه‌ی دیگر دست نخورد
+        Assert.Equal(9m, check.SepidzItemSales.Single(x => x.SepidzBranchId == 5).Quantity);
+        Assert.Single(check.SepidzItemChannelSales.Where(x => x.SepidzBranchId == 5));
+    }
+
+    [Fact]
+    public async Task MissingDays_PerBranch_DayMissingIfAnyMappedBranchLacksRows()
+    {
+        AddSecondBranchWithRows(); // فقط شعبه‌ی سپیدز ۵ در D1 ردیف دارد؛ شعبه‌ی ۲ (نگاشت‌شده) ندارد
+        using var db = Db();
+        var svc = new SepidzItemSalesService(db, new SepidzSettingsService(db, _protector), new Factory(new FakeItems()), () => Today);
+        Assert.Contains(D1, await svc.MissingDaysAsync(D1, D2));
+
+        db.SepidzItemSales.Add(new SepidzItemSale { SaleDate = D1, SepidzBranchId = 2, ItemNumber = 1, ItemTitle = "y", Quantity = 1, FetchedBy = "t" });
+        db.SaveChanges();
+        var missing = await svc.MissingDaysAsync(D1, D2);
+        Assert.DoesNotContain(D1, missing);  // همه‌ی شعب نگاشت‌شده (غیر «نادیده») ردیف دارند
+        Assert.Contains(D2, missing);
+    }
+
     private sealed class Factory : ISepidzClientFactory
     {
         private readonly FakeItems _h;

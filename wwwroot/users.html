@@ -148,7 +148,8 @@
     if (branchActive(u)) {
       br = '<div class="acc"><span class="tag ' + (u.branch.role === 'SuperAdmin' ? 'sa' : 'semi') + '">' + esc(BR_FA[u.branch.role] || u.branch.role) + '</span>' +
         '<span class="muted">' + esc(u.branch.role === 'SuperAdmin' && u.branch.facilityId === 0 ? (u.branch.hasAllFacilityAccess ? 'همه‌ی شعب' : u.branch.allowedFacilityIds.length.toLocaleString('fa-IR') + ' شعبه') : u.branch.facilityName) + '</span>' +
-        (u.branch.role !== 'SuperAdmin' && u.branch.canEditReceipts === false ? '<span class="tag off" title="اجازه‌ی ثبت اصلاحات رسید خاموش است">بدون اصلاحات رسید</span>' : '') + '</div>';
+        (u.branch.role !== 'SuperAdmin' && u.branch.canEditReceipts === false ? '<span class="tag off" title="اجازه‌ی ثبت اصلاحات رسید خاموش است">بدون اصلاحات رسید</span>' : '') +
+        (u.branch.role !== 'SuperAdmin' && u.branch.canUseConsumptionVariance === true ? '<span class="tag final" title="دسترسی انحراف مصرف روشن است">انحراف مصرف</span>' : '') + '</div>';
     } else br = '<span class="tag off">' + (u.branch ? 'بسته' : 'بدون دسترسی') + '</span>';
     var st = u.isActive ? '<span class="st Active">فعال</span>' : '<span class="st Cancelled">غیرفعال</span>';
     var me = STATE.me && u.id === STATE.me.userId;
@@ -231,6 +232,7 @@
     var can = STATE.me.canManageBranch, b = u && u.branch, on = !!(b && b.isActive);
     var role = b ? b.role : 'Branch', fac = b ? b.facilityId : '', all = b ? b.hasAllFacilityAccess : false, allowed = b ? b.allowedFacilityIds : [];
     var rc = b ? b.canEditReceipts !== false : true;
+    var cv = b ? b.canUseConsumptionVariance === true : false;
     var dis = can ? '' : ' disabled';
     return '<div class="ed-sec' + (can ? '' : ' locked') + '"><h2>' + ic('building-store') + 'دسترسی شعبه</h2>' +
       (can ? '' : lockHint('فقط ادمین کل با دسترسی همه‌ی شعب این بخش را تغییر می‌دهد.')) +
@@ -249,7 +251,9 @@
       '<div id="ed-rcbox"' + (role === 'SuperAdmin' ? ' hidden' : '') + '>' +
       '<label class="chk"><input type="checkbox" id="ed-brc"' + (rc ? ' checked' : '') + dis + '> اجازه‌ی ثبت اصلاحات رسید (صفحه‌ی «رسیدهای دریافتی»)</label>' +
       '<p class="hint">خاموش = دکمه‌ی «ثبت اصلاحات» برای این شعبه پنهان است و فقط «دریافت» کامل ممکن است. ادمین کل و ورود ادمین به‌جای شعبه همیشه اجازه دارند. ' +
-      'با ذخیره، نشست‌های شعبه‌ی این کاربر بسته می‌شود تا تغییر فوراً اعمال شود.</p></div>' +
+      'با ذخیره، نشست‌های شعبه‌ی این کاربر بسته می‌شود تا تغییر فوراً اعمال شود.</p>' +
+      '<label class="chk"><input type="checkbox" id="ed-bcv"' + (cv ? ' checked' : '') + dis + '> دسترسی انحراف مصرف (صفحه‌ی «انحراف مصرف روزانه»)</label>' +
+      '<p class="hint">پیش‌فرض خاموش. روشن = این شعبه فروش سپیدز را دریافت، حواله‌ی فروش را ثبت و انحراف مصرف روزانه را محاسبه می‌کند. ادمین کل همیشه دسترسی دارد.</p></div>' +
       '<p class="hint">رمز ERP فقط نوشتنی است و هرگز به مرورگر برنمی‌گردد.</p></div>' +
       (create || !can ? '' : '<div class="btn-row"><button type="button" class="btn soft" id="ed-bsave">' + ic('device-floppy') + 'ذخیره‌ی دسترسی شعبه</button></div>') + '</div>';
   }
@@ -295,7 +299,8 @@
       allowedFacilityIds: role === 'SuperAdmin' && !$('ed-ball').checked
         ? Array.prototype.map.call(document.querySelectorAll('#ed-bfacs input:checked'), function (c) { return Number(c.value); }) : [],
       // ادمین کل همیشه مجاز است؛ گزینه‌ی پنهان فرستاده نمی‌شود (null = بدون تغییر)
-      canEditReceipts: role === 'SuperAdmin' ? null : $('ed-brc').checked
+      canEditReceipts: role === 'SuperAdmin' ? null : $('ed-brc').checked,
+      canUseConsumptionVariance: role === 'SuperAdmin' ? null : $('ed-bcv').checked
     };
   }
 

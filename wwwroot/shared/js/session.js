@@ -3,7 +3,7 @@
    خروج فقط کلیدهای خودش را پاک می‌کند (هرگز localStorage.clear()). */
 (function (w) {
   'use strict';
-  var KEYS = ['token', 'module', 'modules', 'username', 'displayName', 'role', 'facilityId', 'facilityName', 'adminToken', 'canEditReceipts'];
+  var KEYS = ['token', 'module', 'modules', 'username', 'displayName', 'role', 'facilityId', 'facilityName', 'adminToken', 'canEditReceipts', 'canUseConsumptionVariance'];
   var LEGACY_KEYS = ['adminUsername']; // کلید قدیمی اپ شعبه؛ فقط پاک می‌شود
   var LAST_MODULE = 'loginModule';      // آخرین انتخاب صفحه‌ی ورود (بعد از خروج هم می‌ماند)
   var TITLES = { pricing: 'پنل مرکزی', branch: 'شعبه' };
@@ -33,6 +33,9 @@
     // «ثبت اصلاحات رسید» (فقط از /api/auth/me)؛ توکن تازه بدون این فیلد = نامعلوم تا پاسخ me
     if ('canEditReceipts' in s) set('canEditReceipts', s.canEditReceipts === true ? 'true' : 'false');
     else if ('token' in s) set('canEditReceipts', '');
+    // «دسترسی انحراف مصرف» (فقط از /api/auth/me)؛ همان قاعده
+    if ('canUseConsumptionVariance' in s) set('canUseConsumptionVariance', s.canUseConsumptionVariance === true ? 'true' : 'false');
+    else if ('token' in s) set('canUseConsumptionVariance', '');
   }
 
   function clear() { try { KEYS.concat(LEGACY_KEYS).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { } }

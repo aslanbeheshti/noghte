@@ -286,8 +286,10 @@ public class UnifiedIdentityTests : IDisposable
 
         // me (نشست شعبه): بدون token/redirect، با impersonated، canManageUsers و canEditReceipts (پیش‌فرض روشن)
         var me = Body(await InScope(sp => Controller(sp, branchToken).Me()));
-        Assert.Equal(new[] { "canEditReceipts", "canManageUsers", "displayName", "facilityId", "facilityName", "impersonated", "module", "modules", "role", "userId", "username" }, Names(me));
+        Assert.Equal(new[] { "canEditReceipts", "canManageUsers", "canUseConsumptionVariance", "displayName", "facilityId", "facilityName", "impersonated", "module", "modules", "role", "userId", "username" }, Names(me));
         Assert.True(me.GetProperty("canEditReceipts").GetBoolean());
+        // «دسترسی انحراف مصرف»: پیش‌فرض خاموش برای کاربر شعبه
+        Assert.False(me.GetProperty("canUseConsumptionVariance").GetBoolean());
         Assert.Equal("both", me.GetProperty("username").GetString());
         Assert.Equal("both", me.GetProperty("displayName").GetString());
         Assert.Equal("branch", me.GetProperty("module").GetString());

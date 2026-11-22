@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>انحراف مصرف روزانه | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+  .cv-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  .cv-bar .field{flex:0 1 240px}
+  .cv-step-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .cv-step-h h2{display:flex;align-items:center;gap:8px;margin:0;font-size:15px}
+  .cv-status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0;font-size:13px;color:var(--ink-2)}
+  .cv-status .ref{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;font-weight:700}
+  .cv-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .cv-tbl td.num,.cv-tbl th.num{font-variant-numeric:tabular-nums;direction:ltr;text-align:center;white-space:nowrap}
+  .cv-tbl td.neg{color:var(--danger);font-weight:700}
+  .cv-tbl td.pos{color:var(--ok);font-weight:700}
+  .cv-tbl td.iss{cursor:help;text-decoration:underline dotted}
+  .cv-tbl tfoot td{font-weight:800}
+  .cv-skip{margin:10px 0 0;padding-inline-start:18px;font-size:12.5px;color:var(--ink-2)}
+  .cv-skip li{margin-bottom:3px}
+  .cv-note{font-size:12.5px;color:var(--ink-3);margin:6px 0 0}
+  .cv-empty{font-size:13px;color:var(--ink-3);padding:10px 0}
+  .steps .panel{margin-bottom:14px}
+  @media (max-width:560px){
+    .cv-bar .field{flex:1 1 100%}
+    .cv-acts .btn{flex:1 1 auto}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-variance">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-scale"></i></span>
+            <div>
+              <h1>انحراف مصرف روزانه</h1>
+              <p class="sub">بعد از بستن صندوق: دریافت فروش سپیدز ← حواله‌ی فروش (لایه‌ی ۱ BOM) ← شمارش انبار ← محاسبه‌ی انحراف ← بستن روز.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="cv-bar">
+            <div class="field" id="facWrap" hidden>
+              <label for="facSel">شعبه</label>
+              <select id="facSel"></select>
+            </div>
+            <div class="field">
+              <label for="workDate">روز</label>
+              <input type="date" id="workDate">
+            </div>
+            <button type="button" class="btn" id="reloadBtn"><i class="ti ti-refresh" aria-hidden="true"></i>تازه‌سازی</button>
+          </div>
+          <p class="cv-note" id="dayNote"></p>
+        </div>
+
+        <div id="needFac" class="panel" hidden><p class="cv-empty">شعبه را انتخاب کنید.</p></div>
+
+        <div class="steps" id="steps" hidden>
+          <!-- ۱ -->
+          <div class="panel">
+            <div class="cv-step-h"><h2><span class="step-num">۱</span>دریافت فروش سپیدز</h2></div>
+            <div class="cv-status" id="s1Status"></div>
+            <div class="cv-acts"><button type="button" class="btn primary" id="fetchBtn"><i class="ti ti-cloud-download" aria-hidden="true"></i>دریافت فروش سپیدز</button></div>
+          </div>
+
+          <!-- ۲ و ۳ -->
+          <div class="panel">
+            <div class="cv-step-h"><h2><span class="step-num">۲</span>حواله‌ی فروش (لایه‌ی ۱ BOM)</h2></div>
+            <p class="cv-note">هر محصول فروخته‌شده فقط تا ردیف‌های سطح اول BOM فروشش شکسته می‌شود (با بسته‌بندی، به تفکیک کانال فروش)، به واحد انبار کالا.</p>
+            <div class="cv-status" id="s3Status"></div>
+            <div class="cv-acts">
+              <button type="button" class="btn" id="previewBtn"><i class="ti ti-eye" aria-hidden="true"></i>پیش‌نمایش حواله</button>
+              <button type="button" class="btn primary" id="postBtn" disabled><i class="ti ti-send" aria-hidden="true"></i>ثبت حواله‌ی فروش</button>
+              <button type="button" class="btn soft" id="checkBtn" hidden><i class="ti ti-search" aria-hidden="true"></i>بررسی در ERP</button>
+            </div>
+            <div id="previewBox"></div>
+          </div>
+
+          <!-- ۴ -->
+          <div class="panel">
+            <div class="cv-step-h"><h2><span class="step-num">۳</span>شمارش انبار</h2></div>
+            <div class="cv-status" id="s4Status"></div>
+            <p class="cv-note">شمارش پایان روز را در صفحه‌ی «شمارش انبار» ثبت و تأیید نهایی کنید؛ همان تأیید، تصحیح موجودی ERP را ثبت می‌کند.</p>
+          </div>
+
+          <!-- ۵ -->
+          <div class="panel">
+            <div class="cv-step-h"><h2><span class="step-num">۴</span>محاسبه‌ی انحراف</h2></div>
+            <div class="cv-status" id="s5Status"></div>
+            <div class="cv-acts">
+              <button type="button" class="btn primary" id="computeBtn"><i class="ti ti-calculator" aria-hidden="true"></i>محاسبه‌ی انحراف</button>
+              <button type="button" class="btn" id="excelBtn" disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+            </div>
+            <ul class="warns" id="warns" hidden></ul>
+            <div id="tableBox"></div>
+          </div>
+
+          <!-- ۶ -->
+          <div class="panel">
+            <div class="cv-step-h"><h2><span class="step-num">۵</span>بستن روز</h2></div>
+            <div class="cv-status" id="s6Status"></div>
+            <p class="cv-note">با بستن روز، snapshot انحراف یخ می‌زند و محاسبه‌ی دوباره ممکن نیست. موجودی شمارش‌شده موجودی ابتدای روز بعد است (بدون شمارش: موجودی ERP).</p>
+            <div class="cv-acts">
+              <button type="button" class="btn" id="closeBtn"><i class="ti ti-lock" aria-hidden="true"></i>بستن روز</button>
+              <button type="button" class="btn soft" id="reopenBtn" hidden><i class="ti ti-lock-open" aria-hidden="true"></i>بازگشایی روز (ادمین کل)</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script src="js/jalali.js"></script>
+<script>
+    initShell();
+
+    var API = '/api/branch/ConsumptionVariance';
+    var S = { state: null, preview: null, busy: false, seq: 0 };
+    var FA = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 3 });
+    var FA0 = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 0 });
+    var STATUS_FLAG = { none: 'flag-idle', pending: 'flag-warn', unknown: 'flag-short', posted: 'flag-warn', issued: 'flag-ok' };
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function n(v) { return v == null ? '—' : FA.format(Number(v)); }
+    function n0(v) { return v == null ? '—' : FA0.format(Number(v)); }
+    function when(iso) { if (!iso) return ''; try { return new Date(iso).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return ''; } }
+    function facilityId() { var v = $('facSel').value; return S.state && S.state.isAdmin ? Number(v || 0) : Number(localStorage.getItem('facilityId') || 0); }
+    function day() { return $('workDate').value; }
+    function qs() { return '?facilityId=' + facilityId() + '&date=' + encodeURIComponent(day()); }
+    function body(extra) { var b = { facilityId: facilityId(), date: day() }; for (var k in extra || {}) b[k] = extra[k]; return b; }
+
+    // روز پیش‌فرض: ?date= یا «امروز تهران» از سرور (پاسخ اول وضعیت؛ نه ساعت مرورگر)
+    (function () {
+        var p = new URLSearchParams(window.location.search);
+        var qd = p.get('date');
+        $('workDate').value = qd && /^\d{4}-\d{2}-\d{2}$/.test(qd) ? qd : '';
+        S.initialFacility = Number(p.get('facilityId') || 0);
+    })();
+    JalaliDate.initJalaliDateInput('workDate');
+    /** مقدار روز را از سرور می‌گذارد و نمایش شمسی را هم‌گام می‌کند، بدون بارگذاری دوباره */
+    function setDay(iso) {
+        if (!iso || $('workDate').value === iso) return;
+        S.syncing = true;
+        $('workDate').value = iso;
+        $('workDate').dispatchEvent(new Event('change'));
+        S.syncing = false;
+    }
+    $('workDate').addEventListener('change', function () { if (S.syncing) return; S.preview = null; load(); });
+    $('facSel').addEventListener('change', function () { S.preview = null; load(); });
+    $('reloadBtn').onclick = function () { load(); };
+
+    async function load() {
+        var seq = ++S.seq;
+        var fid = S.state && S.state.isAdmin ? facilityId() : (S.initialFacility || 0);
+        var data = await apiGet(API + '?facilityId=' + fid + (day() ? '&date=' + encodeURIComponent(day()) : ''));
+        if (seq !== S.seq || data === null) return;
+        if (apiFailed(data)) {
+            $('steps').hidden = true;
+            $('dayNote').textContent = apiErrorMessage(data, 'دریافت وضعیت ناموفق بود.');
+            if (data.status === 403) notify(data.message, true);
+            return;
+        }
+        S.state = data;
+        if (data.today) $('workDate').max = data.today;
+        setDay(data.date);
+        if (data.isAdmin) {
+            $('facWrap').hidden = false;
+            if (!$('facSel').options.length) {
+                $('facSel').innerHTML = '<option value="">انتخاب شعبه…</option>' + data.facilities.map(function (f) { return '<option value="' + f.id + '">' + esc(f.name) + '</option>'; }).join('');
+                if (S.initialFacility) $('facSel').value = String(S.initialFacility);
+            }
+            if (data.facilityId) $('facSel').value = String(data.facilityId);
+        }
+        render();
+    }
+
+    function render() {
+        var st = S.state;
+        $('needFac').hidden = !st.needsFacility;
+        $('steps').hidden = !!st.needsFacility;
+        if (st.needsFacility) { $('dayNote').textContent = ''; return; }
+        var closed = st.dayStatus === 'closed';
+        $('dayNote').textContent = st.facilityName + ' — ' + JalaliDate.isoToJalaliDisplay(st.date) + (closed ? ' — روز بسته شده' : '');
+
+        // ۱
+        var s1 = [];
+        if (!st.hasSepidzBranch) s1.push('<span class="flag-short">شعبه‌ی سپیدزی به این شعبه نگاشت نشده</span>');
+        else if (st.hasItemSales) s1.push('<span class="flag-ok">دریافت شده</span><span>' + n(st.salesQuantity) + ' عدد، ' + n(st.soldItemCount) + ' کالا</span>' +
+            (st.hasChannelSales ? '' : '<span class="flag-warn">فروش به تفکیک کانال ندارد</span>'));
+        else s1.push('<span class="flag-idle">هنوز دریافت نشده</span>');
+        if (st.salesFetchedAt) s1.push('<span class="muted">آخرین دریافت: ' + esc(when(st.salesFetchedAt)) + (st.salesFetchedBy ? ' (' + esc(st.salesFetchedBy) + ')' : '') + '</span>');
+        $('s1Status').innerHTML = s1.join('');
+        var locked = st.salesIssuanceStatus !== 'none';
+        $('fetchBtn').disabled = S.busy || closed || locked || !st.hasSepidzBranch;
+
+        // ۳
+        var s3 = '<span class="' + (STATUS_FLAG[st.salesIssuanceStatus] || 'flag-idle') + '">' + esc(st.salesIssuanceLabel) + '</span>';
+        if (st.salesIssuanceReferenceNo) s3 += '<span>شماره سند: <span class="ref">' + esc(st.salesIssuanceReferenceNo) + '</span></span>';
+        if (st.salesIssuanceAt) s3 += '<span class="muted">' + esc(when(st.salesIssuanceAt)) + '</span>';
+        if (st.salesLineCount) s3 += '<span class="muted">' + n(st.salesLineCount) + ' ردیف</span>';
+        $('s3Status').innerHTML = s3;
+        $('checkBtn').hidden = !(st.salesIssuanceStatus === 'unknown' || st.salesIssuanceStatus === 'posted');
+        $('postBtn').textContent = '';
+        $('postBtn').insertAdjacentHTML('beforeend', '<i class="ti ti-send" aria-hidden="true"></i>' + (st.salesIssuanceStatus === 'posted' ? 'تأیید نهایی حواله‌ی فروش' : 'ثبت حواله‌ی فروش'));
+        var canPost = !closed && (st.salesIssuanceStatus === 'posted' || (st.salesIssuanceStatus === 'none' && S.preview && S.preview.canPost));
+        $('postBtn').disabled = S.busy || !canPost;
+        $('previewBtn').disabled = S.busy;
+        renderPreview();
+
+        // ۴
+        $('s4Status').innerHTML = (st.countConfirmed
+            ? '<span class="flag-ok">شمارش تأییدشده دارد</span><span>' + n(st.countedItemCount) + ' کالا</span>'
+            : '<span class="flag-warn">شمارش تأییدشده ندارد</span>') +
+            (st.isAdmin && st.facilityId !== Number(localStorage.getItem('facilityId') || 0) ? '' : ' <a class="btn sm soft" href="' + esc(st.countUrl) + '"><i class="ti ti-clipboard-check" aria-hidden="true"></i>رفتن به شمارش انبار</a>');
+
+        // ۵
+        var s5 = st.computedAt
+            ? '<span class="flag-ok">محاسبه شده</span><span class="muted">' + esc(when(st.computedAt)) + (st.computedBy ? ' (' + esc(st.computedBy) + ')' : '') + '</span>' +
+              (st.countedExists ? '' : '<span class="flag-warn">بدون شمارش</span>')
+            : '<span class="flag-idle">هنوز محاسبه نشده</span>';
+        if (st.totalVarianceAmount != null) s5 += '<span>جمع مبلغ انحراف: <b>' + n0(st.totalVarianceAmount) + '</b> ریال</span>';
+        $('s5Status').innerHTML = s5;
+        $('computeBtn').disabled = S.busy || closed;
+        $('excelBtn').disabled = !st.computedAt;
+        var w = st.warnings || [];
+        $('warns').hidden = w.length === 0;
+        $('warns').innerHTML = w.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+        renderTable();
+
+        // ۶
+        $('s6Status').innerHTML = (closed ? '<span class="flag-ok">بسته شده</span><span class="muted">' + esc(when(st.closedAt)) + (st.closedBy ? ' (' + esc(st.closedBy) + ')' : '') + '</span>' : '<span class="flag-idle">باز</span>') +
+            (st.reopenedAt ? '<span class="muted">بازگشایی: ' + esc(when(st.reopenedAt)) + (st.reopenedBy ? ' (' + esc(st.reopenedBy) + ')' : '') + '</span>' : '');
+        $('closeBtn').disabled = S.busy || closed || !st.computedAt;
+        // «بازگشایی روز» فقط ادمین کل
+        $('reopenBtn').hidden = !(st.isAdmin && closed);
+        $('reopenBtn').disabled = S.busy;
+    }
+
+    function renderPreview() {
+        var p = S.preview;
+        if (!p) { $('previewBox').innerHTML = ''; return; }
+        var h = '';
+        if (p.blockReason) h += '<div class="error-box">' + esc(p.blockReason) + '</div>';
+        if (p.warnings && p.warnings.length) h += '<ul class="warns">' + p.warnings.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+        if (p.lines.length) {
+            h += '<div class="tbl-wrap" style="margin-top:10px"><table class="cv-tbl"><thead><tr><th>کالا</th><th>واحد</th><th class="num">مقدار</th></tr></thead><tbody>' +
+                p.lines.map(function (l) { return '<tr><td>' + esc(l.itemName) + '</td><td>' + esc(l.unitTitle) + '</td><td class="num">' + n(l.qty) + '</td></tr>'; }).join('') +
+                '</tbody></table></div>';
+        } else if (!p.blockReason) h += '<p class="cv-empty">ردیفی نیست.</p>';
+        if (p.skipped && p.skipped.length) {
+            h += '<details style="margin-top:10px"><summary>' + n(p.skipped.length) + ' ردیف فروش که در حواله نمی‌آید</summary><ul class="cv-skip">' +
+                p.skipped.map(function (s) { return '<li>' + esc(s.itemTitle) + ' (' + esc(s.saleMethodTitle) + '، ' + n(s.quantity) + '): ' + esc(s.reason) + '</li>'; }).join('') + '</ul></details>';
+        }
+        $('previewBox').innerHTML = h;
+    }
+
+    function purposeTip(l) {
+        var keys = Object.keys(l.issuancesByPurpose || {});
+        return keys.map(function (k) { return k + ': ' + n(l.issuancesByPurpose[k]); }).join('\n');
+    }
+
+    function renderTable() {
+        var st = S.state;
+        if (!st.computedAt) { $('tableBox').innerHTML = ''; return; }
+        if (!st.lines.length) { $('tableBox').innerHTML = '<p class="cv-empty">کالایی برای این روز نیست.</p>'; return; }
+        var rows = st.lines.map(function (l) {
+            var tip = purposeTip(l);
+            var v = l.varianceQty;
+            return '<tr><td>' + esc(l.itemName) + '</td><td>' + esc(l.unitTitle) + '</td>' +
+                '<td class="num">' + n(l.openingQty) + '</td><td class="num">' + n(l.receiptsQty) + '</td>' +
+                '<td class="num' + (tip ? ' iss' : '') + '"' + (tip ? ' title="' + esc(tip) + '" tabindex="0"' : '') + '>' + n(l.issuancesQty) + '</td>' +
+                '<td class="num">' + n(l.salesQty) + '</td><td class="num"' + (l.hasUnconvertedUnits ? ' title="رسید/حواله با واحدی بدون ضریب تبدیل"' : '') + '>' +
+                (l.computedClosingQty == null && l.hasUnconvertedUnits ? 'واحد نامعلوم' : n(l.computedClosingQty)) + '</td>' +
+                '<td class="num">' + (l.countedQty == null ? (st.countedExists ? 'شمارش نشده' : '—') : n(l.countedQty)) + '</td>' +
+                '<td class="num' + (v == null ? '' : v < 0 ? ' neg' : v > 0 ? ' pos' : '') + '">' + n(v) + '</td>' +
+                '<td class="num">' + n0(l.varianceAmount) + '</td></tr>';
+        }).join('');
+        $('tableBox').innerHTML = '<div class="tbl-wrap" style="margin-top:12px"><table class="cv-tbl"><thead><tr>' +
+            '<th>کالا</th><th>واحد</th><th class="num">موجودی ابتدای روز</th><th class="num">رسیدهای دریافتی</th><th class="num">حواله‌های خروج</th>' +
+            '<th class="num">حواله‌ی فروش</th><th class="num">موجودی پایان روز (محاسبه)</th><th class="num">موجودی شمارش‌شده</th>' +
+            '<th class="num">انحراف از مصرف</th><th class="num">مبلغ انحراف (ریال)</th></tr></thead><tbody>' + rows + '</tbody>' +
+            (st.totalVarianceAmount != null ? '<tfoot><tr><td colspan="9">جمع مبلغ انحراف</td><td class="num">' + n0(st.totalVarianceAmount) + '</td></tr></tfoot>' : '') +
+            '</table></div><p class="cv-note">انحراف = موجودی شمارش‌شده − (ابتدای روز + رسید − حواله‌ی خروج − حواله‌ی فروش). برای تفکیک «حواله‌های خروج» روی عدد نگه دارید.</p>';
+    }
+
+    async function run(fn) {
+        if (S.busy) return;
+        S.busy = true; render();
+        try { await fn(); } finally { S.busy = false; if (S.state) render(); }
+    }
+
+    function applyResult(r, fallback) {
+        if (r === null) return false;
+        if (apiFailed(r)) { notify(apiErrorMessage(r, fallback), true); return false; }
+        if (r.message) notify(r.message, false);
+        (r.warnings || []).slice(0, 3).forEach(function (w) { notify(w, true); });
+        if (r.state) S.state = r.state;
+        return true;
+    }
+
+    $('fetchBtn').onclick = function () {
+        run(async function () {
+            var r = await apiPost(API + '/fetch-sales', body());
+            if (applyResult(r, 'دریافت فروش ناموفق بود.')) S.preview = null;
+        });
+    };
+
+    $('previewBtn').onclick = function () {
+        run(async function () {
+            var r = await apiGet(API + '/preview' + qs());
+            if (r === null) return;
+            if (apiFailed(r)) { notify(apiErrorMessage(r, 'پیش‌نمایش ناموفق بود.'), true); return; }
+            S.preview = r;
+        });
+    };
+
+    $('postBtn').onclick = async function () {
+        var st = S.state, posted = st.salesIssuanceStatus === 'posted';
+        var p = S.preview;
+        var isToday = !posted && st.date === st.today;
+        if (isToday) {
+            // امروز: هشدار جدا (فروش امروز شاید کامل نباشد و روز بعد از ثبت قفل می‌شود)
+            var okToday = await confirmDialog({
+                title: 'ثبت حواله‌ی فروش برای امروز',
+                message: 'فروش امروز ممکن است هنوز کامل نباشد (صندوق بسته شده؟). بعد از ثبت، فروش این روز قفل می‌شود و دوباره دریافت نمی‌شود. ادامه می‌دهید؟',
+                confirmText: 'بله، فروش امروز کامل است', danger: true
+            });
+            if (!okToday) return;
+        }
+        var ok = await confirmDialog({
+            title: posted ? 'تأیید نهایی حواله‌ی فروش' : 'ثبت حواله‌ی فروش',
+            message: posted
+                ? 'حواله‌ی فروش این روز در ERP ساخته شده؛ فقط تأیید نهایی انجام می‌شود.'
+                : 'یک حواله‌ی فروش (' + n(p ? p.lines.length : 0) + ' ردیف) از انبار ' + st.facilityName + ' برای ' + JalaliDate.isoToJalaliDisplay(st.date) +
+                  ' در ERP ثبت و تأیید نهایی می‌شود. برای هر روز فقط یک حواله‌ی فروش ممکن است.',
+            confirmText: posted ? 'تأیید نهایی' : 'ثبت و تأیید'
+        });
+        if (!ok) return;
+        run(async function () {
+            var r = await apiPost(API + '/sales-issuance', body({ linesHash: p ? p.linesHash : null, confirmToday: isToday }));
+            if (r !== null && apiFailed(r) && r.code === 'stale_view') S.preview = null;
+            if (applyResult(r, 'ثبت حواله‌ی فروش ناموفق بود.')) S.preview = null;
+            else await load();
+        });
+    };
+
+    async function check(extra) {
+        var r = await apiPost(API + '/sales-issuance/check', body(extra));
+        if (r !== null && apiFailed(r) && r.code === 'confirm_release') {
+            // حواله‌ای پیدا نشد: آزادسازی فقط با تأیید صریح کاربر (سرور هم حداقل ۱۰ دقیقه صبر می‌خواهد)
+            var ok = await confirmDialog({ title: 'آزادسازی روز', message: r.message + ' روز آزاد شود؟', confirmText: 'آزادسازی', danger: true });
+            if (ok) return check({ confirmRelease: true });
+            notify(r.message, true);
+            return;
+        }
+        if (r !== null && apiFailed(r) && r.code === 'multiple_found' && S.state.isAdmin) {
+            // فقط ادمین کل: پذیرفتن یک شماره‌ی سند مشخص (یا خالی = آزادسازی صریح)
+            var ref = window.prompt(r.message + '\nشماره‌ی سند حواله‌ای که باید پذیرفته شود را وارد کنید (خالی = آزادسازی روز):', '');
+            if (ref === null) return;
+            ref = ref.trim();
+            if (ref) return check({ adoptReferenceNo: ref });
+            var okRelease = await confirmDialog({ title: 'آزادسازی روز', message: 'هیچ‌کدام پذیرفته نشود و روز آزاد شود؟', confirmText: 'آزادسازی', danger: true });
+            if (okRelease) return check({ confirmRelease: true });
+            return;
+        }
+        applyResult(r, 'بررسی ناموفق بود.');
+    }
+
+    $('checkBtn').onclick = function () { run(function () { return check(); }); };
+
+    $('reopenBtn').onclick = async function () {
+        var st = S.state;
+        var ok = await confirmDialog({
+            title: 'بازگشایی روز',
+            message: 'روز ' + JalaliDate.isoToJalaliDisplay(st.date) + ' دوباره باز شود؟ نام شما و زمان ثبت می‌شود؛ حواله‌ی فروش دست نمی‌خورد.',
+            confirmText: 'بازگشایی', danger: true
+        });
+        if (!ok) return;
+        run(async function () {
+            var r = await apiPost(API + '/reopen', body());
+            applyResult(r, 'بازگشایی ناموفق بود.');
+        });
+    };
+
+    $('computeBtn').onclick = function () {
+        run(async function () {
+            var r = await apiPost(API + '/compute', body());
+            applyResult(r, 'محاسبه ناموفق بود.');
+        });
+    };
+
+    $('closeBtn').onclick = async function () {
+        var st = S.state;
+        var ok = await confirmDialog({
+            title: 'بستن روز',
+            message: 'روز ' + JalaliDate.isoToJalaliDisplay(st.date) + ' بسته شود؟ بعد از بستن، محاسبه‌ی دوباره ممکن نیست.' + (st.countedExists ? '' : ' این روز شمارش ندارد («بدون شمارش»).'),
+            confirmText: 'بستن روز', danger: true
+        });
+        if (!ok) return;
+        run(async function () {
+            var r = await apiPost(API + '/close', body());
+            applyResult(r, 'بستن روز ناموفق بود.');
+        });
+    };
+
+    $('excelBtn').onclick = function () { apiDownload(API + '/excel' + qs(), 'consumption-variance.xlsx'); };
+
+    load();
+</script>
+</body>
+</html>

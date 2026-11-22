@@ -25,7 +25,8 @@
       { href: '/branch/issuance.html', key: 'issuance', icon: 'file-plus', text: 'ثبت حواله' }
     ] },
     { label: 'گزارش', items: [
-      { href: '/branch/saleschanges.html', key: 'saleschanges', icon: 'chart-line', text: 'محاسبات فروش' }
+      { href: '/branch/saleschanges.html', key: 'saleschanges', icon: 'chart-line', text: 'محاسبات فروش' },
+      { href: '/branch/variance.html', key: 'variance', icon: 'scale', text: 'انحراف مصرف روزانه', id: 'navVariance', variance: true }
     ] },
     { label: 'مدیریت', items: [
       { href: '/users.html', key: 'users', icon: 'users', text: 'مدیریت کاربران', id: 'navUserManagement', users: true },
@@ -65,8 +66,11 @@
         return !it.role || it.role === role;
       }).map(function (it) {
         var href = it.href || ('/pricing/#' + it.v), key = it.key || it.v, on = key === active;
+        // «انحراف مصرف روزانه»: ادمین کل همیشه؛ بقیه طبق canUseConsumptionVariance (اول از localStorage، بعد از /api/auth/me)
+        var cvHidden = it.variance && role !== 'SuperAdmin' && S.get('canUseConsumptionVariance') !== 'true';
         return '<a class="nb' + (on ? ' on' : '') + '" href="' + esc(href) + '"' + (it.id ? ' id="' + it.id + '"' : '') +
-          (it.users ? ' data-users="1" hidden' : '') + (on ? ' aria-current="page"' : '') + '>' + ic(it.icon) + '<span>' + esc(it.text) + '</span></a>';
+          (it.users ? ' data-users="1" hidden' : '') + (it.variance ? ' data-variance="1"' + (cvHidden ? ' hidden' : '') : '') +
+          (on ? ' aria-current="page"' : '') + '>' + ic(it.icon) + '<span>' + esc(it.text) + '</span></a>';
       }).join('');
       return items ? '<div class="nav-group"><div class="nav-label">' + esc(g.label) + '</div>' + items + '</div>' : '';
     }).join('');
@@ -149,12 +153,13 @@
     var me = null;
     try { me = await res.json(); } catch (e) { return; }
     if (!me) return;
-    S.save({ username: me.username, displayName: me.displayName, role: me.role, modules: me.modules, facilityId: me.facilityId, facilityName: me.facilityName, canEditReceipts: me.canEditReceipts === true });
+    S.save({ username: me.username, displayName: me.displayName, role: me.role, modules: me.modules, facilityId: me.facilityId, facilityName: me.facilityName, canEditReceipts: me.canEditReceipts === true, canUseConsumptionVariance: me.canUseConsumptionVariance === true });
     var name = who();
     var el = d.getElementById('who'); if (el) { el.textContent = name; el.hidden = nameDupOfBranch(module); }
     el = d.getElementById('who-av'); if (el) el.textContent = name.trim().charAt(0);
     el = d.getElementById('who-role'); if (el) el.textContent = roleLine(module);
     Array.prototype.forEach.call(d.querySelectorAll('#nav a[data-users]'), function (a) { a.hidden = !me.canManageUsers; });
+    Array.prototype.forEach.call(d.querySelectorAll('#nav a[data-variance]'), function (a) { a.hidden = me.canUseConsumptionVariance !== true; });
     S.bindModuleControls({ badge: d.getElementById('mod-badge'), switchBtn: d.getElementById('switch-mod'), onError: function (m) { toast(m, 1); } });
     w.dispatchEvent(new CustomEvent('shell:me', { detail: me }));
   }

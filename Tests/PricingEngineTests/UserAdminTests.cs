@@ -421,6 +421,38 @@ public class UserAdminTests : IDisposable
     private static string SourceRoot([System.Runtime.CompilerServices.CallerFilePath] string thisFile = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile)!, "..", ".."));
 
+    // ------------------------------------------------------------------ «دسترسی انحراف مصرف»
+
+    private bool ProfileCanUseVariance(int userId)
+        => InScope(sp => sp.GetRequiredService<BranchDbContext>().BranchProfiles.Where(p => p.AppUserId == userId).Select(p => p.CanUseConsumptionVariance).SingleAsync()).Result;
+
+    private async Task<bool> MeCanUseVariance(string token)
+        => (await InScope(sp => sp.GetRequiredService<IAuthService>().DescribeSessionAsync(token)))!.CanUseConsumptionVariance;
+
+    [Fact]
+    public async Task CanUseConsumptionVariance_DefaultOff_TurnOn_MeAndBranchUser_AdminAlways_NullKeeps()
+    {
+        var boss = AddUser("boss", Roles.Admin, SuperAdmin());
+        var clerk = AddUser("clerk", null, Clerk(11));
+        var caller = await Caller(boss);
+        Assert.False(ProfileCanUseVariance(clerk));
+        Assert.False(await MeCanUseVariance(await Token("clerk", AppModules.Branch)));
+        Assert.True(await MeCanUseVariance(await Token("boss", AppModules.Branch)));   // ادمین کل همیشه
+        Assert.False(await MeCanUseVariance(await Token("boss", AppModules.Pricing))); // نشست قیمت‌گذاری نه
+
+        var on = await Svc(s => s.SetBranchAsync(caller, clerk, new BranchAccessRequest { Role = BranchRoles.Branch, FacilityId = 11, ErpUsername = "erp-11", CanUseConsumptionVariance = true }));
+        Assert.True(on.Ok, on.Message);
+        Assert.True(((AdminUserDto)on.Data!).Branch!.CanUseConsumptionVariance);
+        Assert.True(ProfileCanUseVariance(clerk));
+        var token = await Token("clerk", AppModules.Branch);
+        Assert.True(await MeCanUseVariance(token));
+        Assert.True((await InScope(sp => sp.GetRequiredService<BranchCurrentUserSvc>().GetCurrentUserAsync(token)))!.CanUseConsumptionVariance);
+
+        // کلاینت قدیمی (بدون فیلد) → بدون تغییر
+        Assert.True((await Svc(s => s.SetBranchAsync(caller, clerk, new BranchAccessRequest { Role = BranchRoles.Branch, FacilityId = 11, ErpUsername = "erp-11" }))).Ok);
+        Assert.True(ProfileCanUseVariance(clerk));
+    }
+
     [Fact]
     public async Task CanEditReceipts_FalseOnInsert_IsStored()
     {

@@ -24,6 +24,9 @@
         /// <summary>تنظیم پروفایل شعبه «اجازه‌ی ثبت اصلاحات رسید» (پیش‌فرض true). قاعده‌ی کامل: BranchRoles.MayEditReceipts</summary>
         public bool CanEditReceipts { get; set; } = true;
 
+        /// <summary>تنظیم پروفایل شعبه «دسترسی انحراف مصرف» (پیش‌فرض false). قاعده‌ی کامل: BranchRoles.MayUseConsumptionVariance</summary>
+        public bool CanUseConsumptionVariance { get; set; }
+
         /// <summary>فقط SuperAdmin بدون دسترسی کامل: شعب مجاز از AdminFacilityAccesses</summary>
         public IReadOnlyList<int> AllowedFacilityIds { get; set; } = Array.Empty<int>();
 

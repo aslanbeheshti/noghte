@@ -185,6 +185,9 @@ namespace NSShemroonPricingApp.Infrastructure.Auth
             // «ثبت اصلاحات رسید» (صفحه‌ی رسیدهای دریافتی): همان قاعده‌ی گارد سرور در TransferService
             result.CanEditReceipts = session.Module == AppModules.Branch && profile != null
                 && BranchRoles.MayEditReceipts(profile.BranchRole, result.Impersonated, profile.CanEditReceipts);
+            // «انحراف مصرف روزانه»: همان قاعده‌ی گارد سرور در ConsumptionVarianceService
+            result.CanUseConsumptionVariance = session.Module == AppModules.Branch && profile != null
+                && BranchRoles.MayUseConsumptionVariance(profile.BranchRole, result.Impersonated, profile.CanUseConsumptionVariance);
             return result;
         }
 

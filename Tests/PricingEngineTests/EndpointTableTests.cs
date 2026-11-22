@@ -192,6 +192,30 @@ public class EndpointTableTests
         var lot = types.Single(t => t.Name == "ItemLotSizeController");
         foreach (var a in new[] { "Catalog", "Set", "Excel", "ImportExcel" })
             Assert.Equal(new[] { "SuperAdmin" }, RolesOf(lot, a));
+        // «انحراف مصرف روزانه»: هر کاربر شعبه (گارد «دسترسی انحراف مصرف» در سرویس، ۴۰۳) و ادمین کل
+        var cv = types.Single(t => t.Name == "ConsumptionVarianceController");
+        foreach (var a in new[] { "Get", "FetchSales", "Preview", "PostSalesIssuance", "CheckSalesIssuance", "Compute", "Close", "Excel" })
+            Assert.Empty(RolesOf(cv, a));
+        Assert.Equal(new[] { "SuperAdmin" }, RolesOf(cv, "Reopen"));
+    }
+
+    [Fact]
+    public void ConsumptionVariance_Routes_AreFacilityScoped()
+    {
+        var eps = Table.Value.Where(e => e.Route.StartsWith("/api/branch/consumptionvariance", StringComparison.OrdinalIgnoreCase)).ToList();
+        Assert.Equal(new[]
+        {
+            "GET /api/branch/consumptionvariance",
+            "GET /api/branch/consumptionvariance/excel",
+            "GET /api/branch/consumptionvariance/preview",
+            "POST /api/branch/consumptionvariance/close",
+            "POST /api/branch/consumptionvariance/compute",
+            "POST /api/branch/consumptionvariance/fetch-sales",
+            "POST /api/branch/consumptionvariance/reopen",
+            "POST /api/branch/consumptionvariance/sales-issuance",
+            "POST /api/branch/consumptionvariance/sales-issuance/check"
+        }, eps.Select(e => e.Verb + " " + Normalize(e.Route)).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        Assert.All(eps, e => Assert.Contains(e.Descriptor.FilterDescriptors, f => f.Filter is FacilityScopeAttribute));
     }
 
     [Fact]

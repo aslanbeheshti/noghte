@@ -55,6 +55,8 @@ namespace NSShemroonPricingApp.Application.Sepidz
         /// روزهای بعد ادامه می‌یابد (روزهای ناموفق در FailedDays و Warnings). اگر همه‌ی روزها ناموفق باشند SepidzException. فقط خواندن از سپیدز.
         /// </summary>
         Task<SepidzFetchResult> FetchRangeAsync(DateOnly from, DateOnly to, string by, IProgress<SepidzFetchProgress>? progress, CancellationToken ct);
+        /// <summary>همان دریافت برای یک روز و فقط شعب سپیدز داده‌شده (که نگاشت‌شده و غیر «نادیده» باشند). فقط خواندن از سپیدز.</summary>
+        Task<SepidzFetchResult> FetchBranchesDayAsync(DateOnly day, IReadOnlyCollection<int> sepidzBranchIds, string by, CancellationToken ct);
         /// <summary>upsert یک روز برای شعب داده‌شده (همان روز و شعبه = حقیقت؛ کالایی که دیگر برنگشت حذف می‌شود)</summary>
         Task<int> UpsertDayAsync(DateOnly day, IReadOnlyDictionary<int, List<SepidzItemSaleRow>> byBranch, string by, CancellationToken ct = default);
         /// <summary>فروش به تفکیک روش فروش یک روز: حذف و درج دوباره‌ی ردیف‌های همان روز و شعب داده‌شده (تراکنش)</summary>
@@ -98,7 +100,29 @@ namespace NSShemroonPricingApp.Application.Sepidz
                 .Where(m => !m.Ignored && m.BranchId != null)
                 .OrderBy(m => m.SepidzBranchId).Select(m => m.SepidzBranchId).ToListAsync(ct);
             if (branches.Count == 0) throw new SepidzException(NoMappedBranchMessage);
+            return await FetchCoreAsync(conn, from, to, branches, by, progress, ct);
+        }
 
+        /// <summary>
+        /// «انحراف مصرف روزانه» (۲۰۲۶-۱۱-۲۲): همان دریافت (فروش کالا + فروش به تفکیک کانال) فقط برای یک روز و شعب سپیدز داده‌شده
+        /// (شعب نگاشت‌شده‌ی یک شعبه‌ی اپ). شعبه‌ی نگاشت‌نشده یا «نادیده» کنار گذاشته می‌شود. فقط خواندن از سپیدز.
+        /// </summary>
+        public async Task<SepidzFetchResult> FetchBranchesDayAsync(DateOnly day, IReadOnlyCollection<int> sepidzBranchIds, string by, CancellationToken ct)
+        {
+            var err = SepidzSalesService.ValidateRange(day, day, _today());
+            if (err != null) throw new SepidzException(err);
+            var conn = _settings.GetConnection(await _settings.GetAsync(ct)) ?? throw new SepidzException(SepidzSalesService.NotConfiguredMessage);
+            var wanted = (sepidzBranchIds ?? Array.Empty<int>()).Distinct().ToList();
+            var branches = await _db.SepidzBranchMaps.AsNoTracking()
+                .Where(m => !m.Ignored && m.BranchId != null && wanted.Contains(m.SepidzBranchId))
+                .OrderBy(m => m.SepidzBranchId).Select(m => m.SepidzBranchId).ToListAsync(ct);
+            if (branches.Count == 0) throw new SepidzException(NoMappedBranchMessage);
+            return await FetchCoreAsync(conn, day, day, branches, by, null, ct);
+        }
+
+        private async Task<SepidzFetchResult> FetchCoreAsync(SepidzConnection conn, DateOnly from, DateOnly to, List<int> branches, string by,
+            IProgress<SepidzFetchProgress>? progress, CancellationToken ct)
+        {
             var result = new SepidzFetchResult { From = from, To = to };
             var total = to.DayNumber - from.DayNumber + 1;
             var processed = 0;
@@ -327,11 +351,15 @@ namespace NSShemroonPricingApp.Application.Sepidz
         public async Task<List<DateOnly>> MissingDaysAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
         {
             var mapped = await _db.SepidzBranchMaps.AsNoTracking().Where(m => !m.Ignored && m.BranchId != null).Select(m => m.SepidzBranchId).ToListAsync(ct);
+            // به تفکیک شعبه (۲۰۲۶-۱۱-۲۲): روزی «ناقص» است اگر هر شعبه‌ی نگاشت‌شده‌ی غیر «نادیده» ردیف فروش کالا نداشته باشد
+            // (دریافت تک‌شعبه‌ی صفحه‌ی «انحراف مصرف روزانه» دیگر جبران شبانه‌ی شعب دیگر را نمی‌بندد؛ دریافت شبانه همه‌ی شعب آن روز را می‌گیرد)
             var have = (await _db.SepidzItemSales.AsNoTracking()
                 .Where(s => s.SaleDate >= from && s.SaleDate <= to && mapped.Contains(s.SepidzBranchId))
-                .Select(s => s.SaleDate).Distinct().ToListAsync(ct)).ToHashSet();
+                .Select(s => new { s.SaleDate, s.SepidzBranchId }).Distinct().ToListAsync(ct))
+                .Select(x => (x.SaleDate, x.SepidzBranchId)).ToHashSet();
             var list = new List<DateOnly>();
-            for (var d = from; d <= to; d = d.AddDays(1)) if (!have.Contains(d)) list.Add(d);
+            for (var d = from; d <= to; d = d.AddDays(1))
+                if (mapped.Count == 0 || mapped.Any(b => !have.Contains((d, b)))) list.Add(d);
             return list;
         }
 

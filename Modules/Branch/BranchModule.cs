@@ -84,6 +84,11 @@ namespace NSSemroonBranchApp
             services.AddScoped<IStaffMealService, StaffMealService>();
             // «لات سایز کالاها» (۲۰۲۶-۱۱-۰۹): کاتالوگ فقط‌خواندنی ERP + لات هر کالا (فقط ادمین کل)
             services.AddScoped<IItemLotSizeService, ItemLotSizeService>();
+            // «انحراف مصرف روزانه» (۲۰۲۶-۱۱-۲۲): فروش سپیدز از پل پنل مرکزی (IConsumptionVarianceSource)، تنها نوشتن ERP = حواله‌ی فروش purpose 9
+            services.AddScoped<IConsumptionVarianceService>(sp => new ConsumptionVarianceService(
+                sp.GetRequiredService<BranchDbContext>(), sp.GetRequiredService<IErpClientFactory>(), sp.GetRequiredService<IFacilityErpCredentialResolver>(),
+                sp.GetRequiredService<NSShemroonPricingApp.Application.Sepidz.IConsumptionVarianceSource>(),
+                sp.GetService<ILogger<ConsumptionVarianceService>>()));
             // داشبورد شعبه «فروش در برابر مواد ارسالی از مرکز» (۲۰۲۶-۱۱-۰۹): SalesComparisonService پنل مرکزی، فقط ماه‌های تأیید نهایی
             services.AddScoped<BranchSalesShippedService>();
             // داشبورد شعبه: بخش دیتابیس (فوری) و بخش ERP (کش ۵ دقیقه‌ای هر شعبه در IMemoryCache)

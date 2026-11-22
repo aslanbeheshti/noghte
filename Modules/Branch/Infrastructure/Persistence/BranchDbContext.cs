@@ -44,6 +44,9 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
 
         public DbSet<ItemLotSize> ItemLotSizes => Set<ItemLotSize>();
 
+        public DbSet<ConsumptionVarianceDay> ConsumptionVarianceDays => Set<ConsumptionVarianceDay>();
+        public DbSet<ConsumptionVarianceLine> ConsumptionVarianceLines => Set<ConsumptionVarianceLine>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -61,6 +64,8 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
                 // پیش‌فرض روشن: ردیف‌های موجود و پروفایل‌های تازه بدون تغییر رفتار (اجازه‌ی ثبت اصلاحات رسید).
                 // Sentinel=true: مقدار false در درج صریح فرستاده می‌شود (وگرنه پیش‌فرض دیتابیس آن را true می‌کرد).
                 entity.Property(p => p.CanEditReceipts).HasDefaultValue(true).HasSentinel(true);
+                // «دسترسی انحراف مصرف»: پیش‌فرض خاموش برای ردیف‌های موجود و تازه (migration ConsumptionVariance)
+                entity.Property(p => p.CanUseConsumptionVariance).HasDefaultValue(false);
                 entity.HasIndex(p => p.FacilityId);
             });
 
@@ -274,6 +279,41 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
                 entity.HasKey(l => l.ItemId);
                 entity.Property(l => l.ItemId).ValueGeneratedNever();
                 entity.Property(l => l.LotSize).HasColumnType("decimal(18,3)");
+            });
+
+            // «انحراف مصرف روزانه» (۲۰۲۶-۱۱-۲۲): یک ردیف برای هر شعبه و روز؛ یکتایی جلوی دو حواله‌ی فروش را هم می‌گیرد
+            modelBuilder.Entity<ConsumptionVarianceDay>(entity =>
+            {
+                entity.HasKey(d => d.Id);
+                entity.HasIndex(d => new { d.FacilityId, d.Date }).IsUnique();
+                entity.Property(d => d.SalesIssuanceReferenceNo).HasMaxLength(500);
+                entity.Property(d => d.SalesLinesHash).HasMaxLength(100);
+                entity.Property(d => d.SalesFetchedBy).HasMaxLength(100);
+                entity.Property(d => d.ComputedBy).HasMaxLength(100);
+                entity.Property(d => d.ClosedBy).HasMaxLength(100);
+                entity.Property(d => d.ReopenedBy).HasMaxLength(100);
+
+                entity.HasMany(d => d.Lines)
+                      .WithOne()
+                      .HasForeignKey(l => l.ConsumptionVarianceDayId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ConsumptionVarianceLine>(entity =>
+            {
+                entity.HasKey(l => l.Id);
+                entity.HasIndex(l => new { l.ConsumptionVarianceDayId, l.ItemId }).IsUnique();
+                entity.Property(l => l.ItemName).HasMaxLength(300);
+                entity.Property(l => l.UnitTitle).HasMaxLength(100);
+                entity.Property(l => l.OpeningQty).HasColumnType("decimal(18,4)");
+                entity.Property(l => l.ReceiptsQty).HasColumnType("decimal(18,4)");
+                entity.Property(l => l.IssuancesQty).HasColumnType("decimal(18,4)");
+                entity.Property(l => l.SalesQty).HasColumnType("decimal(18,4)");
+                entity.Property(l => l.ComputedClosingQty).HasColumnType("decimal(18,4)");
+                entity.Property(l => l.CountedQty).HasColumnType("decimal(18,4)");
+                entity.Property(l => l.VarianceQty).HasColumnType("decimal(18,4)");
+                entity.Property(l => l.UnitPrice).HasColumnType("decimal(18,2)");
+                entity.Property(l => l.VarianceAmount).HasColumnType("decimal(18,2)");
             });
         }
     }

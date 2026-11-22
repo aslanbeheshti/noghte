@@ -26,6 +26,8 @@ namespace NSShemroonPricingApp.Application.Interfaces
         public bool CanManageUsers { get; set; }
         /// <summary>فقط /api/auth/me، ماژول شعبه: «ثبت اصلاحات رسید» مجاز است (BranchRoles.MayEditReceipts)</summary>
         public bool CanEditReceipts { get; set; }
+        /// <summary>فقط /api/auth/me، ماژول شعبه: صفحه‌ی «انحراف مصرف روزانه» باز است (BranchRoles.MayUseConsumptionVariance)</summary>
+        public bool CanUseConsumptionVariance { get; set; }
 
         public static LoginResult Fail(int status, string message) => new() { Success = false, Status = status, ErrorMessage = message };
     }

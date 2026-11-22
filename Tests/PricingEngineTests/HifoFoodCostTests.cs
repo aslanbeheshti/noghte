@@ -977,14 +977,17 @@ public class HifoFoodCostTests : IDisposable
         using var sp = Services(fake);
         using (var scope = sp.CreateScope())
             await ItemService(scope.ServiceProvider.GetRequiredService<AppDbContext>(), fake);
-        // ۱۰ و ۱۲ اکتبر قبلاً ذخیره شده‌اند (شعبه‌ی نگاشت‌شده)؛ ۸ اکتبر فقط برای «سهیل» (نگاشت‌نشده) → هنوز گم‌شده
+        // ۱۰ و ۱۲ اکتبر قبلاً برای هر دو شعبه‌ی نگاشت‌شده ذخیره شده‌اند (جبران به تفکیک شعبه است، ۲۰۲۶-۱۱-۲۲)؛
+        // ۸ اکتبر فقط برای «سهیل» (نگاشت‌نشده) → هنوز گم‌شده
         Sale(new DateOnly(2026, 10, 10), 2, 1, 1, 100m);
+        Sale(new DateOnly(2026, 10, 10), 11, 1, 1, 100m);
+        Sale(new DateOnly(2026, 10, 12), 2, 1, 1, 100m);
         Sale(new DateOnly(2026, 10, 12), 11, 1, 1, 100m);
         Sale(new DateOnly(2026, 10, 8), 5, 1, 1, 100m);
         // فروش کانال همان شعبه‌-روزها هم هست (وگرنه جبران شبانه‌ی کانال آن‌ها را هم دوباره می‌گیرد)
         using (var cdb = Db())
         {
-            foreach (var (d, b) in new[] { (new DateOnly(2026, 10, 10), 2), (new DateOnly(2026, 10, 12), 11) })
+            foreach (var (d, b) in new[] { (new DateOnly(2026, 10, 10), 2), (new DateOnly(2026, 10, 10), 11), (new DateOnly(2026, 10, 12), 2), (new DateOnly(2026, 10, 12), 11) })
                 cdb.SepidzItemChannelSales.Add(new SepidzItemChannelSale { SaleDate = d, SepidzBranchId = b, ItemNumber = 1, SaleMethodTitle = "سالن", Quantity = 1, GrossTotal = 100m, NetSales = 100m, FetchedBy = "t" });
             cdb.SaveChanges();
         }

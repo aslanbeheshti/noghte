@@ -36,6 +36,12 @@ namespace NSSemroonBranchApp.Domain.Entities
         /// </summary>
         public bool CanEditReceipts { get; set; } = true;
 
+        /// <summary>
+        /// «دسترسی انحراف مصرف» (صفحه‌ی «انحراف مصرف روزانه»، افزوده‌ی ۲۰۲۶-۱۱-۲۲). پیش‌فرض خاموش.
+        /// ادمین کل و نشست «ورود به‌جای کاربر» همیشه مجازند (BranchRoles.MayUseConsumptionVariance).
+        /// </summary>
+        public bool CanUseConsumptionVariance { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 
@@ -54,5 +60,11 @@ namespace NSSemroonBranchApp.Domain.Entities
         /// </summary>
         public static bool MayEditReceipts(string? role, bool impersonated, bool profileCanEditReceipts)
             => role == SuperAdmin || impersonated || profileCanEditReceipts;
+
+        /// <summary>
+        /// قاعده‌ی «انحراف مصرف روزانه»: ادمین کل همیشه؛ نشست «ورود به‌جای کاربر» همیشه؛ وگرنه تنظیم پروفایل (CanUseConsumptionVariance).
+        /// </summary>
+        public static bool MayUseConsumptionVariance(string? role, bool impersonated, bool profileFlag)
+            => role == SuperAdmin || impersonated || profileFlag;
     }
 }

@@ -22,6 +22,8 @@ namespace NSShemroonPricingApp.Application.Users
         public bool IsActive { get; set; }
         /// <summary>«اجازه‌ی ثبت اصلاحات رسید» (تنظیم پروفایل؛ ادمین کل و ورود به‌جای کاربر همیشه مجازند)</summary>
         public bool CanEditReceipts { get; set; } = true;
+        /// <summary>«دسترسی انحراف مصرف» (تنظیم پروفایل؛ پیش‌فرض خاموش؛ ادمین کل و ورود به‌جای کاربر همیشه مجازند)</summary>
+        public bool CanUseConsumptionVariance { get; set; }
     }
 
     public class AdminUserDto
@@ -50,6 +52,8 @@ namespace NSShemroonPricingApp.Application.Users
         public List<int> AllowedFacilityIds { get; set; } = new();
         /// <summary>«اجازه‌ی ثبت اصلاحات رسید»؛ null (کلاینت قدیمی/فیلد نفرستاده) = بدون تغییر (پروفایل تازه: true)</summary>
         public bool? CanEditReceipts { get; set; }
+        /// <summary>«دسترسی انحراف مصرف»؛ null (کلاینت قدیمی/فیلد نفرستاده) = بدون تغییر (پروفایل تازه: false)</summary>
+        public bool? CanUseConsumptionVariance { get; set; }
     }
 
     public class CreateAdminUserRequest
@@ -159,7 +163,8 @@ namespace NSShemroonPricingApp.Application.Users
                 HasAllFacilityAccess = p.HasAllFacilityAccess,
                 AllowedFacilityIds = p.BranchRole == BranchRoles.SuperAdmin && !p.HasAllFacilityAccess ? allowed ?? new List<int>() : new List<int>(),
                 IsActive = p.IsActive,
-                CanEditReceipts = p.CanEditReceipts
+                CanEditReceipts = p.CanEditReceipts,
+                CanUseConsumptionVariance = p.CanUseConsumptionVariance
             }
         };
 
@@ -363,6 +368,7 @@ namespace NSShemroonPricingApp.Application.Users
             if (!string.IsNullOrEmpty(r.ErpPassword)) profile.ErpPasswordEncrypted = _protector.Encrypt(r.ErpPassword);
             profile.HasAllFacilityAccess = r.Role == BranchRoles.SuperAdmin && r.HasAllFacilityAccess;
             if (r.CanEditReceipts.HasValue) profile.CanEditReceipts = r.CanEditReceipts.Value;
+            if (r.CanUseConsumptionVariance.HasValue) profile.CanUseConsumptionVariance = r.CanUseConsumptionVariance.Value;
             profile.IsActive = true;
             await _branchDb.SaveChangesAsync();
 
