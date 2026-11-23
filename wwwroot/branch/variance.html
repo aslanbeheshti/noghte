@@ -183,7 +183,8 @@
 
     async function load() {
         var seq = ++S.seq;
-        var fid = S.state && S.state.isAdmin ? facilityId() : (S.initialFacility || 0);
+        // کاربر شعبه (و ورود به‌جای کاربر): بدون facilityId در نشانی، شعبه‌ی خودش از نشست — قبلاً 0 فرستاده می‌شد و FacilityScope آن را ۴۰۳ «به داده‌ی این شعبه دسترسی ندارید» می‌داد (۲۰۲۶-۱۱-۲۳)
+        var fid = S.state && S.state.isAdmin ? facilityId() : (S.initialFacility || Number(localStorage.getItem('facilityId') || 0));
         var data = await apiGet(API + '?facilityId=' + fid + (day() ? '&date=' + encodeURIComponent(day()) : ''));
         if (seq !== S.seq || data === null) return;
         if (apiFailed(data)) {

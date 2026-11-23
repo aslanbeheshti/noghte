@@ -86,6 +86,10 @@
   .sv-back{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-bottom:12px;padding:6px 16px;border-radius:var(--r-pill);background:var(--surface);box-shadow:var(--shadow);color:var(--primary-ink);font-size:13px;font-weight:700;text-decoration:none;transition:background-color .2s}
   .sv-back:hover{background:var(--primary-tint-2)}
   .sv-back:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+    /* هشدارهای کاردکس (۲۰۲۶-۱۱-۲۳): دکمه‌ی جمع‌شده + فهرست اسکرول‌دار */
+    .ledger-warn-btn{display:inline-flex;align-items:center;gap:4px;margin-inline-start:8px;padding:2px 10px;border-radius:999px;border:1px solid #f0b429;background:#fff8e1;color:#8a5a00;font:inherit;font-size:12.5px;cursor:pointer}
+    .ledger-warn-btn:focus-visible{outline:2px solid #8a5a00;outline-offset:2px}
+    .ledger-warn-list{margin:8px 0 0;padding:8px 22px 8px 10px;max-height:220px;overflow:auto;background:#fff;border:1px solid #f0d9a0;border-radius:10px;color:#5c4400;font-size:12.5px;line-height:1.9}
 </style>
 </head>
 <body>
@@ -365,6 +369,14 @@
     }
 
     // جعبه‌ی پیام موفق/خطا؛ text از قبل امن (escape) شده
+    function toggleLedgerWarnings(btn) {
+        var list = document.getElementById('ledgerWarnList');
+        if (!list) return;
+        var open = list.hidden;
+        list.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
     function msgHtml(ok, text) {
         return '<div class="' + (ok ? 'success-box' : 'error-box') + '">' + text + '</div>';
     }
@@ -665,7 +677,16 @@
         var result = await apiPost('/api/branch/SalesCalculation/ledger/run?date=' + date, {});
         if (result === null) return;
         if (!apiFailed(result) && result.success) {
-            var extra = (Array.isArray(result.warnings) && result.warnings.length > 0) ? '<br>' + result.warnings.map(escHtml).join('<br>') : '';
+            // ۲۰۲۶-۱۱-۲۳: هشدارها دیگر کادر را پر نمی‌کنند؛ پشت دکمه‌ی «⚠ N هشدار» در یک فهرست اسکرول‌دار باز می‌شوند
+            var warns = Array.isArray(result.warnings) ? result.warnings : [];
+            var extra = '';
+            if (warns.length > 0) {
+                extra = ' <button type="button" class="ledger-warn-btn" aria-expanded="false" aria-controls="ledgerWarnList"'
+                    + ' onclick="toggleLedgerWarnings(this)" title="نمایش هشدارها">'
+                    + '<i class="ti ti-alert-triangle" aria-hidden="true"></i> ' + faNum(warns.length) + ' هشدار</button>'
+                    + '<ul id="ledgerWarnList" class="ledger-warn-list" hidden>'
+                    + warns.map(function (w) { return '<li>' + escHtml(w) + '</li>'; }).join('') + '</ul>';
+            }
             msgBox.innerHTML = msgHtml(true, escHtml(result.message) + extra);
         } else {
             msgBox.innerHTML = msgHtml(false, escHtml(apiErrorMessage(result, 'محاسبه‌ی کاردکس ناموفق بود.')));
