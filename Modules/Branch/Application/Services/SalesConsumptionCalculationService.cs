@@ -154,6 +154,8 @@ namespace NSSemroonBranchApp.Application.Services
                 newEntries.Add(newEntry);
             }
 
+            await FillMissingUnitTitlesAsync(erpClient, newEntries, metadataByItemId);
+
             await RebuildDayAsync(user.FacilityId, date, newEntries);
 
             return new SalesConsumptionRunResultDto
@@ -204,6 +206,56 @@ namespace NSSemroonBranchApp.Application.Services
                     IsSemiFinishedException = c.IsSemiFinishedException
                 })
                 .ToListAsync();
+        }
+
+        /// <summary>
+        /// ۲۰۲۶-۱۱-۲۳: کالایی که در انبار این شعبه در ERP فعال نیست (مثلاً بسته‌بندی) متادیتای شعبه ندارد و واحدش خالی می‌ماند.
+        /// نام واحد از روی UnitId پر می‌شود: اول از واحدهای همان فهرست شعبه، بعد (فقط اگر لازم شد) یک GET از unit-of-measures.
+        /// خطای خواندن واحدها محاسبه را متوقف نمی‌کند (واحد خالی می‌ماند، مثل قبل).
+        /// </summary>
+        internal static async Task FillMissingUnitTitlesAsync(IErpClient erpClient, List<SalesConsumptionEntry> entries, Dictionary<int, ItemMetadataDto> metadataByItemId)
+        {
+            var missing = entries.Where(e => string.IsNullOrWhiteSpace(e.UnitTitle) && e.UnitId > 0).ToList();
+            if (missing.Count == 0) return;
+
+            var titles = new Dictionary<int, string>();
+            foreach (var m in metadataByItemId.Values)
+            {
+                if (m.UnitId > 0 && !string.IsNullOrWhiteSpace(m.UnitTitle)) titles.TryAdd(m.UnitId, m.UnitTitle);
+            }
+
+            if (missing.Any(e => !titles.ContainsKey(e.UnitId)))
+            {
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(await erpClient.GetAsync("unit-of-measures"));
+                    var root = doc.RootElement;
+                    if (root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty("result", out var res)) root = res;
+                    if (root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty("items", out var items)) root = items;
+                    if (root.ValueKind == System.Text.Json.JsonValueKind.Array)
+                    {
+                        foreach (var el in root.EnumerateArray())
+                        {
+                            if (el.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+                            if (!el.TryGetProperty("id", out var idP) || !idP.TryGetInt32(out var id)) continue;
+                            if (el.TryGetProperty("title", out var tP) && tP.ValueKind == System.Text.Json.JsonValueKind.String)
+                            {
+                                var t = tP.GetString();
+                                if (!string.IsNullOrWhiteSpace(t)) titles.TryAdd(id, t!.Trim());
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("[BOM] هشدار: خواندن واحدهای ERP ناموفق بود؛ واحد بعضی ردیف‌ها خالی می‌ماند: " + ex.Message);
+                }
+            }
+
+            foreach (var e in missing)
+            {
+                if (titles.TryGetValue(e.UnitId, out var title)) e.UnitTitle = title;
+            }
         }
 
         private static void ApplyMetadata(SalesConsumptionEntry entry, ItemMetadataDto? metadata)

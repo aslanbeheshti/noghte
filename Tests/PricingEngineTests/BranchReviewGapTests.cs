@@ -276,6 +276,39 @@ public class BranchReviewGapFacilityTests : IDisposable
     }
 
     [Fact]
+    public async Task Consumption_MissingUnitTitle_FilledFromBranchUnitsThenErpUnits()
+    {
+        // ۲۰۲۶-۱۱-۲۳: کالای غیرفعال در انبار شعبه (بسته‌بندی/ادویه) متادیتای شعبه ندارد؛ واحد از UnitId پر می‌شود
+        var meta = new Dictionary<int, ItemMetadataDto>
+        {
+            [1] = new ItemMetadataDto { ItemId = 1, UnitId = 3, UnitTitle = "کیلوگرم" }
+        };
+        var entries = new List<SalesConsumptionEntry>
+        {
+            new() { ItemId = 10, UnitId = 3, UnitTitle = null! },      // از واحدهای فهرست شعبه
+            new() { ItemId = 11, UnitId = 1, UnitTitle = "" },         // از unit-of-measures
+            new() { ItemId = 12, UnitId = 9, UnitTitle = "" },         // ناشناخته → خالی می‌ماند
+            new() { ItemId = 13, UnitId = 1, UnitTitle = "عدد قبلی" }  // دست نمی‌خورد
+        };
+        var erp = new GapFakeErp(p => p == "unit-of-measures"
+            ? JsonSerializer.Serialize(new { succeeded = true, result = new[] { new { id = 1, title = "عدد" }, new { id = 3, title = "کیلو" } } })
+            : null);
+
+        await SalesConsumptionCalculationService.FillMissingUnitTitlesAsync(erp, entries, meta);
+
+        Assert.Equal("کیلوگرم", entries[0].UnitTitle);
+        Assert.Equal("عدد", entries[1].UnitTitle);
+        Assert.True(string.IsNullOrEmpty(entries[2].UnitTitle));
+        Assert.Equal("عدد قبلی", entries[3].UnitTitle);
+        Assert.Single(erp.Gets, "unit-of-measures");
+
+        // خطای ERP محاسبه را متوقف نمی‌کند
+        var bad = new List<SalesConsumptionEntry> { new() { ItemId = 20, UnitId = 7, UnitTitle = "" } };
+        await SalesConsumptionCalculationService.FillMissingUnitTitlesAsync(new GapFakeErp(), bad, meta);
+        Assert.True(string.IsNullOrEmpty(bad[0].UnitTitle));
+    }
+
+    [Fact]
     public async Task Bom_CallCapReached_ThrowsInsteadOfSilentlyDroppingRoots()
     {
         // ۲۰۲۶-۱۱-۲۳: سقف قدیم ۱۵۰ بی‌صدا بقیه‌ی کالاها را رها می‌کرد (دانه‌ی قهوه‌ی آمریکانو/اسپرسو در «محاسبه مصرف» گم شد)
