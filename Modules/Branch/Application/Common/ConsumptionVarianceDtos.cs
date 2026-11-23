@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace NSSemroonBranchApp.Application.Common
 {
     /// <summary>بدنه‌ی مشترک مرحله‌های «انحراف مصرف روزانه» (FacilityScope روی FacilityId).</summary>
@@ -36,6 +38,17 @@ namespace NSSemroonBranchApp.Application.Common
         public int UnitId { get; set; }
         public string UnitTitle { get; set; } = string.Empty;
         public decimal Qty { get; set; }
+
+        /// <summary>
+        /// فقط پیش‌نمایش (افزوده‌ی ۲۰۲۶-۱۱-۲۳): موجودی فعلی انبار شعبه در ERP به واحد همین ردیف (بدون ردیف موجودی = ۰).
+        /// null = خوانده نشد. در هش و در JSON ذخیره‌شده‌ی حواله نمی‌آید (null نوشته نمی‌شود و ثبت آن را پر نمی‌کند).
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? ErpStockQty { get; set; }
+
+        /// <summary>فقط پیش‌نمایش: ErpStockQty − Qty (منفی = کسری). null = موجودی خوانده نشد.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? StockDiff { get; set; }
     }
 
     /// <summary>کالای فروخته‌شده‌ای که در حواله نمی‌آید (بدون اتصال تأییدشده، بدون BOM، …).</summary>
@@ -63,6 +76,18 @@ namespace NSSemroonBranchApp.Application.Common
         public bool CanPost { get; set; }
         /// <summary>دلیل غیرفعال بودن ثبت (فارسی)</summary>
         public string? BlockReason { get; set; }
+
+        // افزوده‌ی ۲۰۲۶-۱۱-۲۳: موجودی لحظه‌ای ERP کنار ردیف‌ها (فقط نمایش؛ ثبت و هش را تغییر نمی‌دهد)
+        /// <summary>زمان خواندن موجودی ERP (UTC)؛ null = خوانده نشد یا ردیفی نبود</summary>
+        public DateTime? StockReadAt { get; set; }
+        /// <summary>true = ستون‌های موجودی/اختلاف پر هستند</summary>
+        public bool StockAvailable { get; set; }
+        /// <summary>عنوان ستون موجودی: «موجودی ERP» یا برای روز قفل «موجودی فعلی»</summary>
+        public string StockLabel { get; set; } = string.Empty;
+        /// <summary>هشدار خواندن نشدن موجودی (همان متن در Warnings)</summary>
+        public string? StockWarning { get; set; }
+        /// <summary>تعداد ردیف‌های کسری (اختلاف منفی)</summary>
+        public int ShortageCount { get; set; }
     }
 
     public class ConsumptionVarianceLineDto

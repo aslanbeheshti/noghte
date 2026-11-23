@@ -84,6 +84,8 @@ public class ConsumptionVarianceTests : IDisposable
         public object[] Found = Array.Empty<object>();
         public object[] SalesIssuances = Array.Empty<object>();
         public bool ReceiptsRefused;
+        public object[] CurrentStock = Array.Empty<object>();
+        public bool CurrentStockRefused;
 
         public Task<string> GetAsync(string path)
         {
@@ -108,6 +110,9 @@ public class ConsumptionVarianceTests : IDisposable
                     .Append(new { id = 1120, productId = 120, title = "ظرف پاستا", unitId = 9, unitFactor = 1m, unitTitle = "عدد" })
                     .Append(new { id = 500, productId = 50, title = "پاستا", unitId = 9, unitFactor = 1m, unitTitle = "پرس" }).ToArray());
             if (path.StartsWith("inventory-items/qty/product-feature-applicabily?", StringComparison.Ordinal)) return Page(Opening);
+            // موجودی فعلی انبار شعبه (ستون «موجودی ERP» پیش‌نمایش)
+            if (path.StartsWith("inventory-items?FacilityId=", StringComparison.Ordinal))
+                return CurrentStockRefused ? JsonSerializer.Serialize(new { succeeded = false, error = new { message = "boom" } }) : Page(CurrentStock);
             if (path.StartsWith("receipts?", StringComparison.Ordinal))
                 return ReceiptsRefused ? JsonSerializer.Serialize(new { succeeded = false, error = new { message = "boom" } }) : Page(Receipts);
             if (path.StartsWith("issuances?", StringComparison.Ordinal) && path.Contains("&Status=2", StringComparison.Ordinal)) return Page(Issuances);
@@ -1134,6 +1139,264 @@ public class ConsumptionVarianceTests : IDisposable
         var prices = await src.LatestHifoPricesAsync(D, new[] { 1101, 1102 });
         Assert.Equal(1200m, prices[1101]);  // آخرین اجرا تا همان روز، نه اجرای بعدی
         Assert.False(prices.ContainsKey(1102));
+    }
+
+    // ------------------------------------------------------------------ موجودی ERP و اختلاف در پیش‌نمایش (پلن variance-issuance-stock)
+
+    private static object Stock(int pfa, decimal qty, int unitId) => new { productFeatureApplicabilityId = pfa, onHandQty = qty, unitId, productTitle = "x" };
+
+    /// <summary>
+    /// پاستا ۱۰ عدد: ۱۰ ماده‌ی ۱ کیلویی (۱۱۰۱..۱۱۱۰) + ظرف ۱۰ عدد (۱۱۲۰). کافی: ۱۱۰۱ با ۲٫۵ کیلو → +۱٫۵؛ کسری: ظرف ۴ عدد → −۶؛
+    /// بدون ردیف موجودی: ۱۱۰۳ → ۰ و −۱؛ بقیه ۵ کیلو. خلاصه = ۲ کسری.
+    /// </summary>
+    private static FakeErp StockErp() => new()
+    {
+        CurrentStock = new[] { Stock(1101, 2.5m, 8), Stock(1120, 4m, 9) }
+            .Concat(Enumerable.Range(1102, 9).Where(p => p != 1103).Select(p => Stock(p, 5m, 8))).ToArray()
+    };
+
+    [Fact]
+    public async Task PreviewStock_Enough_Shortage_NotStocked_DiffAndShortageCount()
+    {
+        var erp = StockErp();
+        using var db = NewDb();
+        var p = await Svc(db, erp, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(Clerk(), Fid, D);
+
+        Assert.True(p.StockAvailable);
+        Assert.NotNull(p.StockReadAt);
+        Assert.Null(p.StockWarning);
+        Assert.Equal(ConsumptionVarianceService.ErpStockLabel, p.StockLabel);
+
+        var enough = p.Lines.Single(l => l.ItemId == 1101);
+        Assert.Equal(1m, enough.Qty);
+        Assert.Equal(2.5m, enough.ErpStockQty);
+        Assert.Equal(1.5m, enough.StockDiff);
+
+        var shortage = p.Lines.Single(l => l.ItemId == 1120);
+        Assert.Equal(4m, shortage.ErpStockQty);
+        Assert.Equal(-6m, shortage.StockDiff);
+
+        var notStocked = p.Lines.Single(l => l.ItemId == 1103);
+        Assert.Equal(0m, notStocked.ErpStockQty);
+        Assert.Equal(-1m, notStocked.StockDiff);
+
+        Assert.Equal(2, p.ShortageCount);
+        Assert.True(p.CanPost); // کسری ثبت را نمی‌بندد
+        Assert.Contains(erp.Gets, g => g.StartsWith("inventory-items?FacilityId=11", StringComparison.Ordinal));
+        Assert.Empty(erp.Posts);
+        Assert.Empty(erp.Puts);
+
+        // پاسخ API: فیلدها با نام camelCase
+        var json = JsonSerializer.Serialize(p, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.Contains("\"erpStockQty\":4", json);
+        Assert.Contains("\"stockDiff\":-6", json);
+        Assert.Contains("\"shortageCount\":2", json);
+    }
+
+    [Fact]
+    public async Task PreviewStock_OnlyOneShortage_SummaryCountsOne()
+    {
+        var erp = new FakeErp
+        {
+            CurrentStock = Enumerable.Range(1101, 10).Select(p => Stock(p, 3m, 8)).Append(Stock(1120, 6m, 9)).ToArray()
+        };
+        using var db = NewDb();
+        var p = await Svc(db, erp, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal(1, p.ShortageCount);
+        Assert.Equal(-4m, p.Lines.Single(l => l.ItemId == 1120).StockDiff);
+    }
+
+    [Fact]
+    public async Task PreviewStock_OtherUnit_ConvertedToLineUnit_OrLeftEmpty()
+    {
+        var erp = StockErp();
+        erp.CurrentStock[0] = Stock(1101, 4m, 77);  // واحد دیگر با ضریب ۰٫۵ → ۲ کیلو
+        erp.CurrentStock[1] = Stock(1120, 4m, 78);  // واحد دیگر بدون ضریب → خالی
+        erp.Extra = path => path switch
+        {
+            "unit-of-measures/77/conversions/8" => Ok(new { rate = 0.5m }),
+            _ when path.StartsWith("unit-of-measures/", StringComparison.Ordinal) => Ok(new { }),
+            _ => null
+        };
+        using var db = NewDb();
+        var p = await Svc(db, erp, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal(2m, p.Lines.Single(l => l.ItemId == 1101).ErpStockQty);
+        Assert.Equal(1m, p.Lines.Single(l => l.ItemId == 1101).StockDiff);
+        Assert.Null(p.Lines.Single(l => l.ItemId == 1120).ErpStockQty);
+        Assert.Null(p.Lines.Single(l => l.ItemId == 1120).StockDiff);
+        Assert.Contains(p.Warnings, w => w.Contains("ضریب تبدیل") && w.Contains("ظرف پاستا"));
+        Assert.Equal(1, p.ShortageCount); // فقط ۱۱۰۳ (بدون ردیف)
+    }
+
+    [Fact]
+    public async Task PreviewStock_ReadFails_PreviewStillWorks_ColumnsEmpty_Warning()
+    {
+        // ۱) ERP صریحاً رد کرد (فهرست ناقص)
+        var refused = StockErp();
+        refused.CurrentStockRefused = true;
+        using var db = NewDb();
+        var p = await Svc(db, refused, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(Clerk(), Fid, D);
+        AssertStockFailed(p);
+
+        // ۲) خطای شبکه
+        var down = StockErp();
+        down.Extra = path => path.StartsWith("inventory-items?FacilityId=", StringComparison.Ordinal) ? throw new HttpRequestException("down") : null;
+        var q = await Svc(db, down, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(Clerk(), Fid, D);
+        AssertStockFailed(q);
+        Assert.Equal(p.LinesHash, q.LinesHash);
+
+        static void AssertStockFailed(SalesExplosionDto p)
+        {
+            Assert.Equal(11, p.Lines.Count);
+            Assert.True(p.CanPost);
+            Assert.False(p.StockAvailable);
+            Assert.Null(p.StockReadAt);
+            Assert.Equal(0, p.ShortageCount);
+            Assert.All(p.Lines, l => { Assert.Null(l.ErpStockQty); Assert.Null(l.StockDiff); });
+            Assert.StartsWith(ConsumptionVarianceService.StockReadFailedMessage, p.StockWarning);
+            Assert.Contains(p.Warnings, w => w.StartsWith("موجودی ERP خوانده نشد", StringComparison.Ordinal));
+            var json = JsonSerializer.Serialize(p, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            Assert.DoesNotContain("erpStockQty", json);
+        }
+    }
+
+    [Fact]
+    public async Task PreviewStock_HashUnchanged_WhenStockChanges_AndPostStoresNoStock()
+    {
+        var src = PastaSold(10, "اسنپ فود", 1);
+        using var db = NewDb();
+        var low = await Svc(db, new FakeErp { CurrentStock = new[] { Stock(1101, 0.2m, 8) } }, src).PreviewAsync(Clerk(), Fid, D);
+        var high = await Svc(db, StockErp(), src).PreviewAsync(Clerk(), Fid, D);
+        Assert.NotEqual(low.Lines.Single(l => l.ItemId == 1101).ErpStockQty, high.Lines.Single(l => l.ItemId == 1101).ErpStockQty);
+        Assert.Equal(low.LinesHash, high.LinesHash);
+        Assert.Equal(ConsumptionVarianceExplosion.Hash(high.Lines), high.LinesHash);
+
+        // ثبت با همان هش: بدنه‌ی ERP و JSON ذخیره‌شده بدون موجودی
+        var erp = StockErp();
+        erp.Found = new object[] { new { id = 9001, referenceNo = "SI-1", status = 1 } };
+        erp.PostResults.Enqueue(Json(new { succeeded = true, result = "SI-1" }));
+        erp.PutResults.Enqueue(Json(new { succeeded = true }));
+        await Svc(db, erp, src).PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = high.LinesHash });
+        Assert.Single(erp.Posts);
+        Assert.DoesNotContain("Stock", erp.Bodies.Single(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(erp.Gets, g => g.StartsWith("inventory-items?FacilityId=", StringComparison.Ordinal)); // ثبت موجودی نمی‌خواند
+        using var check = NewDb();
+        var day = check.ConsumptionVarianceDays.Single();
+        Assert.DoesNotContain("Stock", day.SalesLinesJson);
+        Assert.Equal(high.LinesHash, day.SalesLinesHash);
+    }
+
+    [Fact]
+    public async Task PreviewStock_LockedIssuedDay_LockedLinesWithLiveStock_LabelledCurrent()
+    {
+        SeedIssuedDay(3m);
+        var erp = new FakeErp { CurrentStock = new[] { Stock(1101, 1m, 8) } };
+        using var db = NewDb();
+        var p = await Svc(db, erp, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(Clerk(), Fid, D);
+        Assert.True(p.Locked);
+        Assert.False(p.CanPost);
+        var line = Assert.Single(p.Lines);
+        Assert.Equal(3m, line.Qty);                 // همان ردیف ثبت‌شده
+        Assert.Equal(1m, line.ErpStockQty);         // موجودی زنده
+        Assert.Equal(-2m, line.StockDiff);
+        Assert.Equal(1, p.ShortageCount);
+        Assert.Equal(ConsumptionVarianceService.CurrentStockLabel, p.StockLabel);
+        Assert.Equal("موجودی فعلی", p.StockLabel);
+        Assert.Equal(ConsumptionVarianceExplosion.Hash(new[] { line }), p.LinesHash);
+        Assert.DoesNotContain(erp.Gets, g => g.StartsWith("boms/", StringComparison.Ordinal)); // ردیف‌ها دوباره ساخته نمی‌شوند
+        Assert.Empty(erp.Posts);
+        Assert.Empty(erp.Puts);
+
+        // روز قفل بدون اکانت ERP: پیش‌نمایش کار می‌کند، فقط هشدار
+        var noErp = Clerk();
+        noErp.ErpUsername = "";
+        var q = await Svc(db, erp, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(noErp, Fid, D);
+        Assert.True(q.Locked);
+        Assert.False(q.StockAvailable);
+        Assert.Null(Assert.Single(q.Lines).ErpStockQty);
+        Assert.StartsWith(ConsumptionVarianceService.StockReadFailedMessage, q.StockWarning);
+    }
+
+    [Fact]
+    public async Task PreviewExcel_LinesWithStockColumns_HeaderInfo_SkippedSheet()
+    {
+        var src = PastaSold(10, "اسنپ فود", 1);
+        src.Sales.Lines.Add(new BranchDaySaleLine { ItemNumber = 1, ItemTitle = "نوشابه", SaleMethodTitle = "سالن", Quantity = 3, MapState = BranchDaySaleMapStates.None });
+        var erp = StockErp();
+        using var db = NewDb();
+        var (content, name) = await Svc(db, erp, src).ExportPreviewExcelAsync(Clerk(), Fid, D);
+        Assert.Equal("sales-issuance-preview-11-2026-11-20.xlsx", name);
+        Assert.Empty(erp.Posts);
+
+        using var wb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(content));
+        var sheet = wb.Worksheet(1);
+        Assert.True(sheet.RightToLeft);
+        var cells = sheet.CellsUsed().Select(c => c.GetString()).ToList();
+        Assert.Contains(cells, c => c.Contains("انبار شعبه تجریش"));
+        foreach (var label in new[] { "شعبه", "تاریخ", "زمان خواندن موجودی", "تعداد ردیف کسری", "کالا", "واحد", "مقدار حواله", "اختلاف", "کسری" })
+            Assert.Contains(label, cells);
+        Assert.Contains(cells, c => c.StartsWith("موجودی ERP", StringComparison.Ordinal));
+        var countRow = sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "تعداد ردیف کسری");
+        Assert.Equal("2", countRow.Cell(2).GetString());
+
+        var shortRow = sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "ظرف پاستا");
+        Assert.Equal(10m, shortRow.Cell(3).GetValue<decimal>());
+        Assert.Equal(4m, shortRow.Cell(4).GetValue<decimal>());
+        Assert.Equal(-6m, shortRow.Cell(5).GetValue<decimal>());
+        Assert.Equal("کسری", shortRow.Cell(6).GetString());
+        Assert.Equal(ClosedXML.Excel.XLColor.Red, shortRow.Cell(5).Style.Font.FontColor);
+        var okRow = sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "ماده 101");
+        Assert.Equal(1.5m, okRow.Cell(5).GetValue<decimal>());
+        Assert.Equal("", okRow.Cell(6).GetString());
+
+        var skipped = wb.Worksheet(2);
+        Assert.Equal("در حواله نیامد", skipped.Name);
+        Assert.True(skipped.RightToLeft);
+        Assert.Contains(skipped.CellsUsed(), c => c.GetString() == "نوشابه");
+    }
+
+    [Fact]
+    public async Task PreviewExcel_LockedDay_SkippedFromStoredJson_StockStillLive()
+    {
+        SeedIssuedDay(3m);
+        using (var db0 = NewDb())
+        {
+            var d0 = db0.ConsumptionVarianceDays.Single();
+            d0.SkippedJson = JsonSerializer.Serialize(new[] { new SalesExplosionSkippedDto { ItemTitle = "نوشابه", SaleMethodTitle = "سالن", Quantity = 3, Reason = "بدون اتصال" } });
+            db0.SaveChanges();
+        }
+        var erp = new FakeErp { CurrentStock = new[] { Stock(1101, 5m, 8) } };
+        using var db = NewDb();
+        var (content, _) = await Svc(db, erp, PastaSold(10, "اسنپ فود", 1)).ExportPreviewExcelAsync(Clerk(), Fid, D);
+        using var wb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(content));
+        Assert.Contains(wb.Worksheet(1).CellsUsed(), c => c.GetString().StartsWith("موجودی فعلی", StringComparison.Ordinal));
+        var row = wb.Worksheet(1).RowsUsed().Single(r => r.Cell(1).GetString() == "ماده 101");
+        Assert.Equal(2m, row.Cell(5).GetValue<decimal>());
+        Assert.Contains(wb.Worksheet(2).CellsUsed(), c => c.GetString() == "نوشابه");
+    }
+
+    [Fact]
+    public async Task PreviewExcel_AccessSameAsPreview()
+    {
+        using var db = NewDb();
+        var svc = Svc(db, StockErp(), PastaSold(10, "اسنپ فود", 1));
+        Assert.Equal(403, (await Refused(() => svc.ExportPreviewExcelAsync(Clerk(flag: false), Fid, D))).StatusCode);
+        Assert.Equal(403, (await Refused(() => svc.ExportPreviewExcelAsync(Clerk(), 44, D))).StatusCode);
+        Assert.Equal(400, (await Refused(() => svc.ExportPreviewExcelAsync(Clerk(), Fid, Today.AddDays(1)))).StatusCode);
+        Assert.Equal(400, (await Refused(() => svc.ExportPreviewExcelAsync(Admin(), 0, D))).StatusCode);
+        var controller = typeof(NSSemroonBranchApp.Controllers.ConsumptionVarianceController);
+        Assert.NotNull(controller.GetCustomAttributes(typeof(NSSemroonBranchApp.Infrastructure.Auth.FacilityScopeAttribute), true).SingleOrDefault());
+        Assert.NotNull(controller.GetCustomAttributes(typeof(NSSemroonBranchApp.Infrastructure.Auth.BranchAuthorizeAttribute), true).FirstOrDefault());
+    }
+
+    [Fact]
+    public void Ui_PreviewStockColumns_ShortageTag_AndExcelButton()
+    {
+        var page = File.ReadAllText(Path.Combine(Root(), "wwwroot", "branch", "variance.html"));
+        foreach (var t in new[] { "مقدار حواله", "موجودی ERP", "(لحظه‌ی پیش‌نمایش)", "اختلاف", "کسری", "موجودی فعلی", "stockReadAt", "shortageCount",
+                                  "erpStockQty", "stockDiff", "previewExcelBtn", "/preview/excel" })
+            Assert.Contains(t, page);
+        Assert.DoesNotContain("\r", page);
     }
 
     // ------------------------------------------------------------------ UI و استقرار (بررسی متنی)

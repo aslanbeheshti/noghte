@@ -23,6 +23,7 @@ namespace NSSemroonBranchApp.Application.Services
         Task<ConsumptionVarianceActionResultDto> CloseDayAsync(CurrentUserInfo user, ConsumptionVarianceDayRequest request);
         Task<ConsumptionVarianceActionResultDto> ReopenDayAsync(CurrentUserInfo user, ConsumptionVarianceDayRequest request);
         Task<(byte[] Content, string FileName)> ExportExcelAsync(CurrentUserInfo user, int facilityId, DateOnly? date);
+        Task<(byte[] Content, string FileName)> ExportPreviewExcelAsync(CurrentUserInfo user, int facilityId, DateOnly? date);
     }
 
     /// <summary>
@@ -225,7 +226,7 @@ namespace NSSemroonBranchApp.Application.Services
             {
                 var locked = ReadLines(record.SalesLinesJson);
                 var status = Effective(record);
-                return new SalesExplosionDto
+                var lockedDto = new SalesExplosionDto
                 {
                     FacilityId = fid,
                     Date = Iso(day),
@@ -239,8 +240,18 @@ namespace NSSemroonBranchApp.Application.Services
                         SalesIssuanceStatus.Posted => null,
                         SalesIssuanceStatus.Unknown => UnknownMessage,
                         _ => InProgressMessage
-                    }
+                    },
+                    StockLabel = CurrentStockLabel
                 };
+                // روز قفل: ردیف‌ها همان ثبت‌شده‌ها؛ موجودی باز هم زنده خوانده می‌شود (فقط اطلاع). نبودن اکانت ERP = فقط هشدار.
+                IErpClient? lockedErp = null;
+                if (locked.Count > 0)
+                {
+                    try { lockedErp = await ErpForAsync(user, fid); }
+                    catch (BranchOrderException ex) { SetStockFailed(lockedDto, ex.Message); }
+                }
+                if (lockedErp != null) await AttachStockAsync(lockedErp, fid, lockedDto);
+                return lockedDto;
             }
 
             var erp = await ErpForAsync(user, fid);
@@ -250,7 +261,83 @@ namespace NSSemroonBranchApp.Application.Services
                 dto.CanPost = false;
                 dto.BlockReason = DayClosedMessage;
             }
+            dto.StockLabel = ErpStockLabel;
+            await AttachStockAsync(erp, fid, dto);
             return dto;
+        }
+
+        public const string ErpStockLabel = "موجودی ERP";
+        public const string CurrentStockLabel = "موجودی فعلی";
+        public const string StockReadFailedMessage = "موجودی ERP خوانده نشد";
+        public const string ShortageLabel = "کسری";
+
+        /// <summary>
+        /// موجودی فعلی انبار شعبه (GET inventory-items، BranchInventoryReader) کنار هر ردیف پیش‌نمایش: ErpStockQty به واحد ردیف
+        /// (بدون ردیف موجودی = ۰) و StockDiff = موجودی − مقدار. فقط نمایش: ردیف‌ها، هش و ثبت دست نمی‌خورند.
+        /// این خواندن جدا از موجودی «تا ابتدای روز» انتخاب نسخه‌ی PFA است (آن یکی تاریخ‌دار است و باید همان بماند تا ردیف‌ها و هش عوض نشوند).
+        /// خطای خواندن یا فهرست ناقص = ستون‌ها خالی + هشدار؛ پیش‌نمایش کار می‌کند.
+        /// </summary>
+        private async Task AttachStockAsync(IErpClient erp, int fid, SalesExplosionDto dto)
+        {
+            if (dto.Lines.Count == 0) return;
+            try
+            {
+                var read = await BranchInventoryReader.ReadAllRowsWithStatusAsync(erp, fid);
+                if (!read.Complete)
+                {
+                    SetStockFailed(dto, read.IncompleteReason ?? ErpPagedReader.IncompleteWarning);
+                    return;
+                }
+                var stock = new Dictionary<int, (decimal Qty, int UnitId)>();
+                foreach (var el in read.Rows)
+                {
+                    if (el.ValueKind != JsonValueKind.Object) continue;
+                    if (!el.TryGetProperty("productFeatureApplicabilityId", out var idProp) || idProp.ValueKind != JsonValueKind.Number || !idProp.TryGetInt32(out var id)) continue;
+                    var qty = el.TryGetProperty("onHandQty", out var q) && q.ValueKind == JsonValueKind.Number && q.TryGetDecimal(out var qd) ? qd : 0m;
+                    var unit = el.TryGetProperty("unitId", out var u) && u.ValueKind == JsonValueKind.Number && u.TryGetInt32(out var ui) ? ui : 0;
+                    stock.TryAdd(id, (qty, unit));
+                }
+
+                var rates = new Dictionary<(int From, int To), decimal?>();
+                var unconverted = new List<string>();
+                foreach (var line in dto.Lines)
+                {
+                    decimal? onHand = 0m;
+                    if (stock.TryGetValue(line.ItemId, out var s))
+                    {
+                        onHand = s.Qty;
+                        if (s.UnitId > 0 && line.UnitId > 0 && s.UnitId != line.UnitId)
+                        {
+                            if (!rates.TryGetValue((s.UnitId, line.UnitId), out var rate))
+                                rates[(s.UnitId, line.UnitId)] = rate = await ConsumptionVarianceErp.ConversionRateAsync(erp, s.UnitId, line.UnitId);
+                            onHand = rate is > 0 ? s.Qty * rate.Value : null;
+                            if (onHand == null) unconverted.Add(line.ItemName);
+                        }
+                    }
+                    line.ErpStockQty = onHand == null ? null : Math.Round(onHand.Value, ConsumptionVarianceExplosion.QtyDecimals, MidpointRounding.AwayFromZero);
+                    line.StockDiff = line.ErpStockQty == null ? null : line.ErpStockQty.Value - line.Qty;
+                }
+                dto.StockAvailable = true;
+                dto.StockReadAt = DateTime.UtcNow;
+                dto.ShortageCount = dto.Lines.Count(l => l.StockDiff < 0);
+                if (unconverted.Count > 0)
+                    dto.Warnings.Add("موجودی ERP این کالاها با واحد دیگری است و ضریب تبدیل پیدا نشد (ستون موجودی خالی): " + string.Join("، ", unconverted));
+            }
+            catch (Exception ex) when (MrpPreconditions.IsErpReadFailure(ex))
+            {
+                _logger?.LogWarning(ex, "ConsumptionVariance preview: branch stock read failed for facility {FacilityId}", fid);
+                SetStockFailed(dto, null);
+            }
+        }
+
+        private static void SetStockFailed(SalesExplosionDto dto, string? detail)
+        {
+            foreach (var l in dto.Lines) { l.ErpStockQty = null; l.StockDiff = null; }
+            dto.StockAvailable = false;
+            dto.StockReadAt = null;
+            dto.ShortageCount = 0;
+            dto.StockWarning = StockReadFailedMessage + (string.IsNullOrWhiteSpace(detail) ? "" : " (" + detail + ")");
+            dto.Warnings.Add(dto.StockWarning);
         }
 
         /// <summary>فروش ذخیره‌شده + خواندن BOM/کاتالوگ/تبدیل از ERP + شکستن لایه‌ی ۱.</summary>
@@ -979,6 +1066,93 @@ namespace NSSemroonBranchApp.Application.Services
             using var ms = new MemoryStream();
             workbook.SaveAs(ms);
             return (ms.ToArray(), "consumption-variance-" + state.FacilityId + "-" + state.Date + ".xlsx");
+        }
+
+        /// <summary>
+        /// خروجی اکسل پیش‌نمایش حواله‌ی فروش (مرحله‌ی ۲) با موجودی لحظه‌ای ERP و اختلاف. همان دسترسی و همان خواندن‌های PreviewAsync (فقط GET).
+        /// برگه‌ی ۱: سرصفحه (شعبه، تاریخ، زمان خواندن موجودی، تعداد کسری) + ردیف‌ها؛ برگه‌ی ۲: ردیف‌هایی که در حواله نیامدند.
+        /// </summary>
+        public async Task<(byte[] Content, string FileName)> ExportPreviewExcelAsync(CurrentUserInfo user, int facilityId, DateOnly? date)
+        {
+            var dto = await PreviewAsync(user, facilityId, date);
+            var day = DateOnly.Parse(dto.Date, CultureInfo.InvariantCulture);
+            var skipped = dto.Skipped;
+            if (dto.Locked)
+            {
+                // روز قفل: ردیف‌های حذف‌شده همان ذخیره‌شده‌ی زمان ثبت
+                var record = await _db.ConsumptionVarianceDays.AsNoTracking().FirstOrDefaultAsync(d => d.FacilityId == dto.FacilityId && d.Date == day);
+                skipped = ReadSkipped(record?.SkippedJson);
+            }
+
+            using var workbook = new XLWorkbook();
+            var sheet = workbook.Worksheets.Add("حواله‌ی فروش");
+            sheet.RightToLeft = true;
+            var facilityName = Facility.All.FirstOrDefault(f => f.Id == dto.FacilityId)?.Name ?? ("شعبه " + dto.FacilityId);
+            sheet.Cell(1, 1).Value = "پیش‌نمایش حواله‌ی فروش — " + facilityName + " — " + TehranTime.ToJalali(day) + (dto.Locked ? " — ثبت‌شده" : "");
+            sheet.Cell(1, 1).Style.Font.Bold = true;
+            var stockLabel = string.IsNullOrEmpty(dto.StockLabel) ? ErpStockLabel : dto.StockLabel;
+            var info = new (string Label, string Value)[]
+            {
+                ("شعبه", facilityName),
+                ("تاریخ", TehranTime.ToJalali(day)),
+                ("زمان خواندن موجودی", dto.StockReadAt is DateTime at ? TehranStamp(at) : (dto.StockWarning ?? "—")),
+                ("تعداد ردیف کسری", dto.StockAvailable ? dto.ShortageCount.ToString(CultureInfo.InvariantCulture) : "—")
+            };
+            for (var i = 0; i < info.Length; i++) { sheet.Cell(2 + i, 1).Value = info[i].Label; sheet.Cell(2 + i, 2).Value = info[i].Value; }
+            var head = 2 + info.Length + 1;
+            string[] headers = { "کالا", "واحد", "مقدار حواله", stockLabel + " (لحظه‌ی پیش‌نمایش)", "اختلاف", "وضعیت" };
+            for (var i = 0; i < headers.Length; i++) sheet.Cell(head, i + 1).Value = headers[i];
+            sheet.Row(head).Style.Font.Bold = true;
+            var row = head + 1;
+            foreach (var l in dto.Lines)
+            {
+                sheet.Cell(row, 1).Value = l.ItemName;
+                sheet.Cell(row, 2).Value = l.UnitTitle;
+                sheet.Cell(row, 3).Value = l.Qty;
+                if (l.ErpStockQty.HasValue) sheet.Cell(row, 4).Value = l.ErpStockQty.Value;
+                if (l.StockDiff.HasValue)
+                {
+                    sheet.Cell(row, 5).Value = l.StockDiff.Value;
+                    if (l.StockDiff.Value < 0)
+                    {
+                        sheet.Cell(row, 5).Style.Font.FontColor = XLColor.Red;
+                        sheet.Cell(row, 6).Value = ShortageLabel;
+                        sheet.Cell(row, 6).Style.Font.FontColor = XLColor.Red;
+                    }
+                }
+                row++;
+            }
+            sheet.Columns().AdjustToContents();
+
+            var notes = workbook.Worksheets.Add("در حواله نیامد");
+            notes.RightToLeft = true;
+            notes.Cell(1, 1).Value = "کالای سپیدز"; notes.Cell(1, 2).Value = "روش فروش"; notes.Cell(1, 3).Value = "تعداد"; notes.Cell(1, 4).Value = "دلیل";
+            notes.Row(1).Style.Font.Bold = true;
+            var nr = 2;
+            foreach (var s in skipped)
+            {
+                notes.Cell(nr, 1).Value = s.ItemTitle; notes.Cell(nr, 2).Value = s.SaleMethodTitle; notes.Cell(nr, 3).Value = s.Quantity; notes.Cell(nr, 4).Value = s.Reason;
+                nr++;
+            }
+            if (dto.Warnings.Count > 0)
+            {
+                nr++;
+                notes.Cell(nr, 1).Value = "هشدارها";
+                notes.Cell(nr, 1).Style.Font.Bold = true;
+                nr++;
+                foreach (var w in dto.Warnings) notes.Cell(nr++, 1).Value = w;
+            }
+            notes.Columns().AdjustToContents();
+            using var ms = new MemoryStream();
+            workbook.SaveAs(ms);
+            return (ms.ToArray(), "sales-issuance-preview-" + dto.FacilityId + "-" + dto.Date + ".xlsx");
+        }
+
+        /// <summary>زمان UTC به وقت تهران: تاریخ جلالی + ساعت.</summary>
+        private static string TehranStamp(DateTime utc)
+        {
+            var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TehranTime.Zone);
+            return TehranTime.ToJalali(DateOnly.FromDateTime(local)) + " " + local.ToString("HH:mm", CultureInfo.InvariantCulture);
         }
 
         // ------------------------------------------------------------------ کمکی‌ها

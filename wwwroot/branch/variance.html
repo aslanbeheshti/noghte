@@ -24,6 +24,10 @@
   .cv-tbl td.pos{color:var(--ok);font-weight:700}
   .cv-tbl td.iss{cursor:help;text-decoration:underline dotted}
   .cv-tbl tfoot td{font-weight:800}
+  .cv-tbl th.stock{direction:rtl;white-space:normal;min-width:110px}
+  .cv-tbl .flag-short{margin-inline-start:4px}
+  .cv-readat{display:block;font-size:11px;font-weight:400;color:var(--ink-3)}
+  .cv-shortage{margin-top:10px}
   .cv-skip{margin:10px 0 0;padding-inline-start:18px;font-size:12.5px;color:var(--ink-2)}
   .cv-skip li{margin-bottom:3px}
   .cv-note{font-size:12.5px;color:var(--ink-3);margin:6px 0 0}
@@ -96,6 +100,7 @@
               <button type="button" class="btn" id="previewBtn"><i class="ti ti-eye" aria-hidden="true"></i>پیش‌نمایش حواله</button>
               <button type="button" class="btn primary" id="postBtn" disabled><i class="ti ti-send" aria-hidden="true"></i>ثبت حواله‌ی فروش</button>
               <button type="button" class="btn soft" id="checkBtn" hidden><i class="ti ti-search" aria-hidden="true"></i>بررسی در ERP</button>
+              <button type="button" class="btn" id="previewExcelBtn" hidden><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
             </div>
             <div id="previewBox"></div>
           </div>
@@ -286,13 +291,31 @@
 
     function renderPreview() {
         var p = S.preview;
+        $('previewExcelBtn').hidden = !p || !p.lines.length;
+        $('previewExcelBtn').disabled = S.busy;
         if (!p) { $('previewBox').innerHTML = ''; return; }
         var h = '';
         if (p.blockReason) h += '<div class="error-box">' + esc(p.blockReason) + '</div>';
         if (p.warnings && p.warnings.length) h += '<ul class="warns">' + p.warnings.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
         if (p.lines.length) {
-            h += '<div class="tbl-wrap" style="margin-top:10px"><table class="cv-tbl"><thead><tr><th>کالا</th><th>واحد</th><th class="num">مقدار</th></tr></thead><tbody>' +
-                p.lines.map(function (l) { return '<tr><td>' + esc(l.itemName) + '</td><td>' + esc(l.unitTitle) + '</td><td class="num">' + n(l.qty) + '</td></tr>'; }).join('') +
+            // موجودی ERP لحظه‌ی پیش‌نمایش و اختلاف (فقط نمایش؛ کسری ثبت را نمی‌بندد). روز قفل: «موجودی فعلی».
+            var stockLabel = p.stockLabel || (p.locked ? 'موجودی فعلی' : 'موجودی ERP');
+            var readAt = p.stockReadAt ? '<span class="cv-readat">' + esc(when(p.stockReadAt)) + '</span>' : '';
+            if (p.stockAvailable) {
+                h += '<div class="cv-status cv-shortage">' + (p.shortageCount > 0
+                    ? '<span class="flag-short">' + n0(p.shortageCount) + ' ردیف کسری</span>'
+                    : '<span class="flag-ok">بدون کسری</span>') +
+                    '<span class="muted">' + esc(stockLabel) + ' خوانده‌شده در ' + esc(when(p.stockReadAt)) + '</span></div>';
+            }
+            h += '<div class="tbl-wrap" style="margin-top:10px"><table class="cv-tbl"><thead><tr><th>کالا</th><th>واحد</th><th class="num">مقدار حواله</th>' +
+                '<th class="num stock">' + esc(stockLabel) + ' (لحظه‌ی پیش‌نمایش)' + readAt + '</th><th class="num">اختلاف</th></tr></thead><tbody>' +
+                p.lines.map(function (l) {
+                    var short = l.stockDiff != null && l.stockDiff < 0;
+                    return '<tr><td>' + esc(l.itemName) + '</td><td>' + esc(l.unitTitle) + '</td><td class="num">' + n(l.qty) + '</td>' +
+                        '<td class="num">' + (l.erpStockQty == null ? '' : n(l.erpStockQty)) + '</td>' +
+                        '<td class="num' + (short ? ' neg' : '') + '">' + (l.stockDiff == null ? '' : n(l.stockDiff)) +
+                        (short ? ' <span class="flag-short">کسری</span>' : '') + '</td></tr>';
+                }).join('') +
                 '</tbody></table></div>';
         } else if (!p.blockReason) h += '<p class="cv-empty">ردیفی نیست.</p>';
         if (p.skipped && p.skipped.length) {
@@ -452,6 +475,7 @@
     };
 
     $('excelBtn').onclick = function () { apiDownload(API + '/excel' + qs(), 'consumption-variance.xlsx'); };
+    $('previewExcelBtn').onclick = function () { apiDownload(API + '/preview/excel' + qs(), 'sales-issuance-preview.xlsx'); };
 
     load();
 </script>

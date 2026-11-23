@@ -194,7 +194,7 @@ public class EndpointTableTests
             Assert.Equal(new[] { "SuperAdmin" }, RolesOf(lot, a));
         // «انحراف مصرف روزانه»: هر کاربر شعبه (گارد «دسترسی انحراف مصرف» در سرویس، ۴۰۳) و ادمین کل
         var cv = types.Single(t => t.Name == "ConsumptionVarianceController");
-        foreach (var a in new[] { "Get", "FetchSales", "Preview", "PostSalesIssuance", "CheckSalesIssuance", "Compute", "Close", "Excel" })
+        foreach (var a in new[] { "Get", "FetchSales", "Preview", "PostSalesIssuance", "CheckSalesIssuance", "Compute", "Close", "Excel", "PreviewExcel" })
             Assert.Empty(RolesOf(cv, a));
         Assert.Equal(new[] { "SuperAdmin" }, RolesOf(cv, "Reopen"));
         // «جمع‌بندی انحراف مصرف شعب» (فاز ۲): همه‌ی actionها فقط ادمین کل
@@ -225,6 +225,7 @@ public class EndpointTableTests
             "GET /api/branch/consumptionvariance",
             "GET /api/branch/consumptionvariance/excel",
             "GET /api/branch/consumptionvariance/preview",
+            "GET /api/branch/consumptionvariance/preview/excel",
             "POST /api/branch/consumptionvariance/close",
             "POST /api/branch/consumptionvariance/compute",
             "POST /api/branch/consumptionvariance/fetch-sales",

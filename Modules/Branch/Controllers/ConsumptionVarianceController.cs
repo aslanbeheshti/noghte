@@ -88,6 +88,34 @@ namespace NSSemroonBranchApp.Controllers
             }
         }
 
+        /// <summary>
+        /// GET preview/excel?facilityId=&amp;date= — خروجی اکسل پیش‌نمایش حواله‌ی فروش (مرحله‌ی ۲) با موجودی لحظه‌ای ERP و اختلاف
+        /// (افزوده‌ی ۲۰۲۶-۱۱-۲۳). همان دسترسی پیش‌نمایش؛ فقط GET از ERP.
+        /// </summary>
+        [HttpGet("preview/excel")]
+        public async Task<IActionResult> PreviewExcel([FromQuery] int facilityId, [FromQuery] DateOnly? date)
+        {
+            var user = BranchCurrentUser.Get(HttpContext);
+            try
+            {
+                var (content, name) = await _service.ExportPreviewExcelAsync(user, facilityId, date);
+                return File(content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name);
+            }
+            catch (BranchOrderException ex)
+            {
+                return new ObjectResult(new { message = ex.Message, code = ex.Code }) { StatusCode = ex.StatusCode };
+            }
+            catch (SepidzException ex)
+            {
+                return BadRequest(new { message = ex.Message, code = "sepidz_error" });
+            }
+            catch (Exception ex) when (MrpPreconditions.IsErpReadFailure(ex))
+            {
+                _logger?.LogWarning(ex, "ConsumptionVariance preview excel: ERP call failed");
+                return StatusCode(StatusCodes.Status502BadGateway, new { message = MrpPreconditions.ErpFailureMessage(ex), code = "erp_unavailable" });
+            }
+        }
+
         private async Task<IActionResult> Run<T>(Func<CurrentUserInfo, Task<T>> action)
         {
             var user = BranchCurrentUser.Get(HttpContext);
