@@ -76,14 +76,17 @@ namespace NSSemroonBranchApp.Application.Services
         private readonly IConsumptionVarianceSource _source;
         private readonly ILogger<ConsumptionVarianceService>? _logger;
         private readonly Func<DateOnly> _today;
+        private readonly NSShemroonPricingApp.Application.Services.ISettingsService? _settings;
 
+        /// <param name="settings">تنظیمات قیمت‌گذاری برای «کالاهای حذف‌شده از BOM»؛ null = پیش‌فرض تنظیم (۱۰۱۲۰۰۱ آب شرب).</param>
         public ConsumptionVarianceService(
             BranchDbContext db,
             IErpClientFactory erpFactory,
             IFacilityErpCredentialResolver resolver,
             IConsumptionVarianceSource source,
             ILogger<ConsumptionVarianceService>? logger = null,
-            Func<DateOnly>? today = null)
+            Func<DateOnly>? today = null,
+            NSShemroonPricingApp.Application.Services.ISettingsService? settings = null)
         {
             _db = db;
             _erpFactory = erpFactory;
@@ -91,6 +94,7 @@ namespace NSSemroonBranchApp.Application.Services
             _source = source;
             _logger = logger;
             _today = today ?? TehranTime.Today;
+            _settings = settings;
         }
 
         // ------------------------------------------------------------------ وضعیت (بدون ERP)
@@ -268,6 +272,7 @@ namespace NSSemroonBranchApp.Application.Services
             if (block == null && soldPfas.Count > 0)
             {
                 catalog = await ReadCatalogForAsync(erp, fid, date, soldPfas);
+                catalog.ExcludedCodes = await BomExclusion.LoadAsync(_settings);
                 foreach (var pair in ConsumptionVarianceExplosion.NeededConversions(sales.Lines, catalog))
                     catalog.Conversions[pair] = await ConsumptionVarianceErp.ConversionRateAsync(erp, pair.From, pair.To);
             }

@@ -23,6 +23,7 @@ namespace NSShemroonPricingApp.Application.Pricing
         private readonly IErpReader _reader;
         private readonly PricingEngineOptions _o;
         private readonly HashSet<string>? _zeroCodes;
+        private readonly HashSet<string>? _bomExcluded;
 
         // کاتالوگ
         private Dictionary<int, ErpProduct> _products = new();
@@ -34,6 +35,12 @@ namespace NSShemroonPricingApp.Application.Pricing
 
         // BOMهایی که اجزایشان از ERP خوانده نشد (ردیف ناقص با هشدار)
         private readonly HashSet<int> _ingredientsFailed = new();
+
+        // BOMهایی که همه‌ی اجزای همراه boms/{date} «حذف‌شده از BOM» بود: خالی‌اند ولی دوباره از ERP خوانده نمی‌شوند
+        private readonly HashSet<int> _ingredientsFinal = new();
+
+        // BOMهایی که اجزا داشتند ولی همه «حذف‌شده از BOM» بودند (مثلاً یخ = فقط آب): بها ۰ و کامل، بدون هشدار «BOM خالی»
+        private readonly HashSet<int> _emptiedByExclusion = new();
 
         // منبع قیمت مواد اولیه (ERP یا داخل اپ)
         private readonly IPriceSource _source;
@@ -51,6 +58,9 @@ namespace NSShemroonPricingApp.Application.Pricing
             // «کالاهای بی‌هزینه»: یکسان‌سازی (ارقام، trim، حروف بزرگ)؛ خالی = null (خاموش)
             var zero = options.ZeroCostCodes?.Select(ZeroCostCodeList.Normalize).Where(c => c.Length > 0).ToHashSet(StringComparer.Ordinal);
             _zeroCodes = zero is { Count: > 0 } ? zero : null;
+            // «کالاهای حذف‌شده از BOM»: همان یکسان‌سازی؛ خالی = null (خاموش)
+            var excluded = options.BomExcludedCodes?.Select(ZeroCostCodeList.Normalize).Where(c => c.Length > 0).ToHashSet(StringComparer.Ordinal);
+            _bomExcluded = excluded is { Count: > 0 } ? excluded : null;
             if (options.FixedRawPrices != null && !options.ComputeHifo)
                 throw new ArgumentException("FixedRawPrices فقط با ComputeHifo روشن معنا دارد.", nameof(options));
             // FixedRawPrices (مدل دوم فودکاست): قیمت مواد اولیه فقط از نقشه‌ی داده‌شده؛ هیچ قیمت/گردشی از ERP خوانده نمی‌شود
@@ -204,6 +214,23 @@ namespace NSShemroonPricingApp.Application.Pricing
             foreach (var b in c.Boms)
                 foreach (var i in b.Ingredients ?? new List<ErpIngredient>()) AddUnit(i.UnitId, i.UnitTitle);
 
+            // «کالاهای حذف‌شده از BOM»: اجزای همراه boms/{date} (اگر ERP داد) همین‌جا پالایش می‌شوند
+            if (_bomExcluded != null)
+            {
+                foreach (var (pfaId, b) in _boms)
+                {
+                    if (b.Ingredients is not { Count: > 0 } list) continue;
+                    var kept = DropExcluded(list);
+                    if (kept.Count == list.Count) continue;
+                    b.Ingredients = kept;
+                    if (kept.Count == 0)
+                    {
+                        _ingredientsFinal.Add(pfaId);
+                        _emptiedByExclusion.Add(pfaId);
+                    }
+                }
+            }
+
             _period = IsErp ? ResolvePeriod(c.Periods, _o.Date, _o.FixedPeriodId) : null;
         }
 
@@ -223,6 +250,7 @@ namespace NSShemroonPricingApp.Application.Pricing
         /// <summary>اجزای این PFAها از ERP (حداکثر ۶ هم‌زمان)؛ خطای غیرکلی = BOM خالی + ردیف ناقص با هشدار.</summary>
         private async Task ReadIngredientsAsync(List<int> need, IProgress<PricingProgress>? progress, CancellationToken ct)
         {
+            need = need.Where(id => !_ingredientsFinal.Contains(id)).ToList();
             if (need.Count == 0) return;
 
             var read = new ConcurrentDictionary<int, List<ErpIngredient>?>();
@@ -235,9 +263,38 @@ namespace NSShemroonPricingApp.Application.Pricing
             {
                 var list = read.TryGetValue(pfaId, out var l) ? l : null;
                 if (list == null) _ingredientsFailed.Add(pfaId);
-                _boms[pfaId].Ingredients = list ?? new List<ErpIngredient>();
-                foreach (var i in _boms[pfaId].Ingredients!) AddUnit(i.UnitId, i.UnitTitle);
+                foreach (var i in list ?? new List<ErpIngredient>()) AddUnit(i.UnitId, i.UnitTitle);
+                var kept = DropExcluded(list ?? new List<ErpIngredient>());
+                _boms[pfaId].Ingredients = kept;
+                if (list is { Count: > 0 } && kept.Count == 0)
+                {
+                    _ingredientsFinal.Add(pfaId);
+                    _emptiedByExclusion.Add(pfaId);
+                }
             }
+        }
+
+        /// <summary>BOM خالی واقعی (نه خالی‌شده با «کالاهای حذف‌شده از BOM») — برای هشدار EmptyBom.</summary>
+        private bool IsEmptyBom(int bomPfaId) => Ingredients(bomPfaId).Count == 0 && !_emptiedByExclusion.Contains(bomPfaId);
+
+        /// <summary>
+        /// «کالاهای حذف‌شده از BOM» (تنظیمات): ردیفی که کد کالایش، یا کد همه‌ی واریانت‌های شناخته‌شده‌ی نامزدش، در فهرست است کنار
+        /// گذاشته می‌شود؛ هر BOM جدا پالایش می‌شود پس در هر لایه. فهرست خاموش یا بدون حذف = همان فهرست.
+        /// </summary>
+        private List<ErpIngredient> DropExcluded(List<ErpIngredient> list)
+        {
+            if (_bomExcluded == null || list.Count == 0) return list;
+            var kept = list.Where(i => !IsBomExcluded(i.ProductId, i.ProductFeatureApplicabilities)).ToList();
+            return kept.Count == list.Count ? list : kept;
+        }
+
+        private bool IsBomExcluded(int productId, List<int>? pfaIds)
+        {
+            var set = _bomExcluded;
+            if (set == null) return false;
+            if (_products.TryGetValue(productId, out var p) && ZeroCostCodeList.Contains(set, p.Code)) return true;
+            var known = CandidatePfas(productId, pfaIds).Where(_pfas.ContainsKey).ToList();
+            return known.Count > 0 && known.All(id => ZeroCostCodeList.Contains(set, _pfas[id].Code));
         }
 
         private void AddUnit(int id, string? title)
@@ -538,7 +595,7 @@ namespace NSShemroonPricingApp.Application.Pricing
 
             var warnings = new List<string>();
             if (ingredientsFailed) warnings.Add(PricingWarnings.BomIngredientsUnavailable);
-            else if (Ingredients(pfaId).Count == 0) warnings.Add(PricingWarnings.EmptyBom);
+            else if (IsEmptyBom(pfaId)) warnings.Add(PricingWarnings.EmptyBom);
             if (own != null)
             {
                 warnings.Add(useOwn ? PricingWarnings.OwnStockAverage(own.Qty, own.Value, row.Unit) : PricingWarnings.OwnWalkUnavailable);
@@ -560,7 +617,7 @@ namespace NSShemroonPricingApp.Application.Pricing
                 row.IncompleteHifo = sum.IncompleteHifo || ingredientsFailed || !sum.AnyHifo;
                 var hw = new List<string>();
                 if (ingredientsFailed) hw.Add(PricingWarnings.BomIngredientsUnavailable);
-                else if (Ingredients(pfaId).Count == 0) hw.Add(PricingWarnings.EmptyBom);
+                else if (IsEmptyBom(pfaId)) hw.Add(PricingWarnings.EmptyBom);
                 if (row.IncompleteHifo) hw.Add(HifoWarnings.Incomplete);
                 if (IsErp) hw.Add(HifoWarnings.ErpLast3);
                 CollectHifoWarnings(sum.Lines, hw);
@@ -764,6 +821,13 @@ namespace NSShemroonPricingApp.Application.Pricing
         private BomSum SumBom(int pfaId, List<int> stack)
         {
             var sum = new BomSum();
+            // همه‌ی اجزا «حذف‌شده از BOM» بودند: بهای ۰ و کامل در همه‌ی روش‌ها (نه «ناقص»، نه «BOM خالی»)
+            if (_emptiedByExclusion.Contains(pfaId))
+            {
+                sum.AnyLast = sum.AnyAvg = true;
+                sum.AnyHifo = _o.ComputeHifo;
+                return sum;
+            }
             foreach (var ing in Ingredients(pfaId))
             {
                 _products.TryGetValue(ing.ProductId, out var cp);
@@ -878,7 +942,7 @@ namespace NSShemroonPricingApp.Application.Pricing
                     Lines = sub.Lines
                 };
                 if (failed) result.Warnings.Add(PricingWarnings.BomIngredientsUnavailable);
-                else if (Ingredients(bp).Count == 0) result.Warnings.Add(PricingWarnings.EmptyBom);
+                else if (IsEmptyBom(bp)) result.Warnings.Add(PricingWarnings.EmptyBom);
 
                 if (_o.ComputeHifo)
                 {
@@ -888,7 +952,7 @@ namespace NSShemroonPricingApp.Application.Pricing
                     result.IncompleteHifo = sub.IncompleteHifo || failed || !sub.AnyHifo;
                     // فقط هشدارهای ساختاری BOM (همان که ردیف بالایی در BuildRow می‌گذارد)، نه هشدارهای میانگین گردش خود کالا
                     if (failed) result.HifoWarnings.Add(PricingWarnings.BomIngredientsUnavailable);
-                    else if (Ingredients(bp).Count == 0) result.HifoWarnings.Add(PricingWarnings.EmptyBom);
+                    else if (IsEmptyBom(bp)) result.HifoWarnings.Add(PricingWarnings.EmptyBom);
                 }
 
                 // جزء BOM‌دارِ موجود در انبار مبنا: والد میانگین پیمایش خود جزء را می‌گیرد، نه جمع BOM آن (قاعده‌ی ۷)

@@ -2,6 +2,7 @@
 using NSSemroonBranchApp.Application.Common;
 using NSSemroonBranchApp.Application.Interfaces;
 using NSSemroonBranchApp.Domain.Entities;
+using NSShemroonPricingApp.Application.Services;
 
 namespace NSSemroonBranchApp.Application.Services
 {
@@ -24,6 +25,18 @@ namespace NSSemroonBranchApp.Application.Services
 
         private int _callCount;
 
+        private readonly ISettingsService? _settings;
+        // «کالاهای حذف‌شده از BOM» همین اجرا (یکسان‌شده)؛ null = خاموش
+        private HashSet<string>? _excluded;
+
+        /// <param name="settings">
+        /// تنظیمات قیمت‌گذاری (برای «کالاهای حذف‌شده از BOM»)؛ null (مثلاً تست‌ها) = پیش‌فرض تنظیم (۱۰۱۲۰۰۱ آب شرب).
+        /// </param>
+        public BomExplosionService(ISettingsService? settings = null)
+        {
+            _settings = settings;
+        }
+
         public async Task<List<BomLeafIngredientDto>> ExplodeManyAsync(
             IErpClient erpClient,
             Dictionary<int, decimal> rootItemsWithQty,
@@ -33,6 +46,7 @@ namespace NSSemroonBranchApp.Application.Services
             IReadOnlyDictionary<int, List<(IReadOnlyCollection<int> Channels, decimal Qty)>>? rootChannelSplits = null)
         {
             _callCount = 0;
+            _excluded = await BomExclusion.LoadAsync(_settings);
 
             Console.WriteLine("[BOM] شروع شکستن BOM برای " + rootItemsWithQty.Count.ToString() + " کالای اصلی. استثنای نیمه‌ساخته: " + applySemiFinishedException.ToString());
 
@@ -163,11 +177,26 @@ namespace NSSemroonBranchApp.Application.Services
                     }
                 }
 
+                // «کالاهای حذف‌شده از BOM» (تنظیمات؛ پیش‌فرض آب شرب): ردیف در هیچ لایه‌ای حساب و شکسته نمی‌شود.
+                // قاعده‌ی واحد روی خود ردیف (کد کالا / عنوان / کد همه‌ی واریانت‌ها)، پیش از جست‌وجوی PFA
+                if (BomExclusion.LineExcluded(_excluded, ing.ProductId, null, ing.ProductTitle, ing.PfaCodes))
+                {
+                    Console.WriteLine("[BOM] ردیف " + ing.ProductId.ToString() + " در «کالاهای حذف‌شده از BOM» است و حساب نشد");
+                    continue;
+                }
+
                 var pfaLookup = await ResolvePfaAsync(erpClient, ing.ProductId, pfaLookupCache);
 
                 if (pfaLookup == null)
                 {
                     Console.WriteLine("[BOM] هشدار: نتوانستیم PFA پیدا کنیم برای دسته‌کالای " + ing.ProductId.ToString());
+                    continue;
+                }
+
+                // پشتیبان: کد PFA جست‌وجو (code)، اگر ERP داد
+                if (BomExclusion.Matches(_excluded, pfaLookup.Code))
+                {
+                    Console.WriteLine("[BOM] ردیف " + ing.ProductId.ToString() + " (PFA " + pfaLookup.PfaId.ToString() + ") در «کالاهای حذف‌شده از BOM» است و حساب نشد");
                     continue;
                 }
 
@@ -302,6 +331,20 @@ namespace NSSemroonBranchApp.Application.Services
                         foreach (var ch in chProp.EnumerateArray())
                             if (ch.ValueKind == JsonValueKind.Number && ch.TryGetInt32(out var chId)) dto.SalesChannels.Add(chId);
                     }
+                    // کد واریانت‌های ردیف (ERP واقعی: ["1012001"]؛ عدد هم پذیرفته می‌شود)
+                    if (el.TryGetProperty("productFeatureApplicabilities", out var pfaProp) && pfaProp.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var p in pfaProp.EnumerateArray())
+                        {
+                            var code = p.ValueKind switch
+                            {
+                                JsonValueKind.String => p.GetString() ?? "",
+                                JsonValueKind.Number => p.GetRawText(),
+                                _ => ""
+                            };
+                            dto.PfaCodes.Add(code);
+                        }
+                    }
 
                     list.Add(dto);
                 }
@@ -344,6 +387,7 @@ namespace NSSemroonBranchApp.Application.Services
                 if (firstItem.TryGetProperty("productTitle", out var titleProp)) dto.Title = titleProp.GetString() ?? "";
                 if (firstItem.TryGetProperty("unitId", out var unitProp)) dto.UnitId = unitProp.GetInt32();
                 if (firstItem.TryGetProperty("categoryId", out var catProp)) dto.CategoryId = catProp.GetInt32();
+                dto.Code = BomExclusion.CodeOf(firstItem, "code");
 
                 found = dto;
             }

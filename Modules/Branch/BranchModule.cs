@@ -63,7 +63,9 @@ namespace NSSemroonBranchApp
             services.AddScoped<ICurrentUserService, BranchCurrentUserService>();
             services.AddScoped<IMrpService, MrpService>();
             services.AddScoped<IInventoryCorrectionService, InventoryCorrectionService>();
-            services.AddScoped<IBomExplosionService, BomExplosionService>();
+            // «کالاهای حذف‌شده از BOM» (۲۰۲۶-۱۱-۲۳): از تنظیم قیمت‌گذاری BomExcludedCodes (ISettingsService)
+            services.AddScoped<IBomExplosionService>(sp => new BomExplosionService(
+                sp.GetService<NSShemroonPricingApp.Application.Services.ISettingsService>()));
             services.AddScoped<IRequirementCalculationService, RequirementCalculationService>();
             services.AddScoped<ISalesForecastImportService, SalesForecastImportService>();
             services.AddScoped<ISafetyStockExcelService, SafetyStockExcelService>();
@@ -88,7 +90,8 @@ namespace NSSemroonBranchApp
             services.AddScoped<IConsumptionVarianceService>(sp => new ConsumptionVarianceService(
                 sp.GetRequiredService<BranchDbContext>(), sp.GetRequiredService<IErpClientFactory>(), sp.GetRequiredService<IFacilityErpCredentialResolver>(),
                 sp.GetRequiredService<NSShemroonPricingApp.Application.Sepidz.IConsumptionVarianceSource>(),
-                sp.GetService<ILogger<ConsumptionVarianceService>>()));
+                sp.GetService<ILogger<ConsumptionVarianceService>>(),
+                settings: sp.GetService<NSShemroonPricingApp.Application.Services.ISettingsService>()));
             // «فروش واقعی ← دریافت از سپیدز» (۲۰۲۶-۱۱-۲۲): همان پل سپیدز (فقط خواندن) + متادیتای ERP ایمپورت اکسل (فقط GET)
             services.AddScoped<ISalesActualSepidzService>(sp => new SalesActualSepidzService(
                 sp.GetRequiredService<BranchDbContext>(), sp.GetRequiredService<IErpClientFactory>(), sp.GetRequiredService<IFacilityErpCredentialResolver>(),

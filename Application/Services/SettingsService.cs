@@ -45,6 +45,8 @@ namespace NSShemroonPricingApp.Application.Services
         public string? StaffMealFacilityTitle { get; set; }
         /// <summary>«کالاهای بی‌هزینه»: کدها جدا با ویرگول یا خط جدید؛ "" = خالی؛ null = مقدار قبلی حفظ شود</summary>
         public string? ZeroCostCodes { get; set; }
+        /// <summary>«کالاهای حذف‌شده از BOM»: کدها جدا با ویرگول یا خط جدید؛ "" = خالی (هیچ حذفی)؛ null = مقدار قبلی حفظ شود</summary>
+        public string? BomExcludedCodes { get; set; }
         /// <summary>«گزارش وضعیت ERP»: آستانه‌ی دیرکرد حواله‌ی انتقال (روز، ۰ تا ۶۰)؛ null = مقدار قبلی حفظ شود</summary>
         public int? ErpStatusLateTransferDays { get; set; }
         /// <summary>«فلوهای گزارش وضعیت ERP» (فاز ۳)؛ null = مقدار قبلی حفظ شود</summary>
@@ -102,6 +104,8 @@ namespace NSShemroonPricingApp.Application.Services
         public string CenterConsumptionPurposeTitle { get; set; } = string.Empty;
         /// <summary>«کالاهای بی‌هزینه» (کدهای یکسان‌شده)</summary>
         public List<string> ZeroCostCodes { get; set; } = new();
+        /// <summary>«کالاهای حذف‌شده از BOM» (کدهای یکسان‌شده؛ ذخیره‌نشده = پیش‌فرض ۱۰۱۲۰۰۱)</summary>
+        public List<string> BomExcludedCodes { get; set; } = new();
         /// <summary>«گزارش وضعیت ERP»: آستانه‌ی دیرکرد حواله‌ی انتقال (روز)</summary>
         public int ErpStatusLateTransferDays { get; set; }
         /// <summary>«فلوهای گزارش وضعیت ERP» مؤثر (تنظیم یا پیش‌فرض)</summary>
@@ -228,6 +232,7 @@ namespace NSShemroonPricingApp.Application.Services
                 CenterConsumptionPurpose = s.CenterConsumptionPurpose,
                 CenterConsumptionPurposeTitle = s.CenterConsumptionPurposeTitle,
                 ZeroCostCodes = ZeroCostCodeList.Parse(s.ZeroCostCodes),
+                BomExcludedCodes = ZeroCostCodeList.Parse(s.BomExcludedCodes),
                 ErpStatusLateTransferDays = s.ErpStatusLateTransferDays,
                 CostComponents = CostComponents(s)
             };
@@ -301,6 +306,13 @@ namespace NSShemroonPricingApp.Application.Services
             if (zeroCodes.Any(c => c.Length > ZeroCostCodeList.MaxCodeLength))
                 return "کد کالای بی‌هزینه حداکثر " + ZeroCostCodeList.MaxCodeLength.ToString(CultureInfo.InvariantCulture) + " نویسه است.";
 
+            // «کالاهای حذف‌شده از BOM»: همان قالب و سقف‌های «کالاهای بی‌هزینه»؛ null = قبلی؛ "" = خالی
+            var bomExcluded = ZeroCostCodeList.Parse(r.BomExcludedCodes ?? s.BomExcludedCodes);
+            if (bomExcluded.Count > ZeroCostCodeList.MaxCodes)
+                return "حداکثر " + ZeroCostCodeList.MaxCodes.ToString(CultureInfo.InvariantCulture) + " کالای حذف‌شده از BOM مجاز است.";
+            if (bomExcluded.Any(c => c.Length > ZeroCostCodeList.MaxCodeLength))
+                return "کد کالای حذف‌شده از BOM حداکثر " + ZeroCostCodeList.MaxCodeLength.ToString(CultureInfo.InvariantCulture) + " نویسه است.";
+
             var lateDays = r.ErpStatusLateTransferDays ?? s.ErpStatusLateTransferDays;
             if (lateDays < 0 || lateDays > PricingSettings.MaxErpStatusLateTransferDays)
                 return LateTransferDaysMessage;
@@ -349,6 +361,7 @@ namespace NSShemroonPricingApp.Application.Services
             s.StaffMealFacilityId = mealFacility;
             s.StaffMealFacilityTitle = mealTitle;
             s.ZeroCostCodes = ZeroCostCodeList.Join(zeroCodes);
+            s.BomExcludedCodes = ZeroCostCodeList.Join(bomExcluded);
             s.ErpStatusLateTransferDays = lateDays;
             s.ErpStatusFlows = flows;
             // اجزای هزینه در فاز ۱ قابل فعال‌سازی نیستند — همان مقادیر غیرفعال GetAsync ذخیره می‌شود.

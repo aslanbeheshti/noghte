@@ -98,6 +98,45 @@ public class PricingRunServiceTests
         Assert.Equal(100m, soup.LastPrice);
     }
 
+    /// <summary>«کالاهای حذف‌شده از BOM» ذخیره‌شده در تنظیمات به موتور می‌رسد: خط آب از درخت سوپ حذف و سوپ کامل است.</summary>
+    [Fact]
+    public async Task ComputeAsync_PassesBomExcludedCodesFromSettings()
+    {
+        var erp = new FakeErpReader().WithDefaultPeriod()
+            .Product(2, 1, "R-102", "برنج", 1, "کیلوگرم")
+            .Product(5, 1, "W-501", "آب شرب", 1, "کیلوگرم")
+            .Product(30, 3, "F-301", "سوپ", 1, "پرس")
+            .Bom(300, Ing(2, 1m, 1), Ing(5, 0.8m, 1))
+            .SimpleKardex(2, 1m, 50m);
+        erp.LastPrices[20] = 100m;
+
+        var settings = new PricingSettings
+        {
+            ErpBaseUrl = "http://erp.test",
+            ErpUsername = "u",
+            ErpPasswordEncrypted = "enc",
+            PriceSource = PriceSources.Erp,
+            ReferenceFacilityId = 11,
+            BomExcludedCodes = "w-۵۰۱"
+        };
+
+        var services = new ServiceCollection();
+        services.AddSingleton<ISettingsService>(new FakeSettings(settings));
+        services.AddSingleton<IErpClientFactory>(new FakeFactory(erp));
+        services.AddSingleton<IOpeningBalanceStore>(new NoOpenings());
+        var sp = services.BuildServiceProvider();
+        var runs = new PricingRunService(sp.GetRequiredService<IServiceScopeFactory>(), NullLogger<PricingRunService>.Instance);
+
+        var (result, _) = await runs.ComputeAsync(new DateOnly(2026, 10, 1), SnapshotSources.Manual, "fin", null, CancellationToken.None);
+
+        var soup = Assert.Single(result.Rows, r => r.PfaId == 300);
+        Assert.DoesNotContain(soup.Detail.Children, c => c.ProductId == 5);
+        Assert.Single(soup.Detail.Children);
+        Assert.False(soup.IncompleteLast);
+        Assert.Equal(100m, soup.LastPrice);
+        Assert.DoesNotContain(result.Rows, r => r.PfaId == 50); // آب دیگر برگ هیچ BOMی نیست
+    }
+
     [Fact]
     public async Task ComputeAsync_ErpNotConfigured_FailsWithPersianMessage()
     {

@@ -183,6 +183,8 @@ namespace NSShemroonPricingApp.Application.Hifo
         public string MultiVariantRule { get; init; } = MultiVariantRules.Average;
         /// <summary>«کالاهای بی‌هزینه» (کدهای یکسان‌شده جدا با ویرگول)؛ خالی = خاموش</summary>
         public string ZeroCostCodes { get; init; } = string.Empty;
+        /// <summary>«کالاهای حذف‌شده از BOM» (کدهای یکسان‌شده جدا با ویرگول)؛ خالی = خاموش. از تنظیمات (EngineSettings) پیش‌فرض ۱۰۱۲۰۰۱ می‌آید.</summary>
+        public string BomExcludedCodes { get; init; } = string.Empty;
     }
 
     // ======================================================================= جزئیات یک غذا
@@ -302,14 +304,18 @@ namespace NSShemroonPricingApp.Application.Hifo
             var stamp = string.Join("/", T(sales), salesN, T(maps), mapsN, T(asg), asgN, s.TypeRaw, s.TypeSemi, s.TypeFinal, s.MultiVariantRule);
             // «کالاهای بی‌هزینه» فقط وقتی تنظیم شده (فهرست خالی = همان مهر قبلی)
             var zero = ZeroCostCodeList.Join(ZeroCostCodeList.Parse(s.ZeroCostCodes).OrderBy(c => c, StringComparer.Ordinal));
-            return zero.Length == 0 ? stamp : stamp + "/zero:" + zero;
+            if (zero.Length > 0) stamp += "/zero:" + zero;
+            // «کالاهای حذف‌شده از BOM» هم فقط وقتی تنظیم شده (فهرست خالی = همان مهر قبلی)
+            var bomx = ZeroCostCodeList.Join(ZeroCostCodeList.Parse(s.BomExcludedCodes).OrderBy(c => c, StringComparer.Ordinal));
+            return bomx.Length == 0 ? stamp : stamp + "/bomx:" + bomx;
         }
 
         public static Model2EngineSettings EngineSettings(PricingSettings s) => new()
         {
             TypeRaw = s.TypeRaw, TypeSemi = s.TypeSemi, TypeFinal = s.TypeFinal, MultiVariantRule = s.MultiVariantRule,
             // مرتب و یکسان‌شده: همان فهرست با ترتیب دیگر = همان مهر کش
-            ZeroCostCodes = ZeroCostCodeList.Join(ZeroCostCodeList.Parse(s.ZeroCostCodes).OrderBy(c => c, StringComparer.Ordinal))
+            ZeroCostCodes = ZeroCostCodeList.Join(ZeroCostCodeList.Parse(s.ZeroCostCodes).OrderBy(c => c, StringComparer.Ordinal)),
+            BomExcludedCodes = ZeroCostCodeList.Join(ZeroCostCodeList.Parse(s.BomExcludedCodes).OrderBy(c => c, StringComparer.Ordinal))
         };
 
         internal static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -402,7 +408,8 @@ namespace NSShemroonPricingApp.Application.Hifo
                         MaxConcurrency = 6,
                         ComputeHifo = true,
                         FixedRawPrices = prices,
-                        ZeroCostCodes = ZeroCostCodeList.ToSet(settings.ZeroCostCodes)
+                        ZeroCostCodes = ZeroCostCodeList.ToSet(settings.ZeroCostCodes),
+                        BomExcludedCodes = ZeroCostCodeList.ToSet(settings.BomExcludedCodes)
                     });
                     try
                     {

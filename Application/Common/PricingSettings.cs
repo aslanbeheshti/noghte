@@ -100,6 +100,14 @@ namespace NSShemroonPricingApp.Application.Common
         public string ZeroCostCodes { get; set; } = string.Empty;
 
         /// <summary>
+        /// «کالاهای حذف‌شده از BOM» (۲۰۲۶-۱۱-۲۳): کد کالا یا کد PFA (همان قالب و یکسان‌سازی <see cref="ZeroCostCodeList"/>).
+        /// هر ردیف BOM با این کد در هر لایه کنار گذاشته می‌شود: موتور قیمت/HIFO/کاردکس، «محاسبه مصرف» شعبه، «انحراف مصرف روزانه»
+        /// و نیازمندی/MRP شعبه. ذخیره‌نشده = پیش‌فرض ۱۰۱۲۰۰۱ (آب شرب)؛ "" = هیچ ردیفی حذف نمی‌شود. نتایج ذخیره‌شده‌ی قبلی بازنویسی نمی‌شوند.
+        /// </summary>
+        public string BomExcludedCodes { get; set; } = DefaultBomExcludedCodes;
+        public const string DefaultBomExcludedCodes = "1012001";
+
+        /// <summary>
         /// «گزارش وضعیت ERP» فاز ۲: حواله‌ی انتقال تأییدشده‌ی بدون رسید که بیش از این تعداد روز تقویمی از صدورش گذشته «دیرکرد» است
         /// (پیش‌فرض ۲؛ ۰ تا ۶۰). فقط محاسبه‌های بعدی را عوض می‌کند.
         /// </summary>
@@ -181,6 +189,14 @@ namespace NSShemroonPricingApp.Application.Common
         {
             var list = Parse(raw);
             return list.Count == 0 ? null : new HashSet<string>(list, StringComparer.Ordinal);
+        }
+
+        /// <summary>کد (کالا یا PFA) پس از یکسان‌سازی در مجموعه هست؟ مجموعه‌ی null/خالی یا کد خالی = خیر.</summary>
+        public static bool Contains(IReadOnlySet<string>? set, string? code)
+        {
+            if (set == null || set.Count == 0) return false;
+            var c = Normalize(code);
+            return c.Length > 0 && set.Contains(c);
         }
     }
 

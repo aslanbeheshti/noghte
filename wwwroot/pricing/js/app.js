@@ -1615,7 +1615,51 @@
     J.setJ($('#s-tr-from'), SET.transferAutoIssueFrom || '');
     $('#s-markup').value = SET.defaultMarkupPct != null ? SET.defaultMarkupPct : 0;
     $('#s-es-late').value = SET.erpStatusLateTransferDays != null ? SET.erpStatusLateTransferDays : 2;
-    fillLists(); renderCostComponents(); zcSet(SET.zeroCostCodes); esfSet(SET); loadBranchesAdmin(); settingsKpis(); loadSepidz(); loadAssistantSettings();
+    fillLists(); renderCostComponents(); zcSet(SET.zeroCostCodes); bxSet(SET.bomExcludedCodes); esfSet(SET); loadBranchesAdmin(); settingsKpis(); loadSepidz(); loadAssistantSettings();
+  }
+  /* «کالاهای حذف‌شده از BOM» (BomExcludedCodes): همان قالب، جداکننده و سقف «کالاهای بی‌هزینه»؛ عنوان از همان api/settings/zero-cost-items?codes= */
+  var BX = { loaded: false, codes: [], items: {}, seq: 0 };
+  function bxSet(codes) {
+    BX.loaded = true; BX.codes = (codes || []).slice(); BX.items = {}; BX.seq++;
+    bxRender(); bxResolve();
+  }
+  function bxRender() {
+    var box = $('#s-bx-list');
+    if (!box) return;
+    if (!BX.codes.length) { box.innerHTML = '<p class="muted" style="margin:0">هیچ کالایی حذف نمی‌شود.</p>'; return; }
+    box.innerHTML = BX.codes.map(function (c, i) {
+      var it = BX.items[c];
+      var title = !it ? '<span class="muted">…</span>'
+        : it.unresolved ? '<span class="zc-miss">عنوان دریافت نشد</span>'
+        : it.found ? esc(it.title) : '<span class="muted">(در اسنپ‌شات نیست)</span>';
+      return '<span class="zc-chip"><b dir="ltr">' + esc(c) + '</b> ' + title +
+        '<button type="button" class="zc-x" data-bx-del="' + i + '" aria-label="حذف ' + esc(c) + '" title="حذف"><i class="ti ti-x" aria-hidden="true"></i></button></span>';
+    }).join('');
+  }
+  async function bxResolve() {
+    var need = BX.codes.filter(function (c) { return !BX.items[c]; });
+    if (!need.length) return bxRender();
+    var seq = BX.seq;
+    var r = await App.get('/api/settings/zero-cost-items?codes=' + encodeURIComponent(need.join(',')));
+    if (seq !== BX.seq) return;
+    if (r.ok) (r.data || []).forEach(function (x) { BX.items[x.code] = x; });
+    need.forEach(function (c) { if (!BX.items[c]) BX.items[c] = { code: c, title: '', found: false, unresolved: !r.ok }; });
+    bxRender();
+  }
+  function bxAdd() {
+    var inp = $('#s-bx-code');
+    var tooLong = false, full = false;
+    var added = zcSplit(inp.value).filter(function (c) {
+      if (c.length > ZC_MAX_LEN) { tooLong = true; return false; }
+      if (BX.codes.indexOf(c) >= 0) return false;
+      if (BX.codes.length >= ZC_MAX) { full = true; return false; }
+      BX.codes.push(c); return true;
+    });
+    if (full) toast('حداکثر ' + fa(ZC_MAX) + ' کالای حذف‌شده از BOM مجاز است' + (added.length ? '؛ فقط ' + fa(added.length) + ' کد اضافه شد.' : '.'), 1);
+    else if (tooLong) toast('کد کالا حداکثر ' + fa(ZC_MAX_LEN) + ' نویسه است.', 1);
+    if (!added.length) { if (!full && !tooLong && inp.value.trim()) toast('این کد قبلاً در فهرست است.', 1); return; }
+    inp.value = ''; bxRender(); bxResolve();
+    if (!full && !tooLong) toast('برای اعمال، «ذخیره تنظیمات» را بزنید.');
   }
   /* «کالاهای بی‌هزینه»: فهرست کدها (با «ذخیره تنظیمات» ثبت می‌شود) و عنوان از آخرین snapshot (api/settings/zero-cost-items) */
   var ZC = { loaded: false, codes: [], items: {}, seq: 0 };
@@ -1638,7 +1682,7 @@
       var title = !it ? '<span class="muted">…</span>'
         : it.unresolved ? '<span class="zc-miss">عنوان دریافت نشد</span>'
         : it.found ? esc(it.title) + (it.hasBom ? ' <span class="zc-bom" title="فقط کالای بدون BOM صفر می‌شود؛ این کالا BOM دارد">بی‌اثر (BOM‌دار)</span>' : '')
-        : '<span class="zc-miss">پیدا نشد</span>';
+        : '<span class="muted">(در اسنپ‌شات نیست)</span>';
       return '<span class="zc-chip"><b dir="ltr">' + esc(c) + '</b> ' + title +
         '<button type="button" class="zc-x" data-zc-del="' + i + '" aria-label="حذف ' + esc(c) + '" title="حذف"><i class="ti ti-x" aria-hidden="true"></i></button></span>';
     }).join('');
@@ -1771,6 +1815,8 @@
       staffMealFacilityTitle: Number($('#s-meal').value) ? $('#s-meal').options[$('#s-meal').selectedIndex].textContent : '',
       // «کالاهای بی‌هزینه»: null = فهرست بارگذاری نشده (سرور مقدار قبلی را نگه می‌دارد)
       zeroCostCodes: ZC.loaded ? ZC.codes.join(',') : null,
+      // «کالاهای حذف‌شده از BOM»: null = بارگذاری نشده (سرور مقدار قبلی را نگه می‌دارد)؛ "" = فهرست خالی
+      bomExcludedCodes: BX.loaded ? BX.codes.join(',') : null,
       // «گزارش وضعیت ERP»: آستانه‌ی دیرکرد؛ خالی = مقدار قبلی؛ مقدار نامعتبر = -1 تا سرور پیام فارسی برگرداند
       erpStatusLateTransferDays: lateDaysField($('#s-es-late')),
       // «فلوهای گزارش وضعیت ERP»: null = بارگذاری نشده (سرور مقدار قبلی را نگه می‌دارد)
@@ -1798,7 +1844,7 @@
     if (!r.ok) return toast((r.data && r.data.message) || 'ذخیره ناموفق بود.', 1);
     SET = r.data; $('#s-pass').value = ''; $('#s-base').value = ''; baseNote();
     $('#s-passnote').textContent = SET.hasErpPassword ? 'رمز ERP ذخیره شده است؛ برای تغییر، رمز جدید را وارد کنید.' : 'رمز ERP هنوز ذخیره نشده.';
-    fillLists(); zcSet(SET.zeroCostCodes); esfSet(SET);
+    fillLists(); zcSet(SET.zeroCostCodes); bxSet(SET.bomExcludedCodes); esfSet(SET);
     toast('تنظیمات ذخیره شد'); loadPublic();
   }
   async function testConnection() {
@@ -4737,6 +4783,18 @@
   $('#h-xls').onclick = function () { App.download('/api/history/excel?' + historyQuery(), 'price-history.xlsx'); };
   $('#s-save').onclick = saveSettings; $('#s-test').onclick = testConnection;
   $('#s-zc-add').onclick = zcAdd;
+  $('#s-bx-add').onclick = bxAdd;
+  $('#s-bx-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bxAdd(); } });
+  $('#s-bx-list').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-bx-del]');
+    if (!b) return;
+    var idx = Number(b.getAttribute('data-bx-del'));
+    BX.codes.splice(idx, 1);
+    bxRender();
+    var next = $('#s-bx-list [data-bx-del="' + Math.min(idx, BX.codes.length - 1) + '"]');
+    (next || $('#s-bx-code')).focus();
+    toast('برای اعمال، «ذخیره تنظیمات» را بزنید.');
+  });
   $('#s-esf').addEventListener('click', esfToggle);
   $('#s-esf').addEventListener('input', function (e) { var row = e.target.closest('.esf-row'); if (row && e.target.classList.contains('esf-lines')) esfChips(row); });
   $('#s-zc-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); zcAdd(); } });

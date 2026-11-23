@@ -162,7 +162,9 @@ namespace NSShemroonPricingApp.Application.Pricing
                 MaxConcurrency = 6,
                 ComputeHifo = computeHifo,
                 // «کالاهای بی‌هزینه»: روز، بازه، شبانه و HIFO همه از همین‌جا
-                ZeroCostCodes = ZeroCostCodeList.ToSet(settings.ZeroCostCodes)
+                ZeroCostCodes = ZeroCostCodeList.ToSet(settings.ZeroCostCodes),
+                // «کالاهای حذف‌شده از BOM»: ردیف‌های BOM با این کدها در هیچ لایه‌ای حساب نمی‌شوند
+                BomExcludedCodes = ZeroCostCodeList.ToSet(settings.BomExcludedCodes)
             });
 
             var result = await engine.RunAsync(progress, ct);

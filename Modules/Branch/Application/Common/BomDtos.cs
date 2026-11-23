@@ -12,6 +12,11 @@
 
         /// <summary>کانال‌های فروش ردیف (salesChannels در ERP)؛ خالی = همه‌ی کانال‌ها (افزوده‌ی ۲۰۲۶-۱۱-۲۳)</summary>
         public List<int> SalesChannels { get; set; } = new();
+
+        /// <summary>
+        /// کد واریانت‌های ردیف (productFeatureApplicabilities در ERP؛ مثلاً ["1012001"])؛ برای «کالاهای حذف‌شده از BOM» (افزوده‌ی ۲۰۲۶-۱۱-۲۳)
+        /// </summary>
+        public List<string> PfaCodes { get; set; } = new();
     }
 
     /// <summary>
@@ -25,6 +30,9 @@
 
         /// <summary>شناسه‌ی دسته‌کالای این PFA (برای تشخیص استثناهای شعبه‌ای، مثلاً دسته‌ی نیمه‌ساخته)</summary>
         public int? CategoryId { get; set; }
+
+        /// <summary>کد PFA (code در ERP، اگر داد)؛ فقط پشتیبان قاعده‌ی «کالاهای حذف‌شده از BOM» (افزوده‌ی ۲۰۲۶-۱۱-۲۳)</summary>
+        public string Code { get; set; } = string.Empty;
     }
 
     /// <summary>

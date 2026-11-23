@@ -23,6 +23,8 @@ namespace NSSemroonBranchApp.Application.Services
         public Dictionary<(int From, int To), decimal?> Conversions { get; init; } = new();
         /// <summary>PFAهای موجود در انبار شعبه (برای انتخاب بین چند واریانت یک کالا)</summary>
         public HashSet<int> StockPfas { get; init; } = new();
+        /// <summary>«کالاهای حذف‌شده از BOM» (یکسان‌شده)؛ null = خاموش. ردیف با کد کالا یا کد PFA مقصد در این فهرست حساب نمی‌شود.</summary>
+        public HashSet<string>? ExcludedCodes { get; set; }
 
         private Dictionary<int, List<ErpPfa>>? _byProduct;
 
@@ -81,6 +83,8 @@ namespace NSSemroonBranchApp.Application.Services
                 foreach (var ing in ings)
                 {
                     if (package && !LineApplies(ing.SalesChannels, sale.Channels)) continue;
+                    // «کالاهای حذف‌شده از BOM» (پیش‌فرض آب شرب): نه در پیش‌نمایش، نه در حواله‌ی فروش، نه در هش
+                    if (LineExcluded(ing, c)) continue;
                     var title = ing.ProductTitle ?? (c.Products.TryGetValue(ing.ProductId, out var pp) ? pp.Title : null) ?? ("#" + ing.ProductId);
 
                     var target = PickPfa(ing, c, out var pickWarning);
@@ -129,6 +133,23 @@ namespace NSSemroonBranchApp.Application.Services
             return result;
         }
 
+        /// <summary>
+        /// ردیف «حذف‌شده از BOM» است؟ قاعده‌ی واحد <see cref="BomExclusion.LineExcluded"/>: کد کالا (شناسه، کد کاتالوگ یا پیشوند عنوان)،
+        /// یا کد همه‌ی واریانت‌های ردیف — productFeatureApplicabilities ردیف، وگرنه واریانت‌های کالا در کاتالوگ؛ مقدار شناخته‌شده در کاتالوگ
+        /// با کد PFA خودش، ناشناخته با همان مقدار (در ERP شمرون این فهرست کد است). Explode و NeededConversions همین را به کار می‌برند.
+        /// </summary>
+        internal static bool LineExcluded(ErpIngredient ing, ExplosionCatalog c)
+        {
+            var set = c.ExcludedCodes;
+            if (set == null || set.Count == 0) return false;
+            var productCode = c.Products.TryGetValue(ing.ProductId, out var p) ? p.Code : null;
+            var ids = ing.ProductFeatureApplicabilities is { Count: > 0 } list
+                ? list.Distinct().ToList()
+                : (c.PfasByProduct.TryGetValue(ing.ProductId, out var byProduct) ? byProduct.Select(x => x.Id).ToList() : new List<int>());
+            var codes = ids.Select(id => c.Pfas.TryGetValue(id, out var pf) ? pf.Code : id.ToString(CultureInfo.InvariantCulture)).ToList();
+            return BomExclusion.LineExcluded(set, ing.ProductId, productCode, ing.ProductTitle, codes);
+        }
+
         /// <summary>ردیف BOM برای فروشی با این کانال‌ها حساب می‌شود؟</summary>
         public static bool LineApplies(List<int>? lineChannels, IReadOnlyCollection<int> saleChannels)
         {
@@ -167,6 +188,7 @@ namespace NSSemroonBranchApp.Application.Services
                 if (!c.Ingredients.TryGetValue(pfa, out var ings)) continue;
                 foreach (var ing in ings)
                 {
+                    if (LineExcluded(ing, c)) continue; // همان قاعده‌ی Explode؛ ردیف حذف‌شده از BOM تبدیل واحد لازم ندارد
                     var productUnit = c.Products.TryGetValue(ing.ProductId, out var prod) && prod.UnitId > 0 ? prod.UnitId : ing.UnitId;
                     if (ing.UnitId > 0 && productUnit > 0 && ing.UnitId != productUnit) need.Add((ing.UnitId, productUnit));
                 }

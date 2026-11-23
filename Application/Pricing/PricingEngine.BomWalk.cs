@@ -40,6 +40,8 @@ namespace NSShemroonPricingApp.Application.Pricing
         private (decimal? Value, bool Incomplete) BomCostOn(int bomPfaId, DateOnly day)
         {
             if (_dayCostMemo.TryGetValue((bomPfaId, day), out var cached)) return cached;
+            // همه‌ی اجزا «حذف‌شده از BOM» بودند: ۰ و کامل (همان SumBom)
+            if (_emptiedByExclusion.Contains(bomPfaId)) return (0m, false);
             if (!_dayCosting.Add(bomPfaId))
             {
                 _dayCostCycles++;

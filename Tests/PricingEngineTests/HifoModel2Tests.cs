@@ -951,9 +951,30 @@ public class HifoModel2Tests : IDisposable
         Assert.NotEqual(empty, set);
         Assert.Equal(set, await svc.StampAsync(new Model2EngineSettings { ZeroCostCodes = "W-2, ۱۰۰۹" }));
         // از تنظیمات: همان مهر
-        var fromSettings = HifoModel2Service.EngineSettings(new PricingSettings { ZeroCostCodes = "w-2\n1009" });
+        // BomExcludedCodes = "" تا فقط اثر «کالاهای بی‌هزینه» سنجیده شود (پیش‌فرض تنظیم ۱۰۱۲۰۰۱ مهر جدا می‌دهد)
+        var fromSettings = HifoModel2Service.EngineSettings(new PricingSettings { ZeroCostCodes = "w-2\n1009", BomExcludedCodes = "" });
         Assert.Equal("1009,W-2", fromSettings.ZeroCostCodes);
         Assert.Equal(set, await svc.StampAsync(fromSettings));
+    }
+
+    [Fact]
+    public async Task CacheStamp_BomExcludedCodes_DefaultFromSettings_EmptyKeepsOldStamp_ReorderedSame()
+    {
+        SeedRuns();
+        using var db = Db();
+        var svc = new HifoModel2Service(db, new HifoFoodCostService(db, () => Today), () => Today);
+        var empty = await svc.StampAsync(new Model2EngineSettings());
+        // پیش‌فرض تنظیمات (ذخیره‌نشده) = ۱۰۱۲۰۰۱ → مهر تازه (کش قبلی با آب برنمی‌گردد)
+        var fromDefault = HifoModel2Service.EngineSettings(new PricingSettings());
+        Assert.Equal("1012001", fromDefault.BomExcludedCodes);
+        var withWater = await svc.StampAsync(fromDefault);
+        Assert.NotEqual(empty, withWater);
+        Assert.EndsWith("/bomx:1012001", withWater);
+        // فهرست خالی = همان مهر قبل از این قابلیت
+        Assert.Equal(empty, await svc.StampAsync(HifoModel2Service.EngineSettings(new PricingSettings { BomExcludedCodes = "" })));
+        // ترتیب و ارقام فارسی مهم نیست
+        Assert.Equal(await svc.StampAsync(new Model2EngineSettings { BomExcludedCodes = "1012001,W-1" }),
+            await svc.StampAsync(HifoModel2Service.EngineSettings(new PricingSettings { BomExcludedCodes = "w-1 ۱۰۱۲۰۰۱" })));
     }
 
     [Fact]

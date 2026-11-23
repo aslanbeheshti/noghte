@@ -60,6 +60,13 @@ namespace NSShemroonPricingApp.Application.Pricing
         /// null یا خالی = خاموش (خروجی دقیقاً مثل قبل).
         /// </summary>
         public HashSet<string>? ZeroCostCodes { get; set; }
+
+        /// <summary>
+        /// «کالاهای حذف‌شده از BOM» (تنظیمات): کد کالا یا کد PFA یکسان‌شده. ردیف BOM با این کد در هر لایه از اجزای BOM کنار گذاشته
+        /// می‌شود (نه در بها، نه در درخت هزینه، نه در گردش). کد کالای ردیف، یا کد همه‌ی واریانت‌های نامزدش (CandidatePfas).
+        /// null یا خالی = خاموش (خروجی دقیقاً مثل قبل).
+        /// </summary>
+        public HashSet<string>? BomExcludedCodes { get; set; }
     }
 
     public class PricingProgress

@@ -197,6 +197,40 @@ public class ConsumptionVarianceTests : IDisposable
     private ConsumptionVarianceService Svc(BranchDbContext db, FakeErp erp, FakeSource src, Factory? f = null, Resolver? r = null)
         => new(db, f ?? new Factory(erp), r ?? new Resolver(), src, null, () => Today);
 
+    /// <summary>
+    /// «کالاهای حذف‌شده از BOM» (پلن bom-excluded-codes): فهرست غیرپیش‌فرضِ ذخیره‌شده در تنظیمات از راه سرویس به پیش‌نمایش می‌رسد
+    /// (ردیف کالای ۱۰۵ = PFA 1105 نه در ردیف‌ها و نه در هش؛ بقیه همان).
+    /// </summary>
+    [Fact]
+    public async Task Preview_StoredBomExcludedList_ReachesExplosionThroughSettings()
+    {
+        using var appConn = new SqliteConnection("DataSource=:memory:");
+        appConn.Open();
+        var appOptions = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(appConn).Options;
+        using (var app = new AppDbContext(appOptions))
+        {
+            app.Database.EnsureCreated();
+            app.AppSettings.Add(new AppSetting { Key = nameof(PricingSettings.BomExcludedCodes), Value = JsonSerializer.Serialize("105"), UpdatedBy = "t" });
+            app.SaveChanges();
+        }
+        using var appDb = new AppDbContext(appOptions);
+        var settings = new NSShemroonPricingApp.Application.Services.SettingsService(appDb,
+            new NSShemroonPricingApp.Infrastructure.Auth.ErpCredentialProtector(NSShemroonPricingApp.Infrastructure.Auth.ErpCredentialProtector.GenerateNewKey()));
+
+        var src = PastaSold(10, "اسنپ فود", 1);
+        using var db = NewDb();
+        var plain = await Svc(db, new FakeErp(), src).PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal(11, plain.Lines.Count); // پیش‌فرض (۱۰۱۲۰۰۱) روی پاستا اثری ندارد
+
+        var erp = new FakeErp();
+        var svc = new ConsumptionVarianceService(db, new Factory(erp), new Resolver(), src, null, () => Today, settings);
+        var preview = await svc.PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal(10, preview.Lines.Count);
+        Assert.DoesNotContain(preview.Lines, l => l.ItemId == 1105);
+        Assert.Equal(ConsumptionVarianceExplosion.Hash(plain.Lines.Where(l => l.ItemId != 1105)), preview.LinesHash);
+        Assert.Empty(erp.Posts);
+    }
+
     private static async Task<BranchOrderException> Refused(Func<Task> act)
         => await Assert.ThrowsAsync<BranchOrderException>(act);
 

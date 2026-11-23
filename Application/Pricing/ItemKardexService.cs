@@ -434,7 +434,8 @@ namespace NSShemroonPricingApp.Application.Pricing
                 TypeFinal = s.TypeFinal,
                 MultiVariantRule = s.MultiVariantRule,
                 MaxConcurrency = 6,
-                ZeroCostCodes = ZeroCostCodeList.ToSet(s.ZeroCostCodes)
+                ZeroCostCodes = ZeroCostCodeList.ToSet(s.ZeroCostCodes),
+                BomExcludedCodes = ZeroCostCodeList.ToSet(s.BomExcludedCodes)
             });
             var trace = await engine.TraceRawAsync(pfaId, ct);
             var kardex = BuildRaw(trace, from, to);
