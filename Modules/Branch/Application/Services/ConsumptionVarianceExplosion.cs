@@ -25,6 +25,13 @@ namespace NSSemroonBranchApp.Application.Services
         public HashSet<int> StockPfas { get; init; } = new();
         /// <summary>«کالاهای حذف‌شده از BOM» (یکسان‌شده)؛ null = خاموش. ردیف با کد کالا یا کد PFA مقصد در این فهرست حساب نمی‌شود.</summary>
         public HashSet<string>? ExcludedCodes { get; set; }
+        /// <summary>
+        /// BOM انتخاب‌شده‌ی روز برای هر PFA که در ERP BOM دارد (نه فقط فروخته‌شده‌ها)، با ترجیح گره‌های زیر لایه‌ی ۱
+        /// (غیر پکیج فروش مقدم؛ PickDayBoms(..., false)). برای شکستن ردیف‌های بسته‌بندی تا آخرین لایه:
+        /// PFAی زیرشاخه‌ی بسته‌بندی که اینجا هست ولی اجزایش در <see cref="Ingredients"/> نیست «در انتظار خواندن» است
+        /// (<see cref="ExplosionResult.PendingBomPfas"/>). خالی = فقط همان Boms/Ingredients.
+        /// </summary>
+        public Dictionary<int, ErpBom> DayBoms { get; init; } = new();
 
         private Dictionary<int, List<ErpPfa>>? _byProduct;
 
@@ -37,20 +44,32 @@ namespace NSSemroonBranchApp.Application.Services
         public List<SalesIssuanceLineDto> Lines { get; } = new();
         public List<SalesExplosionSkippedDto> Skipped { get; } = new();
         public List<string> Warnings { get; } = new();
+        /// <summary>PFAهای زیرشاخه‌ی بسته‌بندی که BOM روز دارند ولی اجزایشان هنوز خوانده نشده (تا خالی نشود نتیجه نهایی نیست).</summary>
+        public HashSet<int> PendingBomPfas { get; } = new();
+        /// <summary>جفت‌های تبدیل واحدی که در کاتالوگ نبودند (نه حتی null)؛ تا خالی نشود نتیجه نهایی نیست.</summary>
+        public HashSet<(int From, int To)> PendingConversions { get; } = new();
+        /// <summary>نتیجه با داده‌ی کامل ساخته شد (چیزی در انتظار خواندن نیست).</summary>
+        public bool Complete => PendingBomPfas.Count == 0 && PendingConversions.Count == 0;
     }
 
     /// <summary>
-    /// «انحراف مصرف روزانه» مرحله‌ی ۲: شکستن هر محصول فروخته‌شده فقط تا لایه‌ی ۱ BOM فروشش (ردیف‌های سطح اول؛ پایین‌تر هرگز).
+    /// «انحراف مصرف روزانه» مرحله‌ی ۲: شکستن هر محصول فروخته‌شده فقط تا لایه‌ی ۱ BOM فروشش (ردیف‌های سطح اول؛ پایین‌تر فقط زیرشاخه‌ی بسته‌بندی، پایین را ببینید).
     /// - کانال: در BOM پکیج فروش (نوع ۳/۴، PricingEngine.IsSalesPackageBom) ردیفی برای یک فروش حساب می‌شود که کانال‌هایش با کانال‌های
     ///   روش فروش اشتراک داشته باشد؛ کانال خالی ردیف = همه‌ی کانال‌ها؛ فروش «بدون کانال» (روش نگاشت‌نشده یا «نامشخص») = همه‌ی ردیف‌ها.
     ///   BOM غیر پکیج: همه‌ی ردیف‌ها. ردیف‌های بسته‌بندی هم می‌آیند (کالای فیزیکی انبار شعبه).
     /// - واحد (همان ریاضی موتور قیمت‌گذاری، SumBom): مقدار ردیف × تبدیل (واحد ردیف → واحد پایه‌ی کالا) ÷ unitFactor PFA مقصد
     ///   (UnitBasis) ÷ unitFactor PFA فروخته‌شده؛ نبود تبدیل = هشدار و کنار گذاشتن ردیف.
     /// - بدون اتصال تأییدشده یا بدون BOM = فهرست «ثبت نمی‌شود».
+    /// - بسته‌بندی (پلن variance-packaging-deep، ۲۰۲۶-۱۱-۲۳): ردیف لایه‌ی ۱ با ingredientType ۵، بعد از کانال و «حذف‌شده از BOM»،
+    ///   از راه BOM روز PFA انتخاب‌شده‌اش تا آخرین لایه شکسته می‌شود (مقدار در هر لایه ضرب، با همان ریاضی واحد؛ زیر لایه‌ی ۱ بدون
+    ///   کانال ولی با قاعده‌ی حذف). بسته‌بندی بدون BOM = خودش. حلقه در مسیر یا بیش از <see cref="MaxPackagingDepth"/> لایه =
+    ///   BranchOrderException فارسی (هرگز حواله‌ی ناقص). ردیف‌های غیر بسته‌بندی همان لایه‌ی ۱.
     /// </summary>
     public static class ConsumptionVarianceExplosion
     {
         public const int QtyDecimals = 3;
+        /// <summary>حداکثر لایه‌ی شکستن بسته‌بندی (لایه‌ی ۱ = ردیف BOM فروش).</summary>
+        public const int MaxPackagingDepth = 10;
 
         public static ExplosionResult Explode(IReadOnlyList<BranchDaySaleLine> sales, ExplosionCatalog c)
         {
@@ -80,33 +99,76 @@ namespace NSSemroonBranchApp.Application.Services
 
                 var package = PricingEngine.IsSalesPackageBom(bom, ings);
                 var soldFactor = c.Pfas.TryGetValue(soldPfa, out var sp) && sp.UnitFactor > 0 ? sp.UnitFactor : 1m;
+                var path = new List<int> { soldPfa };
                 foreach (var ing in ings)
                 {
+                    // کانال فقط در لایه‌ی ۱؛ زیرشاخه‌ی بسته‌بندی همان تصمیم این ردیف را دنبال می‌کند
                     if (package && !LineApplies(ing.SalesChannels, sale.Channels)) continue;
-                    // «کالاهای حذف‌شده از BOM» (پیش‌فرض آب شرب): نه در پیش‌نمایش، نه در حواله‌ی فروش، نه در هش
-                    if (LineExcluded(ing, c)) continue;
-                    var title = ing.ProductTitle ?? (c.Products.TryGetValue(ing.ProductId, out var pp) ? pp.Title : null) ?? ("#" + ing.ProductId);
-
-                    var target = PickPfa(ing, c, out var pickWarning);
-                    if (pickWarning != null) Warn(pickWarning.Replace("{0}", title));
-                    if (target == null) continue;
-
-                    var productUnit = c.Products.TryGetValue(ing.ProductId, out var prod) && prod.UnitId > 0 ? prod.UnitId : ing.UnitId;
-                    var rate = 1m;
-                    if (ing.UnitId > 0 && productUnit > 0 && ing.UnitId != productUnit)
-                    {
-                        if (c.Conversions.TryGetValue((ing.UnitId, productUnit), out var r) && r is > 0) rate = r.Value;
-                        else
-                        {
-                            Warn("تبدیل واحد ردیف «" + title + "» (واحد " + ing.UnitId + " به " + productUnit + ") در ERP تعریف نشده؛ این ردیف در حواله نیامد.");
-                            continue;
-                        }
-                    }
-                    var qb = ing.Qty * rate;                                  // به واحد پایه‌ی کالا، به ازای ۱ واحد PFA فروخته‌شده
-                    var perPfaUnit = PricingEngine.UnitBasis(qb, target.UnitFactor);  // به واحد PFA مقصد (واحد انبار)
-                    var qty = sale.Quantity * perPfaUnit / soldFactor;
-                    acc[target.Id] = (acc.TryGetValue(target.Id, out var cur) ? cur : 0m) + qty;
+                    // ردیف بسته‌بندی (ingredientType ۵) تا آخرین لایه شکسته می‌شود؛ بقیه فقط لایه‌ی ۱ (مثل قبل)
+                    AddLine(ing, sale.Quantity, soldFactor, 1, path, ing.IngredientType == ErpBomTypes.PackagingIngredient);
                 }
+            }
+
+            // یک ردیف BOM (لایه‌ی layer) با مقدار والد (به واحد PFA والد) → برگ‌ها در acc. expand = شکستن تا آخرین لایه (فقط زیرشاخه‌ی بسته‌بندی).
+            void AddLine(ErpIngredient ing, decimal parentQty, decimal parentFactor, int layer, List<int> path, bool expand)
+            {
+                // «کالاهای حذف‌شده از BOM» (پیش‌فرض آب شرب): در همه‌ی لایه‌ها؛ نه در پیش‌نمایش، نه در حواله‌ی فروش، نه در هش
+                if (LineExcluded(ing, c)) return;
+                var title = ing.ProductTitle ?? (c.Products.TryGetValue(ing.ProductId, out var pp) ? pp.Title : null) ?? ("#" + ing.ProductId);
+
+                var target = PickPfa(ing, c, out var pickWarning);
+                if (pickWarning != null) Warn(pickWarning.Replace("{0}", title));
+                if (target == null) return;
+
+                var productUnit = c.Products.TryGetValue(ing.ProductId, out var prod) && prod.UnitId > 0 ? prod.UnitId : ing.UnitId;
+                var rate = 1m;
+                if (ing.UnitId > 0 && productUnit > 0 && ing.UnitId != productUnit)
+                {
+                    if (c.Conversions.TryGetValue((ing.UnitId, productUnit), out var r) && r is > 0) rate = r.Value;
+                    else
+                    {
+                        if (!c.Conversions.ContainsKey((ing.UnitId, productUnit)))
+                        {
+                            result.PendingConversions.Add((ing.UnitId, productUnit));
+                            // اجزای کیت هم در همین دور خوانده شوند (نه یک دور بعد از تبدیل؛ وگرنه سقف دور زودتر می‌رسد)
+                            if (expand && !c.Ingredients.ContainsKey(target.Id) && c.DayBoms.ContainsKey(target.Id)) result.PendingBomPfas.Add(target.Id);
+                        }
+                        Warn("تبدیل واحد ردیف «" + title + "» (واحد " + ing.UnitId + " به " + productUnit + ") در ERP تعریف نشده؛ این ردیف در حواله نیامد.");
+                        return;
+                    }
+                }
+                // همان ریاضی موتور قیمت‌گذاری (SumBom/BomCostOn): BOM هر PFA به ازای ۱ واحد PFA است و هر BOM یک بار بر unitFactor
+                // صاحبش تقسیم می‌شود. qb = مقدار پایه‌ی کالا به ازای ۱ واحد PFA والد؛ ÷ unitFactor مقصد = واحد PFA مقصد.
+                // لایه‌ی ۱: parentQty = فروش (واحد پایه‌ی فروخته‌شده) و parentFactor = unitFactor فروخته‌شده؛
+                // زیر لایه‌ی ۱: parentQty از قبل به واحد PFA کیت است، پس parentFactor = ۱ (تقسیم دوباره بر ضریب کیت نه).
+                var qb = ing.Qty * rate;
+                var perPfaUnit = PricingEngine.UnitBasis(qb, target.UnitFactor);  // به واحد PFA مقصد (واحد انبار)
+                var qty = parentQty * perPfaUnit / parentFactor;
+
+                if (expand)
+                {
+                    if (c.Boms.ContainsKey(target.Id) && c.Ingredients.TryGetValue(target.Id, out var subs) && subs.Count > 0)
+                    {
+                        var targetTitle = target.Title ?? target.ProductTitle ?? title;
+                        if (path.Contains(target.Id))
+                            throw new BranchOrderException(422, "bom_cycle",
+                                "BOM بسته‌بندی «" + targetTitle + "» دوباره به خودش می‌رسد (حلقه در BOM ERP)؛ حواله‌ی فروش ساخته نشد. BOM این کالا را در ERP اصلاح کنید.");
+                        if (layer >= MaxPackagingDepth)
+                            throw new BranchOrderException(422, "bom_too_deep",
+                                "شکستن BOM بسته‌بندی «" + targetTitle + "» از " + MaxPackagingDepth + " لایه بیشتر شد؛ حواله‌ی فروش ساخته نشد. BOM این کالا را در ERP بررسی کنید.");
+                        // زیر لایه‌ی ۱ کانال نیست؛ اگر BOM روز این گره فقط پکیج فروش (۳/۴) است، ردیف‌های همه‌ی کانال‌ها جمع می‌شوند → هشدار
+                        var subBom = c.DayBoms.TryGetValue(target.Id, out var db) ? db : c.Boms[target.Id];
+                        if (ErpBomTypes.IsSalesPackage(subBom.Type))
+                            Warn("BOM «" + targetTitle + "» (زیر ردیف بسته‌بندی) فقط از نوع پکیج فروش است؛ زیر لایه‌ی ۱ کانال اعمال نمی‌شود و ردیف‌های همه‌ی کانال‌ها جمع شد.");
+                        path.Add(target.Id);
+                        foreach (var sub in subs) AddLine(sub, qty, 1m, layer + 1, path, true); // qty از قبل به واحد PFA کیت
+                        path.RemoveAt(path.Count - 1);
+                        return;
+                    }
+                    // BOM روز دارد ولی اجزایش هنوز خوانده نشده: فعلاً برگ (نتیجه‌ی ناقص؛ فراخوان می‌خواند و دوباره می‌شکند)
+                    if (!c.Ingredients.ContainsKey(target.Id) && c.DayBoms.ContainsKey(target.Id)) result.PendingBomPfas.Add(target.Id);
+                }
+                acc[target.Id] = (acc.TryGetValue(target.Id, out var cur) ? cur : 0m) + qty;
             }
 
             foreach (var (pfaId, total) in acc.OrderBy(kv => kv.Key))
@@ -276,6 +338,21 @@ namespace NSSemroonBranchApp.Application.Services
 
         public static Task<List<ErpBom>> ReadBomsAsync(IErpClient erp, DateOnly date)
             => ReadPagedAsync<ErpBom>(erp, "boms/" + Day(date));
+
+        /// <summary>
+        /// BOM روز هر PFA، بعد جدیدترین (تاریخ اعمال، نسخه، شناسه) مثل موتور قیمت‌گذاری.
+        /// preferSalesPackage = true (PFA فروخته‌شده، لایه‌ی ۱): پکیج فروش (۳/۴) مقدم. false (گره‌های زیر لایه‌ی ۱ بسته‌بندی، بدون کانال):
+        /// BOM غیر پکیج (۱/۲) مقدم؛ اگر فقط پکیج فروش بود همان (Explode هشدار می‌دهد).
+        /// </summary>
+        public static Dictionary<int, ErpBom> PickDayBoms(IEnumerable<ErpBom> boms, bool preferSalesPackage = true)
+            => boms
+                .GroupBy(b => b.ProductFeatureApplicabilityId)
+                .ToDictionary(g => g.Key, g => g
+                    .OrderByDescending(b => ErpBomTypes.IsSalesPackage(b.Type) == preferSalesPackage ? 1 : 0)
+                    .ThenByDescending(b => b.ApplyingDate ?? "", StringComparer.Ordinal)
+                    .ThenByDescending(b => b.Version)
+                    .ThenByDescending(b => b.Id)
+                    .First());
 
         public static Task<List<ErpIngredient>> ReadIngredientsAsync(IErpClient erp, int pfaId, DateOnly date)
             => ReadPagedAsync<ErpIngredient>(erp,

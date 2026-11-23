@@ -1428,4 +1428,457 @@ public class ConsumptionVarianceTests : IDisposable
         Assert.Contains("ConsumptionVariance", deploy);
         Assert.Contains("SELECT COL_LENGTH('branch.BranchProfiles','CanUseConsumptionVariance');", deploy);
     }
+
+    // ------------------------------------------------------------------ بسته‌بندی تا آخرین لایه (پلن variance-packaging-deep)
+
+    private static ErpIngredient Ing(int productId, decimal qty, int unitId, int type = 1, int[]? channels = null)
+        => new() { ProductId = productId, Qty = qty, UnitId = unitId, ProductTitle = "کالا " + productId, IngredientType = type,
+                   ProductFeatureApplicabilities = new List<int> { 1000 + productId }, SalesChannels = channels?.ToList() };
+
+    /// <summary>
+    /// شیکاگو گریل (PFA 600، پکیج فروش): غذای ۲۰۱ (۰٫۲ کیلو، خودش BOM دارد) + کیت بسته‌بندی ۱۳۰ (×۱، کانال ۱/۳/۴).
+    /// BOM کیت (PFA 1130): بشقاب ۱۴۰ ×۱ + درب ۱۴۱ ×۱. کالای n ↔ PFA 1000+n؛ واحد ۹ = عدد، ۸ = کیلو، ۷ = گرم.
+    /// </summary>
+    private static ExplosionCatalog KitCatalog()
+    {
+        var c = new ExplosionCatalog();
+        void Item(int productId, int unit, string title)
+        {
+            c.Products[productId] = new ErpProduct { Id = productId, UnitId = unit, Title = title };
+            c.Pfas[1000 + productId] = new ErpPfa { Id = 1000 + productId, ProductId = productId, Title = title, UnitId = unit, UnitFactor = 1m, UnitTitle = unit == 8 ? "کیلوگرم" : "عدد" };
+        }
+        Item(201, 8, "مرغ"); Item(130, 9, "بسته بندی بشقاب‌های شیکاگو گریل"); Item(140, 9, "بشقاب"); Item(141, 9, "درب");
+        Item(150, 9, "زیرکیت"); Item(160, 9, "لیوان"); Item(161, 8, "سس"); Item(170, 9, "آب شرب");
+        c.Pfas[600] = new ErpPfa { Id = 600, ProductId = 60, Title = "شیکاگو گریل", UnitId = 9, UnitFactor = 1m };
+        c.Pfas[700] = new ErpPfa { Id = 700, ProductId = 70, Title = "برگر", UnitId = 9, UnitFactor = 1m };
+        Bom(c, 600, ErpBomTypes.SalesPackageScheduled, Ing(201, 0.2m, 8, 1, new[] { 1, 2, 3, 4 }), Ing(130, 1m, 9, 5, new[] { 1, 3, 4 }));
+        Bom(c, 1201, 2, Ing(999, 5m, 8));                 // غذای نیمه‌آماده با BOM خودش: هرگز شکسته نمی‌شود
+        Bom(c, 1130, 2, Ing(140, 1m, 9), Ing(141, 1m, 9));
+        return c;
+    }
+
+    private static void Bom(ExplosionCatalog c, int pfa, int type, params ErpIngredient[] ings)
+    {
+        c.Boms[pfa] = new ErpBom { Id = pfa, ProductFeatureApplicabilityId = pfa, Type = type };
+        c.Ingredients[pfa] = ings.ToList();
+    }
+
+    private static BranchDaySaleLine KitSale(decimal qty, int pfa = 600, params int[] channels) => new()
+    {
+        ItemNumber = pfa, ItemTitle = "فروش " + pfa, SaleMethodTitle = "x", Channels = channels.ToList(), Quantity = qty, PfaId = pfa, MapState = BranchDaySaleMapStates.Confirmed
+    };
+
+    private static decimal QtyOf(ExplosionResult r, int pfa) => r.Lines.Single(l => l.ItemId == pfa).Qty;
+
+    [Fact]
+    public void Packaging_Kit_ExplodedToParts_TimesDishes_KitNotListed_FoodStaysLayerOne()
+    {
+        var r = ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, KitCatalog());
+        Assert.Equal(5m, QtyOf(r, 1140));
+        Assert.Equal(5m, QtyOf(r, 1141));
+        Assert.Equal(1.0m, QtyOf(r, 1201));                 // غذای نیمه‌آماده خودش (۰٫۲ × ۵)، نه اجزایش
+        Assert.DoesNotContain(r.Lines, l => l.ItemId is 1130 or 1999);
+        Assert.Equal(3, r.Lines.Count);
+        Assert.Empty(r.Warnings);
+        Assert.True(r.Complete);
+    }
+
+    [Fact]
+    public void Packaging_NestedKit_QuantitiesMultiplyToLastLayer()
+    {
+        var c = KitCatalog();
+        c.Ingredients[1130].Add(Ing(150, 3m, 9, 5));        // زیرکیت ×۳
+        Bom(c, 1150, 2, Ing(160, 2m, 9));                   // لیوان ×۲
+        var r = ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c);
+        Assert.Equal(30m, QtyOf(r, 1160));                  // ۵ × ۱ × ۳ × ۲
+        Assert.DoesNotContain(r.Lines, l => l.ItemId == 1150);
+        Assert.Equal(5m, QtyOf(r, 1140));
+    }
+
+    [Fact]
+    public void Packaging_DeeperNonPackagingLineWithBom_AlsoExploded_ToLastLayer()
+    {
+        var c = KitCatalog();
+        c.Ingredients[1130] = new List<ErpIngredient> { Ing(150, 1m, 9, 1) }; // نوع ردیف زیر لایه‌ی ۱ مهم نیست
+        Bom(c, 1150, 2, Ing(160, 4m, 9));
+        var r = ConsumptionVarianceExplosion.Explode(new[] { KitSale(2, 600, 1) }, c);
+        Assert.Equal(8m, QtyOf(r, 1160));
+    }
+
+    [Fact]
+    public void Packaging_WithoutBom_StaysItself()
+    {
+        var c = KitCatalog();
+        c.Boms.Remove(1130); c.Ingredients.Remove(1130);
+        var r = ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c);
+        Assert.Equal(5m, QtyOf(r, 1130));
+        Assert.DoesNotContain(r.Lines, l => l.ItemId is 1140 or 1141);
+        Assert.True(r.Complete);
+
+        // BOM خالی هم همان خودش
+        Bom(c, 1130, 2);
+        Assert.Equal(5m, QtyOf(ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c), 1130));
+    }
+
+    [Fact]
+    public void Packaging_ChannelOnlyAtLayerOne_SalonSale_NoKitNoParts()
+    {
+        var c = KitCatalog();
+        c.Ingredients[1130][0].SalesChannels = new List<int> { 2 }; // کانال ردیف زیرین نادیده
+        var salon = ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 2) }, c);
+        Assert.DoesNotContain(salon.Lines, l => l.ItemId is 1130 or 1140 or 1141);
+        Assert.Equal(1.0m, QtyOf(salon, 1201));
+
+        // فروش اسنپ‌فود (۱): کیت حساب می‌شود و بشقاب با وجود کانال ۲ در زیر BOM هم می‌آید
+        var snapp = ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c);
+        Assert.Equal(5m, QtyOf(snapp, 1140));
+    }
+
+    [Fact]
+    public void Packaging_UnitsConvertedAtEachStep_UnitFactorApplied_MissingRateWarnsAndExcludes()
+    {
+        var c = KitCatalog();
+        c.Ingredients[1130].Add(Ing(161, 250m, 7));       // ۲۵۰ گرم سس؛ واحد کالا کیلو
+        c.Ingredients[1130].Add(Ing(160, 3m, 6));         // واحد بی‌تبدیل
+        c.Conversions[(7, 8)] = 0.001m;
+        c.Conversions[(6, 9)] = null;
+        var r = ConsumptionVarianceExplosion.Explode(new[] { KitSale(4, 600, 1) }, c);
+        Assert.Equal(1.0m, QtyOf(r, 1161));                // ۴ × ۰٫۲۵ کیلو
+        Assert.Equal("کیلوگرم", r.Lines.Single(l => l.ItemId == 1161).UnitTitle);
+        Assert.DoesNotContain(r.Lines, l => l.ItemId == 1160);
+        Assert.Contains(r.Warnings, w => w.Contains("تبدیل واحد") && w.Contains("کالا 160"));
+        Assert.True(r.Complete);
+
+        // ضریب واحد PFA کیت ۱۰: کیت = ۴ × ۱ ÷ ۱۰ = ۰٫۴ واحد PFA کیت؛ BOM کیت به ازای ۱ واحد PFA است، پس بشقاب = ۰٫۴ × ۱ = ۰٫۴
+        // (ضریب کیت فقط یک بار، مثل SumBom/BomCostOn؛ نه ۰٫۰۴)
+        c.Pfas[1130].UnitFactor = 10m;
+        var f = ConsumptionVarianceExplosion.Explode(new[] { KitSale(4, 600, 1) }, c);
+        Assert.Equal(0.4m, QtyOf(f, 1140));
+
+        // تبدیلِ هنوز خوانده‌نشده‌ی لایه‌ی پایین‌تر: «در انتظار»
+        var p = KitCatalog();
+        p.Ingredients[1130].Add(Ing(161, 250m, 7));
+        var pending = ConsumptionVarianceExplosion.Explode(new[] { KitSale(4, 600, 1) }, p);
+        Assert.Contains((7, 8), pending.PendingConversions);
+        Assert.False(pending.Complete);
+    }
+
+    [Fact]
+    public void Packaging_ExcludedPart_Dropped_ExcludedKit_NoParts()
+    {
+        var c = KitCatalog();
+        c.Products[170].Code = "1012001";
+        c.Ingredients[1130].Add(Ing(170, 1m, 9));
+        c.ExcludedCodes = ZeroCostCodeList.ToSet("1012001");
+        var r = ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c);
+        Assert.DoesNotContain(r.Lines, l => l.ItemId == 1170);
+        Assert.Equal(5m, QtyOf(r, 1140));
+
+        c.Products[130].Code = "2026001";
+        c.ExcludedCodes = ZeroCostCodeList.ToSet("2026001");
+        var kit = ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c);
+        Assert.DoesNotContain(kit.Lines, l => l.ItemId is 1130 or 1140 or 1141);
+    }
+
+    [Fact]
+    public void Packaging_SamePartFromTwoDishes_MergedIntoOneLine()
+    {
+        var c = KitCatalog();
+        Bom(c, 700, ErpBomTypes.SalesPackageScheduled, Ing(130, 1m, 9, 5), Ing(140, 2m, 9, 5));
+        var r = ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1), KitSale(3, 700, 1) }, c);
+        Assert.Single(r.Lines, l => l.ItemId == 1140);
+        Assert.Equal(14m, QtyOf(r, 1140));                 // ۵ + ۳ (کیت) + ۳ × ۲ (ردیف مستقیم بشقاب)
+        Assert.Equal(8m, QtyOf(r, 1141));
+    }
+
+    [Fact]
+    public void Packaging_Cycle_And_DepthCap_PersianError_NoPartialResult()
+    {
+        var c = KitCatalog();
+        c.Ingredients[1130].Add(Ing(130, 1m, 9, 5));        // کیت به خودش
+        var cycle = Assert.Throws<BranchOrderException>(() => ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c));
+        Assert.Equal("bom_cycle", cycle.Code);
+        Assert.Contains("حلقه", cycle.Message);
+
+        // زنجیره‌ی کیت‌ها: لایه‌ی ۱ = کیت ۳۰۱، هر کیت ← کیت بعدی، برگ = بشقاب
+        ExplosionCatalog Chain(int layers)
+        {
+            var k = KitCatalog();
+            k.Ingredients[600] = new List<ErpIngredient> { Ing(301, 1m, 9, 5) };
+            for (var i = 0; i < layers; i++)
+            {
+                var pid = 301 + i;
+                k.Products[pid] = new ErpProduct { Id = pid, UnitId = 9 };
+                k.Pfas[1000 + pid] = new ErpPfa { Id = 1000 + pid, ProductId = pid, UnitId = 9, UnitFactor = 1m, Title = "کیت " + pid };
+                Bom(k, 1000 + pid, 2, i == layers - 1 ? Ing(140, 1m, 9) : Ing(pid + 1, 1m, 9));
+            }
+            return k;
+        }
+        // ۹ کیت تو در تو → بشقاب در لایه‌ی ۱۰: مجاز
+        Assert.Equal(5m, QtyOf(ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, Chain(9)), 1140));
+        // ۱۰ کیت → بشقاب در لایه‌ی ۱۱: خطا
+        var deep = Assert.Throws<BranchOrderException>(() => ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, Chain(10)));
+        Assert.Equal("bom_too_deep", deep.Code);
+        Assert.Contains("لایه", deep.Message);
+    }
+
+    /// <summary>
+    /// یافته‌ی بازبینی ۱ (ضریب کیت دو بار تقسیم می‌شد). قاعده‌ی موتور قیمت‌گذاری: بهای واحد پایه‌ی هر PFA BOM‌دار = Σ(مقدار ردیف × تبدیل × بهای
+    /// واحد پایه‌ی جزء) ÷ unitFactor همان PFA (BomCostOn/SumBom + UnitBasis) — هر BOM یک بار بر ضریب صاحبش. واحد حواله‌ی هر جزء
+    /// = واحد PFA آن = واحد پایه ÷ ضریب جزء. فروش ۲۰ (واحد پایه)، شیکاگو 600 ضریب ۲، کیت 1130 ضریب ۱۰، بشقاب 1140 ضریب ۴ (×۸)، درب 1141 ضریب ۱ (×۵):
+    /// - کیت = ۲۰ × UnitBasis(۱، ۱۰) ÷ ۲ = ۲۰ × ۰٫۱ ÷ ۲ = ۱ واحد PFA کیت
+    /// - بشقاب = ۱ × UnitBasis(۸، ۴) = ۲ (بررسی: ۲۰ × ½ × ۱ × ⅒ × ۸ × ¼ = ۲)؛ کد قبلی ÷ ۱۰ دوباره = ۰٫۲
+    /// - درب = ۱ × ۵ ÷ ۱ = ۵
+    /// - غذا 1201 (لایه‌ی ۱، ضریب ۱) = ۲۰ × ۰٫۲ ÷ ۲ = ۲
+    /// </summary>
+    [Fact]
+    public void Packaging_NonOneFactors_SoldKitChild_EachFactorOnce()
+    {
+        var c = KitCatalog();
+        c.Pfas[600].UnitFactor = 2m;
+        c.Pfas[1130].UnitFactor = 10m;
+        c.Pfas[1140].UnitFactor = 4m;
+        c.Ingredients[1130] = new List<ErpIngredient> { Ing(140, 8m, 9), Ing(141, 5m, 9) };
+        var r = ConsumptionVarianceExplosion.Explode(new[] { KitSale(20, 600, 1) }, c);
+        Assert.Equal(2m, QtyOf(r, 1140));
+        Assert.Equal(5m, QtyOf(r, 1141));
+        Assert.Equal(2m, QtyOf(r, 1201));
+    }
+
+    [Fact]
+    public void Packaging_PendingConversionOnKitLine_AlsoMarksKitBomPending()
+    {
+        var c = KitCatalog();
+        c.Ingredients[600][1].UnitId = 21;                 // ردیف کیت با واحد بی‌تبدیل (۲۱ → ۹)
+        c.Boms.Remove(1130); c.Ingredients.Remove(1130);
+        c.DayBoms[1130] = new ErpBom { Id = 1130, ProductFeatureApplicabilityId = 1130, Type = 2 };
+        var r = ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c);
+        Assert.Contains((21, 9), r.PendingConversions);
+        Assert.Contains(1130, r.PendingBomPfas);           // در همان دور، نه یک دور بعد
+
+        // ردیف غیر بسته‌بندی با تبدیل در انتظار: زیر BOM آن خوانده نمی‌شود
+        c.Ingredients[600][1].IngredientType = 1;
+        Assert.DoesNotContain(1130, ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c).PendingBomPfas);
+    }
+
+    [Fact]
+    public void Packaging_BelowLayerOne_PrefersNonSalesPackageBom_WarnsWhenOnlySalesPackage()
+    {
+        var list = new List<ErpBom>
+        {
+            new() { Id = 1, ProductFeatureApplicabilityId = 1130, Type = ErpBomTypes.SalesPackageScheduled, ApplyingDate = "2026-02-01" },
+            new() { Id = 2, ProductFeatureApplicabilityId = 1130, Type = 2, ApplyingDate = "2026-01-01" },
+            new() { Id = 3, ProductFeatureApplicabilityId = 1150, Type = ErpBomTypes.SalesPackageOnDemand }
+        };
+        var sub = ConsumptionVarianceErp.PickDayBoms(list, preferSalesPackage: false);
+        Assert.Equal(2, sub[1130].Id);                     // غیر پکیج مقدم، حتی قدیمی‌تر
+        Assert.Equal(3, sub[1150].Id);                     // فقط پکیج فروش: همان
+        Assert.Equal(1, ConsumptionVarianceErp.PickDayBoms(list)[1130].Id); // لایه‌ی ۱ (فروخته‌شده): پکیج فروش مقدم، مثل قبل
+
+        var c = KitCatalog();
+        c.DayBoms[1130] = new ErpBom { Id = 1130, ProductFeatureApplicabilityId = 1130, Type = 2 };
+        Assert.Empty(ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c).Warnings);
+
+        c.DayBoms[1130] = new ErpBom { Id = 1130, ProductFeatureApplicabilityId = 1130, Type = ErpBomTypes.SalesPackageScheduled };
+        var r = ConsumptionVarianceExplosion.Explode(new[] { KitSale(5, 600, 1) }, c);
+        Assert.Equal(5m, QtyOf(r, 1140));                  // همچنان شکسته می‌شود، بدون کانال
+        Assert.Contains(r.Warnings, w => w.Contains("پکیج فروش") && w.Contains("بسته بندی بشقاب‌های شیکاگو گریل"));
+    }
+
+    // ---- از راه سرویس با ERP جعلی: خواندن تکراری زیر BOMها و تبدیل‌ها
+
+    /// <summary>
+    /// ظرف پاستا (1120، بسته‌بندی) در ERP BOM دارد: زیرکیت ۱۵۰ ×۲ + بشقاب ۱۴۰ ×۱؛ زیرکیت (1150): لیوان ۱۶۰ ×۳ + سس ۱۶۱ ۲۵۰ گرم.
+    /// </summary>
+    private static FakeErp KitErp(Func<string, string?>? more = null, Dictionary<int, decimal>? factors = null)
+    {
+        var erp = new FakeErp();
+        decimal F(int pfa) => factors != null && factors.TryGetValue(pfa, out var f) ? f : 1m;
+        object Ingr(int productId, decimal qty, int unitId) => new
+        {
+            id = productId, productId, qty, unitId, productTitle = "کالا " + productId, productFeatureApplicabilities = new[] { 1000 + productId }, ingredientType = 1
+        };
+        erp.Extra = path =>
+        {
+            var m = more?.Invoke(path);
+            if (m != null) return m;
+            if (path.StartsWith("boms/", StringComparison.Ordinal))
+                return Page(new { id = 1, productFeatureApplicabilityId = 500, type = 3, version = 1, applyingDate = "2026-01-01T00:00:00" },
+                            new { id = 2, productFeatureApplicabilityId = 1120, type = 2, version = 1, applyingDate = "2026-01-01T00:00:00" },
+                            new { id = 3, productFeatureApplicabilityId = 1150, type = 2, version = 1, applyingDate = "2026-01-01T00:00:00" });
+            if (path.StartsWith("product-feature-applicabilities/1120/boms/", StringComparison.Ordinal))
+                return Page(Ingr(150, 2m, 9), Ingr(140, 1m, 9));
+            if (path.StartsWith("product-feature-applicabilities/1150/boms/", StringComparison.Ordinal))
+                return Page(Ingr(160, 3m, 9), Ingr(161, 250m, 7));
+            if (path.StartsWith("unit-of-measures/7/conversions/8", StringComparison.Ordinal))
+                return Ok(new { rate = 0.001m });
+            if (path.StartsWith("products?", StringComparison.Ordinal))
+                return Page(Enumerable.Range(101, 10).Select(i => (object)new { id = i, type = 1, title = "ماده " + i, unitId = 8 })
+                    .Append(new { id = 120, type = 1, title = "ظرف پاستا", unitId = 9 })
+                    .Append(new { id = 50, type = 3, title = "پاستا", unitId = 9 })
+                    .Concat(new[] { 140, 150, 160 }.Select(i => (object)new { id = i, type = 1, title = "کالا " + i, unitId = 9 }))
+                    .Append(new { id = 161, type = 1, title = "کالا 161", unitId = 8 }).ToArray());
+            if (path.StartsWith("product-feature-applicabilities?", StringComparison.Ordinal))
+                return Page(Enumerable.Range(101, 10).Select(i => (object)new { id = 1000 + i, productId = i, title = "ماده " + i, unitId = 8, unitFactor = 1m, unitTitle = "کیلوگرم" })
+                    .Append(new { id = 1120, productId = 120, title = "ظرف پاستا", unitId = 9, unitFactor = F(1120), unitTitle = "عدد" })
+                    .Append(new { id = 500, productId = 50, title = "پاستا", unitId = 9, unitFactor = F(500), unitTitle = "پرس" })
+                    .Concat(new[] { 140, 150, 160 }.Select(i => (object)new { id = 1000 + i, productId = i, title = "کالا " + i, unitId = 9, unitFactor = F(1000 + i), unitTitle = "عدد" }))
+                    .Append(new { id = 1161, productId = 161, title = "کالا 161", unitId = 8, unitFactor = F(1161), unitTitle = "کیلوگرم" }).ToArray());
+            return null;
+        };
+        return erp;
+    }
+
+    [Fact]
+    public async Task Service_PackagingKit_SubBomsReadIteratively_PreviewHashAndPostUseParts()
+    {
+        var erp = KitErp();
+        erp.Found = new object[] { new { id = 9001, referenceNo = "SI-1", status = 1 } };
+        erp.PostResults.Enqueue(Json(new { succeeded = true, result = "SI-1" }));
+        erp.PutResults.Enqueue(Json(new { succeeded = true }));
+        using var db = NewDb();
+        var svc = Svc(db, erp, PastaSold(10, "اسنپ فود", 1));
+        var preview = await svc.PreviewAsync(Clerk(), Fid, D);
+
+        Assert.Equal(13, preview.Lines.Count);             // ۱۰ غذا + بشقاب + لیوان + سس
+        Assert.DoesNotContain(preview.Lines, l => l.ItemId is 1120 or 1150);
+        Assert.Equal(10m, preview.Lines.Single(l => l.ItemId == 1140).Qty);
+        Assert.Equal(60m, preview.Lines.Single(l => l.ItemId == 1160).Qty);  // ۱۰ × ۲ × ۳
+        Assert.Equal(5m, preview.Lines.Single(l => l.ItemId == 1161).Qty);   // ۱۰ × ۲ × ۰٫۲۵ کیلو
+        Assert.Equal(ConsumptionVarianceExplosion.Hash(preview.Lines), preview.LinesHash);
+        Assert.Single(erp.Gets, g => g.StartsWith("product-feature-applicabilities/1120/boms/", StringComparison.Ordinal));
+        Assert.Single(erp.Gets, g => g.StartsWith("product-feature-applicabilities/1150/boms/", StringComparison.Ordinal));
+        Assert.Contains(erp.Gets, g => g.StartsWith("unit-of-measures/7/conversions/8", StringComparison.Ordinal));
+        Assert.Single(erp.Gets, g => g.StartsWith("boms/", StringComparison.Ordinal)); // فهرست BOM روز یک بار
+
+        await svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = preview.LinesHash });
+        using (var body = JsonDocument.Parse(erp.Bodies.Single()))
+        {
+            var items = body.RootElement.GetProperty("items").EnumerateArray().ToList();
+            Assert.Equal(13, items.Count);
+            Assert.Contains(items, i => i.GetProperty("productFeatureApplicabilityId").GetInt32() == 1160 && i.GetProperty("qty").GetDecimal() == 60m);
+            Assert.DoesNotContain(items, i => i.GetProperty("productFeatureApplicabilityId").GetInt32() == 1120);
+        }
+    }
+
+    /// <summary>
+    /// ضریب‌های غیر ۱ (یافته‌ی بازبینی ۱). قاعده‌ی موتور قیمت‌گذاری (SumBom/BomCostOn): BOM هر PFA به ازای ۱ واحد PFA است و بهای
+    /// واحد پایه = جمع BOM ÷ unitFactor همان PFA (هر BOM یک بار). پس مصرف جزء به واحد PFA خودش = فروش × Π(مقدار ردیف) ÷ Π(ضریب‌ها)،
+    /// هر ضریب یک بار. فروش ۱۰، پاستا ۵۰۰ ضریب ۲، ظرف 1120 ضریب ۵، زیرکیت 1150 ضریب ۴، لیوان 1160 ضریب ۳، بشقاب/سس ضریب ۱:
+    /// - ظرف = ۱۰ × (۱ ÷ ۵) ÷ ۲ = ۱ واحد PFA ظرف
+    /// - زیرکیت = ۱ × ۲ ÷ ۴ = ۰٫۵؛ بشقاب = ۱ × ۱ ÷ ۱ = ۱
+    /// - لیوان = ۰٫۵ × ۳ ÷ ۳ = ۰٫۵ (بررسی: ۱۰ × ½ × ۱ × ⅕ × ۲ × ¼ × ۳ × ⅓ = ۰٫۵)
+    /// - سس = ۰٫۵ × (۲۵۰ × ۰٫۰۰۱) ÷ ۱ = ۰٫۱۲۵ کیلو
+    /// - غذا = ۱۰ × ۰٫۱ ÷ ۲ = ۰٫۵ کیلو
+    /// </summary>
+    [Fact]
+    public async Task Service_PackagingKit_NonOneUnitFactors_SameMathAsPricingEngine()
+    {
+        var erp = KitErp(factors: new() { [500] = 2m, [1120] = 5m, [1150] = 4m, [1160] = 3m });
+        using var db = NewDb();
+        var preview = await Svc(db, erp, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal(1m, preview.Lines.Single(l => l.ItemId == 1140).Qty);
+        Assert.Equal(0.5m, preview.Lines.Single(l => l.ItemId == 1160).Qty);
+        Assert.Equal(0.125m, preview.Lines.Single(l => l.ItemId == 1161).Qty);
+        Assert.Equal(0.5m, preview.Lines.Single(l => l.ItemId == 1101).Qty);
+        Assert.DoesNotContain(preview.Lines, l => l.ItemId is 1120 or 1150);
+    }
+
+    /// <summary>
+    /// یافته‌ی بازبینی ۲: زنجیره‌ی ۵ کیت که ردیف هر کیت واحد جدای بی‌تبدیل‌خوانده دارد (۲۱..۲۵ → ۹). تبدیل و اجزای هر کیت در همان
+    /// دور خوانده می‌شوند، پس ۶ بار شکستن (دور ۰..۵) کافی است (بدون رفع ~۱۱). سقف ۵ = موفق؛ سقف ۴ = bom_too_deep (مسیر سقف دور).
+    /// </summary>
+    [Fact]
+    public async Task Service_PendingConversionOnKit_ReadsSubBomSameRound_RoundCapPath()
+    {
+        const int kits = 5;
+        ExplosionCatalog Cat()
+        {
+            var c = KitCatalog();
+            c.Ingredients[600] = new List<ErpIngredient> { Ing(301, 1m, 21, 5) };
+            for (var i = 0; i < kits; i++)
+            {
+                var pid = 301 + i;
+                c.Products[pid] = new ErpProduct { Id = pid, UnitId = 9 };
+                c.Pfas[1000 + pid] = new ErpPfa { Id = 1000 + pid, ProductId = pid, UnitId = 9, UnitFactor = 1m, Title = "کیت " + pid };
+                c.DayBoms[1000 + pid] = new ErpBom { Id = pid, ProductFeatureApplicabilityId = 1000 + pid, Type = 2 };
+            }
+            return c;
+        }
+        var erp = new FakeErp
+        {
+            Extra = path =>
+            {
+                for (var i = 0; i < kits; i++)
+                {
+                    var pid = 301 + i;
+                    if (path.StartsWith("product-feature-applicabilities/" + (1000 + pid) + "/boms/", StringComparison.Ordinal))
+                        return Page(i == kits - 1
+                            ? new { id = 140, productId = 140, qty = 1m, unitId = 9, productFeatureApplicabilities = new[] { 1140 } }
+                            : new { id = pid + 1, productId = pid + 1, qty = 1m, unitId = 22 + i, productFeatureApplicabilities = new[] { 1001 + pid } });
+                    if (path.StartsWith("unit-of-measures/" + (21 + i) + "/conversions/9", StringComparison.Ordinal)) return Ok(new { rate = 1m });
+                }
+                return null;
+            }
+        };
+        var sales = new[] { KitSale(5, 600, 1) };
+        var ok = await ConsumptionVarianceService.ExplodeWithPackagingAsync(erp, D, sales, Cat(), maxRounds: kits);
+        Assert.Equal(5m, QtyOf(ok, 1140));
+        Assert.Empty(ok.Warnings);
+
+        var capped = await Assert.ThrowsAsync<BranchOrderException>(() => ConsumptionVarianceService.ExplodeWithPackagingAsync(new FakeErp { Extra = erp.Extra }, D, sales, Cat(), maxRounds: kits - 1));
+        Assert.Equal("bom_too_deep", capped.Code);
+
+        // پیش‌فرض سقف (۲ × ۱۰ + ۲) هم موفق
+        Assert.Equal(5m, QtyOf(await ConsumptionVarianceService.ExplodeWithPackagingAsync(new FakeErp { Extra = erp.Extra }, D, sales, Cat()), 1140));
+    }
+
+    [Fact]
+    public async Task Service_PackagingKit_SubscriberChannel_NoSubBomRead()
+    {
+        var erp = KitErp();
+        using var db = NewDb();
+        var preview = await Svc(db, erp, PastaSold(4, "اشتراک", 4)).PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal(10, preview.Lines.Count);
+        Assert.DoesNotContain(erp.Gets, g => g.StartsWith("product-feature-applicabilities/1120/boms/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Service_PackagingSubBomReadFails_StopsWithError_NoPartialPreview()
+    {
+        var refused = JsonSerializer.Serialize(new { succeeded = false, error = new { message = "boom" } });
+        var erp = KitErp(p => p.StartsWith("product-feature-applicabilities/1150/boms/", StringComparison.Ordinal) ? refused : null);
+        using var db = NewDb();
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => Svc(db, erp, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(Clerk(), Fid, D));
+        Assert.True(MrpPreconditions.IsErpReadFailure(ex), ex.GetType().Name);
+        Assert.Empty(erp.Posts);
+    }
+
+    [Fact]
+    public async Task Service_PackagingCycleInErp_PersianError()
+    {
+        var erp = KitErp(p => p.StartsWith("product-feature-applicabilities/1150/boms/", StringComparison.Ordinal)
+            ? Page(new { id = 120, productId = 120, qty = 1m, unitId = 9, productTitle = "ظرف پاستا", productFeatureApplicabilities = new[] { 1120 }, ingredientType = 5 })
+            : null);
+        using var db = NewDb();
+        var ex = await Refused(() => Svc(db, erp, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(Clerk(), Fid, D));
+        Assert.Equal("bom_cycle", ex.Code);
+        Assert.Contains("ظرف پاستا", ex.Message);
+        Assert.Empty(erp.Posts);
+    }
+
+    [Theory]
+    [InlineData(SalesIssuanceStatus.Posted)]
+    [InlineData(SalesIssuanceStatus.Issued)]
+    public async Task Service_PostedOrIssuedDay_KeepsSavedLines(SalesIssuanceStatus status)
+    {
+        SeedDay(status, DateTime.UtcNow, "SI-1",
+            JsonSerializer.Serialize(new[] { new SalesIssuanceLineDto { ItemId = 1120, ItemName = "ظرف پاستا", UnitId = 9, UnitTitle = "عدد", Qty = 10m } }));
+        var erp = KitErp();
+        using var db = NewDb();
+        var preview = await Svc(db, erp, PastaSold(10, "اسنپ فود", 1)).PreviewAsync(Clerk(), Fid, D);
+        Assert.True(preview.Locked);
+        Assert.Equal(1120, preview.Lines.Single().ItemId);
+        Assert.DoesNotContain(erp.Gets, g => g.Contains("/boms/", StringComparison.Ordinal) || g.StartsWith("boms/", StringComparison.Ordinal));
+    }
 }

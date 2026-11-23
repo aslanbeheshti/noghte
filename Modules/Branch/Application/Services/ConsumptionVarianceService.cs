@@ -364,7 +364,10 @@ namespace NSSemroonBranchApp.Application.Services
                     catalog.Conversions[pair] = await ConsumptionVarianceErp.ConversionRateAsync(erp, pair.From, pair.To);
             }
 
-            var exploded = ConsumptionVarianceExplosion.Explode(block == null ? sales.Lines : new List<BranchDaySaleLine>(), catalog);
+            // ردیف‌های بسته‌بندی تا آخرین لایه: زیر BOMها و تبدیل‌هایشان به‌صورت تکراری خوانده می‌شوند (پلن variance-packaging-deep)
+            var exploded = block == null
+                ? await ExplodeWithPackagingAsync(erp, date, sales.Lines, catalog)
+                : ConsumptionVarianceExplosion.Explode(new List<BranchDaySaleLine>(), catalog);
             dto.Lines = exploded.Lines;
             dto.Warnings.AddRange(exploded.Warnings);
             dto.Skipped = block == null
@@ -382,26 +385,13 @@ namespace NSSemroonBranchApp.Application.Services
         {
             // BOMهای روز: برای هر PFA فروخته‌شده BOM پکیج فروش (۳/۴) مقدم، بعد جدیدترین (تاریخ اعمال، نسخه، شناسه) مثل موتور قیمت‌گذاری
             var sold = soldPfas.ToHashSet();
-            var boms = (await ConsumptionVarianceErp.ReadBomsAsync(erp, date))
-                .Where(b => sold.Contains(b.ProductFeatureApplicabilityId))
-                .GroupBy(b => b.ProductFeatureApplicabilityId)
-                .ToDictionary(g => g.Key, g => g
-                    .OrderByDescending(b => ErpBomTypes.IsSalesPackage(b.Type) ? 1 : 0)
-                    .ThenByDescending(b => b.ApplyingDate ?? "", StringComparer.Ordinal)
-                    .ThenByDescending(b => b.Version)
-                    .ThenByDescending(b => b.Id)
-                    .First());
+            // همه‌ی BOMهای روز نگه داشته می‌شوند (DayBoms) تا زیرشاخه‌ی بسته‌بندی بعداً بدون خواندن دوباره‌ی فهرست شکسته شود
+            // (فروخته‌شده: پکیج فروش مقدم؛ گره‌های زیر لایه‌ی ۱ بسته‌بندی: غیر پکیج مقدم)
+            var allBoms = await ConsumptionVarianceErp.ReadBomsAsync(erp, date);
+            var dayBoms = ConsumptionVarianceErp.PickDayBoms(allBoms, preferSalesPackage: false);
+            var boms = ConsumptionVarianceErp.PickDayBoms(allBoms.Where(b => sold.Contains(b.ProductFeatureApplicabilityId)));
 
-            var ingredients = new System.Collections.Concurrent.ConcurrentDictionary<int, List<ErpIngredient>>();
-            using (var gate = new SemaphoreSlim(4))
-            {
-                await Task.WhenAll(boms.Keys.Select(async pfa =>
-                {
-                    await gate.WaitAsync();
-                    try { ingredients[pfa] = await ConsumptionVarianceErp.ReadIngredientsAsync(erp, pfa, date); }
-                    finally { gate.Release(); }
-                }));
-            }
+            var ingredients = await ReadIngredientsForAsync(erp, boms.Keys, date);
 
             var products = await ConsumptionVarianceErp.ReadCatalogAsync<ErpProduct>(erp, "products");
             var pfas = await ConsumptionVarianceErp.ReadCatalogAsync<ErpPfa>(erp, "product-feature-applicabilities");
@@ -409,11 +399,56 @@ namespace NSSemroonBranchApp.Application.Services
             return new ExplosionCatalog
             {
                 Boms = boms,
-                Ingredients = ingredients.ToDictionary(kv => kv.Key, kv => kv.Value),
+                DayBoms = dayBoms,
+                Ingredients = ingredients,
                 Products = products.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First()),
                 Pfas = pfas.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First()),
                 StockPfas = stock.Keys.ToHashSet()
             };
+        }
+
+        /// <summary>اجزای (لایه‌ی بعد) BOM روز چند PFA، حداکثر ۴ هم‌زمان؛ فهرست ناقص = ErpIncompleteListException.</summary>
+        private static async Task<Dictionary<int, List<ErpIngredient>>> ReadIngredientsForAsync(IErpClient erp, IEnumerable<int> pfaIds, DateOnly date)
+        {
+            var ingredients = new System.Collections.Concurrent.ConcurrentDictionary<int, List<ErpIngredient>>();
+            using (var gate = new SemaphoreSlim(4))
+            {
+                await Task.WhenAll(pfaIds.Distinct().Select(async pfa =>
+                {
+                    await gate.WaitAsync();
+                    try { ingredients[pfa] = await ConsumptionVarianceErp.ReadIngredientsAsync(erp, pfa, date); }
+                    finally { gate.Release(); }
+                }));
+            }
+            return ingredients.ToDictionary(kv => kv.Key, kv => kv.Value);
+        }
+
+        /// <summary>
+        /// شکستن با خواندن تکراری زیرشاخه‌ی بسته‌بندی: Explode → اجزای PFAهای در انتظار و تبدیل‌های لازم خوانده می‌شوند → دوباره،
+        /// تا چیزی در انتظار نماند. هر دور حداقل یک لایه پایین‌تر می‌رود و Explode بیش از MaxPackagingDepth لایه را خطا می‌دهد،
+        /// پس تعداد دورها محدود است؛ سقف دور (پیش‌فرض ۲ × MaxPackagingDepth + ۲) هم برای اطمینان. خواندن ناقص = استثنا (هرگز نتیجه‌ی ناقص).
+        /// </summary>
+        internal static async Task<ExplosionResult> ExplodeWithPackagingAsync(IErpClient erp, DateOnly date, IReadOnlyList<BranchDaySaleLine> sales, ExplosionCatalog catalog,
+                                                                             int? maxRounds = null)
+        {
+            var cap = maxRounds ?? 2 * ConsumptionVarianceExplosion.MaxPackagingDepth + 2;
+            for (var round = 0; ; round++)
+            {
+                var exploded = ConsumptionVarianceExplosion.Explode(sales, catalog);
+                if (exploded.Complete) return exploded;
+                if (round >= cap)
+                    throw new BranchOrderException(422, "bom_too_deep",
+                        "شکستن BOM بسته‌بندی از " + ConsumptionVarianceExplosion.MaxPackagingDepth + " لایه بیشتر شد؛ حواله‌ی فروش ساخته نشد. BOM کالاهای بسته‌بندی را در ERP بررسی کنید.");
+
+                var pending = exploded.PendingBomPfas.Where(p => !catalog.Ingredients.ContainsKey(p)).OrderBy(p => p).ToList();
+                foreach (var (pfa, ings) in await ReadIngredientsForAsync(erp, pending, date))
+                {
+                    catalog.Boms[pfa] = catalog.DayBoms[pfa];
+                    catalog.Ingredients[pfa] = ings;
+                }
+                foreach (var pair in exploded.PendingConversions.Where(p => !catalog.Conversions.ContainsKey(p)))
+                    catalog.Conversions[pair] = await ConsumptionVarianceErp.ConversionRateAsync(erp, pair.From, pair.To);
+            }
         }
 
         // ------------------------------------------------------------------ ۳) حواله‌ی فروش
