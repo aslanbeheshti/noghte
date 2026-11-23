@@ -28,7 +28,8 @@ namespace NSSemroonBranchApp.Application.Services
             IErpClient erpClient,
             Dictionary<int, decimal> rootItemsWithQty,
             DateOnly date,
-            bool applySemiFinishedException = false)
+            bool applySemiFinishedException = false,
+            bool alwaysExplodeRoot = false)
         {
             _callCount = 0;
 
@@ -53,7 +54,7 @@ namespace NSSemroonBranchApp.Application.Services
                 await ExplodeSingleAsync(
                     erpClient, kvp.Key, kvp.Value, date,
                     centralActiveIds, semiFinishedTypeInfo, ingredientsCache, pfaLookupCache, pfaInfoCache,
-                    resultAccumulator, visited, 0, applySemiFinishedException);
+                    resultAccumulator, visited, 0, applySemiFinishedException, alwaysExplodeRoot);
             }
 
             Console.WriteLine("[BOM] تمام شد. تعداد مواد پایه پیدا‌شده: " + resultAccumulator.Count.ToString());
@@ -71,7 +72,8 @@ namespace NSSemroonBranchApp.Application.Services
             Dictionary<int, BomLeafIngredientDto> result,
             HashSet<int> visited,
             int depth,
-            bool applySemiFinishedException)
+            bool applySemiFinishedException,
+            bool alwaysExplodeRoot = false)
         {
             Console.WriteLine("[BOM] عمق " + depth.ToString() + " -> pfaId=" + pfaId.ToString() + " qty=" + qty.ToString());
 
@@ -116,7 +118,10 @@ namespace NSSemroonBranchApp.Application.Services
                 }
             }
 
-            if (centralActiveIds.Contains(pfaId))
+            // ریشه با alwaysExplodeRoot («محاسبات فروش»): کالای فروخته‌شده همیشه شکسته می‌شود، حتی اگر در انبار مرکزی فعال باشد
+            // (در ERP همه‌ی کالاها در انبار مرکزی فعال‌اند و قبلاً خود غذا برگ می‌شد). بدون BOM → پایین‌تر همان برگ «بدون BOM».
+            var skipCentralLeaf = alwaysExplodeRoot && depth == 0;
+            if (!skipCentralLeaf && centralActiveIds.Contains(pfaId))
             {
                 var info = await GetPfaInfoAsync(erpClient, pfaId, pfaInfoCache);
                 AddToResult(result, pfaId, qty, info?.Title ?? "", info?.UnitId ?? 0, false);

@@ -711,9 +711,11 @@ public class SalesActualSepidzTests : IDisposable
             [600] = new[] { (1201, 1m), (1202, 0.5m) }        // C = کالایی که فقط در اکسل بود
         };
         public readonly List<Dictionary<int, decimal>> Roots = new();
-        public Task<List<BomLeafIngredientDto>> ExplodeManyAsync(IErpClient erpClient, Dictionary<int, decimal> rootItemsWithQty, DateOnly date, bool applySemiFinishedException = false)
+        public readonly List<bool> ExplodeRootFlags = new();
+        public Task<List<BomLeafIngredientDto>> ExplodeManyAsync(IErpClient erpClient, Dictionary<int, decimal> rootItemsWithQty, DateOnly date, bool applySemiFinishedException = false, bool alwaysExplodeRoot = false)
         {
             Roots.Add(new Dictionary<int, decimal>(rootItemsWithQty));
+            ExplodeRootFlags.Add(alwaysExplodeRoot);
             var leaves = rootItemsWithQty
                 .SelectMany(r => Recipes[r.Key].Select(x => (x.Leaf, Qty: x.PerUnit * r.Value)))
                 .GroupBy(x => x.Leaf)
@@ -747,6 +749,7 @@ public class SalesActualSepidzTests : IDisposable
             Assert.True(run.Success);
         }
         Assert.Equal(new Dictionary<int, decimal> { [500] = 4m, [501] = 2m }, Assert.Single(bom.Roots));
+        Assert.True(Assert.Single(bom.ExplodeRootFlags)); // «محاسبات فروش» ریشه را همیشه می‌شکند
         Assert.Equal(new[] { (1101, 0.8m), (1102, 0.2m) }, Leaves().Select(l => (l.ItemId, l.ConsumedQty)).ToArray());
     }
 

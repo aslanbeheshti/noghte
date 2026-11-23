@@ -74,7 +74,7 @@ namespace NSSemroonBranchApp.Application.Services
             var isIranianBranch = FacilityIds.IsSplitSemiFinishedBranch(user.FacilityId);
             var erpClient = _erpClientFactory.CreateForBranch(user.ErpUsername, user.ErpPasswordDecrypted);
 
-            var leaves = await _bomExplosionService.ExplodeManyAsync(erpClient, rootItems, date, isIranianBranch);
+            var leaves = await _bomExplosionService.ExplodeManyAsync(erpClient, rootItems, date, isIranianBranch, alwaysExplodeRoot: true);
             var metadataByItemId = await _metadataLookupService.GetForFacilityAsync(erpClient, user.FacilityId);
 
             // تصمیم کاربر ۲۰۲۶-۱۱-۲۲ «محاسبهٔ مصرف، روز را کامل از نو بسازد»: همه‌ی ردیف‌های مصرف این شعبه و روز حذف و برگ‌های تازه

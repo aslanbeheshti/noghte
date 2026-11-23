@@ -276,6 +276,26 @@ public class BranchReviewGapFacilityTests : IDisposable
     }
 
     [Fact]
+    public async Task Bom_AlwaysExplodeRoot_BreaksCentralActiveRoot_ButNotByDefault()
+    {
+        // ۲۰۲۶-۱۱-۲۳: در ERP شمرون همه‌ی کالاها (حتی غذای فروخته‌شده) در انبار مرکزی فعال‌اند.
+        // «محاسبات فروش» (alwaysExplodeRoot) ریشه را می‌شکند؛ MRP/نیازمندی (پیش‌فرض) همان رفتار قبلی: ریشه‌ی فعال مرکزی = برگ.
+        FacilityIdsStateCollection.ConfigureStandard();
+        var date = new DateOnly(2026, 10, 12);
+
+        var byDefault = await new BomExplosionService().ExplodeManyAsync(BomErp(_ => 5), new Dictionary<int, decimal> { [9001] = 2 }, date);
+        Assert.Equal(9001, Assert.Single(byDefault).PfaId);
+
+        var erp = BomErp(_ => 5);
+        var exploded = await new BomExplosionService().ExplodeManyAsync(erp, new Dictionary<int, decimal> { [9001] = 2 }, date, alwaysExplodeRoot: true);
+        var leaf = Assert.Single(exploded);
+        Assert.Equal(9002, leaf.PfaId);      // ۹۰۰۱ → محصول ۸۸ → PFA ۹۰۰۲ (بدون BOM = برگ)
+        Assert.Equal(10, leaf.TotalQty);     // ۲ × ۵
+        Assert.Contains("product-feature-applicabilities/9001/boms/2026-10-12T00:00:00/ingredients", erp.Gets);
+        Assert.Empty(erp.Posts);
+    }
+
+    [Fact]
     public async Task Bom_SemiFinishedCategoryZero_NeverClassifiesSemiFinished()
     {
         // دسته‌ی نیمه‌ساخته تنظیم‌نشده (۰)؛ کالاهای ERP هم categoryId=0 دارند (یا بدون دسته) → هیچ‌کدام نیمه‌ساخته نیست
