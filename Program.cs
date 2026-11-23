@@ -112,6 +112,8 @@ builder.Services.AddScoped<NSShemroonPricingApp.Application.Sepidz.ISepidzItemSa
 builder.Services.AddScoped<NSShemroonPricingApp.Application.Sepidz.ISepidzChannelSalesService, NSShemroonPricingApp.Application.Sepidz.SepidzChannelSalesService>();
 // «انحراف مصرف روزانه» ماژول شعبه: فروش سپیدز یک شعبه-روز و آخرین HIFO (فقط خواندن از سپیدز)
 builder.Services.AddScoped<NSShemroonPricingApp.Application.Sepidz.IConsumptionVarianceSource, NSShemroonPricingApp.Application.Sepidz.ConsumptionVarianceSource>();
+// «فروش واقعی روز» ماژول شعبه (۲۰۲۶-۱۱-۲۳): کد ERP و کد سپیدز هر PFA از دیتابیس اپ (فقط خواندن)
+builder.Services.AddScoped<NSShemroonPricingApp.Application.Sepidz.ISalesActualCodeSource, NSShemroonPricingApp.Application.Sepidz.SalesActualCodeSource>();
 builder.Services.AddScoped<NSShemroonPricingApp.Application.Hifo.IHifoFoodCostService>(sp => new NSShemroonPricingApp.Application.Hifo.HifoFoodCostService(sp.GetRequiredService<AppDbContext>()));
 // «جزئیات محاسبه»ی یک غذا در تب فودکاست: همان GetDailyAsync
 builder.Services.AddScoped<NSShemroonPricingApp.Application.Hifo.IHifoDishBreakdownService>(sp => new NSShemroonPricingApp.Application.Hifo.HifoDishBreakdownService(

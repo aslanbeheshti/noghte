@@ -24,6 +24,10 @@ namespace NSSemroonBranchApp.Application.Common
         public string UnitTitle { get; set; } = string.Empty;
         public string? CategoryTitle { get; set; }
         public string? ProductTitle { get; set; }
+        /// <summary>کد ERP (کد PFA) برای نمایش؛ فقط خروجی GET (افزوده‌ی ۲۰۲۶-۱۱-۲۳)</summary>
+        public string ErpCode { get; set; } = string.Empty;
+        /// <summary>کد کالاهای سپیدز با اتصال تأییدشده و غیر «نادیده» به این PFA، جداشده با «، »؛ فقط خروجی GET (افزوده‌ی ۲۰۲۶-۱۱-۲۳)</summary>
+        public string SepidzCodes { get; set; } = string.Empty;
     }
 
     /// <summary>متادیتای کالا (واحد/دسته‌بندی/محصول) از ERP، منبع اصلی‌اش اندپوینت inventory-items است

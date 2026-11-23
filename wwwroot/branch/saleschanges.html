@@ -64,6 +64,12 @@
   details.sc-alt[open] summary .chev{transform:rotate(180deg)}
   details.sc-alt .sc-alt-body{padding:4px 12px 2px}
 
+  /* جدول «فروش واقعی روز»: جستجو، شمارش و خروجی اکسل (۲۰۲۶-۱۱-۲۳) */
+  .sc-sales-tools .sc-count{color:var(--ink-3);font-size:12.5px;white-space:nowrap}
+  .sc-sales-tools #salesExportBtn{margin-inline-start:auto}
+  #salesTable .sc-code{direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #salesTable td.sc-codes{white-space:normal;overflow-wrap:anywhere}
+
   @media (max-width:860px){
     .sc-toolbar .field,.sc-toolbar .field.sc-file{flex:1 1 140px}
     .view .sc-filters select{max-width:none}
@@ -148,9 +154,15 @@
             <div id="salesEmpty" class="empty-state panel" style="display:none;">
               <div class="empty-st"><span class="ei" aria-hidden="true"><i class="ti ti-receipt-off"></i></span><b>فروشی برای این روز ثبت نشده.</b><span>«دریافت از سپیدز» را بزنید (یا اکسل فروش را آپلود کنید) یا تاریخ دیگری انتخاب کنید.</span></div>
             </div>
+            <!-- ۲۰۲۶-۱۱-۲۳: جستجوی کالا (نام/کد ERP/کد سپیدز، سمت کاربر) + شمارش + خروجی اکسل همه‌ی ردیف‌های روز -->
+            <div class="sc-filters sc-sales-tools" id="salesTools" style="display:none;">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><input type="search" id="salesSearch" placeholder="جستجوی نام، کد ERP یا کد سپیدز" aria-label="جستجوی کالا در فروش واقعی روز" oninput="applySalesFilter()"></div>
+              <span class="sc-count" id="salesCount" aria-live="polite"></span>
+              <button type="button" class="btn" id="salesExportBtn" onclick="exportSalesDay()"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+            </div>
             <div class="tbl-wrap" style="display:none;">
               <table id="salesTable" style="display:none;">
-                <thead><tr><th>کالا</th><th>واحد</th><th>تعداد فروش</th><th>قیمت واحد</th><th>قیمت کل</th></tr></thead>
+                <thead><tr><th>کالا</th><th>کد ERP</th><th>کد سپیدز</th><th>واحد</th><th>تعداد فروش</th><th>قیمت واحد</th><th>قیمت کل</th></tr></thead>
                 <tbody id="salesTableBody"></tbody>
               </table>
             </div>
@@ -485,11 +497,18 @@
         }
     }
 
+    // ردیف‌ها و روزِ جدول «فروش واقعی روز» که الان نمایش داده می‌شود (برای جستجو و خروجی اکسل)
+    var salesRows = [];
+    var salesShownDate = null;
+
     async function loadSalesDay(dateOverride) {
         var date = (typeof dateOverride === 'string' && dateOverride) ? dateOverride : document.getElementById('salesDate').value;
         document.getElementById('salesLoading').style.display = 'block';
         document.getElementById('salesEmpty').style.display = 'none';
         showTable('salesTable', false);
+        document.getElementById('salesTools').style.display = 'none';
+        salesRows = [];
+        salesShownDate = null;
 
         var rows = await apiGet('/api/branch/SalesActual?facilityId=' + facilityId + '&date=' + date);
         document.getElementById('salesLoading').style.display = 'none';
@@ -515,10 +534,61 @@
         rows.forEach(function (r) {
             var tr = document.createElement('tr');
             var totalPrice = r.qtySold * r.price;
-            tr.innerHTML = '<td>' + r.itemName + '</td><td>' + (r.unitTitle || '—') + '</td><td>' + r.qtySold + '</td><td>' + r.price + '</td><td>' + totalPrice + '</td>';
+            tr.innerHTML = '<td>' + escHtml(r.itemName) + '</td>'
+                + '<td><span class="sc-code">' + (r.erpCode ? escHtml(r.erpCode) : '—') + '</span></td>'
+                + '<td class="sc-codes">' + (r.sepidzCodes ? '<span class="sc-code">' + escHtml(r.sepidzCodes) + '</span>' : '—') + '</td>'
+                + '<td>' + (r.unitTitle ? escHtml(r.unitTitle) : '—') + '</td><td>' + r.qtySold + '</td><td>' + r.price + '</td><td>' + totalPrice + '</td>';
+            tr.setAttribute('data-search', salesSearchText(r));
             body.appendChild(tr);
         });
+        salesRows = rows;
+        salesShownDate = date;
         showTable('salesTable', true);
+        document.getElementById('salesTools').style.display = '';
+        applySalesFilter();
+    }
+
+    // ۲۰۲۶-۱۱-۲۳: جستجوی سمت کاربر در «فروش واقعی روز» (نام، کد ERP یا کد سپیدز) + شمارش «N از M کالا» + خروجی اکسل
+    // (salesRows / salesShownDate بالای loadSalesDay تعریف شده‌اند)
+
+    // ي→ی، ك→ک، حذف نیم‌فاصله (ZWNJ)، ارقام فارسی/عربی → لاتین، حروف کوچک
+    function normSalesSearch(s) {
+        return String(s === null || s === undefined ? '' : s)
+            .replace(/\u064A/g, '\u06CC').replace(/\u0643/g, '\u06A9').replace(/\u200C/g, '')
+            .replace(/[\u06F0-\u06F9]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); })
+            .replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+            .toLowerCase().trim();
+    }
+
+    function salesSearchText(r) {
+        return normSalesSearch([r.itemName, r.erpCode, r.sepidzCodes].join(' '));
+    }
+
+    function applySalesFilter() {
+        var q = normSalesSearch(document.getElementById('salesSearch').value);
+        var body = document.getElementById('salesTableBody');
+        var nm = body.querySelector('tr.sc-nomatch');
+        if (nm) nm.remove();
+        var total = 0, shown = 0;
+        Array.prototype.forEach.call(body.rows, function (tr) {
+            total++;
+            var ok = !q || (tr.getAttribute('data-search') || '').indexOf(q) >= 0;
+            tr.hidden = !ok;
+            if (ok) shown++;
+        });
+        if (total > 0 && shown === 0) {
+            var row = document.createElement('tr');
+            row.className = 'sc-nomatch';
+            row.innerHTML = '<td colspan="7" class="muted">کالایی با این جستجو پیدا نشد.</td>';
+            body.appendChild(row);
+        }
+        document.getElementById('salesCount').textContent = faNum(shown) + ' از ' + faNum(total) + ' کالا';
+    }
+
+    // اکسل همه‌ی ردیف‌های روزِ نمایش‌داده‌شده (نه فقط فیلترشده‌ها)
+    async function exportSalesDay() {
+        var date = salesShownDate || document.getElementById('salesDate').value;
+        await apiDownload('/api/branch/SalesActual/export?facilityId=' + facilityId + '&date=' + date, 'sales-actual-' + date + '.xlsx');
     }
 
     // ---------- تب ۲: مصرف مواد ----------

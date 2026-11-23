@@ -6,6 +6,7 @@ using NSSemroonBranchApp.Domain.Entities;
 using NSSemroonBranchApp.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using NSShemroonPricingApp.Application.Sepidz;
 
 namespace NSSemroonBranchApp.Controllers
 {
@@ -22,17 +23,21 @@ namespace NSSemroonBranchApp.Controllers
         private readonly ICurrentUserService _currentUserService;
         private readonly ISalesActualImportService _importService;
         private readonly ISalesActualSepidzService _sepidzService;
+        private readonly ISalesActualCodeSource? _codeSource;
 
+        /// <param name="codeSource">پل پنل مرکزی برای ستون‌های «کد ERP» و «کد سپیدز» (۲۰۲۶-۱۱-۲۳)؛ در DI همیشه ثبت است.</param>
         public SalesActualController(
             BranchDbContext db,
             ICurrentUserService currentUserService,
             ISalesActualImportService importService,
-            ISalesActualSepidzService sepidzService)
+            ISalesActualSepidzService sepidzService,
+            ISalesActualCodeSource? codeSource = null)
         {
             _db = db;
             _currentUserService = currentUserService;
             _importService = importService;
             _sepidzService = sepidzService;
+            _codeSource = codeSource;
         }
 
         /// <summary>
@@ -60,6 +65,29 @@ namespace NSSemroonBranchApp.Controllers
         [HttpGet]
         public async Task<IActionResult> Get([FromQuery] int facilityId, [FromQuery] DateOnly date)
         {
+            return Ok(await DayRowsAsync(facilityId, date));
+        }
+
+        /// <summary>
+        /// GET export?facilityId=&amp;date= — «خروجی اکسل» فروش واقعی روز (۲۰۲۶-۱۱-۲۳): همه‌ی ردیف‌های روز با کد ERP و کد سپیدز و جمع.
+        /// همان دسترسی GET (BranchAuthorize + FacilityScope)؛ روز بدون ردیف = ۴۰۴ با پیام فارسی.
+        /// </summary>
+        [HttpGet("export")]
+        public async Task<IActionResult> Export([FromQuery] int facilityId, [FromQuery] DateOnly date)
+        {
+            var rows = await DayRowsAsync(facilityId, date);
+            if (rows.Count == 0)
+                return NotFound(new { message = EmptyDayExportMessage, code = "no_sales" });
+            rows = rows.OrderBy(r => r.ItemName, StringComparer.Ordinal).ThenBy(r => r.ItemId).ToList();
+            return File(SalesActualExcel.Build(rows, date),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                SalesActualExcel.FileName(date));
+        }
+
+        public const string EmptyDayExportMessage = "فروشی برای این روز ثبت نشده است؛ خروجی اکسل خالی ساخته نمی‌شود.";
+
+        private async Task<List<SalesActualItemDto>> DayRowsAsync(int facilityId, DateOnly date)
+        {
             var items = await _db.SalesActualEntries
                 .Where(f => f.FacilityId == facilityId && f.SaleDate == date)
                 .Select(f => new SalesActualItemDto
@@ -74,8 +102,29 @@ namespace NSSemroonBranchApp.Controllers
                     ProductTitle = f.ProductTitle
                 })
                 .ToListAsync();
+            await FillCodesAsync(items);
+            return items;
+        }
 
-            return Ok(items);
+        /// <summary>کد ERP و کد سپیدز هر ردیف از پل پنل مرکزی (فقط دیتابیس اپ). بدون پل (ساخت دستی در تست‌های قدیمی) = کد ERP همان شناسه‌ی PFA.</summary>
+        private async Task FillCodesAsync(List<SalesActualItemDto> items)
+        {
+            if (items.Count == 0) return;
+            var codes = _codeSource == null
+                ? new Dictionary<int, SalesActualItemCodes>()
+                : await _codeSource.CodesForPfasAsync(items.Select(i => i.ItemId).Distinct().ToList(), HttpContext?.RequestAborted ?? default);
+            foreach (var i in items)
+            {
+                if (codes.TryGetValue(i.ItemId, out var c))
+                {
+                    i.ErpCode = c.ErpCode;
+                    i.SepidzCodes = c.SepidzCodes;
+                }
+                else
+                {
+                    i.ErpCode = i.ItemId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
         }
 
         [HttpGet("period")]
@@ -96,6 +145,7 @@ namespace NSSemroonBranchApp.Controllers
                     ProductTitle = f.ProductTitle
                 })
                 .ToListAsync();
+            await FillCodesAsync(items);
 
             return Ok(items);
         }

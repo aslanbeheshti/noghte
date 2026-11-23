@@ -243,6 +243,7 @@ public class EndpointTableTests
         Assert.Equal(new[]
         {
             "GET /api/branch/salesactual",
+            "GET /api/branch/salesactual/export",
             "GET /api/branch/salesactual/period",
             "GET /api/branch/salesactual/template",
             "POST /api/branch/salesactual",
@@ -254,6 +255,14 @@ public class EndpointTableTests
         Assert.Contains(fetch.Descriptor.FilterDescriptors, f => f.Filter is FacilityScopeAttribute);
         Assert.Contains(fetch.Descriptor.EndpointMetadata, m => m is BranchAuthorizeAttribute);
         Assert.DoesNotContain(fetch.Descriptor.EndpointMetadata, m => m is BranchAuthorizeAttribute a && a.AllowedRoles.Count > 0);
+
+        // «خروجی اکسل» فروش واقعی روز (۲۰۲۶-۱۱-۲۳): همان دسترسی GET روز (BranchAuthorize بدون نقش + FacilityScope)
+        var export = eps.Single(e => e.Route.EndsWith("/export", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("Export", export.Action);
+        Assert.Contains(export.Descriptor.FilterDescriptors, f => f.Filter is FacilityScopeAttribute);
+        Assert.Contains(export.Descriptor.EndpointMetadata, m => m is BranchAuthorizeAttribute);
+        Assert.DoesNotContain(export.Descriptor.EndpointMetadata, m => m is BranchAuthorizeAttribute a && a.AllowedRoles.Count > 0);
+        Assert.Contains(export.Descriptor.Parameters, p => p.Name == "facilityId" && p.ParameterType == typeof(int));
     }
 
     [Fact]
