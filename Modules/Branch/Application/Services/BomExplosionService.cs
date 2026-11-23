@@ -29,7 +29,8 @@ namespace NSSemroonBranchApp.Application.Services
             Dictionary<int, decimal> rootItemsWithQty,
             DateOnly date,
             bool applySemiFinishedException = false,
-            bool alwaysExplodeRoot = false)
+            bool alwaysExplodeRoot = false,
+            IReadOnlyDictionary<int, List<(IReadOnlyCollection<int> Channels, decimal Qty)>>? rootChannelSplits = null)
         {
             _callCount = 0;
 
@@ -51,10 +52,13 @@ namespace NSSemroonBranchApp.Application.Services
             foreach (var kvp in rootItemsWithQty)
             {
                 var visited = new HashSet<int>();
+                List<(IReadOnlyCollection<int> Channels, decimal Qty)>? split = null;
+                if (rootChannelSplits != null && rootChannelSplits.TryGetValue(kvp.Key, out var s) && s != null && s.Count > 0 && s.Sum(x => x.Qty) > 0)
+                    split = s; // بدون داده یا جمع ≤ ۰ = همه‌ی ردیف‌ها (مثل قبل)
                 await ExplodeSingleAsync(
                     erpClient, kvp.Key, kvp.Value, date,
                     centralActiveIds, semiFinishedTypeInfo, ingredientsCache, pfaLookupCache, pfaInfoCache,
-                    resultAccumulator, visited, 0, applySemiFinishedException, alwaysExplodeRoot);
+                    resultAccumulator, visited, 0, applySemiFinishedException, alwaysExplodeRoot, split);
             }
 
             Console.WriteLine("[BOM] تمام شد. تعداد مواد پایه پیدا‌شده: " + resultAccumulator.Count.ToString());
@@ -73,7 +77,8 @@ namespace NSSemroonBranchApp.Application.Services
             HashSet<int> visited,
             int depth,
             bool applySemiFinishedException,
-            bool alwaysExplodeRoot = false)
+            bool alwaysExplodeRoot = false,
+            List<(IReadOnlyCollection<int> Channels, decimal Qty)>? rootChannelSplit = null)
         {
             Console.WriteLine("[BOM] عمق " + depth.ToString() + " -> pfaId=" + pfaId.ToString() + " qty=" + qty.ToString());
 
@@ -139,8 +144,25 @@ namespace NSSemroonBranchApp.Application.Services
                 return;
             }
 
+            // کانال فروش (۲۰۲۶-۱۱-۲۳): فقط لایه‌ی ۱ کالای فروخته‌شده؛ ضریب هر ردیف = سهم تفکیک‌هایی که ردیف برایشان حساب می‌شود
+            var channelSplitTotal = depth == 0 && rootChannelSplit != null ? rootChannelSplit.Sum(x => x.Qty) : 0m;
+
             foreach (var ing in ingredients)
             {
+                var lineFactor = 1m;
+                if (channelSplitTotal > 0)
+                {
+                    var appliedQty = rootChannelSplit!
+                        .Where(x => ConsumptionVarianceExplosion.LineApplies(ing.SalesChannels, x.Channels))
+                        .Sum(x => x.Qty);
+                    lineFactor = Math.Max(0m, appliedQty / channelSplitTotal);
+                    if (lineFactor == 0m)
+                    {
+                        Console.WriteLine("[BOM] ردیف " + ing.ProductId.ToString() + " برای کانال‌های فروش pfaId=" + pfaId.ToString() + " حساب نشد");
+                        continue;
+                    }
+                }
+
                 var pfaLookup = await ResolvePfaAsync(erpClient, ing.ProductId, pfaLookupCache);
 
                 if (pfaLookup == null)
@@ -149,7 +171,7 @@ namespace NSSemroonBranchApp.Application.Services
                     continue;
                 }
 
-                var childQty = ing.Qty * qty;
+                var childQty = ing.Qty * qty * lineFactor;
                 var childVisited = new HashSet<int>(visited);
 
                 await ExplodeSingleAsync(
@@ -275,6 +297,11 @@ namespace NSSemroonBranchApp.Application.Services
                     if (el.TryGetProperty("productTitle", out var titleProp)) dto.ProductTitle = titleProp.GetString() ?? "";
                     if (el.TryGetProperty("qty", out var qtyProp)) dto.Qty = qtyProp.GetDecimal();
                     if (el.TryGetProperty("unitId", out var unitProp)) dto.UnitId = unitProp.GetInt32();
+                    if (el.TryGetProperty("salesChannels", out var chProp) && chProp.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var ch in chProp.EnumerateArray())
+                            if (ch.ValueKind == JsonValueKind.Number && ch.TryGetInt32(out var chId)) dto.SalesChannels.Add(chId);
+                    }
 
                     list.Add(dto);
                 }

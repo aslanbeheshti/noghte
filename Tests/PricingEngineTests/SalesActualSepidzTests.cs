@@ -712,8 +712,11 @@ public class SalesActualSepidzTests : IDisposable
         };
         public readonly List<Dictionary<int, decimal>> Roots = new();
         public readonly List<bool> ExplodeRootFlags = new();
-        public Task<List<BomLeafIngredientDto>> ExplodeManyAsync(IErpClient erpClient, Dictionary<int, decimal> rootItemsWithQty, DateOnly date, bool applySemiFinishedException = false, bool alwaysExplodeRoot = false)
+        public readonly List<IReadOnlyDictionary<int, List<(IReadOnlyCollection<int> Channels, decimal Qty)>>?> ChannelSplits = new();
+        public Task<List<BomLeafIngredientDto>> ExplodeManyAsync(IErpClient erpClient, Dictionary<int, decimal> rootItemsWithQty, DateOnly date, bool applySemiFinishedException = false, bool alwaysExplodeRoot = false,
+            IReadOnlyDictionary<int, List<(IReadOnlyCollection<int> Channels, decimal Qty)>>? rootChannelSplits = null)
         {
+            ChannelSplits.Add(rootChannelSplits);
             Roots.Add(new Dictionary<int, decimal>(rootItemsWithQty));
             ExplodeRootFlags.Add(alwaysExplodeRoot);
             var leaves = rootItemsWithQty

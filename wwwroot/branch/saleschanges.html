@@ -515,6 +515,8 @@
         if (result === null) return;
         msgBox.innerHTML = (!apiFailed(result) && result.success)
             ? msgHtml(true, escHtml(result.message))
+                // کانال فروش (۲۰۲۶-۱۱-۲۳): یادداشت یک‌خطی — کالاهای با کانال اعمال‌شده / بدون داده‌ی کانال (همه‌ی ردیف‌ها)
+                + (result.channelNote ? '<div class="sub" id="consumptionChannelNote">' + escHtml(result.channelNote) + '</div>' : '')
             : msgHtml(false, escHtml(apiErrorMessage(result, 'محاسبه‌ی مصرف ناموفق بود.')));
         loadConsumptionDay();
     }

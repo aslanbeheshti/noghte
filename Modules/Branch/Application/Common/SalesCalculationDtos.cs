@@ -44,6 +44,12 @@ namespace NSSemroonBranchApp.Application.Common
         public bool Success { get; set; }
         public string Message { get; set; } = string.Empty;
         public int ItemCount { get; set; }
+        /// <summary>کالاهای فروخته‌شده‌ای که کانال فروش سپیدز روی لایه‌ی ۱ BOM آن‌ها اعمال شد (افزوده‌ی ۲۰۲۶-۱۱-۲۳)</summary>
+        public int ChannelAppliedCount { get; set; }
+        /// <summary>کالاهای فروخته‌شده‌ای که داده‌ی کانال نداشتند و با همه‌ی ردیف‌ها حساب شدند (افزوده‌ی ۲۰۲۶-۱۱-۲۳)</summary>
+        public int ChannelFallbackCount { get; set; }
+        /// <summary>یادداشت یک‌خطی کانال برای تب BOM (افزوده‌ی ۲۰۲۶-۱۱-۲۳)</summary>
+        public string ChannelNote { get; set; } = string.Empty;
     }
 
     public class SalesConsumptionItemDto

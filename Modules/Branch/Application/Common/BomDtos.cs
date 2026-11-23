@@ -9,6 +9,9 @@
         public string ProductTitle { get; set; } = string.Empty;
         public decimal Qty { get; set; }
         public int UnitId { get; set; }
+
+        /// <summary>کانال‌های فروش ردیف (salesChannels در ERP)؛ خالی = همه‌ی کانال‌ها (افزوده‌ی ۲۰۲۶-۱۱-۲۳)</summary>
+        public List<int> SalesChannels { get; set; } = new();
     }
 
     /// <summary>

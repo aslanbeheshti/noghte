@@ -4,6 +4,7 @@ using NSSemroonBranchApp.Application.Interfaces;
 using NSSemroonBranchApp.Domain.Entities;
 using NSSemroonBranchApp.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using NSShemroonPricingApp.Application.Sepidz;
 
 namespace NSSemroonBranchApp.Application.Services
 {
@@ -20,20 +21,64 @@ namespace NSSemroonBranchApp.Application.Services
         private readonly IBomExplosionService _bomExplosionService;
         private readonly IDayClosureService _dayClosureService;
         private readonly IItemMetadataLookupService _metadataLookupService;
+        private readonly IConsumptionVarianceSource? _channelSource;
 
         public SalesConsumptionCalculationService(
             BranchDbContext db,
             IErpClientFactory erpClientFactory,
             IBomExplosionService bomExplosionService,
             IDayClosureService dayClosureService,
-            IItemMetadataLookupService metadataLookupService)
+            IItemMetadataLookupService metadataLookupService,
+            IConsumptionVarianceSource? channelSource = null)
         {
             _db = db;
             _erpClientFactory = erpClientFactory;
             _bomExplosionService = bomExplosionService;
             _dayClosureService = dayClosureService;
             _metadataLookupService = metadataLookupService;
+            _channelSource = channelSource;
         }
+
+        /// <summary>
+        /// تفکیک کانال هر PFA فروخته‌شده از فروش ذخیره‌شده‌ی سپیدز همین شعبه و روز (فقط دیتابیس اپ، بدون فراخوانی سپیدز؛ ۲۰۲۶-۱۱-۲۳).
+        /// فقط اتصال‌های تأییدشده. خطا یا نبودِ منبع = Failed، شعبه‌ی بدون نگاشت سپیدز = NoSepidzBranch؛ هر دو بدون تفکیک (همه‌ی ردیف‌ها، مثل قبل).
+        /// </summary>
+        private async Task<(ChannelReadStatus Status, Dictionary<int, List<(IReadOnlyCollection<int> Channels, decimal Qty)>> Splits)> LoadChannelSplitsAsync(int facilityId, DateOnly date)
+        {
+            var result = new Dictionary<int, List<(IReadOnlyCollection<int> Channels, decimal Qty)>>();
+            if (_channelSource == null) return (ChannelReadStatus.Failed, result);
+            BranchDaySales sales;
+            try
+            {
+                sales = await _channelSource.GetDaySalesAsync(facilityId, date);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[محاسبه مصرف] خواندن کانال‌های فروش سپیدز ناموفق بود؛ همه‌ی ردیف‌ها حساب می‌شوند: " + ex.Message);
+                return (ChannelReadStatus.Failed, result);
+            }
+            if (sales.SepidzBranchIds == null || sales.SepidzBranchIds.Count == 0) return (ChannelReadStatus.NoSepidzBranch, result);
+            foreach (var line in sales.Lines)
+            {
+                if (line.MapState != BranchDaySaleMapStates.Confirmed || line.PfaId is not int pfa || line.Quantity == 0) continue;
+                if (!result.TryGetValue(pfa, out var list)) result[pfa] = list = new List<(IReadOnlyCollection<int> Channels, decimal Qty)>();
+                list.Add((line.Channels ?? new List<int>(), line.Quantity));
+            }
+            return (ChannelReadStatus.Ok, result);
+        }
+
+        private enum ChannelReadStatus { Ok, Failed, NoSepidzBranch }
+
+        public const string ChannelReadFailedNote = "خواندن کانال‌های فروش ناموفق بود؛ همه‌ی ردیف‌های BOM حساب شد";
+        public const string NoSepidzBranchNote = "این شعبه به شعبه‌ی سپیدز نگاشت نشده؛ همه‌ی ردیف‌ها حساب شد";
+
+        private static string ChannelNoteOf(ChannelReadStatus status, int applied, int fallback) => status switch
+        {
+            ChannelReadStatus.Failed => ChannelReadFailedNote,
+            ChannelReadStatus.NoSepidzBranch => NoSepidzBranchNote,
+            _ => "برای " + applied.ToString() + " کالای فروخته‌شده داده‌ی کانال بود و کانال‌ها اعمال شد؛ "
+                 + fallback.ToString() + " کالا داده‌ی کانال نداشت و با همه‌ی ردیف‌های BOM حساب شد."
+        };
 
         public async Task<SalesConsumptionRunResultDto> RunAsync(CurrentUserInfo user, DateOnly date)
         {
@@ -74,7 +119,18 @@ namespace NSSemroonBranchApp.Application.Services
             var isIranianBranch = FacilityIds.IsSplitSemiFinishedBranch(user.FacilityId);
             var erpClient = _erpClientFactory.CreateForBranch(user.ErpUsername, user.ErpPasswordDecrypted);
 
-            var leaves = await _bomExplosionService.ExplodeManyAsync(erpClient, rootItems, date, isIranianBranch, alwaysExplodeRoot: true);
+            // کانال فروش (۲۰۲۶-۱۱-۲۳): فقط سهم‌ها از QtySold؛ بدون داده یا جمع ≤ ۰ = همه‌ی ردیف‌ها
+            var (channelStatus, allSplits) = await LoadChannelSplitsAsync(user.FacilityId, date);
+            var rootSplits = new Dictionary<int, List<(IReadOnlyCollection<int> Channels, decimal Qty)>>();
+            foreach (var id in rootItems.Keys)
+            {
+                if (allSplits.TryGetValue(id, out var split) && split.Sum(x => x.Qty) > 0) rootSplits[id] = split;
+            }
+            var channelApplied = rootSplits.Count;
+            var channelFallback = rootItems.Count - channelApplied;
+
+            var leaves = await _bomExplosionService.ExplodeManyAsync(erpClient, rootItems, date, isIranianBranch, alwaysExplodeRoot: true,
+                rootChannelSplits: rootSplits.Count > 0 ? rootSplits : null);
             var metadataByItemId = await _metadataLookupService.GetForFacilityAsync(erpClient, user.FacilityId);
 
             // تصمیم کاربر ۲۰۲۶-۱۱-۲۲ «محاسبهٔ مصرف، روز را کامل از نو بسازد»: همه‌ی ردیف‌های مصرف این شعبه و روز حذف و برگ‌های تازه
@@ -104,7 +160,10 @@ namespace NSSemroonBranchApp.Application.Services
             {
                 Success = true,
                 Message = "مصرف مواد برای " + leaves.Count.ToString() + " قلم کالا محاسبه شد.",
-                ItemCount = leaves.Count
+                ItemCount = leaves.Count,
+                ChannelAppliedCount = channelApplied,
+                ChannelFallbackCount = channelFallback,
+                ChannelNote = ChannelNoteOf(channelStatus, channelApplied, channelFallback)
             };
         }
 
