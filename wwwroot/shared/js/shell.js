@@ -25,8 +25,11 @@
       { href: '/branch/issuance.html', key: 'issuance', icon: 'file-plus', text: 'ثبت حواله' }
     ] },
     { label: 'گزارش', items: [
-      { href: '/branch/saleschanges.html', key: 'saleschanges', icon: 'chart-line', text: 'محاسبات فروش' },
-      { href: '/branch/variance.html', key: 'variance', icon: 'scale', text: 'انحراف مصرف روزانه', id: 'navVariance', variance: true }
+      // «محاسبات فروش و انحراف مصرف» (۲۰۲۶-۱۱-۲۳): یک پیوند به صفحه‌ی مراحل؛ روی دو صفحه‌ی قدیمی هم (also) فعال نشان داده می‌شود
+      { href: '/branch/sales-variance.html', key: 'sales-variance', icon: 'route', text: 'محاسبات فروش و انحراف مصرف', id: 'navSalesVariance', also: ['saleschanges', 'variance'] },
+      // دو پیوند قدیمی: نشانی‌ها کار می‌کنند ولی در منو پنهان‌اند (legacy)
+      { href: '/branch/saleschanges.html', key: 'saleschanges', icon: 'chart-line', text: 'محاسبات فروش', legacy: true },
+      { href: '/branch/variance.html', key: 'variance', icon: 'scale', text: 'انحراف مصرف روزانه', id: 'navVariance', variance: true, legacy: true }
     ] },
     { label: 'مدیریت', items: [
       { href: '/users.html', key: 'users', icon: 'users', text: 'مدیریت کاربران', id: 'navUserManagement', users: true },
@@ -66,11 +69,13 @@
         if (module === 'pricing') return it.roles.split(',').indexOf(role) >= 0;
         return !it.role || it.role === role;
       }).map(function (it) {
-        var href = it.href || ('/pricing/#' + it.v), key = it.key || it.v, on = key === active;
+        var href = it.href || ('/pricing/#' + it.v), key = it.key || it.v;
+        var on = !it.legacy && (key === active || (!!it.also && it.also.indexOf(active) >= 0));
         // «انحراف مصرف روزانه»: ادمین کل همیشه؛ بقیه طبق canUseConsumptionVariance (اول از localStorage، بعد از /api/auth/me)
         var cvHidden = it.variance && role !== 'SuperAdmin' && S.get('canUseConsumptionVariance') !== 'true';
         return '<a class="nb' + (on ? ' on' : '') + '" href="' + esc(href) + '"' + (it.id ? ' id="' + it.id + '"' : '') +
-          (it.users ? ' data-users="1" hidden' : '') + (it.variance ? ' data-variance="1"' + (cvHidden ? ' hidden' : '') : '') +
+          (it.users ? ' data-users="1" hidden' : '') + (it.variance ? ' data-variance="1"' + (cvHidden && !it.legacy ? ' hidden' : '') : '') +
+          (it.legacy ? ' data-legacy="1" hidden' : '') + (it.also ? ' data-also="' + esc(it.also.join(' ')) + '"' : '') +
           (on ? ' aria-current="page"' : '') + '>' + ic(it.icon) + '<span>' + esc(it.text) + '</span></a>';
       }).join('');
       return items ? '<div class="nav-group"><div class="nav-label">' + esc(g.label) + '</div>' + items + '</div>' : '';
@@ -128,11 +133,23 @@
 
   function toast(m, err) { if (w.UI && w.UI.toast) w.UI.toast(m, err); }
 
+  /** پیوند منو با data-also (مثل «محاسبات فروش و انحراف مصرف») روی صفحه‌های هم‌خانواده هم فعال می‌ماند؛
+      پیوندهای legacy (پنهان) هیچ‌وقت فعال نیستند. بعد از highlightActiveNav (branch/js/common.js) هم دوباره اجرا می‌شود. */
+  function syncNavAliases(active) {
+    Array.prototype.forEach.call(d.querySelectorAll('#nav a[data-legacy]'), function (a) { a.classList.remove('on'); a.removeAttribute('aria-current'); });
+    Array.prototype.forEach.call(d.querySelectorAll('#nav a[data-also]'), function (a) {
+      if ((a.getAttribute('data-also') || '').split(' ').indexOf(active) < 0) return;
+      a.classList.add('on'); a.setAttribute('aria-current', 'page');
+    });
+  }
+
   /** opts: {module?, active, title, group?} — module پیش‌فرض: ماژول نشست فعلی. */
   function mount(opts) {
     opts = opts || {};
     var module = opts.module || S.module();
     renderSide(module, opts.active);
+    // initShell صفحه‌های شعبه بعد از mount، highlightActiveNav را همزمان صدا می‌زند؛ این microtask بعد از آن اجرا می‌شود
+    if (module === 'branch' && w.Promise) w.Promise.resolve().then(function () { syncNavAliases(opts.active); });
     renderTop(module, opts);
     if (opts.title) d.title = opts.title + ' | نگین سلامت شمرون';
     S.bindModuleControls({ badge: d.getElementById('mod-badge'), switchBtn: d.getElementById('switch-mod'), logoutBtn: d.getElementById('logout'), onError: function (m) { toast(m, 1); } });
@@ -160,10 +177,10 @@
     el = d.getElementById('who-av'); if (el) el.textContent = name.trim().charAt(0);
     el = d.getElementById('who-role'); if (el) el.textContent = roleLine(module);
     Array.prototype.forEach.call(d.querySelectorAll('#nav a[data-users]'), function (a) { a.hidden = !me.canManageUsers; });
-    Array.prototype.forEach.call(d.querySelectorAll('#nav a[data-variance]'), function (a) { a.hidden = me.canUseConsumptionVariance !== true; });
+    Array.prototype.forEach.call(d.querySelectorAll('#nav a[data-variance]:not([data-legacy])'), function (a) { a.hidden = me.canUseConsumptionVariance !== true; });
     S.bindModuleControls({ badge: d.getElementById('mod-badge'), switchBtn: d.getElementById('switch-mod'), onError: function (m) { toast(m, 1); } });
     w.dispatchEvent(new CustomEvent('shell:me', { detail: me }));
   }
 
-  w.Shell = { mount: mount, refreshMe: refreshMe, esc: esc, icon: ic, ROLE_FA: ROLE_FA, todayFa: todayFa };
+  w.Shell = { mount: mount, refreshMe: refreshMe, esc: esc, icon: ic, ROLE_FA: ROLE_FA, todayFa: todayFa, syncNavAliases: syncNavAliases };
 })(window, document);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#5B4CF0">
-<title>انحراف مصرف روزانه | نگین سلامت شمرون</title>
+<title>محاسبات فروش و انحراف مصرف — انحراف مصرف روزانه | نگین سلامت شمرون</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
@@ -29,6 +29,14 @@
   .cv-note{font-size:12.5px;color:var(--ink-3);margin:6px 0 0}
   .cv-empty{font-size:13px;color:var(--ink-3);padding:10px 0}
   .steps .panel{margin-bottom:14px}
+  /* پیوند مستقیم #step-N از «محاسبات فروش و انحراف مصرف»: جا برای نوار بالا + حلقه‌ی کم‌رنگ روی مرحله‌ی هدف */
+  .steps .panel[id^="step-"]{scroll-margin-top:88px}
+  .steps .panel[id^="step-"]:focus{outline:none}
+  .steps .panel.cv-target{box-shadow:0 0 0 3px var(--primary-tint),var(--shadow)}
+  /* «همه‌ی مراحل»: بازگشت به صفحه‌ی «محاسبات فروش و انحراف مصرف» (sales-variance.html) */
+  .sv-back{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-bottom:12px;padding:6px 16px;border-radius:var(--r-pill);background:var(--surface);box-shadow:var(--shadow);color:var(--primary-ink);font-size:13px;font-weight:700;text-decoration:none;transition:background-color .2s}
+  .sv-back:hover{background:var(--primary-tint-2)}
+  .sv-back:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
   @media (max-width:560px){
     .cv-bar .field{flex:1 1 100%}
     .cv-acts .btn{flex:1 1 auto}
@@ -43,6 +51,7 @@
     <header class="topbar" id="topbar"></header>
     <div class="content">
       <section class="view on" id="v-variance">
+        <a class="sv-back" id="svBackLink" href="/branch/sales-variance.html"><i class="ti ti-layout-grid" aria-hidden="true"></i>همه‌ی مراحل</a>
         <div class="page-head">
           <div class="ph-text">
             <span class="ph-ic" aria-hidden="true"><i class="ti ti-scale"></i></span>
@@ -72,14 +81,14 @@
 
         <div class="steps" id="steps" hidden>
           <!-- ۱ -->
-          <div class="panel">
+          <div class="panel" id="step-1" tabindex="-1">
             <div class="cv-step-h"><h2><span class="step-num">۱</span>دریافت فروش سپیدز</h2></div>
             <div class="cv-status" id="s1Status"></div>
             <div class="cv-acts"><button type="button" class="btn primary" id="fetchBtn"><i class="ti ti-cloud-download" aria-hidden="true"></i>دریافت فروش سپیدز</button></div>
           </div>
 
           <!-- ۲ و ۳ -->
-          <div class="panel">
+          <div class="panel" id="step-2" tabindex="-1">
             <div class="cv-step-h"><h2><span class="step-num">۲</span>حواله‌ی فروش (لایه‌ی ۱ BOM)</h2></div>
             <p class="cv-note">هر محصول فروخته‌شده فقط تا ردیف‌های سطح اول BOM فروشش شکسته می‌شود (با بسته‌بندی، به تفکیک کانال فروش)، به واحد انبار کالا.</p>
             <div class="cv-status" id="s3Status"></div>
@@ -92,14 +101,14 @@
           </div>
 
           <!-- ۴ -->
-          <div class="panel">
+          <div class="panel" id="step-3" tabindex="-1">
             <div class="cv-step-h"><h2><span class="step-num">۳</span>شمارش انبار</h2></div>
             <div class="cv-status" id="s4Status"></div>
             <p class="cv-note">شمارش پایان روز را در صفحه‌ی «شمارش انبار» ثبت و تأیید نهایی کنید؛ همان تأیید، تصحیح موجودی ERP را ثبت می‌کند.</p>
           </div>
 
           <!-- ۵ -->
-          <div class="panel">
+          <div class="panel" id="step-4" tabindex="-1">
             <div class="cv-step-h"><h2><span class="step-num">۴</span>محاسبه‌ی انحراف</h2></div>
             <div class="cv-status" id="s5Status"></div>
             <div class="cv-acts">
@@ -111,7 +120,7 @@
           </div>
 
           <!-- ۶ -->
-          <div class="panel">
+          <div class="panel" id="step-5" tabindex="-1">
             <div class="cv-step-h"><h2><span class="step-num">۵</span>بستن روز</h2></div>
             <div class="cv-status" id="s6Status"></div>
             <p class="cv-note">با بستن روز، snapshot انحراف یخ می‌زند و محاسبه‌ی دوباره ممکن نیست. موجودی شمارش‌شده موجودی ابتدای روز بعد است (بدون شمارش: موجودی ERP).</p>
@@ -134,6 +143,7 @@
 <script src="js/jalali.js"></script>
 <script>
     initShell();
+    document.title = 'محاسبات فروش و انحراف مصرف — ' + document.title;
 
     var API = '/api/branch/ConsumptionVariance';
     var S = { state: null, preview: null, busy: false, seq: 0 };
@@ -194,7 +204,22 @@
             if (data.facilityId) $('facSel').value = String(data.facilityId);
         }
         render();
+        scrollToStep();
     }
+
+    // پیوند مستقیم از «محاسبات فروش و انحراف مصرف»: #step-1 … #step-5 (مرحله‌ها تا اولین پاسخ وضعیت پنهان‌اند؛ هر hash یک بار)
+    function scrollToStep() {
+        var m = /^#step-([1-5])$/.exec(window.location.hash || '');
+        if (!m || S.scrolledHash === window.location.hash || $('steps').hidden) return;
+        S.scrolledHash = window.location.hash;
+        var el = $('step-' + m[1]);
+        Array.prototype.forEach.call(document.querySelectorAll('.steps .panel.cv-target'), function (p) { p.classList.remove('cv-target'); });
+        el.classList.add('cv-target');
+        // پرش فوری (نه smooth): بارگذاری‌های بعدی صفحه پیمایش نرم را نیمه‌کاره قطع می‌کرد
+        el.scrollIntoView({ behavior: 'auto', block: 'start' });
+        try { el.focus({ preventScroll: true }); } catch (e) { }
+    }
+    window.addEventListener('hashchange', function () { S.scrolledHash = null; scrollToStep(); });
 
     function render() {
         var st = S.state;
