@@ -40,6 +40,11 @@ namespace NSSemroonBranchApp.Controllers
                 var result = await _calculationService.RunAsync(user, request);
                 return Ok(result);
             }
+            catch (Application.Services.BomExplosionLimitException ex)
+            {
+                // شکستن BOM به سقف ایمنی رسید (۲۰۲۶-۱۱-۲۳): نیاز ناقص ذخیره نمی‌شود
+                return StatusCode(ex.StatusCode, new { message = ex.Message, code = ex.Code });
+            }
             catch (Exception ex) when (MrpPreconditions.IsErpReadFailure(ex))
             {
                 // خواندن موجودی شعبه / BOM از ERP ناموفق بود: همان پاسخ ۵۰۲ صفحه‌های MRP (محاسبه‌ای ذخیره نشده است)

@@ -45,8 +45,16 @@ namespace NSSemroonBranchApp.Controllers
             var user = await GetUserFromTokenAsync();
             if (user == null) return Unauthorized(new { message = "توکن نامعتبر یا موجود نیست." });
 
-            var result = await _consumptionService.RunAsync(user, date);
-            return Ok(result);
+            try
+            {
+                var result = await _consumptionService.RunAsync(user, date);
+                return Ok(result);
+            }
+            catch (Application.Services.BomExplosionLimitException ex)
+            {
+                // شکستن BOM به سقف ایمنی رسید (۲۰۲۶-۱۱-۲۳): مصرف ناقص ذخیره نمی‌شود
+                return StatusCode(ex.StatusCode, new { success = false, message = ex.Message, code = ex.Code });
+            }
         }
 
         [HttpGet("consumption")]
@@ -69,8 +77,15 @@ namespace NSSemroonBranchApp.Controllers
             var user = await GetUserFromTokenAsync();
             if (user == null) return Unauthorized(new { message = "توکن نامعتبر یا موجود نیست." });
 
-            var result = await _ledgerService.RunAsync(user, date);
-            return Ok(result);
+            try
+            {
+                var result = await _ledgerService.RunAsync(user, date);
+                return Ok(result);
+            }
+            catch (Application.Services.BomExplosionLimitException ex)
+            {
+                return StatusCode(ex.StatusCode, new { success = false, message = ex.Message, code = ex.Code });
+            }
         }
 
         [HttpGet("ledger")]

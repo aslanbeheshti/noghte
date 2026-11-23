@@ -19,7 +19,10 @@ namespace NSSemroonBranchApp.Application.Services
     {
         private const int SemiFinishedProductType = 2; // ProductType در ERP: ۲ = «غذای نیمه آماده»
         private const int MaxDepth = 15;
-        private const int MaxTotalCalls = 150;
+        // سقف ایمنی درخواست‌های ERP در یک اجرا (۲۰۲۶-۱۱-۲۳: از ۱۵۰ بالا رفت؛ یک روز شعبه با ~۵۰ کالای فروخته‌شده به سقف قدیم می‌رسید
+        // و بقیه‌ی کالاها بی‌صدا شکسته نمی‌شدند). رسیدن به سقف حالا خطا می‌دهد تا نتیجه‌ی ناقص ذخیره نشود.
+        internal const int DefaultMaxTotalCalls = 5000;
+        internal int MaxTotalCalls { get; set; } = DefaultMaxTotalCalls;
         private const int SemiFinishedTypePageSize = 200;
         private const int MaxSemiFinishedTypePages = 20; // سقف ایمنی، برای جلوگیری از حلقه‌ی بی‌پایان
 
@@ -98,8 +101,9 @@ namespace NSSemroonBranchApp.Application.Services
 
             if (_callCount > MaxTotalCalls)
             {
-                Console.WriteLine("[BOM] هشدار: به سقف تعداد درخواست‌ها رسیدیم، متوقف می‌شویم.");
-                return;
+                Console.WriteLine("[BOM] خطا: به سقف تعداد درخواست‌ها رسیدیم؛ نتیجه‌ی ناقص ذخیره نمی‌شود.");
+                throw new BomExplosionLimitException(
+                    "شکستن BOM به سقف ایمنی " + MaxTotalCalls.ToString() + " درخواست ERP رسید و نیمه‌کاره ماند؛ نتیجه ذخیره نشد. با پشتیبانی تماس بگیرید.");
             }
 
             if (depth > MaxDepth)
@@ -439,5 +443,15 @@ namespace NSSemroonBranchApp.Application.Services
             cache[pfaId] = found;
             return found;
         }
+    }
+}
+namespace NSSemroonBranchApp.Application.Services
+{
+    /// <summary>
+    /// شکستن BOM به سقف ایمنی درخواست‌های ERP رسید (۲۰۲۶-۱۱-۲۳). به‌جای ذخیره‌ی بی‌صدای نتیجه‌ی ناقص، اجرا با پیام فارسی متوقف می‌شود.
+    /// </summary>
+    public class BomExplosionLimitException : BranchOrderException
+    {
+        public BomExplosionLimitException(string message) : base(502, "bom_limit", message) { }
     }
 }

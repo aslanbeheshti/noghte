@@ -276,6 +276,21 @@ public class BranchReviewGapFacilityTests : IDisposable
     }
 
     [Fact]
+    public async Task Bom_CallCapReached_ThrowsInsteadOfSilentlyDroppingRoots()
+    {
+        // ۲۰۲۶-۱۱-۲۳: سقف قدیم ۱۵۰ بی‌صدا بقیه‌ی کالاها را رها می‌کرد (دانه‌ی قهوه‌ی آمریکانو/اسپرسو در «محاسبه مصرف» گم شد)
+        FacilityIdsStateCollection.ConfigureStandard();
+        var svc = new BomExplosionService { MaxTotalCalls = 1 };
+        {
+            var ex = await Assert.ThrowsAsync<BomExplosionLimitException>(() => svc.ExplodeManyAsync(
+                BomErp(_ => 5), new Dictionary<int, decimal> { [100] = 1, [9001] = 1 }, new DateOnly(2026, 10, 12), alwaysExplodeRoot: true));
+            Assert.Equal("bom_limit", ex.Code);
+            Assert.Contains("نتیجه ذخیره نشد", ex.Message);
+        }
+        Assert.True(BomExplosionService.DefaultMaxTotalCalls >= 5000);
+    }
+
+    [Fact]
     public async Task Bom_AlwaysExplodeRoot_BreaksCentralActiveRoot_ButNotByDefault()
     {
         // ۲۰۲۶-۱۱-۲۳: در ERP شمرون همه‌ی کالاها (حتی غذای فروخته‌شده) در انبار مرکزی فعال‌اند.
