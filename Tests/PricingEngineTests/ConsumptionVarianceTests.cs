@@ -84,7 +84,8 @@ public class ConsumptionVarianceTests : IDisposable
         public object[] Found = Array.Empty<object>();
         public object[] SalesIssuances = Array.Empty<object>();
         public bool ReceiptsRefused;
-        public object[] CurrentStock = Array.Empty<object>();
+        // پیش‌فرض: موجودی فراوان برای همه‌ی کالاهای تست (حواله‌ی مرحله‌ای با موجودی محدود می‌شود؛ تست‌های موجودی آن را عوض می‌کنند)
+        public object[] CurrentStock = AmpleStock();
         public bool CurrentStockRefused;
 
         public Task<string> GetAsync(string path)
@@ -140,6 +141,12 @@ public class ConsumptionVarianceTests : IDisposable
 
         public Task<string> PutAsync(string path) => PutAsync(path, new object());
     }
+
+    /// <summary>موجودی فراوان (۱۰۰۰) برای همه‌ی PFAهای تست‌ها، به واحد انبار هر کالا.</summary>
+    private static object[] AmpleStock()
+        => Enumerable.Range(1101, 10).Select(p => Stock(p, 1000m, 8))
+            .Concat(new[] { 1120, 1140, 1150, 1160 }.Select(p => Stock(p, 1000m, 9)))
+            .Append(Stock(1161, 1000m, 8)).ToArray();
 
     /// <summary>پکیج فروش پاستا: ۱۰ ردیف غذا روی کانال‌های ۱ تا ۴ (۰٫۱ کیلو) + ظرف روی ۱،۲،۳ (بسته‌بندی).</summary>
     private static object[] PastaIngredients()
@@ -529,9 +536,15 @@ public class ConsumptionVarianceTests : IDisposable
         Assert.Equal("SI-B", adopted.State.SalesIssuanceReferenceNo);
         Assert.Contains(adopted.Warnings, w => w.Contains("برابر نیست"));
         using var check = NewDb();
-        var lines = ConsumptionVarianceService.ReadLines(check.ConsumptionVarianceDays.Single().SalesLinesJson);
+        // حواله‌ی مرحله‌ای: ردیف‌های واقعی ERP برای همان مرحله (۱) ذخیره می‌شوند؛ «مصرف طبق فروش» روز یخ‌زده می‌ماند
+        var stage = check.ConsumptionVarianceIssuances.Single();
+        Assert.Equal(1, stage.StageNo);
+        Assert.Equal(SalesIssuanceStatus.Issued, stage.Status);
+        Assert.Equal(9202, stage.ErpId);
+        var lines = ConsumptionVarianceService.ReadLines(stage.LinesJson);
         Assert.Equal(11, lines.Count);                                 // ردیف‌های واقعی ERP
         Assert.Equal(7m, lines.Single(l => l.ItemId == 1120).Qty);
+        Assert.Equal(stored, check.ConsumptionVarianceDays.Single().SalesLinesJson);
         Assert.Empty(erp.Posts);
         Assert.Empty(erp.Puts);
     }
@@ -627,6 +640,10 @@ public class ConsumptionVarianceTests : IDisposable
             var d = age.ConsumptionVarianceDays.Single();
             d.SalesIssuanceUpdatedAt = DateTime.UtcNow.AddMinutes(-20);
             d.UpdatedAt = DateTime.UtcNow.AddMinutes(-20);
+            // حواله‌ی مرحله‌ای: روز قدیمی با اولین درخواست مرحله‌ی ۱ گرفت؛ کهنه شدن Pending روی همان مرحله است
+            var stage = age.ConsumptionVarianceIssuances.Single();
+            Assert.Equal(1, stage.StageNo);
+            stage.UpdatedAt = DateTime.UtcNow.AddMinutes(-20);
             age.SaveChanges();
         }
         using (var db = NewDb())
@@ -1248,7 +1265,10 @@ public class ConsumptionVarianceTests : IDisposable
         static void AssertStockFailed(SalesExplosionDto p)
         {
             Assert.Equal(11, p.Lines.Count);
-            Assert.True(p.CanPost);
+            // حواله‌ی مرحله‌ای: بدون موجودی ERP مرحله ساخته نمی‌شود (پیش‌نمایش کار می‌کند)
+            Assert.False(p.CanPost);
+            Assert.Equal(ConsumptionVarianceService.StockRequiredMessage, p.BlockReason);
+            Assert.Empty(p.StageLines);
             Assert.False(p.StockAvailable);
             Assert.Null(p.StockReadAt);
             Assert.Equal(0, p.ShortageCount);
@@ -1261,29 +1281,39 @@ public class ConsumptionVarianceTests : IDisposable
     }
 
     [Fact]
-    public async Task PreviewStock_HashUnchanged_WhenStockChanges_AndPostStoresNoStock()
+    public async Task PreviewStock_HashFollowsStageLines_PostReadsStock_StoresNoStock()
     {
+        // حواله‌ی مرحله‌ای (۲۰۲۶-۱۱-۲۳): هش روی ردیف‌های همین مرحله است که با موجودی عوض می‌شوند
         var src = PastaSold(10, "اسنپ فود", 1);
         using var db = NewDb();
         var low = await Svc(db, new FakeErp { CurrentStock = new[] { Stock(1101, 0.2m, 8) } }, src).PreviewAsync(Clerk(), Fid, D);
         var high = await Svc(db, StockErp(), src).PreviewAsync(Clerk(), Fid, D);
         Assert.NotEqual(low.Lines.Single(l => l.ItemId == 1101).ErpStockQty, high.Lines.Single(l => l.ItemId == 1101).ErpStockQty);
-        Assert.Equal(low.LinesHash, high.LinesHash);
-        Assert.Equal(ConsumptionVarianceExplosion.Hash(high.Lines), high.LinesHash);
+        Assert.NotEqual(low.LinesHash, high.LinesHash);
+        Assert.Equal(ConsumptionVarianceExplosion.Hash(high.StageLines), high.LinesHash);
+        Assert.Equal(0.2m, Assert.Single(low.StageLines).Qty);
 
-        // ثبت با همان هش: بدنه‌ی ERP و JSON ذخیره‌شده بدون موجودی
+        // ثبت با هش کهنه (موجودی عوض شد) = ۴۰۹ بدون POST
         var erp = StockErp();
+        Assert.Equal("stale_view", (await Refused(() => Svc(db, erp, src).PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = low.LinesHash }))).Code);
+        Assert.Empty(erp.Posts);
+
+        // ثبت با همان هش: موجودی دوباره خوانده می‌شود؛ بدنه‌ی ERP و JSONهای ذخیره‌شده بدون موجودی
         erp.Found = new object[] { new { id = 9001, referenceNo = "SI-1", status = 1 } };
         erp.PostResults.Enqueue(Json(new { succeeded = true, result = "SI-1" }));
         erp.PutResults.Enqueue(Json(new { succeeded = true }));
         await Svc(db, erp, src).PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = high.LinesHash });
         Assert.Single(erp.Posts);
         Assert.DoesNotContain("Stock", erp.Bodies.Single(), StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(erp.Gets, g => g.StartsWith("inventory-items?FacilityId=", StringComparison.Ordinal)); // ثبت موجودی نمی‌خواند
+        Assert.Contains(erp.Gets, g => g.StartsWith("inventory-items?FacilityId=", StringComparison.Ordinal));
         using var check = NewDb();
         var day = check.ConsumptionVarianceDays.Single();
         Assert.DoesNotContain("Stock", day.SalesLinesJson);
-        Assert.Equal(high.LinesHash, day.SalesLinesHash);
+        Assert.Equal(11, ConsumptionVarianceService.ReadLines(day.SalesLinesJson).Count); // مصرف طبق فروش کامل
+        var stage = check.ConsumptionVarianceIssuances.Single();
+        Assert.DoesNotContain("Stock", stage.LinesJson);
+        Assert.Equal(high.LinesHash, stage.LinesHash);
+        Assert.Equal(10, ConsumptionVarianceService.ReadLines(stage.LinesJson).Count); // ۱۱۰۳ بدون موجودی نیامد
     }
 
     [Fact]
@@ -1302,7 +1332,12 @@ public class ConsumptionVarianceTests : IDisposable
         Assert.Equal(1, p.ShortageCount);
         Assert.Equal(ConsumptionVarianceService.CurrentStockLabel, p.StockLabel);
         Assert.Equal("موجودی فعلی", p.StockLabel);
-        Assert.Equal(ConsumptionVarianceExplosion.Hash(new[] { line }), p.LinesHash);
+        // روز قدیمی = مرحله‌ی ۱ (همه صادرشده): چیزی برای مرحله‌ی بعد نیست
+        Assert.Empty(p.StageLines);
+        Assert.Equal(2, p.StageNo);
+        Assert.Equal(ConsumptionVarianceService.AlreadyIssuedMessage, p.BlockReason);
+        Assert.Equal("complete", Assert.Single(p.Items).Status);
+        Assert.Equal(3m, p.Items[0].IssuedQty);
         Assert.DoesNotContain(erp.Gets, g => g.StartsWith("boms/", StringComparison.Ordinal)); // ردیف‌ها دوباره ساخته نمی‌شوند
         Assert.Empty(erp.Posts);
         Assert.Empty(erp.Puts);
@@ -1333,7 +1368,7 @@ public class ConsumptionVarianceTests : IDisposable
         Assert.True(sheet.RightToLeft);
         var cells = sheet.CellsUsed().Select(c => c.GetString()).ToList();
         Assert.Contains(cells, c => c.Contains("انبار شعبه تجریش"));
-        foreach (var label in new[] { "شعبه", "تاریخ", "زمان خواندن موجودی", "تعداد ردیف کسری", "کالا", "واحد", "مقدار حواله", "اختلاف", "کسری" })
+        foreach (var label in new[] { "شعبه", "تاریخ", "زمان خواندن موجودی", "تعداد ردیف کسری", "کالا", "واحد", "مصرف طبق فروش", "اختلاف", "کسری" })
             Assert.Contains(label, cells);
         Assert.Contains(cells, c => c.StartsWith("موجودی ERP", StringComparison.Ordinal));
         var countRow = sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "تعداد ردیف کسری");
@@ -1880,5 +1915,753 @@ public class ConsumptionVarianceTests : IDisposable
         Assert.True(preview.Locked);
         Assert.Equal(1120, preview.Lines.Single().ItemId);
         Assert.DoesNotContain(erp.Gets, g => g.Contains("/boms/", StringComparison.Ordinal) || g.StartsWith("boms/", StringComparison.Ordinal));
+    }
+
+    // ------------------------------------------------------------------ حواله‌ی مرحله‌ای (پلن variance-staged-issuance، ۲۰۲۶-۱۱-۲۳)
+
+    /// <summary>
+    /// پاستا ۶۰ پرس اسنپ‌فود: هر ماده ۶ کیلو (۱۱۰۱..۱۱۱۰) + ظرف ۶۰. موجودی: A=۱۱۰۱ ده کیلو، B=۱۱۰۲ «b»، C=۱۱۰۳ «c» (۰ = بدون ردیف)، بقیه فراوان.
+    /// </summary>
+    private static object[] StageStock(decimal b, decimal c)
+        => new[] { Stock(1101, 10m, 8), Stock(1102, b, 8) }
+            .Concat(c > 0 ? new[] { Stock(1103, c, 8) } : Array.Empty<object>())
+            .Concat(Enumerable.Range(1104, 7).Select(p => Stock(p, 1000m, 8)))
+            .Append(Stock(1120, 1000m, 9)).ToArray();
+
+    private static FakeSource Pasta60() => PastaSold(60, "اسنپ فود", 1);
+
+    /// <summary>پیش‌نمایش + ثبت یک مرحله با شماره‌ی سند داده‌شده (ERP جعلی: POST موفق، حواله موقت، تأیید موفق).</summary>
+    private async Task<(SalesExplosionDto Preview, ConsumptionVarianceActionResultDto Result)> PostStageAsync(FakeErp erp, string refNo, int erpId)
+    {
+        erp.Found = new object[] { new { id = erpId, referenceNo = refNo, status = 1 } };
+        erp.PostResults.Enqueue(Json(new { succeeded = true, result = refNo }));
+        erp.PutResults.Enqueue(Json(new { succeeded = true }));
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+        var p = await svc.PreviewAsync(Clerk(), Fid, D);
+        var r = await svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = p.LinesHash, StageNo = p.StageNo });
+        return (p, r);
+    }
+
+    private static JsonElement LastBody(FakeErp erp) => JsonDocument.Parse(erp.Bodies.Last()).RootElement;
+
+    private static decimal? BodyQty(JsonElement body, int pfa)
+        => body.GetProperty("items").EnumerateArray().Where(i => i.GetProperty("productFeatureApplicabilityId").GetInt32() == pfa)
+            .Select(i => (decimal?)i.GetProperty("qty").GetDecimal()).SingleOrDefault();
+
+    /// <summary>مرحله‌ی ۱ با B=۲ و C=۰؛ خروجی ERP جعلی (برای مرحله‌های بعد).</summary>
+    private async Task<FakeErp> Stage1Async()
+    {
+        var erp = new FakeErp { CurrentStock = StageStock(2m, 0m) };
+        await PostStageAsync(erp, "SI-1", 9001);
+        return erp;
+    }
+
+    [Fact]
+    public async Task Stage1_IssuesUpToStock_ShortItemsTagged()
+    {
+        var erp = new FakeErp { CurrentStock = StageStock(2m, 0m) };
+        var (p, r) = await PostStageAsync(erp, "SI-1", 9001);
+
+        Assert.Equal(1, p.StageNo);
+        Assert.True(p.CanPost);
+        var a = p.Items.Single(i => i.ItemId == 1101);
+        Assert.Equal((6m, 6m, 0m, "complete"), (a.RequiredQty, a.ProposedQty, a.MissingQty, a.Status));
+        var b = p.Items.Single(i => i.ItemId == 1102);
+        Assert.Equal((6m, 2m, 2m, 4m, "short", "ناقص"), (b.RemainingQty, b.ErpStockQty!.Value, b.ProposedQty, b.MissingQty, b.Status, b.StatusLabel));
+        var c = p.Items.Single(i => i.ItemId == 1103);
+        Assert.Equal((0m, 0m, 6m, "short"), (c.ErpStockQty!.Value, c.ProposedQty, c.MissingQty, c.Status));
+        Assert.Equal(2, p.ShortItemCount);
+        Assert.Equal(10, p.StageLines.Count);
+        Assert.DoesNotContain(p.StageLines, l => l.ItemId == 1103);
+        Assert.Equal(ConsumptionVarianceExplosion.Hash(p.StageLines), p.LinesHash);
+
+        // ERP: فقط همان مقادیر موجود، با «مرحله‌ی 1» در توضیحات
+        var body = LastBody(erp);
+        Assert.Equal(9, body.GetProperty("purpose").GetInt32());
+        Assert.Equal(ConsumptionVarianceService.StageDescription(1), body.GetProperty("description").GetString());
+        Assert.Contains("مرحله‌ی 1", body.GetProperty("description").GetString());
+        Assert.Equal(6m, BodyQty(body, 1101));
+        Assert.Equal(2m, BodyQty(body, 1102));
+        Assert.Null(BodyQty(body, 1103));
+        Assert.Equal(new[] { "issuances/9001/status/accept" }, erp.Puts);
+
+        Assert.Contains("مرحله‌ی 1", r.Message);
+        Assert.Contains("ناقص", r.Message);
+        var st = r.State!;
+        Assert.Equal("issued", st.SalesIssuanceStatus);
+        Assert.True(st.AnyStageIssued);
+        Assert.Equal(2, st.NextStageNo);
+        Assert.Null(st.InFlightStageNo);
+        var stage = Assert.Single(st.Stages);
+        Assert.Equal((1, "issued", "SI-1", 10), (stage.StageNo, stage.Status, stage.ReferenceNo, stage.LineCount));
+        Assert.Equal(new[] { (1102, 4m), (1103, 6m) }, st.ShortItems.OrderBy(i => i.ItemId).Select(i => (i.ItemId, i.RemainingQty)).ToArray());
+        using var check = NewDb();
+        Assert.Equal(11, ConsumptionVarianceService.ReadLines(check.ConsumptionVarianceDays.Single().SalesLinesJson).Count); // مصرف طبق فروش یخ زد
+    }
+
+    [Fact]
+    public async Task VarianceAfterStage1_UsesConsumptionPerSales_IssuedAndNotIssuedColumns()
+    {
+        var erp = await Stage1Async();
+        erp.Opening = new object[] { new { productFeatureApplicabilityId = 1102, productTitle = "ماده 102", unitTitle = "کیلوگرم", onHandQty = 10m } };
+        erp.Issuances = new object[]
+        {
+            new { id = 7000, status = 2, referenceNo = "W-1", purpose = 2, purposeTitle = "ضایعات", items = new object[] { new { productFeatureApplicabilityId = 1102, qty = 1m, unitId = 8 } } },
+            // مرحله‌ی ۱ همین ماژول: از «حواله‌های خروج» کنار می‌رود
+            new { id = 9001, status = 2, referenceNo = "SI-1", purpose = 9, items = new object[] { new { productFeatureApplicabilityId = 1102, qty = 2m, unitId = 8 } } }
+        };
+        using var ctx = NewDb();
+        var r = await Svc(ctx, erp, Pasta60()).ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+
+        var a = r.State!.Lines.Single(l => l.ItemId == 1101);
+        Assert.Equal((6m, 6m, 6m, 0m), (a.SalesQty, a.RequiredSalesQty!.Value, a.IssuedSalesQty!.Value, a.NotIssuedQty!.Value));
+        Assert.Null(a.NotIssuedTag);
+        var b = r.State.Lines.Single(l => l.ItemId == 1102);
+        Assert.Equal((6m, 6m, 2m, 4m), (b.SalesQty, b.RequiredSalesQty!.Value, b.IssuedSalesQty!.Value, b.NotIssuedQty!.Value));
+        Assert.Equal(1m, b.IssuancesQty);
+        Assert.Equal(10m - 1m - 6m, b.ComputedClosingQty); // ابتدا + رسید − حواله‌های دیگر − مصرف طبق فروش
+        Assert.Equal("ناقص", b.NotIssuedTag);
+        var c = r.State.Lines.Single(l => l.ItemId == 1103);
+        Assert.Equal((6m, 0m, 6m), (c.RequiredSalesQty!.Value, c.IssuedSalesQty!.Value, c.NotIssuedQty!.Value));
+        Assert.Equal("بدون حواله", c.NotIssuedTag); // هیچ صادرشده‌ای ندارد
+        Assert.Equal(2, r.NotIssuedCount);
+        Assert.Equal(2, r.State.NotIssuedItemCount);
+        Assert.Contains("بدون حواله", r.Message);
+        Assert.Contains(r.Warnings, w => w.Contains("بدون حواله"));
+        Assert.Single(erp.Posts); // محاسبه هیچ نوشتن ERP ندارد
+        using var check = NewDb();
+        Assert.Equal(4m, check.ConsumptionVarianceLines.Single(l => l.ItemId == 1102).NotIssuedQty);
+    }
+
+    [Fact]
+    public async Task Stage2_IssuesOnlyRemainingNowInStock_CStillShort()
+    {
+        var erp = await Stage1Async();
+        erp.CurrentStock = StageStock(5m, 0m);
+        var bomsBefore = erp.Gets.Count(g => g.StartsWith("boms/", StringComparison.Ordinal));
+        var (p, r) = await PostStageAsync(erp, "SI-2", 9002);
+
+        Assert.Equal(2, p.StageNo);
+        Assert.True(p.Locked);
+        var line = Assert.Single(p.StageLines);
+        Assert.Equal((1102, 4m), (line.ItemId, line.Qty));
+        Assert.Equal(6m, p.Items.Single(i => i.ItemId == 1101).IssuedQty);
+        Assert.Equal(0m, p.Items.Single(i => i.ItemId == 1101).ProposedQty); // A موجودی دارد ولی باقی‌مانده ندارد
+        Assert.Equal(2, erp.Posts.Count);
+        var body = LastBody(erp);
+        Assert.Equal(ConsumptionVarianceService.StageDescription(2), body.GetProperty("description").GetString());
+        Assert.Equal(4m, BodyQty(body, 1102));
+        Assert.Single(body.GetProperty("items").EnumerateArray());
+        Assert.Equal(bomsBefore, erp.Gets.Count(g => g.StartsWith("boms/", StringComparison.Ordinal))); // مصرف طبق فروش یخ‌زده؛ BOM دوباره خوانده نمی‌شود
+
+        var st = r.State!;
+        Assert.Equal(new[] { 1, 2 }, st.Stages.Select(s => s.StageNo).ToArray());
+        Assert.All(st.Stages, s => Assert.Equal("issued", s.Status));
+        Assert.Equal(1103, Assert.Single(st.ShortItems).ItemId);
+        Assert.Equal("SI-1، SI-2", st.SalesIssuanceReferenceNo);
+        using var check = NewDb();
+        var issued = ConsumptionVarianceService.IssuedByItem(check.ConsumptionVarianceIssuances.ToList(), includePosted: true);
+        Assert.Equal(6m, issued[1102]); // هرگز بیش از مصرف طبق فروش
+        Assert.False(issued.ContainsKey(1103));
+    }
+
+    [Fact]
+    public async Task CloseWithoutIssuance_AdminOnly_ReasonRequired_TaggedClosed_Undo()
+    {
+        var erp = await Stage1Async();
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+        var req = new CloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1103, Reason = "کالا در شعبه مصرف نشد" };
+
+        Assert.Equal(403, (await Refused(() => svc.CloseSalesItemAsync(Clerk(), req))).StatusCode);
+        Assert.Equal("reason_required", (await Refused(() => svc.CloseSalesItemAsync(Admin(), new CloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1103, Reason = "  " }))).Code);
+        Assert.Equal("nothing_remaining", (await Refused(() => svc.CloseSalesItemAsync(Admin(), new CloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1101, Reason = "x" }))).Code);
+        Assert.Equal(404, (await Refused(() => svc.CloseSalesItemAsync(Admin(), new CloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 777, Reason = "x" }))).StatusCode);
+
+        var closed = await svc.CloseSalesItemAsync(Admin(), req);
+        var cl = Assert.Single(closed.State!.Closures);
+        Assert.Equal((1103, 6m, "کالا در شعبه مصرف نشد", "boss"), (cl.ItemId, cl.ClosedQty, cl.Reason, cl.ClosedBy));
+        Assert.Equal(1102, Assert.Single(closed.State.ShortItems).ItemId);
+        Assert.Equal("already_closed", (await Refused(() => svc.CloseSalesItemAsync(Admin(), req))).Code);
+
+        var p = await svc.PreviewAsync(Clerk(), Fid, D);
+        var c = p.Items.Single(i => i.ItemId == 1103);
+        Assert.Equal((0m, 6m, 0m, "closed", "بسته بدون حواله"), (c.RemainingQty, c.ClosedQty, c.MissingQty, c.Status, c.StatusLabel));
+        Assert.Equal(1, p.ShortItemCount);
+
+        // محاسبه: «بدون حواله» همان ۶ و برچسب «بسته بدون حواله»
+        var comp = await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        var line = comp.State!.Lines.Single(l => l.ItemId == 1103);
+        Assert.Equal(6m, line.NotIssuedQty);
+        Assert.Equal("بسته بدون حواله", line.NotIssuedTag);
+        Assert.Equal("ناقص", comp.State.Lines.Single(l => l.ItemId == 1102).NotIssuedTag);
+
+        // برگرداندن: فقط ادمین کل؛ کالا دوباره «ناقص»؛ ردیف تاریخچه می‌ماند
+        Assert.Equal(403, (await Refused(() => svc.UndoCloseSalesItemAsync(Clerk(), new UndoCloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1103 }))).StatusCode);
+        var undone = await svc.UndoCloseSalesItemAsync(Admin(), new UndoCloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1103 });
+        Assert.Empty(undone.State!.Closures);
+        Assert.Equal(2, undone.State.ShortItems.Count);
+        Assert.Equal("بدون حواله", undone.State.Lines.Single(l => l.ItemId == 1103).NotIssuedTag);
+        Assert.Equal("not_closed", (await Refused(() => svc.UndoCloseSalesItemAsync(Admin(), new UndoCloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1103 }))).Code);
+        using (var check = NewDb()) Assert.True(check.ConsumptionVarianceItemClosures.Single().Undone);
+
+        // روز بسته: بستن و برگرداندن ۴۰۹
+        await svc.CloseSalesItemAsync(Admin(), req);
+        await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        await svc.CloseDayAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        Assert.Equal("day_closed", (await Refused(() => svc.UndoCloseSalesItemAsync(Admin(), new UndoCloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1103 }))).Code);
+        Assert.Equal("day_closed", (await Refused(() => svc.CloseSalesItemAsync(Admin(), new CloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1102, Reason = "x" }))).Code);
+        Assert.Single(erp.Posts); // «بستن بدون حواله» هیچ تماس نوشتنی ERP ندارد
+    }
+
+    [Fact]
+    public async Task OverIssueGuard_StaleView_NeverBeyondRemaining()
+    {
+        var erp = await Stage1Async();
+        erp.CurrentStock = StageStock(5m, 0m);
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+        var old = await svc.PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal(4m, Assert.Single(old.StageLines).Qty);
+
+        // ۱) نمای کهنه: بعد از پیش‌نمایش، ادمین B را بست → هش دیگر نمی‌خواند
+        await svc.CloseSalesItemAsync(Admin(), new CloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1102, Reason = "x" });
+        var stale = await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = old.LinesHash, StageNo = 2 }));
+        Assert.Equal((409, "stale_view"), (stale.StatusCode, stale.Code));
+        await svc.UndoCloseSalesItemAsync(Admin(), new UndoCloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1102 });
+
+        // ۲) تغییر هم‌زمان بین بررسی هش و گرفتن مرحله: بررسی دوباره‌ی داخل تراکنش، بیش از باقی‌مانده را رد می‌کند
+        var dayId = db.ConsumptionVarianceDays.AsNoTracking().Single().Id;
+        var armed = true;
+        erp.Extra = path =>
+        {
+            if (armed && path.StartsWith("inventory-items?FacilityId=", StringComparison.Ordinal))
+            {
+                armed = false;
+                using var other = NewDb();
+                other.ConsumptionVarianceItemClosures.Add(new ConsumptionVarianceItemClosure { ConsumptionVarianceDayId = dayId, ItemId = 1102, ItemName = "ماده 102", UnitId = 8, ClosedQty = 4m, Reason = "هم‌زمان" });
+                other.SaveChanges();
+            }
+            return null;
+        };
+        var race = await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = old.LinesHash, StageNo = 2 }));
+        Assert.Equal((409, "stale_view"), (race.StatusCode, race.Code));
+        Assert.Single(erp.Posts); // هیچ POST تازه
+        using (var check = NewDb()) Assert.Single(check.ConsumptionVarianceIssuances);
+
+        // ۳) شماره‌ی مرحله‌ی کهنه (مرحله‌ی ۱ دوباره) = ۴۰۹
+        Assert.Equal("stale_view", (await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = old.LinesHash, StageNo = 1 }))).Code);
+    }
+
+    [Fact]
+    public async Task InFlight_PostedStage_BlocksNextStage_CloseDay_AndClosure_AggregationShowsPosted()
+    {
+        var erp = await Stage1Async();
+        erp.CurrentStock = StageStock(5m, 0m);
+        erp.Found = new object[] { new { id = 9002, referenceNo = "SI-2", status = 1 } };
+        erp.PostResults.Enqueue(Json(new { succeeded = true, result = "SI-2" }));
+        erp.PutResults.Enqueue(Json(new { succeeded = false, error = new { message = "قفل" } }));
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+        await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        var p = await svc.PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal("accept_refused", (await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = p.LinesHash, StageNo = 2 }))).Code);
+
+        var state = await svc.GetStateAsync(Clerk(), Fid, D);
+        Assert.Equal(2, state.InFlightStageNo);
+        Assert.Equal("posted", state.SalesIssuanceStatus);
+        Assert.Null(state.ComputedAt); // ثبت مرحله محاسبه را بی‌اعتبار کرد
+
+        var next = await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = "x", StageNo = 3 }));
+        Assert.Equal((409, "stage_in_flight"), (next.StatusCode, next.Code));
+        Assert.Equal("stage_in_flight", (await Refused(() => svc.CloseDayAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D }))).Code);
+        Assert.Equal("stage_in_flight", (await Refused(() => svc.CloseSalesItemAsync(Admin(), new CloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1103, Reason = "x" }))).Code);
+        var inFlightPreview = await svc.PreviewAsync(Clerk(), Fid, D);
+        Assert.True(inFlightPreview.StageInFlight);
+        Assert.Equal(2, inFlightPreview.StageNo);
+        Assert.True(inFlightPreview.CanPost); // فقط تأیید
+        Assert.Single(erp.Posts.Skip(1));
+
+        // هش ردیف‌های مرحله‌ی دیگری (نمای کهنه) بدون شماره‌ی مرحله: نه تأیید بی‌صدا، نه POST
+        var putsBefore = erp.Puts.Count;
+        var wrongView = await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = p.Items.Count + "-old-hash" }));
+        Assert.Equal((409, "stale_view"), (wrongView.StatusCode, wrongView.Code));
+        Assert.Equal(putsBefore, erp.Puts.Count);
+        Assert.Equal(2, erp.Posts.Count);
+
+        // جمع‌بندی ادمین از خلاصه‌ی روز: posted و پرچم‌دار
+        var agg = ConsumptionVarianceAggregationService.Build(new[] { Fid }, D, D, NewDb().ConsumptionVarianceDays.Include(d => d.Lines).AsNoTracking().ToList());
+        var aggDay = agg.Branches.Single().Days.Single();
+        Assert.Equal("posted", aggDay.SalesIssuanceStatus);
+        Assert.True(aggDay.IssuanceFlagged);
+
+        // تأیید همان مرحله (بدون POST تازه) → issued
+        erp.PutResults.Enqueue(Json(new { succeeded = true }));
+        var ok = await svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, StageNo = 2 });
+        Assert.Equal("issued", ok.State!.SalesIssuanceStatus);
+        Assert.Equal(2, erp.Posts.Count);
+        agg = ConsumptionVarianceAggregationService.Build(new[] { Fid }, D, D, NewDb().ConsumptionVarianceDays.Include(d => d.Lines).AsNoTracking().ToList());
+        Assert.Equal("issued", agg.Branches.Single().Days.Single().SalesIssuanceStatus);
+        Assert.Equal(1, agg.Branches.Single().IssuedDays);
+    }
+
+    [Fact]
+    public async Task Stage2_Timeout_Unknown_CheckFindsOnlyItsOwnStageDocument()
+    {
+        var erp = await Stage1Async();
+        erp.CurrentStock = StageStock(5m, 0m);
+        erp.PostResults.Enqueue(() => throw new TaskCanceledException("timeout"));
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+        var p = await svc.PreviewAsync(Clerk(), Fid, D);
+        await Assert.ThrowsAsync<ErpWriteOutcomeUnknownException>(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = p.LinesHash, StageNo = 2 }));
+        Assert.Equal("unknown", (await svc.GetStateAsync(Clerk(), Fid, D)).SalesIssuanceStatus);
+        Assert.Equal("outcome_unknown", (await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D }))).Code);
+
+        // پیش‌نمایش: کالای مرحله‌ی نامشخص «در جریان» (نه «ناقص») و در شمار ناقص‌ها نیست
+        var during = await svc.PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal(("inflight", "در جریان"), (during.Items.Single(i => i.ItemId == 1102).Status, during.Items.Single(i => i.ItemId == 1102).StatusLabel));
+        Assert.Equal("short", during.Items.Single(i => i.ItemId == 1103).Status);
+        Assert.Equal(1, during.ShortItemCount);
+
+        // محاسبه هنوز مجاز است (مرحله‌ی ۱ تأیید شده) و هشدار مرحله‌ی در جریان
+        var comp = await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        Assert.Contains(comp.Warnings, w => w.Contains("مرحله‌ی 2"));
+
+        erp.SalesIssuances = new object[]
+        {
+            new { id = 9001, referenceNo = "SI-1", status = 2, purpose = 9, description = ConsumptionVarianceService.StageDescription(1), items = Array.Empty<object>() },
+            // سند آزاد (پذیرفته‌نشده) با توضیحات مرحله‌ی ۱: مرحله‌ی ۲ نباید آن را بپذیرد
+            new { id = 9050, referenceNo = "SI-X", status = 1, purpose = 9, description = ConsumptionVarianceService.StageDescription(1),
+                  items = new object[] { new { productFeatureApplicabilityId = 1103, qty = 6m, unitId = 8 } } },
+            new { id = 9002, referenceNo = "SI-2", status = 1, purpose = 9, description = ConsumptionVarianceService.StageDescription(2),
+                  items = new object[] { new { productFeatureApplicabilityId = 1102, qty = 4m, unitId = 8 } } }
+        };
+        erp.Found = new object[] { new { id = 9002, referenceNo = "SI-2", status = 1 } };
+        var found = await svc.CheckSalesIssuanceAsync(Clerk(), new CheckSalesIssuanceRequest { FacilityId = Fid, Date = D });
+        Assert.Equal("posted", found.State!.SalesIssuanceStatus);
+        Assert.Empty(found.Warnings);
+        Assert.Equal(("SI-1", "issued"), (found.State.Stages[0].ReferenceNo, found.State.Stages[0].Status));
+        Assert.Equal(("SI-2", "posted"), (found.State.Stages[1].ReferenceNo, found.State.Stages[1].Status));
+        Assert.DoesNotContain(found.State.Stages, s => s.ReferenceNo == "SI-X");
+        using (var check = NewDb()) Assert.Equal(9002, check.ConsumptionVarianceIssuances.Single(s => s.StageNo == 2).ErpId);
+        Assert.Equal(2, erp.Posts.Count);
+    }
+
+    [Fact]
+    public async Task NothingToIssue_AllRemainingWithoutStock_ButtonBlockedWithMessage()
+    {
+        var erp = await Stage1Async();
+        erp.CurrentStock = StageStock(0m, 0m);
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+        var p = await svc.PreviewAsync(Clerk(), Fid, D);
+        Assert.False(p.CanPost);
+        Assert.Equal(ConsumptionVarianceService.NothingInStockMessage, p.BlockReason);
+        Assert.Empty(p.StageLines);
+        Assert.Equal(2, p.ShortItemCount);
+        var ex = await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = p.LinesHash, StageNo = 2 }));
+        Assert.Equal((400, "nothing_to_post"), (ex.StatusCode, ex.Code));
+        Assert.Single(erp.Posts);
+    }
+
+    [Fact]
+    public async Task Compute_RefusedUntilAStageIsIssued()
+    {
+        SeedDay(SalesIssuanceStatus.Unknown, DateTime.UtcNow.AddMinutes(-20), "SI-1",
+            JsonSerializer.Serialize(new[] { new SalesIssuanceLineDto { ItemId = 1101, ItemName = "ماده 101", UnitId = 8, Qty = 1m } }));
+        using var db = NewDb();
+        var ex = await Refused(() => Svc(db, VarianceErp(), Pasta60()).ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D }));
+        Assert.Equal("sales_unresolved", ex.Code);
+    }
+
+    [Fact]
+    public async Task LegacyDay_AppearsAsStage1_TotalsCorrect()
+    {
+        SeedIssuedDay(8);
+        using var db = NewDb();
+        var svc = Svc(db, VarianceErp(), Pasta60());
+        var st = await svc.GetStateAsync(Clerk(), Fid, D);
+        var stage = Assert.Single(st.Stages);
+        Assert.Equal((1, "issued", "SI-1", 1), (stage.StageNo, stage.Status, stage.ReferenceNo, stage.LineCount));
+        Assert.Empty(st.ShortItems);
+        Assert.Equal(2, st.NextStageNo);
+
+        var r = await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        var line = r.State!.Lines.Single(l => l.ItemId == 1101);
+        Assert.Equal((8m, 8m, 0m), (line.RequiredSalesQty!.Value, line.IssuedSalesQty!.Value, line.NotIssuedQty!.Value));
+        Assert.Equal(2m, line.IssuancesQty); // SI-1 (id 9001) کنار رفت
+        Assert.Equal(0, r.NotIssuedCount);
+        using var check = NewDb();
+        var row = check.ConsumptionVarianceIssuances.Single();
+        Assert.Equal((9001, "SI-1", SalesIssuanceStatus.Issued), (row.ErpId!.Value, row.ReferenceNo!, row.Status));
+    }
+
+    [Fact]
+    public void LegacyMigration_CopiesOldIssuanceToStage1_SameMappingAsService_Idempotent()
+    {
+        using (var seed = NewDb())
+        {
+            seed.ConsumptionVarianceDays.Add(new ConsumptionVarianceDay
+            {
+                FacilityId = Fid, Date = D, SalesIssuanceStatus = SalesIssuanceStatus.Issued, SalesIssuanceErpId = 9001, SalesIssuanceReferenceNo = "SI-1",
+                SalesLinesJson = "[{\"ItemId\":1101,\"Qty\":8}]", SalesLinesHash = "h1", SalesIssuanceByUserId = 7,
+                SalesIssuanceAt = new DateTime(2026, 11, 20, 20, 0, 0, DateTimeKind.Utc), SalesIssuanceUpdatedAt = new DateTime(2026, 11, 20, 19, 0, 0, DateTimeKind.Utc)
+            });
+            seed.ConsumptionVarianceDays.Add(new ConsumptionVarianceDay { FacilityId = Fid, Date = D.AddDays(-1), SalesIssuanceStatus = SalesIssuanceStatus.Posted, SalesIssuanceReferenceNo = "SI-0" });
+            seed.ConsumptionVarianceDays.Add(new ConsumptionVarianceDay { FacilityId = Fid, Date = D.AddDays(-2) }); // None: کپی نمی‌شود
+            seed.SaveChanges();
+        }
+        var sql = NSShemroonPricingApp.Migrations.Branch.ConsumptionVarianceIssuanceStages.LegacyStageCopySql.Replace("[branch].", "", StringComparison.Ordinal);
+        Assert.Contains("[branch].[ConsumptionVarianceIssuances]", NSShemroonPricingApp.Migrations.Branch.ConsumptionVarianceIssuanceStages.LegacyStageCopySql);
+        for (var i = 0; i < 2; i++)
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.ExecuteNonQuery();
+        }
+        using var db = NewDb();
+        var rows = db.ConsumptionVarianceIssuances.AsNoTracking().OrderBy(x => x.ConsumptionVarianceDayId).ToList();
+        Assert.Equal(2, rows.Count); // تکرار بی‌اثر؛ روز None کپی نشد
+        Assert.All(rows, r => Assert.Equal(1, r.StageNo));
+        var days = db.ConsumptionVarianceDays.AsNoTracking().ToDictionary(d => d.Id);
+        foreach (var r in rows)
+        {
+            var expected = ConsumptionVarianceService.LegacyStage(days[r.ConsumptionVarianceDayId]);
+            Assert.Equal((expected.Status, expected.ErpId, expected.ReferenceNo, expected.LinesJson, expected.LinesHash, expected.CreatedByUserId, expected.AcceptedByUserId),
+                         (r.Status, r.ErpId, r.ReferenceNo, r.LinesJson, r.LinesHash, r.CreatedByUserId, r.AcceptedByUserId));
+            Assert.Equal(expected.UpdatedAt, r.UpdatedAt);
+            Assert.Equal(expected.AcceptedAt, r.AcceptedAt);
+        }
+        Assert.Equal(7, rows[0].AcceptedByUserId);
+    }
+
+    [Fact]
+    public async Task CloseDay_WithShortItems_Allowed_MessageListsThem()
+    {
+        var erp = await Stage1Async();
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+        await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        var closed = await svc.CloseDayAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        Assert.Equal("closed", closed.State!.DayStatus);
+        Assert.Contains("ناقص", closed.Message);
+        Assert.Equal(2, closed.State.ShortItems.Count);
+        var p = await svc.PreviewAsync(Clerk(), Fid, D);
+        Assert.False(p.CanPost);
+        Assert.Equal(ConsumptionVarianceService.DayClosedMessage, p.BlockReason);
+    }
+
+    [Fact]
+    public async Task PreviewExcel_StageColumns()
+    {
+        var erp = await Stage1Async();
+        erp.CurrentStock = StageStock(3m, 0m);
+        using var db = NewDb();
+        var (content, _) = await Svc(db, erp, Pasta60()).ExportPreviewExcelAsync(Clerk(), Fid, D);
+        using var wb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(content));
+        var sheet = wb.Worksheet(1);
+        var cells = sheet.CellsUsed().Select(c => c.GetString()).ToList();
+        foreach (var label in new[] { "صادرشده", "بسته بدون حواله", "باقی‌مانده", "این مرحله", "وضعیت مرحله", "مرحله", "تعداد کالای ناقص" })
+            Assert.Contains(label, cells);
+        var b = sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "ماده 102");
+        Assert.Equal((2m, 4m, 3m), (b.Cell(7).GetValue<decimal>(), b.Cell(9).GetValue<decimal>(), b.Cell(10).GetValue<decimal>()));
+        Assert.StartsWith("ناقص", b.Cell(11).GetString());
+    }
+
+    [Fact]
+    public void Ui_StagedIssuance_ColumnsButtonsAndTags()
+    {
+        var page = File.ReadAllText(Path.Combine(Root(), "wwwroot", "branch", "variance.html"));
+        foreach (var t in new[] { "مصرف طبق فروش", "صادرشده", "باقی‌مانده", "این مرحله", "وضعیت", "صدور حواله‌ی مرحله‌ی", "بستن بدون حواله", "ناقص",
+                                  "حواله‌ی فروش صادرشده", "بدون حواله", "/sales-issuance/close-item", "/sales-issuance/undo-close-item", "stageNo",
+                                  "shortItems", "notIssuedItemCount", "stagesBox",
+                                  // تثبیت مصرف بدون حواله، برچسب‌ها و یادداشت «صادرشده»
+                                  "freezeBtn", "تثبیت مصرف بدون حواله", "/sales-issuance/freeze", "requiredHash", "در جریان",
+                                  "«صادرشده» مرحله‌های ثبت‌شده‌ی در انتظار تأیید (Posted) را هم دارد",
+                                  // عبارت‌های فعال/غیرفعال دکمه‌ها و تأیید بستن روز
+                                  "var canPost = !closed && (stagePosted || (!inFlight && S.preview && !S.preview.stageInFlight && S.preview.canPost));",
+                                  "var canFreeze = !closed && !inFlight && !st.requiredFrozen && !!(S.preview && S.preview.canFreeze);",
+                                  "$('closeBtn').disabled = S.busy || closed || !st.computedAt || st.inFlightStageNo != null;",
+                                  "var shorts = st.shortItems || [];",
+                                  "var canClose = st.isAdmin && st.dayStatus === 'open' && st.inFlightStageNo == null && !!st.requiredFrozen;" })
+            Assert.Contains(t, page);
+        Assert.DoesNotContain("\r", page);
+        var claude = File.ReadAllText(Path.Combine(Root(), "CLAUDE.md"));
+        Assert.Contains("staged: several per branch per day", claude);
+        var deploy = File.ReadAllText(Path.Combine(Root(), "DEPLOY.md"));
+        Assert.Contains("ConsumptionVarianceIssuanceStages", deploy);
+    }
+
+    // ------------------------------------------------------------------ یافته‌های بازبینی و تصمیم‌های کاربر (۲۰۲۶-۱۱-۲۳)
+
+    /// <summary>
+    /// تصمیم (A): مرحله‌ی ۱ بدون هیچ موجودی ⇒ «تثبیت مصرف بدون حواله» (بدون نوشتن ERP)؛ بعد محاسبه، «بستن بدون حواله» و مرحله‌ی بعد ممکن‌اند.
+    /// </summary>
+    [Fact]
+    public async Task Freeze_NothingInStock_FreezesWithoutErpWrite_ThenComputeClosureAndStage1()
+    {
+        var erp = new FakeErp { CurrentStock = StageStock(2m, 0m) };
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+
+        // موجودی دارد: دکمه خاموش و سرور ۴۰۹
+        var withStock = await svc.PreviewAsync(Clerk(), Fid, D);
+        Assert.False(withStock.CanFreeze);
+        Assert.Equal("stock_available", (await Refused(() => svc.FreezeRequiredSalesAsync(Clerk(), new FreezeRequiredSalesRequest { FacilityId = Fid, Date = D, RequiredHash = withStock.RequiredHash }))).Code);
+
+        erp.CurrentStock = Array.Empty<object>();
+        var p = await svc.PreviewAsync(Clerk(), Fid, D);
+        Assert.False(p.CanPost);
+        Assert.True(p.CanFreeze);
+        Assert.Equal(ConsumptionVarianceService.NothingInStockMessage, p.BlockReason);
+        Assert.Equal(ConsumptionVarianceExplosion.Hash(p.Lines), p.RequiredHash);
+        Assert.Equal("stale_view", (await Refused(() => svc.FreezeRequiredSalesAsync(Clerk(), new FreezeRequiredSalesRequest { FacilityId = Fid, Date = D, RequiredHash = "old" }))).Code);
+
+        var frozen = await svc.FreezeRequiredSalesAsync(Clerk(), new FreezeRequiredSalesRequest { FacilityId = Fid, Date = D, RequiredHash = p.RequiredHash });
+        Assert.Empty(erp.Posts);
+        Assert.Empty(erp.Puts);
+        var st = frozen.State!;
+        Assert.True(st.RequiredFrozen);
+        Assert.NotNull(st.SalesLinesFrozenAt);
+        Assert.Equal("clerk", st.SalesLinesFrozenBy);
+        Assert.Equal("none", st.SalesIssuanceStatus);
+        Assert.Empty(st.Stages);
+        Assert.Equal(11, st.ShortItems.Count);
+        Assert.Equal("already_frozen", (await Refused(() => svc.FreezeRequiredSalesAsync(Clerk(), new FreezeRequiredSalesRequest { FacilityId = Fid, Date = D, RequiredHash = p.RequiredHash }))).Code);
+        Assert.Equal("sales_locked", (await Refused(() => svc.FetchSalesAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D }))).Code);
+        var locked = await svc.PreviewAsync(Clerk(), Fid, D);
+        Assert.True(locked.Locked);
+        Assert.False(locked.CanFreeze);
+        Assert.Equal(1, locked.StageNo);
+
+        // محاسبه بدون هیچ مرحله‌ی Issued مجاز است؛ همه «بدون حواله»
+        var comp = await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        Assert.Equal(11, comp.NotIssuedCount);
+        Assert.All(comp.State!.Lines.Where(l => l.RequiredSalesQty > 0), l => Assert.Equal("بدون حواله", l.NotIssuedTag));
+
+        // «بستن بدون حواله» بعد از تثبیت
+        await svc.CloseSalesItemAsync(Admin(), new CloseSalesItemRequest { FacilityId = Fid, Date = D, ItemId = 1103, Reason = "مصرف نشد" });
+
+        // بعد از رسید: مرحله‌ی ۱ از همان مصرف یخ‌زده (بدون شکستن دوباره‌ی BOM)؛ رد صریح ERP مصرف یخ‌زده را آزاد نمی‌کند
+        erp.CurrentStock = StageStock(2m, 0m);
+        var bomsBefore = erp.Gets.Count(g => g.StartsWith("boms/", StringComparison.Ordinal));
+        var s1 = await svc.PreviewAsync(Clerk(), Fid, D);
+        erp.PostResults.Enqueue(Json(new { succeeded = false, error = new { message = "قفل" } }));
+        Assert.Equal("erp_refused", (await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = s1.LinesHash, StageNo = 1 }))).Code);
+        using (var check = NewDb())
+        {
+            var d = check.ConsumptionVarianceDays.Single();
+            Assert.NotNull(d.SalesLinesFrozenAt);
+            Assert.Equal(11, ConsumptionVarianceService.ReadLines(d.SalesLinesJson).Count);
+            Assert.Empty(check.ConsumptionVarianceIssuances);
+        }
+        erp.Found = new object[] { new { id = 9001, referenceNo = "SI-1", status = 1 } };
+        erp.PostResults.Enqueue(Json(new { succeeded = true, result = "SI-1" }));
+        erp.PutResults.Enqueue(Json(new { succeeded = true }));
+        var posted = await svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = s1.LinesHash, StageNo = 1 });
+        Assert.Equal(bomsBefore, erp.Gets.Count(g => g.StartsWith("boms/", StringComparison.Ordinal)));
+        var body = LastBody(erp);
+        Assert.Equal(2m, BodyQty(body, 1102));
+        Assert.Null(BodyQty(body, 1103));
+        Assert.Equal(1102, Assert.Single(posted.State!.ShortItems).ItemId); // ۱۱۰۳ بسته، ۱۱۰۲ ناقص
+    }
+
+    /// <summary>یافته‌ی ۱: مرحله‌ها وسط محاسبه عوض شدند ⇒ ۴۰۹ recompute_needed و هیچ snapshot؛ تغییر بعد از محاسبه ⇒ بستن روز ۴۰۹.</summary>
+    [Fact]
+    public async Task Compute_StageChangedDuringCompute_RecomputeNeeded_AndCloseDayComparesFingerprint()
+    {
+        var erp = await Stage1Async();
+        var armed = true;
+        erp.Extra = path =>
+        {
+            if (armed && path.StartsWith("receipts?", StringComparison.Ordinal))
+            {
+                armed = false;
+                using var other = NewDb();
+                var s = other.ConsumptionVarianceIssuances.Single();
+                s.ErpId = 9999; // پذیرفتن هم‌زمان سند دیگری برای همان مرحله
+                other.SaveChanges();
+            }
+            return null;
+        };
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+        var race = await Refused(() => svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D }));
+        Assert.Equal((409, "recompute_needed"), (race.StatusCode, race.Code));
+        using (var check = NewDb())
+        {
+            Assert.Null(check.ConsumptionVarianceDays.Single().ComputedAt);
+            Assert.Empty(check.ConsumptionVarianceLines);
+        }
+
+        await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        using (var other = NewDb())
+        {
+            var s = other.ConsumptionVarianceIssuances.Single();
+            s.LinesHash = "changed-after-compute"; // ردیف‌های مرحله بعد از محاسبه عوض شد (بدون هم‌گام‌سازی خلاصه)
+            other.SaveChanges();
+        }
+        Assert.Equal("recompute_needed", (await Refused(() => svc.CloseDayAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D }))).Code);
+        await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        Assert.Equal("closed", (await svc.CloseDayAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D })).State!.DayStatus);
+    }
+
+    /// <summary>SQL حذف مرحله را می‌شکند (شبیه خطای پایگاه داده وسط آزادسازی).</summary>
+    private sealed class FailStageDeleteHook : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public bool Armed;
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> NonQueryExecutingAsync(System.Data.Common.DbCommand command,
+            Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData, Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Armed && command.CommandText.Contains("DELETE", StringComparison.OrdinalIgnoreCase) && command.CommandText.Contains("ConsumptionVarianceIssuances", StringComparison.Ordinal))
+                throw new InvalidOperationException("db down (test)");
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// یافته‌ی ۲: آزادسازی (حذف + هم‌گام‌سازی) یک تراکنش زیر قفل روز؛ خطای آن هرگز ۵۰۰ نیست (همان ۴۰۰ erp_refused) و حالت میانی نمی‌ماند
+    /// (مرحله Pending و خلاصه Pending، هم‌خوان؛ هیچ مرحله‌ی ۱ شبح). آزادسازی موفق هم مرحله‌ی شبح نمی‌سازد.
+    /// </summary>
+    [Fact]
+    public async Task Release_IsAtomic_FailureStays400_NoPhantomStage()
+    {
+        var hook = new FailStageDeleteHook();
+        var erp = new FakeErp();
+        erp.PostResults.Enqueue(Json(new { succeeded = false, error = new { message = "قفل" } }));
+        using (var ctx = new BranchDbContext(new DbContextOptionsBuilder<BranchDbContext>().UseSqlite(_conn).AddInterceptors(hook).Options))
+        {
+            var svc = Svc(ctx, erp, PastaSold(10, "اسنپ فود", 1));
+            var p = await svc.PreviewAsync(Clerk(), Fid, D);
+            hook.Armed = true;
+            var ex = await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = p.LinesHash, RequiredHash = p.RequiredHash }));
+            Assert.Equal((400, "erp_refused"), (ex.StatusCode, ex.Code));
+            hook.Armed = false;
+        }
+        using (var check = NewDb())
+        {
+            var stage = check.ConsumptionVarianceIssuances.Single();
+            Assert.Equal(SalesIssuanceStatus.Pending, stage.Status); // آزاد نشد ولی هم‌خوان: ثبت دوباره بسته تا «بررسی»
+            Assert.Equal(SalesIssuanceStatus.Pending, check.ConsumptionVarianceDays.Single().SalesIssuanceStatus);
+            check.ConsumptionVarianceIssuances.Remove(stage);
+            check.SaveChanges();
+        }
+
+        // آزادسازی موفق: مرحله و خلاصه با هم؛ وضعیت روز بعدش مرحله‌ی شبح نمی‌سازد
+        using (var reset = NewDb())
+        {
+            var d = reset.ConsumptionVarianceDays.Single();
+            d.SalesIssuanceStatus = SalesIssuanceStatus.None; d.SalesLinesJson = null; d.SalesLinesHash = null; d.SkippedJson = null;
+            reset.SaveChanges();
+        }
+        erp.PostResults.Enqueue(Json(new { succeeded = false, error = new { message = "قفل" } }));
+        using var db = NewDb();
+        var svc2 = Svc(db, erp, PastaSold(10, "اسنپ فود", 1));
+        var p2 = await svc2.PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal("erp_refused", (await Refused(() => svc2.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = p2.LinesHash }))).Code);
+        var st = await svc2.GetStateAsync(Clerk(), Fid, D);
+        Assert.Equal("none", st.SalesIssuanceStatus);
+        Assert.Empty(st.Stages);
+        using var after = NewDb();
+        Assert.Empty(after.ConsumptionVarianceIssuances);
+        Assert.Null(after.ConsumptionVarianceDays.Single().SalesLinesJson);
+    }
+
+    /// <summary>یافته‌ی ۳: فروش کالایی که در مرحله‌ی ۱ موجودی ندارد بین پیش‌نمایش و ثبت عوض شد ⇒ هش ردیف‌ها همان، requiredHash نه ⇒ ۴۰۹.</summary>
+    [Fact]
+    public async Task Stage1_RequiredHashBindsPreview_NoStockItemSalesChanged_StaleView()
+    {
+        var erp = new FakeErp { CurrentStock = new[] { Stock(1101, 1m, 8) } };
+        using var db = NewDb();
+        var p = await Svc(db, erp, Pasta60()).PreviewAsync(Clerk(), Fid, D);
+        Assert.Equal((1101, 1m), (Assert.Single(p.StageLines).ItemId, p.StageLines[0].Qty));
+
+        var later = Svc(db, erp, PastaSold(120, "اسنپ فود", 1)); // فروش بیشتر: ۱۱۰۱ باز هم ۱ (سقف موجودی)، بقیه بی‌موجودی
+        var ex = await Refused(() => later.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = p.LinesHash, RequiredHash = p.RequiredHash, StageNo = 1 }));
+        Assert.Equal((409, "stale_view"), (ex.StatusCode, ex.Code));
+        Assert.Empty(erp.Posts);
+        using var check = NewDb();
+        Assert.Empty(check.ConsumptionVarianceIssuances);
+    }
+
+    /// <summary>یافته‌ی ۱۵: محاسبه بعد از تأیید مرحله‌ی ۲ هر دو حواله‌ی فروش (SI-1 و SI-2) را از «حواله‌های خروج» کنار می‌گذارد.</summary>
+    [Fact]
+    public async Task Compute_AfterStage2Issued_ExcludesBothStageIssuances()
+    {
+        var erp = await Stage1Async();
+        erp.CurrentStock = StageStock(5m, 0m);
+        await PostStageAsync(erp, "SI-2", 9002);
+        erp.Issuances = new object[]
+        {
+            new { id = 7000, status = 2, referenceNo = "W-1", purpose = 2, purposeTitle = "ضایعات", items = new object[] { new { productFeatureApplicabilityId = 1102, qty = 1m, unitId = 8 } } },
+            new { id = 9001, status = 2, referenceNo = "SI-1", purpose = 9, items = new object[] { new { productFeatureApplicabilityId = 1102, qty = 2m, unitId = 8 } } },
+            new { id = 9002, status = 2, referenceNo = "SI-2", purpose = 9, items = new object[] { new { productFeatureApplicabilityId = 1102, qty = 4m, unitId = 8 } } }
+        };
+        using var db = NewDb();
+        var r = await Svc(db, erp, Pasta60()).ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        var b = r.State!.Lines.Single(l => l.ItemId == 1102);
+        Assert.Equal(1m, b.IssuancesQty);
+        Assert.Equal((6m, 6m, 0m), (b.SalesQty, b.IssuedSalesQty!.Value, b.NotIssuedQty!.Value));
+        Assert.Null(b.NotIssuedTag);
+        Assert.Equal(1, r.NotIssuedCount); // فقط ۱۱۰۳
+    }
+
+    /// <summary>یافته‌ی ۱۵: رد صریح ERP روی مرحله‌ی ۲ مصرف یخ‌زده را نگه می‌دارد و به مرحله‌ی ۱ دست نمی‌زند.</summary>
+    [Fact]
+    public async Task Stage2_DefiniteRefusal_KeepsFrozenRequired_Stage1Untouched()
+    {
+        var erp = await Stage1Async();
+        string requiredBefore;
+        ConsumptionVarianceIssuance stage1Before;
+        using (var b = NewDb())
+        {
+            requiredBefore = b.ConsumptionVarianceDays.Single().SalesLinesJson!;
+            stage1Before = b.ConsumptionVarianceIssuances.AsNoTracking().Single();
+        }
+        erp.CurrentStock = StageStock(5m, 0m);
+        erp.PostResults.Enqueue(() => throw new NSSemroonBranchApp.Infrastructure.ErpClient.ErpException("Bad Request", 400,
+            JsonSerializer.Serialize(new { succeeded = false, error = new { message = "انبار قفل است" } })));
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+        var p = await svc.PreviewAsync(Clerk(), Fid, D);
+        var ex = await Refused(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = p.LinesHash, StageNo = 2 }));
+        Assert.Equal((400, "erp_refused"), (ex.StatusCode, ex.Code));
+        using var check = NewDb();
+        var day = check.ConsumptionVarianceDays.Single();
+        Assert.Equal(requiredBefore, day.SalesLinesJson);
+        Assert.Equal(SalesIssuanceStatus.Issued, day.SalesIssuanceStatus);
+        Assert.Equal("SI-1", day.SalesIssuanceReferenceNo);
+        var s1 = check.ConsumptionVarianceIssuances.Single();
+        Assert.Equal((stage1Before.Id, stage1Before.Status, stage1Before.LinesJson, stage1Before.ErpId), (s1.Id, s1.Status, s1.LinesJson, s1.ErpId));
+        Assert.Equal(2, (await svc.PreviewAsync(Clerk(), Fid, D)).StageNo);
+    }
+
+    /// <summary>یافته‌های ۱۱ و ۱۳: پذیرفتن ردیف‌های ERP با واحد دیگر یا بیش از مصرف ⇒ هشدار با نام کالا.</summary>
+    [Fact]
+    public async Task Check_AdoptedErpLines_OtherUnitAndOverRequired_WarnWithItemNames()
+    {
+        var erp = await Stage1Async();
+        erp.CurrentStock = StageStock(5m, 0m);
+        erp.PostResults.Enqueue(() => throw new TaskCanceledException("timeout"));
+        using var db = NewDb();
+        var svc = Svc(db, erp, Pasta60());
+        var p = await svc.PreviewAsync(Clerk(), Fid, D);
+        await Assert.ThrowsAsync<ErpWriteOutcomeUnknownException>(() => svc.PostSalesIssuanceAsync(Clerk(), new PostSalesIssuanceRequest { FacilityId = Fid, Date = D, LinesHash = p.LinesHash, StageNo = 2 }));
+        erp.SalesIssuances = new object[]
+        {
+            new { id = 9002, referenceNo = "SI-2", status = 2, purpose = 9, description = ConsumptionVarianceService.StageDescription(2),
+                  items = new object[]
+                  {
+                      new { productFeatureApplicabilityId = 1102, qty = 9m, unitId = 8, productFeatureApplicabilityTitle = "ماده 102" },
+                      new { productFeatureApplicabilityId = 1104, qty = 1000m, unitId = 7, productFeatureApplicabilityTitle = "ماده 104" }
+                  } }
+        };
+        var r = await svc.CheckSalesIssuanceAsync(Clerk(), new CheckSalesIssuanceRequest { FacilityId = Fid, Date = D });
+        Assert.Contains(r.Warnings, w => w.Contains("برابر نیست"));
+        Assert.Contains(r.Warnings, w => w.Contains("واحد") && w.Contains("ماده 104"));
+        Assert.Contains(r.Warnings, w => w.Contains("بیشتر است") && w.Contains("ماده 102"));
+        Assert.DoesNotContain(r.Warnings, w => w.Contains("#1102"));
     }
 }

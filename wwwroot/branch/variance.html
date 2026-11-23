@@ -32,6 +32,12 @@
   .cv-skip li{margin-bottom:3px}
   .cv-note{font-size:12.5px;color:var(--ink-3);margin:6px 0 0}
   .cv-empty{font-size:13px;color:var(--ink-3);padding:10px 0}
+  /* حواله‌ی مرحله‌ای: فهرست مرحله‌ها، برچسب «ناقص» و دکمه‌ی «بستن بدون حواله» */
+  .cv-stages{margin-top:10px}
+  .cv-stages .cv-tbl td,.cv-stages .cv-tbl th{font-size:12.5px}
+  .cv-tbl td.st{white-space:nowrap}
+  .cv-tbl .btn.xs{min-height:26px;padding:2px 10px;font-size:12px;margin-inline-start:6px}
+  .cv-reason{font-size:11.5px;color:var(--ink-3);display:block}
   .steps .panel{margin-bottom:14px}
   /* پیوند مستقیم #step-N از «محاسبات فروش و انحراف مصرف»: جا برای نوار بالا + حلقه‌ی کم‌رنگ روی مرحله‌ی هدف */
   .steps .panel[id^="step-"]{scroll-margin-top:88px}
@@ -95,13 +101,17 @@
           <div class="panel" id="step-2" tabindex="-1">
             <div class="cv-step-h"><h2><span class="step-num">۲</span>حواله‌ی فروش (لایه‌ی ۱ BOM)</h2></div>
             <p class="cv-note">هر محصول فروخته‌شده تا ردیف‌های سطح اول BOM فروشش شکسته می‌شود (به تفکیک کانال فروش)؛ ردیف‌های «بسته‌بندی» تا آخرین لایه شکسته می‌شوند تا اجزای واقعی (ظرف، لیوان، درب…) در حواله بیایند. مقادیر به واحد انبار کالا؛ کالاهای «حذف‌شده از BOM» (مثل آب شرب) نمی‌آیند.</p>
+            <p class="cv-note">حواله‌ی فروش مرحله‌ای است: هر مرحله فقط تا موجودی ERP همان لحظه صادر می‌شود (هرگز بیش از «مصرف طبق فروش»)؛ کالاهای بدون موجودی «ناقص» می‌مانند تا در مرحله‌ی بعد صادر شوند یا ادمین کل آن‌ها را «بستن بدون حواله» کند. هم‌زمان فقط یک مرحله در جریان است.</p>
             <div class="cv-status" id="s3Status"></div>
+            <div id="stagesBox"></div>
             <div class="cv-acts">
               <button type="button" class="btn" id="previewBtn"><i class="ti ti-eye" aria-hidden="true"></i>پیش‌نمایش حواله</button>
               <button type="button" class="btn primary" id="postBtn" disabled><i class="ti ti-send" aria-hidden="true"></i>ثبت حواله‌ی فروش</button>
               <button type="button" class="btn soft" id="checkBtn" hidden><i class="ti ti-search" aria-hidden="true"></i>بررسی در ERP</button>
+              <button type="button" class="btn soft" id="freezeBtn" hidden><i class="ti ti-snowflake" aria-hidden="true"></i>تثبیت مصرف بدون حواله</button>
               <button type="button" class="btn" id="previewExcelBtn" hidden><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
             </div>
+            <p class="cv-note">در پیش‌نمایش، «صادرشده» مرحله‌های ثبت‌شده‌ی در انتظار تأیید (Posted) را هم دارد؛ در جدول انحراف، «حواله‌ی فروش صادرشده» فقط مرحله‌های تأییدشده است.</p>
             <div id="previewBox"></div>
           </div>
 
@@ -250,13 +260,25 @@
         var s3 = '<span class="' + (STATUS_FLAG[st.salesIssuanceStatus] || 'flag-idle') + '">' + esc(st.salesIssuanceLabel) + '</span>';
         if (st.salesIssuanceReferenceNo) s3 += '<span>شماره سند: <span class="ref">' + esc(st.salesIssuanceReferenceNo) + '</span></span>';
         if (st.salesIssuanceAt) s3 += '<span class="muted">' + esc(when(st.salesIssuanceAt)) + '</span>';
-        if (st.salesLineCount) s3 += '<span class="muted">' + n(st.salesLineCount) + ' ردیف</span>';
+        if (st.salesLineCount) s3 += '<span class="muted">' + n(st.salesLineCount) + ' کالا در مصرف طبق فروش</span>';
+        var shortItems = st.shortItems || [];
+        if (shortItems.length) s3 += '<span class="flag-short">' + n0(shortItems.length) + ' کالا ناقص</span>';
         $('s3Status').innerHTML = s3;
+        renderStages();
+        // حواله‌ی مرحله‌ای: مرحله‌ی در جریان (Posted = فقط تأیید؛ Unknown = بررسی) یا «صدور حواله‌ی مرحله‌ی N»
+        var inFlight = st.inFlightStageNo != null;
+        var stagePosted = inFlight && st.salesIssuanceStatus === 'posted';
+        var stageNo = inFlight ? st.inFlightStageNo : (S.preview && !S.preview.stageInFlight ? S.preview.stageNo : (st.nextStageNo || 1));
         $('checkBtn').hidden = !(st.salesIssuanceStatus === 'unknown' || st.salesIssuanceStatus === 'posted');
         $('postBtn').textContent = '';
-        $('postBtn').insertAdjacentHTML('beforeend', '<i class="ti ti-send" aria-hidden="true"></i>' + (st.salesIssuanceStatus === 'posted' ? 'تأیید نهایی حواله‌ی فروش' : 'ثبت حواله‌ی فروش'));
-        var canPost = !closed && (st.salesIssuanceStatus === 'posted' || (st.salesIssuanceStatus === 'none' && S.preview && S.preview.canPost));
+        $('postBtn').insertAdjacentHTML('beforeend', '<i class="ti ti-send" aria-hidden="true"></i>' +
+            (stagePosted ? 'تأیید نهایی حواله‌ی مرحله‌ی ' + n0(stageNo) : 'صدور حواله‌ی مرحله‌ی ' + n0(stageNo)));
+        var canPost = !closed && (stagePosted || (!inFlight && S.preview && !S.preview.stageInFlight && S.preview.canPost));
         $('postBtn').disabled = S.busy || !canPost;
+        // «تثبیت مصرف بدون حواله»: فقط با پیش‌نمایش تازه‌ای که می‌گوید هیچ کالایی موجودی ندارد و مصرف هنوز یخ نزده
+        var canFreeze = !closed && !inFlight && !st.requiredFrozen && !!(S.preview && S.preview.canFreeze);
+        $('freezeBtn').hidden = !canFreeze;
+        $('freezeBtn').disabled = S.busy || !canFreeze;
         $('previewBtn').disabled = S.busy;
         renderPreview();
 
@@ -272,7 +294,9 @@
               (st.countedExists ? '' : '<span class="flag-warn">بدون شمارش</span>')
             : '<span class="flag-idle">هنوز محاسبه نشده</span>';
         if (st.totalVarianceAmount != null) s5 += '<span>جمع مبلغ انحراف: <b>' + n0(st.totalVarianceAmount) + '</b> ریال</span>';
+        if (st.computedAt && st.notIssuedItemCount > 0) s5 += '<span class="flag-short">' + n0(st.notIssuedItemCount) + ' کالا بدون حواله یا ناقص</span>';
         $('s5Status').innerHTML = s5;
+        // محاسبه از اولین مرحله‌ی تأییدشده مجاز است (کالاهای «ناقص» مانع نیستند)
         $('computeBtn').disabled = S.busy || closed;
         $('excelBtn').disabled = !st.computedAt;
         var w = st.warnings || [];
@@ -283,7 +307,7 @@
         // ۶
         $('s6Status').innerHTML = (closed ? '<span class="flag-ok">بسته شده</span><span class="muted">' + esc(when(st.closedAt)) + (st.closedBy ? ' (' + esc(st.closedBy) + ')' : '') + '</span>' : '<span class="flag-idle">باز</span>') +
             (st.reopenedAt ? '<span class="muted">بازگشایی: ' + esc(when(st.reopenedAt)) + (st.reopenedBy ? ' (' + esc(st.reopenedBy) + ')' : '') + '</span>' : '');
-        $('closeBtn').disabled = S.busy || closed || !st.computedAt;
+        $('closeBtn').disabled = S.busy || closed || !st.computedAt || st.inFlightStageNo != null;
         // «بازگشایی روز» فقط ادمین کل
         $('reopenBtn').hidden = !(st.isAdmin && closed);
         $('reopenBtn').disabled = S.busy;
@@ -298,23 +322,48 @@
         if (p.blockReason) h += '<div class="error-box">' + esc(p.blockReason) + '</div>';
         if (p.warnings && p.warnings.length) h += '<ul class="warns">' + p.warnings.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
         if (p.lines.length) {
-            // موجودی ERP لحظه‌ی پیش‌نمایش و اختلاف (فقط نمایش؛ کسری ثبت را نمی‌بندد). روز قفل: «موجودی فعلی».
+            // حواله‌ی مرحله‌ای: مصرف طبق فروش / صادرشده / باقی‌مانده / موجودی ERP لحظه‌ی پیش‌نمایش / این مرحله / وضعیت (ناقص، کامل، بسته بدون حواله).
+            // روز قفل (مرحله‌ی ۱ ثبت شده): «موجودی فعلی». ستون «اختلاف» موجودی با مصرف (stockDiff) در راهنمای خانه‌ی موجودی.
+            var st = S.state || {};
             var stockLabel = p.stockLabel || (p.locked ? 'موجودی فعلی' : 'موجودی ERP');
             var readAt = p.stockReadAt ? '<span class="cv-readat">' + esc(when(p.stockReadAt)) + '</span>' : '';
+            var stageNo = p.stageNo || 1;
+            h += '<div class="cv-status cv-shortage"><span>' + (p.stageInFlight ? 'مرحله‌ی در جریان: ' : 'پیش‌نمایش مرحله‌ی ') + '<b>' + n0(stageNo) + '</b></span>' +
+                '<span>' + n0((p.stageLines || []).length) + ' ردیف در این مرحله</span>' +
+                (p.shortItemCount > 0 ? '<span class="flag-short">' + n0(p.shortItemCount) + ' کالا ناقص می‌ماند</span>' : '<span class="flag-ok">بدون کالای ناقص</span>');
             if (p.stockAvailable) {
-                h += '<div class="cv-status cv-shortage">' + (p.shortageCount > 0
-                    ? '<span class="flag-short">' + n0(p.shortageCount) + ' ردیف کسری</span>'
-                    : '<span class="flag-ok">بدون کسری</span>') +
-                    '<span class="muted">' + esc(stockLabel) + ' خوانده‌شده در ' + esc(when(p.stockReadAt)) + '</span></div>';
+                h += (p.shortageCount > 0 ? '<span class="muted">' + n0(p.shortageCount) + ' ردیف کسری نسبت به کل مصرف</span>' : '') +
+                    '<span class="muted">' + esc(stockLabel) + ' خوانده‌شده در ' + esc(when(p.stockReadAt)) + '</span>';
             }
-            h += '<div class="tbl-wrap" style="margin-top:10px"><table class="cv-tbl"><thead><tr><th>کالا</th><th>واحد</th><th class="num">مقدار حواله</th>' +
-                '<th class="num stock">' + esc(stockLabel) + ' (لحظه‌ی پیش‌نمایش)' + readAt + '</th><th class="num">اختلاف</th></tr></thead><tbody>' +
-                p.lines.map(function (l) {
-                    var short = l.stockDiff != null && l.stockDiff < 0;
-                    return '<tr><td>' + esc(l.itemName) + '</td><td>' + esc(l.unitTitle) + '</td><td class="num">' + n(l.qty) + '</td>' +
-                        '<td class="num">' + (l.erpStockQty == null ? '' : n(l.erpStockQty)) + '</td>' +
-                        '<td class="num' + (short ? ' neg' : '') + '">' + (l.stockDiff == null ? '' : n(l.stockDiff)) +
-                        (short ? ' <span class="flag-short">کسری</span>' : '') + '</td></tr>';
+            h += '</div>';
+            // «بستن بدون حواله» بعد از یخ‌زدن مصرف (مرحله‌ی ۱ یا «تثبیت مصرف بدون حواله»)، روز باز و بدون مرحله‌ی در جریان
+            var canClose = st.isAdmin && st.dayStatus === 'open' && st.inFlightStageNo == null && !!st.requiredFrozen;
+            var items = p.items && p.items.length ? p.items : p.lines.map(function (l) {
+                return { itemId: l.itemId, itemName: l.itemName, unitTitle: l.unitTitle, requiredQty: l.qty, issuedQty: 0, closedQty: 0, remainingQty: l.qty, erpStockQty: l.erpStockQty, proposedQty: 0, missingQty: l.qty, status: 'short', statusLabel: 'ناقص' };
+            });
+            var diffOf = {};
+            p.lines.forEach(function (l) { diffOf[l.itemId] = l.stockDiff; });
+            h += '<div class="tbl-wrap" style="margin-top:10px"><table class="cv-tbl"><thead><tr><th>کالا</th><th>واحد</th><th class="num">مصرف طبق فروش</th>' +
+                '<th class="num">صادرشده</th><th class="num">باقی‌مانده</th>' +
+                '<th class="num stock">' + esc(stockLabel) + ' (لحظه‌ی پیش‌نمایش)' + readAt + '</th><th class="num">این مرحله</th><th>وضعیت</th></tr></thead><tbody>' +
+                items.map(function (it) {
+                    var d = diffOf[it.itemId];
+                    var short = d != null && d < 0;
+                    var tip = d == null ? '' : 'اختلاف با مصرف طبق فروش: ' + n(d) + (short ? ' (کسری)' : '');
+                    var status = it.status === 'short'
+                        ? '<span class="flag-short">ناقص ' + n(it.missingQty) + '</span>' +
+                          (canClose ? '<button type="button" class="btn xs soft" data-close-item="' + it.itemId + '">بستن بدون حواله</button>' : '')
+                        : it.status === 'closed'
+                            ? '<span class="flag-idle">بسته بدون حواله</span>' +
+                              (st.isAdmin && st.dayStatus === 'open' ? '<button type="button" class="btn xs" data-undo-item="' + it.itemId + '">برگرداندن</button>' : '')
+                            : it.status === 'inflight'
+                                ? '<span class="flag-warn">در جریان</span>'
+                                : '<span class="flag-ok">کامل</span>';
+                    return '<tr><td>' + esc(it.itemName) + '</td><td>' + esc(it.unitTitle) + '</td><td class="num">' + n(it.requiredQty) + '</td>' +
+                        '<td class="num">' + n(it.issuedQty) + '</td><td class="num">' + n(it.remainingQty) + '</td>' +
+                        '<td class="num' + (short ? ' neg' : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + (it.erpStockQty == null ? '' : n(it.erpStockQty)) + '</td>' +
+                        '<td class="num">' + (it.proposedQty > 0 ? '<b>' + n(it.proposedQty) + '</b>' : '—') + '</td>' +
+                        '<td class="st">' + status + '</td></tr>';
                 }).join('') +
                 '</tbody></table></div>';
         } else if (!p.blockReason) h += '<p class="cv-empty">ردیفی نیست.</p>';
@@ -323,6 +372,29 @@
                 p.skipped.map(function (s) { return '<li>' + esc(s.itemTitle) + ' (' + esc(s.saleMethodTitle) + '، ' + n(s.quantity) + '): ' + esc(s.reason) + '</li>'; }).join('') + '</ul></details>';
         }
         $('previewBox').innerHTML = h;
+    }
+
+    /** فهرست مرحله‌های حواله‌ی فروش روز و «بستن بدون حواله»های فعال (از وضعیت؛ بدون ERP) */
+    function renderStages() {
+        var st = S.state, stages = st.stages || [], closures = st.closures || [];
+        if (!stages.length && !closures.length) { $('stagesBox').innerHTML = ''; return; }
+        var h = '';
+        if (stages.length) {
+            h += '<div class="tbl-wrap cv-stages"><table class="cv-tbl"><thead><tr><th>مرحله</th><th>شماره سند</th><th>وضعیت</th><th class="num">ردیف</th><th>زمان</th></tr></thead><tbody>' +
+                stages.map(function (s) {
+                    return '<tr><td>' + n0(s.stageNo) + '</td><td class="num">' + esc(s.referenceNo || '—') + '</td>' +
+                        '<td><span class="' + (STATUS_FLAG[s.status] || 'flag-idle') + '">' + esc(s.statusLabel) + '</span></td>' +
+                        '<td class="num">' + n0(s.lineCount) + '</td><td class="muted">' + esc(when(s.acceptedAt || s.createdAt)) + (s.createdBy ? ' (' + esc(s.createdBy) + ')' : '') + '</td></tr>';
+                }).join('') + '</tbody></table></div>';
+        }
+        if (closures.length) {
+            h += '<details style="margin-top:8px"><summary>' + n0(closures.length) + ' کالا «بستن بدون حواله»</summary><ul class="cv-skip">' +
+                closures.map(function (c) {
+                    return '<li>' + esc(c.itemName) + ': ' + n(c.closedQty) + ' ' + esc(c.unitTitle) + ' — ' + esc(c.reason) +
+                        '<span class="cv-reason">' + esc(c.closedBy || '') + ' ' + esc(when(c.closedAt)) + '</span></li>';
+                }).join('') + '</ul></details>';
+        }
+        $('stagesBox').innerHTML = h;
     }
 
     function purposeTip(l) {
@@ -340,7 +412,11 @@
             return '<tr><td>' + esc(l.itemName) + '</td><td>' + esc(l.unitTitle) + '</td>' +
                 '<td class="num">' + n(l.openingQty) + '</td><td class="num">' + n(l.receiptsQty) + '</td>' +
                 '<td class="num' + (tip ? ' iss' : '') + '"' + (tip ? ' title="' + esc(tip) + '" tabindex="0"' : '') + '>' + n(l.issuancesQty) + '</td>' +
-                '<td class="num">' + n(l.salesQty) + '</td><td class="num"' + (l.hasUnconvertedUnits ? ' title="رسید/حواله با واحدی بدون ضریب تبدیل"' : '') + '>' +
+                '<td class="num">' + n(l.salesQty) + '</td>' +
+                '<td class="num">' + (l.issuedSalesQty == null ? '—' : n(l.issuedSalesQty)) + '</td>' +
+                '<td class="num' + (l.notIssuedQty > 0 ? ' neg' : '') + '">' + (l.notIssuedQty == null ? '—' : n(l.notIssuedQty)) +
+                (l.notIssuedTag ? ' <span class="' + (l.notIssuedTag === 'بسته بدون حواله' ? 'flag-idle' : 'flag-short') + '">' + esc(l.notIssuedTag) + '</span>' : '') + '</td>' +
+                '<td class="num"' + (l.hasUnconvertedUnits ? ' title="رسید/حواله با واحدی بدون ضریب تبدیل"' : '') + '>' +
                 (l.computedClosingQty == null && l.hasUnconvertedUnits ? 'واحد نامعلوم' : n(l.computedClosingQty)) + '</td>' +
                 '<td class="num">' + (l.countedQty == null ? (st.countedExists ? 'شمارش نشده' : '—') : n(l.countedQty)) + '</td>' +
                 '<td class="num' + (v == null ? '' : v < 0 ? ' neg' : v > 0 ? ' pos' : '') + '">' + n(v) + '</td>' +
@@ -348,10 +424,13 @@
         }).join('');
         $('tableBox').innerHTML = '<div class="tbl-wrap" style="margin-top:12px"><table class="cv-tbl"><thead><tr>' +
             '<th>کالا</th><th>واحد</th><th class="num">موجودی ابتدای روز</th><th class="num">رسیدهای دریافتی</th><th class="num">حواله‌های خروج</th>' +
-            '<th class="num">حواله‌ی فروش</th><th class="num">موجودی پایان روز (محاسبه)</th><th class="num">موجودی شمارش‌شده</th>' +
+            '<th class="num">مصرف طبق فروش</th><th class="num">حواله‌ی فروش صادرشده</th><th class="num">بدون حواله</th>' +
+            '<th class="num">موجودی پایان روز (محاسبه)</th><th class="num">موجودی شمارش‌شده</th>' +
             '<th class="num">انحراف از مصرف</th><th class="num">مبلغ انحراف (ریال)</th></tr></thead><tbody>' + rows + '</tbody>' +
-            (st.totalVarianceAmount != null ? '<tfoot><tr><td colspan="9">جمع مبلغ انحراف</td><td class="num">' + n0(st.totalVarianceAmount) + '</td></tr></tfoot>' : '') +
-            '</table></div><p class="cv-note">انحراف = موجودی شمارش‌شده − (ابتدای روز + رسید − حواله‌ی خروج − حواله‌ی فروش). برای تفکیک «حواله‌های خروج» روی عدد نگه دارید.</p>';
+            (st.totalVarianceAmount != null ? '<tfoot><tr><td colspan="11">جمع مبلغ انحراف</td><td class="num">' + n0(st.totalVarianceAmount) + '</td></tr></tfoot>' : '') +
+            '</table></div>' +
+            (st.notIssuedItemCount > 0 ? '<p class="cv-note"><span class="flag-short">' + n0(st.notIssuedItemCount) + ' کالا بدون حواله یا با حواله‌ی ناقص</span></p>' : '') +
+            '<p class="cv-note">انحراف = موجودی شمارش‌شده − (ابتدای روز + رسید − حواله‌های خروج دیگر − مصرف طبق فروش). «حواله‌ی فروش صادرشده» فقط مرحله‌های تأییدشده است و «بدون حواله» = مصرف طبق فروش − صادرشده (ناقص یا بسته بدون حواله). برای تفکیک «حواله‌های خروج» روی عدد نگه دارید.</p>';
     }
 
     async function run(fn) {
@@ -385,10 +464,33 @@
         });
     };
 
+    // «تثبیت مصرف بدون حواله» (۲۰۲۶-۱۱-۲۳): هیچ کالایی موجودی ندارد ⇒ مصرف طبق فروش بدون هیچ حواله‌ای در ERP یخ می‌زند
+    $('freezeBtn').onclick = async function () {
+        var st = S.state, p = S.preview;
+        if (!p || !p.canFreeze) return;
+        var isToday = st.date === st.today;
+        var ok = await confirmDialog({
+            title: 'تثبیت مصرف بدون حواله',
+            message: 'هیچ کالایی در انبار ' + st.facilityName + ' موجودی ERP ندارد. مصرف طبق فروش ' + JalaliDate.isoToJalaliDisplay(st.date) + ' (' + n(p.lines.length) +
+                ' کالا) بدون صدور حواله تثبیت شود؟ هیچ چیزی در ERP ثبت نمی‌شود؛ بعد از آن فروش این روز دوباره دریافت نمی‌شود، محاسبه‌ی انحراف ممکن است و همه‌ی کالاها «بدون حواله» می‌مانند تا با مرحله‌ی بعد صادر یا «بستن بدون حواله» شوند.' +
+                (isToday ? ' فروش امروز ممکن است هنوز کامل نباشد.' : ''),
+            confirmText: 'تثبیت', danger: isToday
+        });
+        if (!ok) return;
+        run(async function () {
+            var r = await apiPost(API + '/sales-issuance/freeze', body({ requiredHash: p.requiredHash, confirmToday: isToday }));
+            if (r !== null && apiFailed(r) && r.code === 'stale_view') S.preview = null;
+            if (applyResult(r, 'تثبیت مصرف ناموفق بود.')) S.preview = null;
+        });
+    };
+
     $('postBtn').onclick = async function () {
-        var st = S.state, posted = st.salesIssuanceStatus === 'posted';
+        var st = S.state, posted = st.inFlightStageNo != null && st.salesIssuanceStatus === 'posted';
         var p = S.preview;
-        var isToday = !posted && st.date === st.today;
+        var stageNo = posted ? st.inFlightStageNo : (p ? p.stageNo : st.nextStageNo);
+        var stageLines = p && p.stageLines ? p.stageLines.length : 0;
+        // «امروز» فقط برای مرحله‌ی ۱ (همان مرحله مصرف طبق فروش روز را یخ می‌زند)
+        var isToday = !posted && stageNo === 1 && !st.requiredFrozen && st.date === st.today;
         if (isToday) {
             // امروز: هشدار جدا (فروش امروز شاید کامل نباشد و روز بعد از ثبت قفل می‌شود)
             var okToday = await confirmDialog({
@@ -399,16 +501,17 @@
             if (!okToday) return;
         }
         var ok = await confirmDialog({
-            title: posted ? 'تأیید نهایی حواله‌ی فروش' : 'ثبت حواله‌ی فروش',
+            title: posted ? 'تأیید نهایی حواله‌ی مرحله‌ی ' + n0(stageNo) : 'ثبت حواله‌ی فروش — مرحله‌ی ' + n0(stageNo),
             message: posted
-                ? 'حواله‌ی فروش این روز در ERP ساخته شده؛ فقط تأیید نهایی انجام می‌شود.'
-                : 'یک حواله‌ی فروش (' + n(p ? p.lines.length : 0) + ' ردیف) از انبار ' + st.facilityName + ' برای ' + JalaliDate.isoToJalaliDisplay(st.date) +
-                  ' در ERP ثبت و تأیید نهایی می‌شود. برای هر روز فقط یک حواله‌ی فروش ممکن است.',
+                ? 'حواله‌ی فروش مرحله‌ی ' + n0(stageNo) + ' در ERP ساخته شده؛ فقط تأیید نهایی انجام می‌شود.'
+                : 'حواله‌ی فروش مرحله‌ی ' + n0(stageNo) + ' (' + n(stageLines) + ' ردیف؛ مقدار حواله‌ی هر کالا تا موجودی ERP) از انبار ' + st.facilityName + ' برای ' +
+                  JalaliDate.isoToJalaliDisplay(st.date) + ' در ERP ثبت و تأیید نهایی می‌شود.' +
+                  (p && p.shortItemCount > 0 ? ' ' + n0(p.shortItemCount) + ' کالا «ناقص» می‌ماند.' : ''),
             confirmText: posted ? 'تأیید نهایی' : 'ثبت و تأیید'
         });
         if (!ok) return;
         run(async function () {
-            var r = await apiPost(API + '/sales-issuance', body({ linesHash: p ? p.linesHash : null, confirmToday: isToday }));
+            var r = await apiPost(API + '/sales-issuance', body({ linesHash: posted ? null : (p ? p.linesHash : null), requiredHash: posted || !p ? null : p.requiredHash, confirmToday: isToday, stageNo: stageNo }));
             if (r !== null && apiFailed(r) && r.code === 'stale_view') S.preview = null;
             if (applyResult(r, 'ثبت حواله‌ی فروش ناموفق بود.')) S.preview = null;
             else await load();
@@ -439,6 +542,37 @@
 
     $('checkBtn').onclick = function () { run(function () { return check(); }); };
 
+    // «بستن بدون حواله» / برگرداندن (فقط ادمین کل؛ سرور هم ۴۰۳ می‌دهد). بعد از هر کدام پیش‌نمایش تازه لازم است.
+    $('previewBox').addEventListener('click', async function (e) {
+        var btn = e.target.closest('button[data-close-item],button[data-undo-item]');
+        if (!btn || S.busy) return;
+        var closeId = btn.getAttribute('data-close-item');
+        var itemId = Number(closeId || btn.getAttribute('data-undo-item'));
+        var it = ((S.preview && S.preview.items) || []).filter(function (x) { return x.itemId === itemId; })[0] || { itemName: '#' + itemId, missingQty: 0, unitTitle: '' };
+        if (closeId) {
+            var reason = window.prompt('«بستن بدون حواله» برای «' + it.itemName + '» (' + n(it.remainingQty != null ? it.remainingQty : it.missingQty) + ' ' + it.unitTitle +
+                '). باقی‌مانده بدون صدور حواله بسته می‌شود. دلیل را بنویسید (الزامی):', '');
+            if (reason === null) return;
+            if (!reason.trim()) { notify('دلیل «بستن بدون حواله» الزامی است.', true); return; }
+            run(async function () {
+                var r = await apiPost(API + '/sales-issuance/close-item', body({ itemId: itemId, reason: reason.trim() }));
+                if (applyResult(r, 'بستن بدون حواله ناموفق بود.')) await refreshPreview();
+            });
+        } else {
+            var ok = await confirmDialog({ title: 'برگرداندن «بستن بدون حواله»', message: '«' + it.itemName + '» دوباره «ناقص» شود؟', confirmText: 'برگرداندن' });
+            if (!ok) return;
+            run(async function () {
+                var r = await apiPost(API + '/sales-issuance/undo-close-item', body({ itemId: itemId }));
+                if (applyResult(r, 'برگرداندن ناموفق بود.')) await refreshPreview();
+            });
+        }
+    });
+
+    async function refreshPreview() {
+        var r = await apiGet(API + '/preview' + qs());
+        S.preview = r && !apiFailed(r) ? r : null;
+    }
+
     $('reopenBtn').onclick = async function () {
         var st = S.state;
         var ok = await confirmDialog({
@@ -462,9 +596,15 @@
 
     $('closeBtn').onclick = async function () {
         var st = S.state;
+        // کالاهای «ناقص» مانع بستن نیستند ولی فهرستشان در تأیید می‌آید
+        var shorts = st.shortItems || [];
+        var shortText = shorts.length
+            ? ' ' + n0(shorts.length) + ' کالا «ناقص» و بدون حواله می‌ماند: ' + shorts.slice(0, 15).map(function (s) { return s.itemName + ' (' + n(s.remainingQty) + ' ' + s.unitTitle + ')'; }).join('، ') +
+              (shorts.length > 15 ? '، …' : '') + '.'
+            : '';
         var ok = await confirmDialog({
             title: 'بستن روز',
-            message: 'روز ' + JalaliDate.isoToJalaliDisplay(st.date) + ' بسته شود؟ بعد از بستن، محاسبه‌ی دوباره ممکن نیست.' + (st.countedExists ? '' : ' این روز شمارش ندارد («بدون شمارش»).'),
+            message: 'روز ' + JalaliDate.isoToJalaliDisplay(st.date) + ' بسته شود؟ بعد از بستن، محاسبه‌ی دوباره ممکن نیست.' + (st.countedExists ? '' : ' این روز شمارش ندارد («بدون شمارش»).') + shortText,
             confirmText: 'بستن روز', danger: true
         });
         if (!ok) return;

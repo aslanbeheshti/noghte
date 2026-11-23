@@ -194,9 +194,12 @@ public class EndpointTableTests
             Assert.Equal(new[] { "SuperAdmin" }, RolesOf(lot, a));
         // «انحراف مصرف روزانه»: هر کاربر شعبه (گارد «دسترسی انحراف مصرف» در سرویس، ۴۰۳) و ادمین کل
         var cv = types.Single(t => t.Name == "ConsumptionVarianceController");
-        foreach (var a in new[] { "Get", "FetchSales", "Preview", "PostSalesIssuance", "CheckSalesIssuance", "Compute", "Close", "Excel", "PreviewExcel" })
+        foreach (var a in new[] { "Get", "FetchSales", "Preview", "PostSalesIssuance", "CheckSalesIssuance", "FreezeRequiredSales", "Compute", "Close", "Excel", "PreviewExcel" })
             Assert.Empty(RolesOf(cv, a));
         Assert.Equal(new[] { "SuperAdmin" }, RolesOf(cv, "Reopen"));
+        // حواله‌ی مرحله‌ای (۲۰۲۶-۱۱-۲۳): «بستن بدون حواله» و برگرداندنش فقط ادمین کل
+        foreach (var a in new[] { "CloseSalesItem", "UndoCloseSalesItem" })
+            Assert.Equal(new[] { "SuperAdmin" }, RolesOf(cv, a));
         // «جمع‌بندی انحراف مصرف شعب» (فاز ۲): همه‌ی actionها فقط ادمین کل
         var acv = types.Single(t => t.Name == "AdminConsumptionVarianceController");
         foreach (var a in new[] { "Branches", "Summary", "Export" })
@@ -231,7 +234,10 @@ public class EndpointTableTests
             "POST /api/branch/consumptionvariance/fetch-sales",
             "POST /api/branch/consumptionvariance/reopen",
             "POST /api/branch/consumptionvariance/sales-issuance",
-            "POST /api/branch/consumptionvariance/sales-issuance/check"
+            "POST /api/branch/consumptionvariance/sales-issuance/check",
+            "POST /api/branch/consumptionvariance/sales-issuance/close-item",
+            "POST /api/branch/consumptionvariance/sales-issuance/freeze",
+            "POST /api/branch/consumptionvariance/sales-issuance/undo-close-item"
         }, eps.Select(e => e.Verb + " " + Normalize(e.Route)).OrderBy(x => x, StringComparer.Ordinal).ToArray());
         Assert.All(eps, e => Assert.Contains(e.Descriptor.FilterDescriptors, f => f.Filter is FacilityScopeAttribute));
     }

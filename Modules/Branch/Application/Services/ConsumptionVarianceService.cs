@@ -19,6 +19,9 @@ namespace NSSemroonBranchApp.Application.Services
         Task<SalesExplosionDto> PreviewAsync(CurrentUserInfo user, int facilityId, DateOnly? date);
         Task<ConsumptionVarianceActionResultDto> PostSalesIssuanceAsync(CurrentUserInfo user, PostSalesIssuanceRequest request);
         Task<ConsumptionVarianceActionResultDto> CheckSalesIssuanceAsync(CurrentUserInfo user, CheckSalesIssuanceRequest request);
+        Task<ConsumptionVarianceActionResultDto> FreezeRequiredSalesAsync(CurrentUserInfo user, FreezeRequiredSalesRequest request);
+        Task<ConsumptionVarianceActionResultDto> CloseSalesItemAsync(CurrentUserInfo user, CloseSalesItemRequest request);
+        Task<ConsumptionVarianceActionResultDto> UndoCloseSalesItemAsync(CurrentUserInfo user, UndoCloseSalesItemRequest request);
         Task<ConsumptionVarianceActionResultDto> ComputeAsync(CurrentUserInfo user, ConsumptionVarianceDayRequest request);
         Task<ConsumptionVarianceActionResultDto> CloseDayAsync(CurrentUserInfo user, ConsumptionVarianceDayRequest request);
         Task<ConsumptionVarianceActionResultDto> ReopenDayAsync(CurrentUserInfo user, ConsumptionVarianceDayRequest request);
@@ -29,7 +32,7 @@ namespace NSSemroonBranchApp.Application.Services
     /// <summary>
     /// «انحراف مصرف روزانه» فاز ۱ (پلن plan-ns-shemroon-branch-consumption-variance، ۲۰۲۶-۱۱-۲۲). مرحله‌ها برای هر شعبه و روز:
     /// ۱) دریافت فروش سپیدز همان شعبه و روز (فقط خواندن)؛ ۲) شکستن لایه‌ی ۱ BOM فروش با کانال و تبدیل واحد (ConsumptionVarianceExplosion)؛
-    /// ۳) یک حواله‌ی فروش (purpose 9) از انبار شعبه، ثبت + تأیید نهایی، فقط یکی در روز (Pending/Unknown/Posted/Issued)؛
+    /// ۳) حواله‌ی فروش مرحله‌ای (purpose 9) از انبار شعبه، ثبت + تأیید نهایی، هر مرحله تا موجودی و هم‌زمان فقط یکی (Pending/Unknown/Posted/Issued؛ ۲۰۲۶-۱۱-۲۳)؛
     /// ۴) شمارش در صفحه‌ی «شمارش انبار» (همان تصحیح موجودی موجود)؛ ۵) محاسبه‌ی انحراف = شمارش − (ابتدا + رسید − حواله − فروش)؛ ۶) بستن روز.
     /// تنها نوشتن‌های ERP این سرویس: POST issuances (purpose 9) و PUT issuances/{id}/status/accept. بقیه GET.
     /// خواندن‌های فهرستی کامل‌اند (ErpIncompleteListException = هیچ چیز ذخیره نمی‌شود). «کاردکس روزانه» دست نمی‌خورد.
@@ -170,7 +173,36 @@ namespace NSSemroonBranchApp.Application.Services
             state.ReopenedBy = day.ReopenedBy;
             state.Warnings = ReadWarnings(day.WarningsJson);
             state.Skipped = ReadSkipped(day.SkippedJson);
-            state.Lines = day.Lines.OrderBy(l => l.ItemName, StringComparer.Ordinal).Select(ToDto).ToList();
+
+            // حواله‌ی مرحله‌ای: مرحله‌ها، «بستن بدون حواله»ها و کالاهای «ناقص» (بدون ERP)
+            await EnsureLegacyStageAsync(day);
+            var stages = await StagesAsync(day.Id);
+            var closures = await ClosuresAsync(day.Id);
+            state.Stages = stages.Select(ToStageDto).ToList();
+            state.Closures = closures.Select(c => new SalesItemClosureDto
+            {
+                ItemId = c.ItemId, ItemName = c.ItemName, UnitTitle = c.UnitTitle, ClosedQty = c.ClosedQty, Reason = c.Reason, ClosedBy = c.ClosedBy, ClosedAt = c.ClosedAt
+            }).ToList();
+            state.InFlightStageNo = stages.LastOrDefault(s => IsInFlight(Effective(s)))?.StageNo;
+            state.NextStageNo = NextStageNo(stages);
+            state.AnyStageIssued = stages.Any(s => Effective(s) == SalesIssuanceStatus.Issued);
+            state.RequiredFrozen = IsFrozen(day, stages);
+            state.SalesLinesFrozenAt = day.SalesLinesFrozenAt;
+            state.SalesLinesFrozenBy = day.SalesLinesFrozenBy;
+            var items = state.RequiredFrozen
+                ? BuildStageItems(ReadLines(day.SalesLinesJson), stages, closures, null)
+                : new List<SalesStageItemDto>();
+            state.ShortItems = items.Where(i => i.RemainingQty > 0).ToList();
+            var byItem = items.ToDictionary(i => i.ItemId);
+
+            state.Lines = day.Lines.OrderBy(l => l.ItemName, StringComparer.Ordinal).Select(l =>
+            {
+                var dto = ToDto(l);
+                if (dto.NotIssuedQty is > 0)
+                    dto.NotIssuedTag = NotIssuedTagOf(dto.IssuedSalesQty ?? 0m, byItem.TryGetValue(l.ItemId, out var it) ? it : null);
+                return dto;
+            }).ToList();
+            state.NotIssuedItemCount = state.Lines.Count(l => l.NotIssuedQty is > 0);
             var amounts = state.Lines.Where(l => l.VarianceAmount.HasValue).Select(l => l.VarianceAmount!.Value).ToList();
             state.TotalVarianceAmount = amounts.Count == 0 ? null : amounts.Sum();
         }
@@ -183,7 +215,7 @@ namespace NSSemroonBranchApp.Application.Services
             var (fid, date) = Target(user, request.FacilityId, request.Date);
             var existing = await _db.ConsumptionVarianceDays.AsNoTracking().FirstOrDefaultAsync(d => d.FacilityId == fid && d.Date == date);
             if (existing?.Status == ConsumptionVarianceDayStatus.Closed) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
-            if (existing != null && existing.SalesIssuanceStatus != SalesIssuanceStatus.None)
+            if (existing != null && (existing.SalesIssuanceStatus != SalesIssuanceStatus.None || existing.SalesLinesFrozenAt != null))
                 throw new BranchOrderException(409, "sales_locked", SalesLockedMessage);
 
             SepidzFetchResult fetched;
@@ -215,54 +247,50 @@ namespace NSSemroonBranchApp.Application.Services
             return result;
         }
 
-        // ------------------------------------------------------------------ ۲) پیش‌نمایش شکستن لایه‌ی ۱
+        // ------------------------------------------------------------------ ۲) پیش‌نمایش مرحله (شکستن BOM + موجودی زنده)
 
+        /// <summary>
+        /// پیش‌نمایش مرحله‌ی بعدی حواله‌ی فروش (پلن variance-staged-issuance، ۲۰۲۶-۱۱-۲۳). Lines = «مصرف طبق فروش» (شکستن روز؛ بعد از ثبت
+        /// مرحله‌ی ۱ همان ردیف‌های یخ‌زده و دیگر BOM خوانده نمی‌شود)؛ Items = مصرف / صادرشده / بسته / باقی‌مانده / موجودی ERP / این مرحله / وضعیت؛
+        /// StageLines = ردیف‌های همین مرحله = min(باقی‌مانده، max(موجودی، ۰)) و LinesHash هش آن‌ها. فقط GET.
+        /// </summary>
         public async Task<SalesExplosionDto> PreviewAsync(CurrentUserInfo user, int facilityId, DateOnly? date)
         {
             EnsureAccess(user);
             var (fid, day) = Target(user, facilityId, date);
             var record = await _db.ConsumptionVarianceDays.AsNoTracking().FirstOrDefaultAsync(d => d.FacilityId == fid && d.Date == day);
-            if (record != null && record.SalesIssuanceStatus != SalesIssuanceStatus.None)
+            await EnsureLegacyStageAsync(record);
+            var stages = record == null ? new List<ConsumptionVarianceIssuance>() : await StagesAsync(record.Id);
+            var closures = record == null ? new List<ConsumptionVarianceItemClosure>() : await ClosuresAsync(record.Id);
+
+            SalesExplosionDto dto;
+            IErpClient? erp = null;
+            if (record != null && IsFrozen(record, stages))
             {
-                var locked = ReadLines(record.SalesLinesJson);
-                var status = Effective(record);
-                var lockedDto = new SalesExplosionDto
+                // مصرف طبق فروش یخ‌زده؛ موجودی باز هم زنده خوانده می‌شود. نبودن اکانت ERP = فقط هشدار (ثبت ممکن نیست).
+                dto = new SalesExplosionDto
                 {
                     FacilityId = fid,
                     Date = Iso(day),
-                    Lines = locked,
-                    LinesHash = record.SalesLinesHash ?? ConsumptionVarianceExplosion.Hash(locked),
+                    Lines = ReadLines(record!.SalesLinesJson),
+                    Skipped = ReadSkipped(record.SkippedJson),
                     Locked = true,
-                    CanPost = status == SalesIssuanceStatus.Posted && record.Status == ConsumptionVarianceDayStatus.Open,
-                    BlockReason = status switch
-                    {
-                        SalesIssuanceStatus.Issued => AlreadyIssuedMessage,
-                        SalesIssuanceStatus.Posted => null,
-                        SalesIssuanceStatus.Unknown => UnknownMessage,
-                        _ => InProgressMessage
-                    },
                     StockLabel = CurrentStockLabel
                 };
-                // روز قفل: ردیف‌ها همان ثبت‌شده‌ها؛ موجودی باز هم زنده خوانده می‌شود (فقط اطلاع). نبودن اکانت ERP = فقط هشدار.
-                IErpClient? lockedErp = null;
-                if (locked.Count > 0)
+                if (dto.Lines.Count > 0)
                 {
-                    try { lockedErp = await ErpForAsync(user, fid); }
-                    catch (BranchOrderException ex) { SetStockFailed(lockedDto, ex.Message); }
+                    try { erp = await ErpForAsync(user, fid); }
+                    catch (BranchOrderException ex) { SetStockFailed(dto, ex.Message); }
                 }
-                if (lockedErp != null) await AttachStockAsync(lockedErp, fid, lockedDto);
-                return lockedDto;
             }
-
-            var erp = await ErpForAsync(user, fid);
-            var dto = await BuildExplosionAsync(erp, fid, day);
-            if (record?.Status == ConsumptionVarianceDayStatus.Closed)
+            else
             {
-                dto.CanPost = false;
-                dto.BlockReason = DayClosedMessage;
+                erp = await ErpForAsync(user, fid);
+                dto = await BuildExplosionAsync(erp, fid, day);
+                dto.StockLabel = ErpStockLabel;
             }
-            dto.StockLabel = ErpStockLabel;
-            await AttachStockAsync(erp, fid, dto);
+            var stock = erp != null ? await AttachStockAsync(erp, fid, dto) : null;
+            ApplyStagePlan(dto, record, stages, closures, stock);
             return dto;
         }
 
@@ -272,38 +300,91 @@ namespace NSSemroonBranchApp.Application.Services
         public const string ShortageLabel = "کسری";
 
         /// <summary>
-        /// موجودی فعلی انبار شعبه (GET inventory-items، BranchInventoryReader) کنار هر ردیف پیش‌نمایش: ErpStockQty به واحد ردیف
-        /// (بدون ردیف موجودی = ۰) و StockDiff = موجودی − مقدار. فقط نمایش: ردیف‌ها، هش و ثبت دست نمی‌خورند.
-        /// این خواندن جدا از موجودی «تا ابتدای روز» انتخاب نسخه‌ی PFA است (آن یکی تاریخ‌دار است و باید همان بماند تا ردیف‌ها و هش عوض نشوند).
-        /// خطای خواندن یا فهرست ناقص = ستون‌ها خالی + هشدار؛ پیش‌نمایش کار می‌کند.
+        /// برنامه‌ی مرحله روی پیش‌نمایش: مرحله‌ی در جریان (ردیف‌های ثبت‌شده‌اش؛ Posted = فقط تأیید) یا مرحله‌ی بعد (ردیف‌های پیشنهادی)،
+        /// Items با وضعیت هر کالا و دلیل بسته بودن دکمه.
         /// </summary>
-        private async Task AttachStockAsync(IErpClient erp, int fid, SalesExplosionDto dto)
+        private static void ApplyStagePlan(SalesExplosionDto dto, ConsumptionVarianceDay? record, List<ConsumptionVarianceIssuance> stages,
+                                           List<ConsumptionVarianceItemClosure> closures, Dictionary<int, decimal?>? stock)
         {
-            if (dto.Lines.Count == 0) return;
+            dto.Stages = stages.Select(ToStageDto).ToList();
+            dto.RequiredHash = ConsumptionVarianceExplosion.Hash(dto.Lines);
+            var inFlight = stages.LastOrDefault(s => IsInFlight(Effective(s)));
+            var items = BuildStageItems(dto.Lines, stages, closures, inFlight == null ? stock : null);
+            if (inFlight != null && stock != null)
+                foreach (var it in items) it.ErpStockQty = stock.TryGetValue(it.ItemId, out var q) ? q : 0m;
+            dto.Items = items;
+            dto.StageNo = inFlight?.StageNo ?? NextStageNo(stages);
+            dto.StageInFlight = inFlight != null;
+            if (inFlight != null)
+            {
+                var status = Effective(inFlight);
+                if (status != SalesIssuanceStatus.Posted)
+                {
+                    // مرحله‌ی Pending/Unknown: ردیف‌هایش هنوز «صادرشده» حساب نمی‌شوند؛ کالاهایش «در جریان» (نه «ناقص»)
+                    var inFlightItems = ReadLines(inFlight.LinesJson).Select(l => l.ItemId).ToHashSet();
+                    foreach (var it in items.Where(i => i.Status == "short" && inFlightItems.Contains(i.ItemId)))
+                    {
+                        it.Status = "inflight";
+                        it.StatusLabel = InFlightLabel;
+                    }
+                }
+                dto.StageLines = ReadLines(inFlight.LinesJson);
+                dto.LinesHash = inFlight.LinesHash ?? ConsumptionVarianceExplosion.Hash(dto.StageLines);
+                dto.CanPost = status == SalesIssuanceStatus.Posted && record?.Status == ConsumptionVarianceDayStatus.Open;
+                dto.BlockReason = status switch
+                {
+                    SalesIssuanceStatus.Posted => null,
+                    SalesIssuanceStatus.Unknown => UnknownMessage,
+                    _ => InProgressMessage
+                };
+            }
+            else
+            {
+                dto.StageLines = StageLinesOf(items);
+                dto.LinesHash = ConsumptionVarianceExplosion.Hash(dto.StageLines);
+                if (dto.BlockReason == null)
+                {
+                    if (record?.Status == ConsumptionVarianceDayStatus.Closed) dto.BlockReason = DayClosedMessage;
+                    else if (items.All(i => i.RemainingQty <= 0)) dto.BlockReason = stages.Count > 0 ? AlreadyIssuedMessage : NoLinesMessage;
+                    else if (stock == null) dto.BlockReason = StockRequiredMessage;
+                    else if (dto.StageLines.Count == 0) dto.BlockReason = NothingInStockMessage;
+                }
+                dto.CanPost = dto.BlockReason == null;
+                // تصمیم کاربر ۲۰۲۶-۱۱-۲۳: مرحله‌ی ۱ بدون هیچ موجودی ⇒ «تثبیت مصرف بدون حواله» (بدون نوشتن ERP)
+                dto.CanFreeze = dto.BlockReason == NothingInStockMessage && record?.Status != ConsumptionVarianceDayStatus.Closed
+                                && !(record != null && IsFrozen(record, stages));
+            }
+            dto.ShortItemCount = items.Count(i => i.Status == "short");
+        }
+
+        /// <summary>
+        /// موجودی فعلی انبار شعبه (GET inventory-items، BranchInventoryReader) به واحد هر ردیف (بدون ردیف موجودی = ۰؛ واحد بی‌تبدیل = null).
+        /// خروجی null = خواندن نشد (فهرست ناقص یا خطای خواندن). سه رقم اعشار به سمت صفر (هرگز بیش از موجودی واقعی).
+        /// </summary>
+        private async Task<(Dictionary<int, decimal?>? Stock, string? Failure, List<string> Unconverted)> ReadStockAsync(IErpClient erp, int fid, IReadOnlyList<SalesIssuanceLineDto> lines)
+        {
+            var unconverted = new List<string>();
             try
             {
                 var read = await BranchInventoryReader.ReadAllRowsWithStatusAsync(erp, fid);
-                if (!read.Complete)
-                {
-                    SetStockFailed(dto, read.IncompleteReason ?? ErpPagedReader.IncompleteWarning);
-                    return;
-                }
-                var stock = new Dictionary<int, (decimal Qty, int UnitId)>();
+                if (!read.Complete) return (null, read.IncompleteReason ?? ErpPagedReader.IncompleteWarning, unconverted);
+                var rows = new Dictionary<int, (decimal Qty, int UnitId)>();
                 foreach (var el in read.Rows)
                 {
                     if (el.ValueKind != JsonValueKind.Object) continue;
                     if (!el.TryGetProperty("productFeatureApplicabilityId", out var idProp) || idProp.ValueKind != JsonValueKind.Number || !idProp.TryGetInt32(out var id)) continue;
                     var qty = el.TryGetProperty("onHandQty", out var q) && q.ValueKind == JsonValueKind.Number && q.TryGetDecimal(out var qd) ? qd : 0m;
                     var unit = el.TryGetProperty("unitId", out var u) && u.ValueKind == JsonValueKind.Number && u.TryGetInt32(out var ui) ? ui : 0;
-                    stock.TryAdd(id, (qty, unit));
+                    rows.TryAdd(id, (qty, unit));
                 }
 
                 var rates = new Dictionary<(int From, int To), decimal?>();
-                var unconverted = new List<string>();
-                foreach (var line in dto.Lines)
+                var stock = new Dictionary<int, decimal?>();
+                foreach (var line in lines)
                 {
+                    if (stock.ContainsKey(line.ItemId)) continue;
                     decimal? onHand = 0m;
-                    if (stock.TryGetValue(line.ItemId, out var s))
+                    if (rows.TryGetValue(line.ItemId, out var s))
                     {
                         onHand = s.Qty;
                         if (s.UnitId > 0 && line.UnitId > 0 && s.UnitId != line.UnitId)
@@ -314,20 +395,41 @@ namespace NSSemroonBranchApp.Application.Services
                             if (onHand == null) unconverted.Add(line.ItemName);
                         }
                     }
-                    line.ErpStockQty = onHand == null ? null : Math.Round(onHand.Value, ConsumptionVarianceExplosion.QtyDecimals, MidpointRounding.AwayFromZero);
-                    line.StockDiff = line.ErpStockQty == null ? null : line.ErpStockQty.Value - line.Qty;
+                    stock[line.ItemId] = onHand == null ? null : Math.Round(onHand.Value, ConsumptionVarianceExplosion.QtyDecimals, MidpointRounding.ToZero);
                 }
-                dto.StockAvailable = true;
-                dto.StockReadAt = DateTime.UtcNow;
-                dto.ShortageCount = dto.Lines.Count(l => l.StockDiff < 0);
-                if (unconverted.Count > 0)
-                    dto.Warnings.Add("موجودی ERP این کالاها با واحد دیگری است و ضریب تبدیل پیدا نشد (ستون موجودی خالی): " + string.Join("، ", unconverted));
+                return (stock, null, unconverted);
             }
             catch (Exception ex) when (MrpPreconditions.IsErpReadFailure(ex))
             {
-                _logger?.LogWarning(ex, "ConsumptionVariance preview: branch stock read failed for facility {FacilityId}", fid);
-                SetStockFailed(dto, null);
+                _logger?.LogWarning(ex, "ConsumptionVariance: branch stock read failed for facility {FacilityId}", fid);
+                return (null, null, unconverted);
             }
+        }
+
+        /// <summary>
+        /// موجودی فعلی کنار هر ردیف «مصرف طبق فروش»: ErpStockQty و StockDiff = موجودی − مصرف (منفی = کسری). خطای خواندن = ستون‌ها خالی + هشدار؛
+        /// پیش‌نمایش کار می‌کند ولی مرحله ساخته نمی‌شود. خروجی = موجودی هر کالا برای برنامه‌ی مرحله (null = خوانده نشد).
+        /// </summary>
+        private async Task<Dictionary<int, decimal?>?> AttachStockAsync(IErpClient erp, int fid, SalesExplosionDto dto)
+        {
+            if (dto.Lines.Count == 0) return null;
+            var (stock, failure, unconverted) = await ReadStockAsync(erp, fid, dto.Lines);
+            if (stock == null)
+            {
+                SetStockFailed(dto, failure);
+                return null;
+            }
+            foreach (var line in dto.Lines)
+            {
+                line.ErpStockQty = stock.TryGetValue(line.ItemId, out var q) ? q : 0m;
+                line.StockDiff = line.ErpStockQty == null ? null : line.ErpStockQty.Value - line.Qty;
+            }
+            dto.StockAvailable = true;
+            dto.StockReadAt = DateTime.UtcNow;
+            dto.ShortageCount = dto.Lines.Count(l => l.StockDiff < 0);
+            if (unconverted.Count > 0)
+                dto.Warnings.Add("موجودی ERP این کالاها با واحد دیگری است و ضریب تبدیل پیدا نشد (ستون موجودی خالی): " + string.Join("، ", unconverted));
+            return stock;
         }
 
         private static void SetStockFailed(SalesExplosionDto dto, string? detail)
@@ -451,8 +553,115 @@ namespace NSSemroonBranchApp.Application.Services
             }
         }
 
-        // ------------------------------------------------------------------ ۳) حواله‌ی فروش
+        // ------------------------------------------------------------------ ۳) حواله‌ی فروش مرحله‌ای
 
+        public const string StageInFlightMessage = "مرحله‌ی دیگری از حواله‌ی فروش این روز هنوز تمام نشده (ثبت، تأیید نهایی یا «بررسی در ERP»)؛ اول همان را تمام کنید.";
+        public const string StockRequiredMessage = "موجودی ERP انبار شعبه خوانده نشد؛ بدون موجودی، مرحله‌ی حواله ساخته نمی‌شود. کمی بعد دوباره پیش‌نمایش بگیرید.";
+        public const string NothingInStockMessage = "برای کالاهای باقی‌مانده («ناقص») موجودی ERP نیست؛ بعد از رسید کالا دوباره پیش‌نمایش بگیرید، یا ادمین کل کالا را «بستن بدون حواله» کند.";
+        public const string ShortLabel = "ناقص";
+        public const string CompleteLabel = "کامل";
+        public const string ClosedLabel = "بسته بدون حواله";
+        /// <summary>برچسب کالایی که هیچ حواله‌ی فروش صادرشده‌ای ندارد (صادرشده = ۰)</summary>
+        public const string NoIssuanceLabel = "بدون حواله";
+        /// <summary>برچسب کالای مرحله‌ی Pending/Unknown در پیش‌نمایش</summary>
+        public const string InFlightLabel = "در جریان";
+        public const string NoStageMessage = "اول حواله‌ی فروش مرحله‌ی ۱ این روز را ثبت کنید (یا اگر هیچ کالایی موجودی ندارد، «تثبیت مصرف بدون حواله»).";
+        public const string AlreadyFrozenMessage = "مصرف طبق فروش این روز قبلاً یخ زده است (با حواله یا «تثبیت مصرف بدون حواله»).";
+        public const string StockAvailableMessage = "برای بعضی کالاها موجودی ERP هست؛ به‌جای تثبیت، «صدور حواله‌ی مرحله‌ی ۱» را بزنید.";
+
+        /// <summary>توضیحات حواله‌ی مرحله در ERP (برای «بررسی در ERP» هم همین متن جست‌وجو می‌شود).</summary>
+        public static string StageDescription(int stageNo) => SalesIssuanceDescription + " — مرحله‌ی " + stageNo.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>مصرف طبق فروش یخ زده: حداقل یک مرحله هست، یا «تثبیت مصرف بدون حواله» زده شده.</summary>
+        private static bool IsFrozen(ConsumptionVarianceDay day, IReadOnlyCollection<ConsumptionVarianceIssuance> stages)
+            => stages.Count > 0 || day.SalesLinesFrozenAt != null;
+
+        /// <summary>
+        /// برچسب «بدون حواله»ی ردیف انحراف: بسته = «بسته بدون حواله»؛ صادرشده ۰ = «بدون حواله»؛ بخشی صادرشده و باقی‌مانده = «ناقص».
+        /// </summary>
+        internal static string NotIssuedTagOf(decimal issued, SalesStageItemDto? item)
+        {
+            if (item != null && item.RemainingQty <= 0 && item.ClosedQty > 0) return ClosedLabel;
+            return issued <= 0 ? NoIssuanceLabel : ShortLabel;
+        }
+
+        /// <summary>
+        /// اثر انگشت مرحله‌ها برای محاسبه و بستن روز: هر مرحله (شماره، شناسه، وضعیت خام، شناسه‌ی ERP، شماره‌ی سند، هش ردیف‌ها) + یخ‌زدن بدون حواله.
+        /// </summary>
+        internal static string StagesFingerprint(ConsumptionVarianceDay day, IEnumerable<ConsumptionVarianceIssuance> stages)
+        {
+            var text = "frozen:" + (day.SalesLinesFrozenAt != null ? "1" : "0") + ";" + string.Join(";", stages.OrderBy(s => s.StageNo).Select(s =>
+                s.StageNo.ToString(CultureInfo.InvariantCulture) + "|" + s.Id.ToString(CultureInfo.InvariantCulture) + "|" + ((int)s.Status).ToString(CultureInfo.InvariantCulture) + "|" +
+                (s.ErpId?.ToString(CultureInfo.InvariantCulture) ?? "") + "|" + (s.ReferenceNo ?? "").Trim() + "|" + (s.LinesHash ?? "")));
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+        }
+
+        /// <summary>
+        /// «تثبیت مصرف بدون حواله» (تصمیم کاربر ۲۰۲۶-۱۱-۲۳): وقتی مرحله‌ی ۱ ممکن نیست چون هیچ کالایی موجودی ERP ندارد، مصرف طبق فروش
+        /// (شکستن تازه، هش برابر پیش‌نمایش) بدون هیچ نوشتن ERP یخ می‌زند تا محاسبه، «بستن بدون حواله» و مرحله‌های بعد ممکن شوند.
+        /// داخل تراکنش با قفل ردیف روز (هم‌مسیر با گرفتن مرحله). فقط GET از ERP.
+        /// </summary>
+        public async Task<ConsumptionVarianceActionResultDto> FreezeRequiredSalesAsync(CurrentUserInfo user, FreezeRequiredSalesRequest request)
+        {
+            EnsureAccess(user);
+            var (fid, date) = Target(user, request.FacilityId, request.Date);
+            var erp = await ErpForAsync(user, fid);
+            var day = await GetOrCreateDayAsync(fid, date);
+            if (day.Status == ConsumptionVarianceDayStatus.Closed) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
+            await EnsureLegacyStageAsync(day);
+            if (IsFrozen(day, await StagesAsync(day.Id))) throw new BranchOrderException(409, "already_frozen", AlreadyFrozenMessage);
+            if (date == _today() && !request.ConfirmToday)
+                throw new BranchOrderException(400, "confirm_today", ConfirmTodayMessage);
+
+            var built = await BuildExplosionAsync(erp, fid, date);
+            if (!built.CanPost) throw new BranchOrderException(400, "nothing_to_freeze", built.BlockReason ?? NoLinesMessage);
+            var requiredHash = ConsumptionVarianceExplosion.Hash(built.Lines);
+            if (!string.Equals((request.RequiredHash ?? "").Trim(), requiredHash, StringComparison.Ordinal))
+                throw new BranchOrderException(409, "stale_view", StaleViewMessage);
+            var (stock, failure, _) = await ReadStockAsync(erp, fid, built.Lines);
+            if (stock == null)
+                throw new BranchOrderException(409, "stock_unavailable", StockRequiredMessage + (string.IsNullOrWhiteSpace(failure) ? "" : " (" + failure + ")"));
+            if (StageLinesOf(BuildStageItems(built.Lines, Array.Empty<ConsumptionVarianceIssuance>(), Array.Empty<ConsumptionVarianceItemClosure>(), stock)).Count > 0)
+                throw new BranchOrderException(409, "stock_available", StockAvailableMessage);
+
+            var now = DateTime.UtcNow;
+            var by = Trim(user.Username, 100);
+            var requiredJson = JsonSerializer.Serialize(built.Lines, StoreJson);
+            var skippedJson = JsonSerializer.Serialize(built.Skipped, StoreJson);
+            _db.ChangeTracker.Clear();
+            await using (var tx = await _db.Database.BeginTransactionAsync())
+            {
+                var locked = await _db.ConsumptionVarianceDays
+                    .Where(d => d.Id == day.Id && d.Status == ConsumptionVarianceDayStatus.Open)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.UpdatedAt, now));
+                if (locked != 1) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
+                var freshDay = await _db.ConsumptionVarianceDays.AsNoTracking().FirstAsync(d => d.Id == day.Id);
+                if (IsFrozen(freshDay, await StagesAsync(day.Id)) || freshDay.SalesIssuanceStatus != SalesIssuanceStatus.None)
+                    throw new BranchOrderException(409, "already_frozen", AlreadyFrozenMessage);
+                await _db.ConsumptionVarianceDays.Where(d => d.Id == day.Id).ExecuteUpdateAsync(s => s
+                    .SetProperty(d => d.SalesLinesJson, requiredJson)
+                    .SetProperty(d => d.SalesLinesHash, requiredHash)
+                    .SetProperty(d => d.SkippedJson, skippedJson)
+                    .SetProperty(d => d.SalesLinesFrozenAt, (DateTime?)now)
+                    .SetProperty(d => d.SalesLinesFrozenBy, by)
+                    .SetProperty(d => d.ComputedAt, (DateTime?)null));
+                await tx.CommitAsync();
+            }
+            _db.ChangeTracker.Clear();
+            _logger?.LogWarning("ConsumptionVariance: day {DayId} consumption frozen without issuance by {User}", day.Id, by);
+            return new ConsumptionVarianceActionResultDto
+            {
+                Message = "مصرف طبق فروش " + TehranTime.ToJalali(date) + " (" + built.Lines.Count + " کالا) بدون حواله تثبیت شد؛ همه‌ی کالاها «" + NoIssuanceLabel +
+                          "» هستند. بعد از رسید کالا «صدور حواله‌ی مرحله‌ی ۱» را بزنید، یا محاسبه‌ی انحراف را انجام دهید.",
+                State = await GetStateAsync(user, fid, date)
+            };
+        }
+
+        /// <summary>
+        /// ثبت یک مرحله (purpose 9) یا تأیید مرحله‌ی Posted. قاعده‌ها: هم‌زمان فقط یک مرحله در جریان؛ ردیف‌ها = min(باقی‌مانده، موجودی زنده)؛
+        /// هش ردیف‌های همین مرحله (نمای کهنه = ۴۰۹)؛ داخل گرفتن مرحله (تراکنش با قفل ردیف روز) دوباره بررسی می‌شود که هیچ ردیفی از باقی‌مانده
+        /// بیشتر نباشد. مرحله‌ی ۱ «مصرف طبق فروش» را یخ می‌زند. تنها نوشتن‌های ERP: POST issuances و PUT accept.
+        /// </summary>
         public async Task<ConsumptionVarianceActionResultDto> PostSalesIssuanceAsync(CurrentUserInfo user, PostSalesIssuanceRequest request)
         {
             EnsureAccess(user);
@@ -460,59 +669,125 @@ namespace NSSemroonBranchApp.Application.Services
             var erp = await ErpForAsync(user, fid);
             var day = await GetOrCreateDayAsync(fid, date);
             if (day.Status == ConsumptionVarianceDayStatus.Closed) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
+            await EnsureLegacyStageAsync(day);
 
-            switch (Effective(day))
+            var stages = await StagesAsync(day.Id);
+            var inFlight = stages.LastOrDefault(s => IsInFlight(Effective(s)));
+            if (inFlight != null)
             {
-                case SalesIssuanceStatus.Issued:
-                    throw new BranchOrderException(409, "already_issued", AlreadyIssuedMessage, day.SalesIssuanceReferenceNo);
-                case SalesIssuanceStatus.Posted:
-                    // حواله ساخته شده و فقط تأییدش مانده: POST دوباره نه، فقط تأیید
-                    return await AcceptAndFinishAsync(user, erp, day);
-                case SalesIssuanceStatus.Unknown:
-                    throw new BranchOrderException(409, "outcome_unknown", UnknownMessage, day.SalesIssuanceReferenceNo);
-                case SalesIssuanceStatus.Pending:
-                    throw new BranchOrderException(409, "in_progress", InProgressMessage);
+                if (request.StageNo is int asked && asked != inFlight.StageNo)
+                    throw new BranchOrderException(409, "stage_in_flight", StageInFlightMessage, inFlight.ReferenceNo);
+                // کاربر ردیف‌های مرحله‌ی دیگری را دیده بود (هش فرستاده و با مرحله‌ی در جریان نمی‌خواند): نه تأیید بی‌صدا، نه POST
+                var sentHash = (request.LinesHash ?? "").Trim();
+                if (sentHash.Length > 0 && !string.Equals(sentHash, inFlight.LinesHash ?? "", StringComparison.Ordinal))
+                    throw new BranchOrderException(409, "stale_view", StaleViewMessage, inFlight.ReferenceNo);
+                // مرحله ساخته شده و فقط تأییدش مانده: POST دوباره نه، فقط تأیید
+                if (Effective(inFlight) == SalesIssuanceStatus.Posted) return await AcceptAndFinishAsync(user, erp, day, inFlight);
+                throw InFlightRefusal(inFlight);
             }
 
-            // امروز فقط با تأیید صریح (فروش امروز شاید کامل نباشد؛ بعد از ثبت، فروش روز قفل است). روزهای گذشته بدون آن.
-            if (date == _today() && !request.ConfirmToday)
-                throw new BranchOrderException(400, "confirm_today", ConfirmTodayMessage);
+            var stageNo = NextStageNo(stages);
+            if (request.StageNo is int n && n != stageNo) throw new BranchOrderException(409, "stale_view", StaleViewMessage);
+            var closures = await ClosuresAsync(day.Id);
 
-            var preview = await BuildExplosionAsync(erp, fid, date);
-            if (!preview.CanPost) throw new BranchOrderException(400, "nothing_to_post", preview.BlockReason ?? NoLinesMessage);
-            if (!string.Equals((request.LinesHash ?? "").Trim(), preview.LinesHash, StringComparison.Ordinal))
+            List<SalesIssuanceLineDto> required;
+            var skipped = new List<SalesExplosionSkippedDto>();
+            // مصرف طبق فروش: یخ‌زده (مرحله‌ی قبلی یا «تثبیت مصرف بدون حواله») یا شکستن تازه برای مرحله‌ی ۱
+            var freezeNow = !IsFrozen(day, stages);
+            if (freezeNow)
+            {
+                // امروز فقط با تأیید صریح (فروش امروز شاید کامل نباشد؛ مرحله‌ی ۱ مصرف طبق فروش روز را یخ می‌زند). روزهای گذشته بدون آن.
+                if (date == _today() && !request.ConfirmToday)
+                    throw new BranchOrderException(400, "confirm_today", ConfirmTodayMessage);
+                var built = await BuildExplosionAsync(erp, fid, date);
+                if (!built.CanPost) throw new BranchOrderException(400, "nothing_to_post", built.BlockReason ?? NoLinesMessage);
+                required = built.Lines;
+                skipped = built.Skipped;
+                // مصرف طبق فروش باید همان پیش‌نمایش باشد (تغییر فروش کالایی که در این مرحله موجودی ندارد در هش ردیف‌های مرحله دیده نمی‌شود)
+                var sentRequired = (request.RequiredHash ?? "").Trim();
+                if (sentRequired.Length > 0 && !string.Equals(sentRequired, ConsumptionVarianceExplosion.Hash(required), StringComparison.Ordinal))
+                    throw new BranchOrderException(409, "stale_view", StaleViewMessage);
+            }
+            else required = ReadLines(day.SalesLinesJson);
+
+            if (BuildStageItems(required, stages, closures, null).All(i => i.RemainingQty <= 0))
+                throw new BranchOrderException(409, "already_issued", AlreadyIssuedMessage, day.SalesIssuanceReferenceNo);
+
+            var (stock, failure, _) = await ReadStockAsync(erp, fid, required);
+            if (stock == null)
+                throw new BranchOrderException(409, "stock_unavailable", StockRequiredMessage + (string.IsNullOrWhiteSpace(failure) ? "" : " (" + failure + ")"));
+            var lines = StageLinesOf(BuildStageItems(required, stages, closures, stock));
+            var hash = ConsumptionVarianceExplosion.Hash(lines);
+            // اول نمای کهنه (کاربر چیز دیگری دیده بود)، بعد «چیزی برای این مرحله نیست»
+            if (!string.Equals((request.LinesHash ?? "").Trim(), hash, StringComparison.Ordinal))
                 throw new BranchOrderException(409, "stale_view", StaleViewMessage);
+            if (lines.Count == 0) throw new BranchOrderException(400, "nothing_to_post", NothingInStockMessage);
 
-            // ۱) گرفتن قفل روز: فقط اگر هنوز None است (یک حواله در روز؛ درخواست هم‌زمان دوم ۰ ردیف به‌روز می‌کند).
-            // محاسبه‌ی قبلی هم بی‌اعتبار می‌شود (فروش روز عوض شد).
+            // ۱) گرفتن مرحله در یک تراکنش: قفل ردیف روز (به‌روزرسانی شرطی؛ روی SQL Server تا پایان تراکنش)، بعد دوباره‌خوانی مرحله‌ها و
+            // «بستن بدون حواله»ها و بررسی «هیچ ردیف بیش از باقی‌مانده». یکتایی (روز، مرحله) درخواست هم‌زمان دوم را ۴۰۹ می‌کند.
             var now = DateTime.UtcNow;
-            var linesJson = JsonSerializer.Serialize(preview.Lines, StoreJson);
-            var skippedJson = JsonSerializer.Serialize(preview.Skipped, StoreJson);
-            var claimed = await _db.ConsumptionVarianceDays
-                .Where(d => d.Id == day.Id && d.SalesIssuanceStatus == SalesIssuanceStatus.None && d.Status == ConsumptionVarianceDayStatus.Open)
-                .ExecuteUpdateAsync(s => s
+            var stage = new ConsumptionVarianceIssuance
+            {
+                ConsumptionVarianceDayId = day.Id,
+                StageNo = stageNo,
+                Status = SalesIssuanceStatus.Pending,
+                LinesJson = JsonSerializer.Serialize(lines, StoreJson),
+                LinesHash = hash,
+                CreatedAt = now,
+                UpdatedAt = now,
+                CreatedByUserId = user.UserId,
+                CreatedBy = Trim(user.Username, 100)
+            };
+            _db.ChangeTracker.Clear();
+            try
+            {
+                await using var tx = await _db.Database.BeginTransactionAsync();
+                var locked = await _db.ConsumptionVarianceDays
+                    .Where(d => d.Id == day.Id && d.Status == ConsumptionVarianceDayStatus.Open)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.UpdatedAt, now));
+                if (locked != 1) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
+
+                var fresh = await StagesAsync(day.Id);
+                var freshInFlight = fresh.LastOrDefault(s => IsInFlight(Effective(s)));
+                if (freshInFlight != null) throw InFlightRefusal(freshInFlight);
+                if (NextStageNo(fresh) != stageNo) throw new BranchOrderException(409, "stale_view", StaleViewMessage);
+                var freshDay = await _db.ConsumptionVarianceDays.AsNoTracking().FirstAsync(d => d.Id == day.Id);
+                // یخ‌زدن هم‌زمان (مرحله‌ی ۱ دیگر یا «تثبیت مصرف بدون حواله») یا مصرف یخ‌زده‌ی دیگر = نمای کهنه
+                if (freezeNow != !IsFrozen(freshDay, fresh)) throw new BranchOrderException(409, "stale_view", StaleViewMessage);
+                var freshRequired = freezeNow ? required : ReadLines(freshDay.SalesLinesJson);
+                if (!freezeNow && ConsumptionVarianceExplosion.Hash(freshRequired) != ConsumptionVarianceExplosion.Hash(required))
+                    throw new BranchOrderException(409, "stale_view", StaleViewMessage);
+                var remaining = BuildStageItems(freshRequired, fresh, await ClosuresAsync(day.Id), null).ToDictionary(i => i.ItemId, i => i.RemainingQty);
+                if (lines.Any(l => l.Qty <= 0 || l.Qty > (remaining.TryGetValue(l.ItemId, out var r) ? r : 0m)))
+                    throw new BranchOrderException(409, "stale_view", StaleViewMessage);
+
+                _db.ConsumptionVarianceIssuances.Add(stage);
+                await _db.SaveChangesAsync();
+                if (freezeNow)
+                {
+                    var requiredJson = JsonSerializer.Serialize(required, StoreJson);
+                    var requiredHash = ConsumptionVarianceExplosion.Hash(required);
+                    var skippedJson = JsonSerializer.Serialize(skipped, StoreJson);
+                    await _db.ConsumptionVarianceDays.Where(d => d.Id == day.Id).ExecuteUpdateAsync(s => s
+                        .SetProperty(d => d.SalesLinesJson, requiredJson)
+                        .SetProperty(d => d.SalesLinesHash, requiredHash)
+                        .SetProperty(d => d.SkippedJson, skippedJson));
+                }
+                await _db.ConsumptionVarianceDays.Where(d => d.Id == day.Id).ExecuteUpdateAsync(s => s
                     .SetProperty(d => d.SalesIssuanceStatus, SalesIssuanceStatus.Pending)
-                    .SetProperty(d => d.SalesLinesHash, preview.LinesHash)
-                    .SetProperty(d => d.SalesLinesJson, linesJson)
-                    .SetProperty(d => d.SkippedJson, skippedJson)
-                    .SetProperty(d => d.ComputedAt, (DateTime?)null)
                     .SetProperty(d => d.SalesIssuanceByUserId, (int?)user.UserId)
                     .SetProperty(d => d.SalesIssuanceUpdatedAt, (DateTime?)now)
-                    .SetProperty(d => d.UpdatedAt, now));
-            if (claimed != 1)
-            {
-                var current = await ReloadAsync(day.Id);
-                throw Effective(current) switch
-                {
-                    SalesIssuanceStatus.Issued or SalesIssuanceStatus.Posted => new BranchOrderException(409, "already_issued", AlreadyIssuedMessage, current.SalesIssuanceReferenceNo),
-                    SalesIssuanceStatus.Unknown => new BranchOrderException(409, "outcome_unknown", UnknownMessage),
-                    _ => current.Status == ConsumptionVarianceDayStatus.Closed
-                        ? new BranchOrderException(409, "day_closed", DayClosedMessage)
-                        : new BranchOrderException(409, "in_progress", InProgressMessage)
-                };
+                    .SetProperty(d => d.ComputedAt, (DateTime?)null));
+                await tx.CommitAsync();
             }
+            catch (DbUpdateException ex) when (SafetyStockBulkSaver.IsUniqueViolation(ex))
+            {
+                _db.ChangeTracker.Clear();
+                throw new BranchOrderException(409, "in_progress", InProgressMessage);
+            }
+            _db.ChangeTracker.Clear();
 
-            // ۲) تنها POST این ماژول: حواله‌ی فروش purpose 9 از انبار شعبه
+            // ۲) POST حواله‌ی فروش purpose 9 از انبار شعبه با «مرحله‌ی N» در توضیحات
             string response;
             try
             {
@@ -522,14 +797,14 @@ namespace NSSemroonBranchApp.Application.Services
                     ["destinationFacilityId"] = null,
                     ["purpose"] = SalesPurpose,
                     ["date"] = IssuanceWriter.DateString(date),
-                    ["items"] = preview.Lines.Select(l => new { productFeatureApplicabilityId = l.ItemId, unitId = l.UnitId, qty = l.Qty }).ToList(),
-                    ["description"] = SalesIssuanceDescription
+                    ["items"] = lines.Select(l => new { productFeatureApplicabilityId = l.ItemId, unitId = l.UnitId, qty = l.Qty }).ToList(),
+                    ["description"] = StageDescription(stageNo)
                 });
             }
             catch (Exception ex) when (IsDefiniteFailure(ex))
             {
-                // درخواست به ERP نرسید یا صریحاً رد شد: روز آزاد. رد ۴xx ERP = ۴۰۰ erp_refused با پیام خود ERP؛ خطای /auth = ۵۰۲ مثل قبل
-                await SetStatusAsync(day.Id, SalesIssuanceStatus.Pending, SalesIssuanceStatus.None, clearLines: true);
+                // درخواست به ERP نرسید یا صریحاً رد شد: مرحله برداشته می‌شود (مرحله‌ی ۱: مصرف طبق فروش هم آزاد)
+                await ReleaseStageAsync(day.Id, stage.Id, new[] { SalesIssuanceStatus.Pending });
                 if (ex is Infrastructure.ErpClient.ErpException { IsAuthFailure: false } refused)
                     throw new BranchOrderException(400, "erp_refused", "خطا در ثبت حواله‌ی فروش در ERP: " +
                         (IssuanceWriter.ExtractErpErrorMessage(refused.ResponseBody ?? string.Empty) ?? refused.Message));
@@ -537,35 +812,35 @@ namespace NSSemroonBranchApp.Application.Services
             }
             catch (Exception ex)
             {
-                await SetStatusAsync(day.Id, SalesIssuanceStatus.Pending, SalesIssuanceStatus.Unknown);
+                await SetStageStatusAsync(stage, new[] { SalesIssuanceStatus.Pending }, SalesIssuanceStatus.Unknown);
                 throw new ErpWriteOutcomeUnknownException(Array.Empty<string>(), ex);
             }
 
             var errorMsg = IssuanceWriter.ExtractErpErrorMessage(response);
             if (errorMsg != null)
             {
-                await SetStatusAsync(day.Id, SalesIssuanceStatus.Pending, SalesIssuanceStatus.None, clearLines: true);
+                await ReleaseStageAsync(day.Id, stage.Id, new[] { SalesIssuanceStatus.Pending });
                 throw new BranchOrderException(400, "erp_refused", "خطا در ثبت حواله‌ی فروش در ERP: " + errorMsg);
             }
             var referenceNo = IssuanceWriter.StrictReferenceNo(response);
             if (referenceNo == null)
             {
-                await SetStatusAsync(day.Id, SalesIssuanceStatus.Pending, SalesIssuanceStatus.Unknown);
+                await SetStageStatusAsync(stage, new[] { SalesIssuanceStatus.Pending }, SalesIssuanceStatus.Unknown);
                 throw new ErpWriteOutcomeUnknownException(Array.Empty<string>(),
                     new InvalidOperationException("پاسخ ERP شماره‌ی سند نداشت: " + Trim(response ?? string.Empty, 300)));
             }
 
             // ۳) بعد از گرفتن شماره: Posted (هر خطای بعدی شماره را نگه می‌دارد)
-            await SetStatusAsync(day.Id, SalesIssuanceStatus.Pending, SalesIssuanceStatus.Posted, referenceNo: Trim(referenceNo, 500));
-            var posted = await ReloadAsync(day.Id);
-            return await AcceptAndFinishAsync(user, erp, posted);
+            await SetStageStatusAsync(stage, new[] { SalesIssuanceStatus.Pending }, SalesIssuanceStatus.Posted, referenceNo: Trim(referenceNo, 500));
+            var posted = await _db.ConsumptionVarianceIssuances.AsNoTracking().FirstAsync(i => i.Id == stage.Id);
+            return await AcceptAndFinishAsync(user, erp, day, posted);
         }
 
-        /// <summary>۳ب) تأیید نهایی حواله‌ی ساخته‌شده (PUT issuances/{id}/status/accept).</summary>
-        private async Task<ConsumptionVarianceActionResultDto> AcceptAndFinishAsync(CurrentUserInfo user, IErpClient erp, ConsumptionVarianceDay day)
+        /// <summary>۳ب) تأیید نهایی مرحله‌ی ساخته‌شده (PUT issuances/{id}/status/accept).</summary>
+        private async Task<ConsumptionVarianceActionResultDto> AcceptAndFinishAsync(CurrentUserInfo user, IErpClient erp, ConsumptionVarianceDay day, ConsumptionVarianceIssuance stage)
         {
-            var refNo = day.SalesIssuanceReferenceNo ?? string.Empty;
-            // همیشه اول وضعیت فعلی حواله در ERP خوانده می‌شود (حتی با شناسه‌ی معلوم): اگر قبلاً تأیید شده، PUT دوباره زده نمی‌شود
+            var refNo = stage.ReferenceNo ?? string.Empty;
+            // همیشه اول وضعیت فعلی حواله در ERP خوانده می‌شود: اگر قبلاً تأیید شده، PUT دوباره زده نمی‌شود
             (int Id, int? Status)? found;
             try
             {
@@ -578,11 +853,11 @@ namespace NSSemroonBranchApp.Application.Services
             }
             if (found == null)
                 throw new BranchOrderException(502, "accept_pending",
-                    "حواله‌ی فروش ساخته شد (شماره " + refNo + ") ولی وضعیتش برای تأیید نهایی از ERP خوانده نشد؛ کمی بعد دوباره «ثبت حواله‌ی فروش» را بزنید (فقط تأیید انجام می‌شود).", refNo);
+                    "حواله‌ی فروش مرحله‌ی " + stage.StageNo + " ساخته شد (شماره " + refNo + ") ولی وضعیتش برای تأیید نهایی از ERP خوانده نشد؛ کمی بعد دوباره دکمه‌ی تأیید را بزنید (فقط تأیید انجام می‌شود).", refNo);
             var erpId = found.Value.Id;
-            if (day.SalesIssuanceErpId != erpId)
-                await _db.ConsumptionVarianceDays.Where(d => d.Id == day.Id && d.SalesIssuanceStatus == SalesIssuanceStatus.Posted)
-                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.SalesIssuanceErpId, (int?)erpId));
+            if (stage.ErpId != erpId)
+                await _db.ConsumptionVarianceIssuances.Where(i => i.Id == stage.Id && i.Status == SalesIssuanceStatus.Posted)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.ErpId, (int?)erpId));
 
             if (found.Value.Status != ConsumptionVarianceErp.ConfirmedStatus)
             {
@@ -594,44 +869,48 @@ namespace NSSemroonBranchApp.Application.Services
                 catch (Exception ex) when (IsDefiniteFailure(ex))
                 {
                     throw new BranchOrderException(400, "accept_refused",
-                        "حواله‌ی فروش ساخته شد (شماره " + refNo + ") ولی تأیید نهایی انجام نشد: " + ex.Message + " دوباره «ثبت حواله‌ی فروش» را بزنید (فقط تأیید انجام می‌شود).", refNo);
+                        "حواله‌ی فروش ساخته شد (شماره " + refNo + ") ولی تأیید نهایی انجام نشد: " + ex.Message + " دوباره دکمه‌ی تأیید را بزنید (فقط تأیید انجام می‌شود).", refNo);
                 }
                 catch (Exception ex)
                 {
-                    await SetStatusAsync(day.Id, SalesIssuanceStatus.Posted, SalesIssuanceStatus.Unknown);
+                    await SetStageStatusAsync(stage, new[] { SalesIssuanceStatus.Posted }, SalesIssuanceStatus.Unknown);
                     throw new ErpWriteOutcomeUnknownException(
                         "حواله‌ی فروش ساخته شد (شماره " + refNo + ") ولی پاسخ تأیید نهایی دیر رسید؛ «بررسی در ERP» را بزنید.", ex);
                 }
                 var acceptError = IssuanceWriter.ExtractErpErrorMessage(acceptResponse);
                 if (acceptError != null)
                     throw new BranchOrderException(400, "accept_refused",
-                        "حواله‌ی فروش ساخته شد (شماره " + refNo + ") ولی ERP تأیید نهایی را رد کرد: " + acceptError + " بعد از رفع مشکل دوباره «ثبت حواله‌ی فروش» را بزنید (فقط تأیید انجام می‌شود).", refNo);
+                        "حواله‌ی فروش ساخته شد (شماره " + refNo + ") ولی ERP تأیید نهایی را رد کرد: " + acceptError + " بعد از رفع مشکل دوباره دکمه‌ی تأیید را بزنید (فقط تأیید انجام می‌شود).", refNo);
             }
 
-            await SetStatusAsync(day.Id, SalesIssuanceStatus.Posted, SalesIssuanceStatus.Issued, issuedAt: DateTime.UtcNow, referenceNo: refNo);
+            await SetStageStatusAsync(stage, new[] { SalesIssuanceStatus.Posted }, SalesIssuanceStatus.Issued, referenceNo: refNo, acceptedAt: DateTime.UtcNow, user: user);
+            var state = await GetStateAsync(user, day.FacilityId, day.Date);
             return new ConsumptionVarianceActionResultDto
             {
-                Message = "حواله‌ی فروش ثبت و تأیید نهایی شد. شماره سند: " + refNo,
-                State = await GetStateAsync(user, day.FacilityId, day.Date)
+                Message = "حواله‌ی فروش مرحله‌ی " + stage.StageNo + " ثبت و تأیید نهایی شد. شماره سند: " + refNo +
+                          (state.ShortItems.Count > 0 ? " — " + state.ShortItems.Count + " کالا «" + ShortLabel + "» مانده است." : ""),
+                State = state
             };
         }
 
         /// <summary>
-        /// «بررسی در ERP» برای Unknown / Pending کهنه / Posted: با شماره‌ی سند (اگر هست) یا حواله‌های فروش «زنده»ی همان روز با توضیحات همین ماژول.
-        /// یکی = پذیرفتن (ردیف‌ها با ردیف‌های ثبت‌شده مقایسه؛ اختلاف = ردیف‌های واقعی ERP + هشدار)؛ چند تا = ۴۰۹ (ادمین کل شماره‌ی مشخص را می‌پذیرد
-        /// یا با تأیید صریح آزاد می‌کند)؛ هیچ = آزادسازی فقط با confirmRelease و بعد از CheckGraceAfter. هرگز آزادسازی خودکار.
+        /// «بررسی در ERP» برای مرحله‌ی در جریان (Unknown / Pending کهنه / Posted): با شماره‌ی سند (اگر هست) یا حواله‌های فروش «زنده»ی همان روز
+        /// با توضیحات همان مرحله (مرحله‌ی ۱: متن قدیمی هم) که به مرحله‌ی دیگری تعلق ندارند. یکی = پذیرفتن؛ چند تا = ۴۰۹ (ادمین کل یکی را می‌پذیرد
+        /// یا صریحاً آزاد می‌کند)؛ هیچ = آزادسازی فقط با confirmRelease و بعد از CheckGraceAfter. هرگز آزادسازی خودکار.
         /// </summary>
         public async Task<ConsumptionVarianceActionResultDto> CheckSalesIssuanceAsync(CurrentUserInfo user, CheckSalesIssuanceRequest request)
         {
             EnsureAccess(user);
             var (fid, date) = Target(user, request.FacilityId, request.Date);
             var day = await _db.ConsumptionVarianceDays.AsNoTracking().FirstOrDefaultAsync(d => d.FacilityId == fid && d.Date == date);
-            if (day == null || day.SalesIssuanceStatus == SalesIssuanceStatus.None)
+            await EnsureLegacyStageAsync(day);
+            var stages = day == null ? new List<ConsumptionVarianceIssuance>() : await StagesAsync(day.Id);
+            if (day == null || stages.Count == 0)
                 return new ConsumptionVarianceActionResultDto { Message = "برای این روز حواله‌ی فروشی ثبت نشده است.", State = await GetStateAsync(user, fid, date) };
-            var status = Effective(day);
-            if (status == SalesIssuanceStatus.Issued)
+            var stage = stages.LastOrDefault(s => IsInFlight(Effective(s)));
+            if (stage == null)
                 return new ConsumptionVarianceActionResultDto { Message = AlreadyIssuedMessage + ".", State = await GetStateAsync(user, fid, date) };
-            if (status == SalesIssuanceStatus.Pending)
+            if (Effective(stage) == SalesIssuanceStatus.Pending)
                 throw new BranchOrderException(409, "in_progress", InProgressMessage);
 
             var erp = await ErpForAsync(user, fid);
@@ -641,71 +920,85 @@ namespace NSSemroonBranchApp.Application.Services
                 throw new BranchOrderException(403, "admin_only", "پذیرفتن یک شماره‌ی سند مشخص فقط برای ادمین کل است.");
             string message;
             var warnings = new List<string>();
-            if (!string.IsNullOrWhiteSpace(day.SalesIssuanceReferenceNo) && adoptRef.Length == 0)
+            var label = "حواله‌ی فروش مرحله‌ی " + stage.StageNo;
+            if (!string.IsNullOrWhiteSpace(stage.ReferenceNo) && adoptRef.Length == 0)
             {
-                var found = await ConsumptionVarianceErp.FindIssuanceByReferenceAsync(erp, fid, day.SalesIssuanceReferenceNo!);
+                var found = await ConsumptionVarianceErp.FindIssuanceByReferenceAsync(erp, fid, stage.ReferenceNo!);
                 if (found == null)
                 {
-                    message = "حواله‌ی شماره " + day.SalesIssuanceReferenceNo + " در ERP پیدا نشد؛ در ERP بررسی شود.";
+                    message = "حواله‌ی شماره " + stage.ReferenceNo + " در ERP پیدا نشد؛ در ERP بررسی شود.";
                 }
                 else
                 {
-                    await AdoptAsync(day.Id, found.Value.Id, day.SalesIssuanceReferenceNo!, found.Value.Status, null);
+                    await AdoptStageAsync(stage, found.Value.Id, stage.ReferenceNo!, found.Value.Status, null);
                     message = found.Value.Status == ConsumptionVarianceErp.ConfirmedStatus
-                        ? "حواله‌ی فروش در ERP تأیید شده است."
-                        : "حواله‌ی فروش در ERP ساخته شده ولی تأیید نهایی نشده؛ «ثبت حواله‌ی فروش» را بزنید تا فقط تأیید شود.";
+                        ? label + " در ERP تأیید شده است."
+                        : label + " در ERP ساخته شده ولی تأیید نهایی نشده؛ دکمه‌ی تأیید را بزنید تا فقط تأیید شود.";
                 }
             }
             else
             {
-                var all = await ConsumptionVarianceErp.FindSalesIssuancesAsync(erp, fid, date);
-                var ours = all.Where(d => string.Equals(d.Description.Trim(), SalesIssuanceDescription, StringComparison.Ordinal)).ToList();
+                // سندهایی که مرحله‌ی دیگری همین روز پذیرفته، دوباره پذیرفته نمی‌شوند
+                var takenIds = stages.Where(s => s.Id != stage.Id && s.ErpId != null).Select(s => s.ErpId!.Value).ToHashSet();
+                var takenRefs = stages.Where(s => s.Id != stage.Id && !string.IsNullOrWhiteSpace(s.ReferenceNo)).Select(s => s.ReferenceNo!.Trim()).ToHashSet(StringComparer.Ordinal);
+                bool Free(ConsumptionVarianceErp.DayDocument d) => !takenIds.Contains(d.Id) && !takenRefs.Contains(d.ReferenceNo.Trim());
+                var all = (await ConsumptionVarianceErp.FindSalesIssuancesAsync(erp, fid, date)).Where(Free).ToList();
+                var ours = all.Where(d => IsStageDescription(d.Description, stage.StageNo)).ToList();
                 ConsumptionVarianceErp.DayDocument? pick = null;
                 if (adoptRef.Length > 0)
                 {
                     pick = all.FirstOrDefault(d => string.Equals(d.ReferenceNo.Trim(), adoptRef, StringComparison.Ordinal))
-                           ?? throw new BranchOrderException(404, "not_found", "حواله‌ی فروش شماره " + adoptRef + " برای این شعبه و روز در ERP پیدا نشد.");
+                           ?? throw new BranchOrderException(404, "not_found", "حواله‌ی فروش شماره " + adoptRef + " برای این شعبه و روز (و نه مرحله‌ی دیگری) در ERP پیدا نشد.");
                 }
                 else if (ours.Count == 1) pick = ours[0];
 
                 if (pick != null)
                 {
-                    var linesJson = MismatchedLinesJson(day.SalesLinesJson, pick, warnings);
-                    await AdoptAsync(day.Id, pick.Id, pick.ReferenceNo, pick.Status, linesJson);
-                    message = "حواله‌ی فروش این روز در ERP پیدا شد (شماره " + pick.ReferenceNo + ")" +
-                              (pick.Status == ConsumptionVarianceErp.ConfirmedStatus ? " و تأیید شده است." : "؛ تأیید نهایی نشده — «ثبت حواله‌ی فروش» را بزنید تا فقط تأیید شود.");
+                    var linesJson = MismatchedLinesJson(stage.LinesJson, pick, warnings);
+                    await AdoptStageAsync(stage, pick.Id, pick.ReferenceNo, pick.Status, linesJson);
+                    if (linesJson != null) await WarnOverRequiredAsync(day.Id, warnings);
+                    message = label + " در ERP پیدا شد (شماره " + pick.ReferenceNo + ")" +
+                              (pick.Status == ConsumptionVarianceErp.ConfirmedStatus ? " و تأیید شده است." : "؛ تأیید نهایی نشده — دکمه‌ی تأیید را بزنید تا فقط تأیید شود.");
                 }
                 else if (ours.Count > 1 && !(isAdmin && request.ConfirmRelease))
                 {
                     throw new BranchOrderException(409, "multiple_found",
-                        "برای این روز " + ours.Count + " حواله‌ی فروش در ERP پیدا شد (" + string.Join("، ", ours.Select(x => x.ReferenceNo)) +
-                        ")؛ ادمین کل باید یکی را بپذیرد یا روز را صریحاً آزاد کند.");
+                        "برای " + label + " " + ours.Count + " حواله‌ی فروش در ERP پیدا شد (" + string.Join("، ", ours.Select(x => x.ReferenceNo)) +
+                        ")؛ ادمین کل باید یکی را بپذیرد یا مرحله را صریحاً آزاد کند.");
                 }
                 else if (!request.ConfirmRelease)
                 {
                     throw new BranchOrderException(409, "confirm_release",
-                        "در ERP حواله‌ی فروشی برای این روز پیدا نشد. اگر مطمئنید حواله‌ای ثبت نشده، آزادسازی روز را تأیید کنید (حداقل " +
+                        "در ERP حواله‌ی فروشی برای " + label + " پیدا نشد. اگر مطمئنید حواله‌ای ثبت نشده، آزادسازی را تأیید کنید (حداقل " +
                         (int)CheckGraceAfter.TotalMinutes + " دقیقه بعد از آخرین تلاش).");
                 }
-                else if ((day.SalesIssuanceUpdatedAt ?? day.UpdatedAt) > DateTime.UtcNow - CheckGraceAfter)
+                else if (stage.UpdatedAt > DateTime.UtcNow - CheckGraceAfter)
                 {
                     throw new BranchOrderException(409, "check_later",
                         "هنوز " + (int)CheckGraceAfter.TotalMinutes + " دقیقه از آخرین تلاش نگذشته؛ کمی بعد دوباره «بررسی در ERP» را بزنید.");
                 }
                 else
                 {
-                    var released = await SetStatusAsync(day.Id, new[] { SalesIssuanceStatus.Unknown, SalesIssuanceStatus.Pending, SalesIssuanceStatus.Posted },
-                        SalesIssuanceStatus.None, clearLines: true);
+                    var released = await ReleaseStageAsync(day.Id, stage.Id, new[] { SalesIssuanceStatus.Unknown, SalesIssuanceStatus.Pending, SalesIssuanceStatus.Posted });
                     if (released == 0) throw new BranchOrderException(409, "changed", "وضعیت حواله‌ی این روز هم‌زمان عوض شد؛ صفحه را تازه کنید.");
-                    _logger?.LogWarning("ConsumptionVariance: day {DayId} sales issuance released by user {UserId}", day.Id, user.UserId);
-                    message = "روز آزاد شد؛ می‌توانید حواله‌ی فروش را دوباره ثبت کنید.";
+                    _logger?.LogWarning("ConsumptionVariance: day {DayId} sales issuance stage {Stage} released by user {UserId}", day.Id, stage.StageNo, user.UserId);
+                    message = stage.StageNo == 1
+                        ? "روز آزاد شد؛ می‌توانید حواله‌ی فروش را دوباره ثبت کنید."
+                        : "مرحله‌ی " + stage.StageNo + " آزاد شد؛ می‌توانید دوباره پیش‌نمایش بگیرید و آن را ثبت کنید.";
                 }
             }
             return new ConsumptionVarianceActionResultDto { Message = message, Warnings = warnings, State = await GetStateAsync(user, fid, date) };
         }
 
+        private static bool IsStageDescription(string? description, int stageNo)
+        {
+            var d = (description ?? string.Empty).Trim();
+            return string.Equals(d, StageDescription(stageNo), StringComparison.Ordinal)
+                   || (stageNo == 1 && string.Equals(d, SalesIssuanceDescription, StringComparison.Ordinal));
+        }
+
         /// <summary>
-        /// ردیف‌های حواله‌ی پیداشده در ERP با ردیف‌های ثبت‌شده‌ی روز برابرند؟ نه = JSON ردیف‌های واقعی ERP (برای ذخیره به‌عنوان فروش روز) + هشدار؛ بله = null.
+        /// ردیف‌های حواله‌ی پیداشده در ERP با ردیف‌های ثبت‌شده‌ی مرحله برابرند؟ نه = JSON ردیف‌های واقعی ERP (برای ذخیره به‌عنوان ردیف‌های مرحله) + هشدار؛ بله = null.
         /// </summary>
         private static string? MismatchedLinesJson(string? storedJson, ConsumptionVarianceErp.DayDocument doc, List<string> warnings)
         {
@@ -719,44 +1012,462 @@ namespace NSSemroonBranchApp.Application.Services
                 Qty = Math.Round(g.Sum(x => x.Qty), ConsumptionVarianceExplosion.QtyDecimals)
             }).OrderBy(l => l.ItemName, StringComparer.Ordinal).ToList();
             if (ConsumptionVarianceExplosion.Hash(erpLines) == ConsumptionVarianceExplosion.Hash(stored)) return null;
-            warnings.Add("ردیف‌های حواله‌ی " + doc.ReferenceNo + " در ERP با ردیف‌های ثبت‌شده در برنامه برابر نیست؛ ردیف‌های واقعی ERP به‌عنوان فروش این روز ذخیره شد.");
+            warnings.Add("ردیف‌های حواله‌ی " + doc.ReferenceNo + " در ERP با ردیف‌های ثبت‌شده در برنامه برابر نیست؛ ردیف‌های واقعی ERP برای همین مرحله ذخیره شد.");
             return JsonSerializer.Serialize(erpLines, StoreJson);
         }
 
-        private async Task AdoptAsync(int dayId, int erpId, string referenceNo, int? erpStatus, string? linesJson)
+        /// <summary>
+        /// بعد از پذیرفتن ردیف‌های واقعی ERP: کالاهایی که جمع صادرشده‌شان از مصرف طبق فروش بیشتر شد، و ردیف‌هایی که واحدشان با واحد
+        /// مصرف طبق فروش فرق دارد (جمع بی‌تبدیل؛ مقدار مخلوط نمی‌شود ولی باید در ERP بررسی شود) — هشدار با نام کالا.
+        /// </summary>
+        private async Task WarnOverRequiredAsync(int dayId, List<string> warnings)
+        {
+            var day = await _db.ConsumptionVarianceDays.AsNoTracking().FirstAsync(d => d.Id == dayId);
+            var requiredLines = ReadLines(day.SalesLinesJson);
+            var required = requiredLines.GroupBy(l => l.ItemId).ToDictionary(g => g.Key, g => g.Sum(x => x.Qty));
+            var stages = await StagesAsync(dayId);
+            var names = new Dictionary<int, string>();
+            foreach (var l in requiredLines.Concat(stages.SelectMany(s => ReadLines(s.LinesJson))))
+                if (!string.IsNullOrWhiteSpace(l.ItemName)) names.TryAdd(l.ItemId, l.ItemName);
+            string Name(int id) => names.TryGetValue(id, out var n) ? n : "#" + id;
+
+            var requiredUnit = requiredLines.GroupBy(l => l.ItemId).ToDictionary(g => g.Key, g => g.First().UnitId);
+            var otherUnit = stages.Where(s => Effective(s) is SalesIssuanceStatus.Posted or SalesIssuanceStatus.Issued)
+                .SelectMany(s => ReadLines(s.LinesJson))
+                .Where(l => l.UnitId > 0 && requiredUnit.TryGetValue(l.ItemId, out var u) && u > 0 && u != l.UnitId)
+                .Select(l => l.ItemId).Distinct().ToList();
+            if (otherUnit.Count > 0)
+                warnings.Add("واحد ردیف حواله‌ی ERP این کالاها با واحد مصرف طبق فروش فرق دارد و «صادرشده» بی‌تبدیل جمع شده؛ در ERP بررسی شود: " +
+                             string.Join("، ", otherUnit.Take(10).Select(Name)) + ".");
+
+            var issued = IssuedByItem(stages, includePosted: true);
+            var over = issued.Where(kv => kv.Value > (required.TryGetValue(kv.Key, out var r) ? r : 0m)).Select(kv => Name(kv.Key)).ToList();
+            if (over.Count > 0)
+                warnings.Add("جمع حواله‌ی فروش " + over.Count + " کالا از مصرف طبق فروش بیشتر است (" + string.Join("، ", over.Take(10)) + ")؛ در ERP بررسی شود.");
+        }
+
+        private async Task AdoptStageAsync(ConsumptionVarianceIssuance stage, int erpId, string referenceNo, int? erpStatus, string? linesJson)
         {
             var issued = erpStatus == ConsumptionVarianceErp.ConfirmedStatus;
             var now = DateTime.UtcNow;
             var target = issued ? SalesIssuanceStatus.Issued : SalesIssuanceStatus.Posted;
+            var acceptedAt = issued ? (DateTime?)now : null;
             var from = new[] { SalesIssuanceStatus.Unknown, SalesIssuanceStatus.Pending, SalesIssuanceStatus.Posted };
-            var q = _db.ConsumptionVarianceDays.Where(d => d.Id == dayId && from.Contains(d.SalesIssuanceStatus));
+            var refNo = Trim(referenceNo, 500);
+            var q = _db.ConsumptionVarianceIssuances.Where(i => i.Id == stage.Id && from.Contains(i.Status));
             int rows;
             if (linesJson != null)
             {
                 var hash = ConsumptionVarianceExplosion.Hash(ReadLines(linesJson));
                 rows = await q.ExecuteUpdateAsync(s => s
-                    .SetProperty(d => d.SalesIssuanceErpId, (int?)erpId)
-                    .SetProperty(d => d.SalesIssuanceReferenceNo, Trim(referenceNo, 500))
-                    .SetProperty(d => d.SalesIssuanceStatus, target)
-                    .SetProperty(d => d.SalesLinesJson, linesJson)
-                    .SetProperty(d => d.SalesLinesHash, hash)
-                    .SetProperty(d => d.ComputedAt, (DateTime?)null)
-                    .SetProperty(d => d.SalesIssuanceUpdatedAt, (DateTime?)now)
-                    .SetProperty(d => d.UpdatedAt, now));
+                    .SetProperty(i => i.ErpId, (int?)erpId)
+                    .SetProperty(i => i.ReferenceNo, refNo)
+                    .SetProperty(i => i.Status, target)
+                    .SetProperty(i => i.LinesJson, linesJson)
+                    .SetProperty(i => i.LinesHash, hash)
+                    .SetProperty(i => i.AcceptedAt, i => i.AcceptedAt ?? acceptedAt)
+                    .SetProperty(i => i.UpdatedAt, now));
             }
             else
             {
                 rows = await q.ExecuteUpdateAsync(s => s
-                    .SetProperty(d => d.SalesIssuanceErpId, (int?)erpId)
-                    .SetProperty(d => d.SalesIssuanceReferenceNo, Trim(referenceNo, 500))
-                    .SetProperty(d => d.SalesIssuanceStatus, target)
-                    .SetProperty(d => d.SalesIssuanceUpdatedAt, (DateTime?)now)
-                    .SetProperty(d => d.UpdatedAt, now));
+                    .SetProperty(i => i.ErpId, (int?)erpId)
+                    .SetProperty(i => i.ReferenceNo, refNo)
+                    .SetProperty(i => i.Status, target)
+                    .SetProperty(i => i.AcceptedAt, i => i.AcceptedAt ?? acceptedAt)
+                    .SetProperty(i => i.UpdatedAt, now));
             }
             if (rows == 0) throw new BranchOrderException(409, "changed", "وضعیت حواله‌ی این روز هم‌زمان عوض شد؛ صفحه را تازه کنید.");
-            if (issued)
-                await _db.ConsumptionVarianceDays.Where(d => d.Id == dayId && d.SalesIssuanceAt == null)
-                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.SalesIssuanceAt, (DateTime?)now));
+            // پذیرفتن (حتی فقط ردیف‌ها) «صادرشده» را عوض می‌کند: محاسبه بی‌اعتبار
+            await _db.ConsumptionVarianceDays.Where(d => d.Id == stage.ConsumptionVarianceDayId)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.ComputedAt, (DateTime?)null));
+            await TrySyncDaySummaryAsync(stage.ConsumptionVarianceDayId);
+        }
+
+        // ------------------------------------------------------------------ «بستن بدون حواله» (فقط ادمین کل)
+
+        /// <summary>
+        /// بستن باقی‌مانده‌ی یک کالای «ناقص» بدون حواله (دلیل الزامی). روز باید باز باشد، حداقل یک مرحله ثبت شده باشد و هیچ مرحله‌ای در جریان نباشد.
+        /// مقدار بسته = باقی‌مانده‌ی همان لحظه (داخل تراکنش با قفل ردیف روز، هم‌مسیر با گرفتن مرحله). هیچ تماس ERP.
+        /// </summary>
+        public async Task<ConsumptionVarianceActionResultDto> CloseSalesItemAsync(CurrentUserInfo user, CloseSalesItemRequest request)
+        {
+            EnsureAccess(user);
+            if (user.Role != BranchRoles.SuperAdmin) throw new BranchOrderException(403, "admin_only", "«بستن بدون حواله» فقط برای ادمین کل است.");
+            var (fid, date) = Target(user, request.FacilityId, request.Date);
+            var reason = (request.Reason ?? string.Empty).Trim();
+            if (reason.Length == 0) throw new BranchOrderException(400, "reason_required", "دلیل «بستن بدون حواله» را بنویسید.");
+            var day = await _db.ConsumptionVarianceDays.AsNoTracking().FirstOrDefaultAsync(d => d.FacilityId == fid && d.Date == date);
+            if (day == null || (day.SalesIssuanceStatus == SalesIssuanceStatus.None && day.SalesLinesFrozenAt == null))
+                throw new BranchOrderException(409, "no_stage", NoStageMessage);
+            if (day.Status == ConsumptionVarianceDayStatus.Closed) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
+            await EnsureLegacyStageAsync(day);
+
+            var now = DateTime.UtcNow;
+            SalesStageItemDto? item;
+            _db.ChangeTracker.Clear();
+            await using (var tx = await _db.Database.BeginTransactionAsync())
+            {
+                var locked = await _db.ConsumptionVarianceDays
+                    .Where(d => d.Id == day.Id && d.Status == ConsumptionVarianceDayStatus.Open)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.UpdatedAt, now));
+                if (locked != 1) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
+                var stages = await StagesAsync(day.Id);
+                var freshDay = await _db.ConsumptionVarianceDays.AsNoTracking().FirstAsync(d => d.Id == day.Id);
+                if (!IsFrozen(freshDay, stages)) throw new BranchOrderException(409, "no_stage", NoStageMessage);
+                var inFlight = stages.LastOrDefault(s => IsInFlight(Effective(s)));
+                if (inFlight != null) throw new BranchOrderException(409, "stage_in_flight", StageInFlightMessage, inFlight.ReferenceNo);
+                var closures = await ClosuresAsync(day.Id);
+                if (closures.Any(c => c.ItemId == request.ItemId))
+                    throw new BranchOrderException(409, "already_closed", "این کالا قبلاً «بستن بدون حواله» شده است.");
+                item = BuildStageItems(ReadLines(freshDay.SalesLinesJson), stages, closures, null).FirstOrDefault(i => i.ItemId == request.ItemId)
+                       ?? throw new BranchOrderException(404, "not_found", "این کالا در «مصرف طبق فروش» این روز نیست.");
+                if (item.RemainingQty <= 0) throw new BranchOrderException(409, "nothing_remaining", "این کالا باقی‌مانده‌ای برای بستن ندارد.");
+                _db.ConsumptionVarianceItemClosures.Add(new ConsumptionVarianceItemClosure
+                {
+                    ConsumptionVarianceDayId = day.Id,
+                    ItemId = item.ItemId,
+                    ItemName = Trim(item.ItemName, 300),
+                    UnitId = item.UnitId,
+                    UnitTitle = Trim(item.UnitTitle, 100),
+                    ClosedQty = item.RemainingQty,
+                    Reason = Trim(reason, 500),
+                    ClosedByUserId = user.UserId,
+                    ClosedBy = Trim(user.Username, 100),
+                    ClosedAt = now
+                });
+                await _db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            _db.ChangeTracker.Clear();
+            _logger?.LogWarning("ConsumptionVariance: day {DayId} item {ItemId} closed without issuance ({Qty}) by {User}", day.Id, item.ItemId, item.RemainingQty, user.Username);
+            return new ConsumptionVarianceActionResultDto
+            {
+                Message = "«" + item.ItemName + "» (" + Num(item.RemainingQty) + " " + item.UnitTitle + ") بدون حواله بسته شد.",
+                State = await GetStateAsync(user, fid, date)
+            };
+        }
+
+        /// <summary>برگرداندن «بستن بدون حواله» (فقط ادمین کل، روز باز). ردیف حذف نمی‌شود، Undone می‌گیرد.</summary>
+        public async Task<ConsumptionVarianceActionResultDto> UndoCloseSalesItemAsync(CurrentUserInfo user, UndoCloseSalesItemRequest request)
+        {
+            EnsureAccess(user);
+            if (user.Role != BranchRoles.SuperAdmin) throw new BranchOrderException(403, "admin_only", "برگرداندن «بستن بدون حواله» فقط برای ادمین کل است.");
+            var (fid, date) = Target(user, request.FacilityId, request.Date);
+            var day = await _db.ConsumptionVarianceDays.AsNoTracking().FirstOrDefaultAsync(d => d.FacilityId == fid && d.Date == date)
+                      ?? throw new BranchOrderException(409, "not_closed", "این کالا «بستن بدون حواله» نشده است.");
+            if (day.Status == ConsumptionVarianceDayStatus.Closed) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
+            var now = DateTime.UtcNow;
+            var by = Trim(user.Username, 100);
+            // همان قفل ردیف روز که «بستن بدون حواله» و گرفتن مرحله می‌گیرند
+            _db.ChangeTracker.Clear();
+            await using (var tx = await _db.Database.BeginTransactionAsync())
+            {
+                var locked = await _db.ConsumptionVarianceDays
+                    .Where(d => d.Id == day.Id && d.Status == ConsumptionVarianceDayStatus.Open)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.UpdatedAt, now));
+                if (locked != 1) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
+                var rows = await _db.ConsumptionVarianceItemClosures
+                    .Where(c => c.ConsumptionVarianceDayId == day.Id && c.ItemId == request.ItemId && !c.Undone)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(c => c.Undone, true)
+                        .SetProperty(c => c.UndoneAt, (DateTime?)now)
+                        .SetProperty(c => c.UndoneByUserId, (int?)user.UserId)
+                        .SetProperty(c => c.UndoneBy, by));
+                if (rows == 0) throw new BranchOrderException(409, "not_closed", "این کالا «بستن بدون حواله» نشده است.");
+                await tx.CommitAsync();
+            }
+            _logger?.LogWarning("ConsumptionVariance: day {DayId} item {ItemId} closure undone by {User}", day.Id, request.ItemId, by);
+            return new ConsumptionVarianceActionResultDto
+            {
+                Message = "«بستن بدون حواله» برگردانده شد؛ کالا دوباره باقی‌مانده دارد.",
+                State = await GetStateAsync(user, fid, date)
+            };
+        }
+
+        // ------------------------------------------------------------------ مرحله‌ها: کمکی‌ها
+
+        private static bool IsInFlight(SalesIssuanceStatus s) => s is SalesIssuanceStatus.Pending or SalesIssuanceStatus.Unknown or SalesIssuanceStatus.Posted;
+
+        /// <summary>Pending مرحله قدیمی‌تر از ۱۵ دقیقه = Unknown.</summary>
+        public static SalesIssuanceStatus Effective(ConsumptionVarianceIssuance s)
+            => s.Status == SalesIssuanceStatus.Pending && s.UpdatedAt < DateTime.UtcNow - StalePendingAfter ? SalesIssuanceStatus.Unknown : s.Status;
+
+        private static int NextStageNo(IReadOnlyCollection<ConsumptionVarianceIssuance> stages) => stages.Count == 0 ? 1 : stages.Max(s => s.StageNo) + 1;
+
+        private static BranchOrderException InFlightRefusal(ConsumptionVarianceIssuance s) => Effective(s) switch
+        {
+            SalesIssuanceStatus.Unknown => new BranchOrderException(409, "outcome_unknown", UnknownMessage, s.ReferenceNo),
+            SalesIssuanceStatus.Pending => new BranchOrderException(409, "in_progress", InProgressMessage),
+            _ => new BranchOrderException(409, "stage_in_flight", StageInFlightMessage, s.ReferenceNo)
+        };
+
+        private Task<List<ConsumptionVarianceIssuance>> StagesAsync(int dayId)
+            => _db.ConsumptionVarianceIssuances.AsNoTracking().Where(i => i.ConsumptionVarianceDayId == dayId).OrderBy(i => i.StageNo).ToListAsync();
+
+        private Task<List<ConsumptionVarianceItemClosure>> ClosuresAsync(int dayId)
+            => _db.ConsumptionVarianceItemClosures.AsNoTracking().Where(c => c.ConsumptionVarianceDayId == dayId && !c.Undone).OrderBy(c => c.Id).ToListAsync();
+
+        private static SalesIssuanceStageDto ToStageDto(ConsumptionVarianceIssuance s) => new()
+        {
+            StageNo = s.StageNo,
+            Status = StatusKey(Effective(s)),
+            StatusLabel = StatusLabel(Effective(s)),
+            ReferenceNo = s.ReferenceNo,
+            LineCount = ReadLines(s.LinesJson).Count,
+            CreatedAt = s.CreatedAt,
+            CreatedBy = s.CreatedBy,
+            AcceptedAt = s.AcceptedAt
+        };
+
+        /// <summary>جمع ردیف‌های مرحله‌ها به تفکیک کالا: Issued (و با includePosted، Posted هم).</summary>
+        internal static Dictionary<int, decimal> IssuedByItem(IEnumerable<ConsumptionVarianceIssuance> stages, bool includePosted)
+        {
+            var sum = new Dictionary<int, decimal>();
+            foreach (var s in stages)
+            {
+                var status = Effective(s);
+                if (!(status == SalesIssuanceStatus.Issued || (includePosted && status == SalesIssuanceStatus.Posted))) continue;
+                foreach (var l in ReadLines(s.LinesJson)) sum[l.ItemId] = (sum.TryGetValue(l.ItemId, out var q) ? q : 0m) + l.Qty;
+            }
+            return sum;
+        }
+
+        /// <summary>
+        /// کالاهای مرحله: صادرشده = Posted+Issued، بسته = «بستن بدون حواله»های فعال، باقی‌مانده = مصرف − صادرشده − بسته (حداقل ۰)،
+        /// این مرحله = min(باقی‌مانده، max(موجودی، ۰)) (stock null = خوانده نشد ⇒ ۰؛ کالای بدون ردیف موجودی = ۰؛ واحد بی‌تبدیل = ۰).
+        /// </summary>
+        internal static List<SalesStageItemDto> BuildStageItems(IReadOnlyList<SalesIssuanceLineDto> required, IReadOnlyList<ConsumptionVarianceIssuance> stages,
+                                                                 IReadOnlyList<ConsumptionVarianceItemClosure> closures, IReadOnlyDictionary<int, decimal?>? stock)
+        {
+            var issued = IssuedByItem(stages, includePosted: true);
+            var closed = closures.Where(c => !c.Undone).GroupBy(c => c.ItemId).ToDictionary(g => g.Key, g => g.Sum(c => c.ClosedQty));
+            var list = new List<SalesStageItemDto>();
+            foreach (var g in required.GroupBy(l => l.ItemId))
+            {
+                var first = g.First();
+                var req = Math.Round(g.Sum(x => x.Qty), ConsumptionVarianceExplosion.QtyDecimals);
+                var iss = issued.TryGetValue(g.Key, out var i) ? i : 0m;
+                var cl = closed.TryGetValue(g.Key, out var c) ? c : 0m;
+                var remaining = Math.Max(0m, Math.Round(req - iss - cl, ConsumptionVarianceExplosion.QtyDecimals));
+                decimal? onHand = stock == null ? null : stock.TryGetValue(g.Key, out var s) ? s : 0m;
+                var proposed = onHand is decimal h ? Math.Min(remaining, Math.Max(0m, Math.Round(h, ConsumptionVarianceExplosion.QtyDecimals, MidpointRounding.ToZero))) : 0m;
+                var item = new SalesStageItemDto
+                {
+                    ItemId = g.Key,
+                    ItemName = first.ItemName,
+                    UnitId = first.UnitId,
+                    UnitTitle = first.UnitTitle,
+                    RequiredQty = req,
+                    IssuedQty = iss,
+                    ClosedQty = cl,
+                    RemainingQty = remaining,
+                    ErpStockQty = onHand,
+                    ProposedQty = proposed,
+                    MissingQty = remaining - proposed
+                };
+                if (item.MissingQty > 0) { item.Status = "short"; item.StatusLabel = ShortLabel; }
+                else if (cl > 0 && remaining <= 0) { item.Status = "closed"; item.StatusLabel = ClosedLabel; }
+                else { item.Status = "complete"; item.StatusLabel = CompleteLabel; }
+                list.Add(item);
+            }
+            return list;
+        }
+
+        private static List<SalesIssuanceLineDto> StageLinesOf(IEnumerable<SalesStageItemDto> items)
+            => items.Where(i => i.ProposedQty > 0).Select(i => new SalesIssuanceLineDto
+            {
+                ItemId = i.ItemId, ItemName = i.ItemName, UnitId = i.UnitId, UnitTitle = i.UnitTitle, Qty = i.ProposedQty
+            }).ToList();
+
+        /// <summary>نگاشت روزِ قدیمی (یک حواله‌ی تک) به مرحله‌ی ۱ — همان نگاشت migration ConsumptionVarianceIssuanceStages.</summary>
+        internal static ConsumptionVarianceIssuance LegacyStage(ConsumptionVarianceDay d) => new()
+        {
+            ConsumptionVarianceDayId = d.Id,
+            StageNo = 1,
+            Status = d.SalesIssuanceStatus,
+            ErpId = d.SalesIssuanceErpId,
+            ReferenceNo = d.SalesIssuanceReferenceNo,
+            LinesJson = d.SalesLinesJson,
+            LinesHash = d.SalesLinesHash,
+            CreatedAt = d.SalesIssuanceUpdatedAt ?? d.CreatedAt,
+            CreatedByUserId = d.SalesIssuanceByUserId,
+            UpdatedAt = d.SalesIssuanceUpdatedAt ?? d.UpdatedAt,
+            AcceptedAt = d.SalesIssuanceAt,
+            AcceptedByUserId = d.SalesIssuanceStatus == SalesIssuanceStatus.Issued ? d.SalesIssuanceByUserId : null
+        };
+
+        /// <summary>
+        /// پشتیبان migration: روزی که وضعیت حواله دارد ولی هیچ مرحله‌ای ندارد (داده‌ی پیش از مرحله‌ای) همین‌جا مرحله‌ی ۱ می‌گیرد.
+        /// زیر قفل ردیف روز و با دوباره‌خوانی روز داخل همان تراکنش: آزادسازی مرحله (حذف + هم‌گام‌سازی خلاصه) هم همین قفل را می‌گیرد،
+        /// پس حالت میانی «خلاصه هنوز Pending ولی مرحله حذف شده» هرگز دیده نمی‌شود (مرحله‌ی ۱ شبح ساخته نمی‌شود).
+        /// درج هم‌زمان دوم با یکتایی (روز، مرحله) بی‌اثر است.
+        /// </summary>
+        private async Task EnsureLegacyStageAsync(ConsumptionVarianceDay? day)
+        {
+            if (day == null || day.Id == 0 || day.SalesIssuanceStatus == SalesIssuanceStatus.None) return;
+            if (await _db.ConsumptionVarianceIssuances.AnyAsync(i => i.ConsumptionVarianceDayId == day.Id)) return;
+            ConsumptionVarianceIssuance? stage = null;
+            try
+            {
+                await using var tx = await _db.Database.BeginTransactionAsync();
+                await _db.ConsumptionVarianceDays.Where(d => d.Id == day.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.UpdatedAt, d => d.UpdatedAt));
+                var fresh = await _db.ConsumptionVarianceDays.AsNoTracking().FirstAsync(d => d.Id == day.Id);
+                if (fresh.SalesIssuanceStatus == SalesIssuanceStatus.None
+                    || await _db.ConsumptionVarianceIssuances.AnyAsync(i => i.ConsumptionVarianceDayId == day.Id)) return;
+                stage = LegacyStage(fresh);
+                _db.ConsumptionVarianceIssuances.Add(stage);
+                await _db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            catch (DbUpdateException ex) when (SafetyStockBulkSaver.IsUniqueViolation(ex)) { }
+            finally { if (stage != null) _db.Entry(stage).State = EntityState.Detached; }
+        }
+
+        /// <summary>
+        /// خلاصه‌ی روز (فیلدهای SalesIssuance* برای «جمع‌بندی انحراف مصرف شعب» و کد قدیمی) از روی مرحله‌ها: وضعیت = وضعیت خامِ آخرین مرحله،
+        /// شماره‌ها = همه‌ی شماره‌سندها. پس وقتی مرحله‌ی بعدی در جریان است (Pending/Unknown/Posted)، روز همان وضعیت را نشان می‌دهد و «جمع‌بندی»
+        /// آن را «نیازمند پیگیری» پرچم می‌زند حتی اگر مرحله‌های قبلی تأیید شده باشند (تصمیم کاربر ۲۰۲۶-۱۱-۲۳). Issued فقط وقتی همه‌ی مرحله‌ها تمام شده‌اند.
+        /// بدون مرحله ⇒ None؛ مصرف طبق فروش آزاد می‌شود مگر با «تثبیت مصرف بدون حواله» یخ زده باشد.
+        /// فقط وقتی چیزی واقعاً عوض شود می‌نویسد و همان‌جا محاسبه را بی‌اعتبار می‌کند (پس صدا زدنش در ابتدای محاسبه/بستن روز بی‌خطر است).
+        /// </summary>
+        private async Task<bool> SyncDaySummaryAsync(int dayId)
+        {
+            var stages = await StagesAsync(dayId);
+            var day = await _db.ConsumptionVarianceDays.AsNoTracking().FirstOrDefaultAsync(d => d.Id == dayId);
+            if (day == null) return false;
+            var now = DateTime.UtcNow;
+            var q = _db.ConsumptionVarianceDays.Where(d => d.Id == dayId);
+            if (stages.Count == 0)
+            {
+                var keepLines = day.SalesLinesFrozenAt != null;
+                if (day.SalesIssuanceStatus == SalesIssuanceStatus.None && day.SalesIssuanceErpId == null && day.SalesIssuanceReferenceNo == null
+                    && day.SalesIssuanceAt == null && (keepLines || (day.SalesLinesJson == null && day.SkippedJson == null))) return false;
+                if (keepLines)
+                    await q.ExecuteUpdateAsync(s => s
+                        .SetProperty(d => d.SalesIssuanceStatus, SalesIssuanceStatus.None)
+                        .SetProperty(d => d.SalesIssuanceErpId, (int?)null)
+                        .SetProperty(d => d.SalesIssuanceReferenceNo, (string?)null)
+                        .SetProperty(d => d.SalesIssuanceAt, (DateTime?)null)
+                        .SetProperty(d => d.SalesIssuanceUpdatedAt, (DateTime?)now)
+                        .SetProperty(d => d.ComputedAt, (DateTime?)null)
+                        .SetProperty(d => d.UpdatedAt, now));
+                else
+                    await q.ExecuteUpdateAsync(s => s
+                        .SetProperty(d => d.SalesIssuanceStatus, SalesIssuanceStatus.None)
+                        .SetProperty(d => d.SalesIssuanceErpId, (int?)null)
+                        .SetProperty(d => d.SalesIssuanceReferenceNo, (string?)null)
+                        .SetProperty(d => d.SalesLinesJson, (string?)null)
+                        .SetProperty(d => d.SalesLinesHash, (string?)null)
+                        .SetProperty(d => d.SkippedJson, (string?)null)
+                        .SetProperty(d => d.SalesIssuanceAt, (DateTime?)null)
+                        .SetProperty(d => d.SalesIssuanceUpdatedAt, (DateTime?)now)
+                        .SetProperty(d => d.ComputedAt, (DateTime?)null)
+                        .SetProperty(d => d.UpdatedAt, now));
+                return true;
+            }
+            var latest = stages[^1];
+            var refs = string.Join("، ", stages.Where(x => !string.IsNullOrWhiteSpace(x.ReferenceNo)).Select(x => x.ReferenceNo!.Trim()));
+            var refValue = refs.Length == 0 ? null : Trim(refs, 500);
+            var erpId = latest.ErpId ?? stages.LastOrDefault(x => x.ErpId != null)?.ErpId;
+            var acceptedAt = stages.Where(x => x.AcceptedAt != null).Select(x => x.AcceptedAt).Max();
+            var status = latest.Status;
+            var updatedAt = (DateTime?)latest.UpdatedAt;
+            var by = latest.CreatedByUserId;
+            if (day.SalesIssuanceStatus == status && day.SalesIssuanceErpId == erpId && day.SalesIssuanceReferenceNo == refValue
+                && day.SalesIssuanceAt == acceptedAt && day.SalesIssuanceUpdatedAt == updatedAt && day.SalesIssuanceByUserId == by) return false;
+            await q.ExecuteUpdateAsync(s => s
+                .SetProperty(d => d.SalesIssuanceStatus, status)
+                .SetProperty(d => d.SalesIssuanceErpId, erpId)
+                .SetProperty(d => d.SalesIssuanceReferenceNo, refValue)
+                .SetProperty(d => d.SalesIssuanceAt, acceptedAt)
+                .SetProperty(d => d.SalesIssuanceUpdatedAt, updatedAt)
+                .SetProperty(d => d.SalesIssuanceByUserId, by)
+                .SetProperty(d => d.ComputedAt, (DateTime?)null)
+                .SetProperty(d => d.UpdatedAt, now));
+            return true;
+        }
+
+        /// <summary>هم‌گام‌سازی خلاصه‌ی روز که هرگز خطا بیرون نمی‌دهد (لاگ می‌شود؛ تغییر بعدی یا محاسبه/بستن روز دوباره هم‌گام می‌کند).</summary>
+        private async Task TrySyncDaySummaryAsync(int dayId)
+        {
+            try { await SyncDaySummaryAsync(dayId); }
+            catch (Exception ex) { _logger?.LogError(ex, "ConsumptionVariance: syncing day summary for day {DayId} failed", dayId); }
+        }
+
+        /// <summary>
+        /// برداشتن مرحله‌ای که به ERP نرسید / آزاد شد (فقط از وضعیت‌های «from»): حذف + هم‌گام‌سازی خلاصه در یک تراکنش زیر قفل ردیف روز.
+        /// هر خطا = هیچ تغییر (مرحله Pending می‌ماند؛ ثبت دوباره را می‌بندد و بعد از ۱۵ دقیقه «نامشخص» دیده می‌شود)، لاگ، خروجی ۰ — هرگز ۵۰۰.
+        /// </summary>
+        private async Task<int> ReleaseStageAsync(int dayId, int stageId, SalesIssuanceStatus[] from)
+        {
+            try
+            {
+                _db.ChangeTracker.Clear();
+                await using var tx = await _db.Database.BeginTransactionAsync();
+                await _db.ConsumptionVarianceDays.Where(d => d.Id == dayId).ExecuteUpdateAsync(s => s.SetProperty(d => d.UpdatedAt, DateTime.UtcNow));
+                var rows = await _db.ConsumptionVarianceIssuances.Where(i => i.Id == stageId && from.Contains(i.Status)).ExecuteDeleteAsync();
+                if (rows > 0) await SyncDaySummaryAsync(dayId);
+                await tx.CommitAsync();
+                return rows;
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "ConsumptionVariance: releasing stage {StageId} of day {DayId} failed", stageId, dayId);
+                return 0;
+            }
+        }
+
+        /// <summary>
+        /// تغییر وضعیت یک مرحله با ExecuteUpdate (مستقل از ChangeTracker) و فقط اگر وضعیت فعلی یکی از «from» باشد، بعد هم‌گام‌سازی خلاصه‌ی روز.
+        /// رفتن به Posted/Issued که ذخیره نشد = ۵۰۰/۴۰۹ با شماره‌ی سند (دوباره ثبت نشود).
+        /// </summary>
+        private async Task<int> SetStageStatusAsync(ConsumptionVarianceIssuance stage, SalesIssuanceStatus[] from, SalesIssuanceStatus to,
+                                                    string? referenceNo = null, DateTime? acceptedAt = null, CurrentUserInfo? user = null)
+        {
+            var now = DateTime.UtcNow;
+            var acceptedBy = user?.UserId;
+            var acceptedByName = user == null ? null : Trim(user.Username, 100);
+            int rows;
+            try
+            {
+                rows = await _db.ConsumptionVarianceIssuances.Where(i => i.Id == stage.Id && from.Contains(i.Status))
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(i => i.Status, to)
+                        .SetProperty(i => i.ReferenceNo, i => referenceNo ?? i.ReferenceNo)
+                        .SetProperty(i => i.AcceptedAt, i => acceptedAt ?? i.AcceptedAt)
+                        .SetProperty(i => i.AcceptedByUserId, i => acceptedBy ?? i.AcceptedByUserId)
+                        .SetProperty(i => i.AcceptedBy, i => acceptedByName ?? i.AcceptedBy)
+                        .SetProperty(i => i.UpdatedAt, now));
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "ConsumptionVariance: saving stage {Stage} status {Status} for day {DayId} failed (ref {Ref})", stage.StageNo, to, stage.ConsumptionVarianceDayId, referenceNo);
+                if (to == SalesIssuanceStatus.Posted || to == SalesIssuanceStatus.Issued)
+                    throw new BranchOrderException(500, "sent_not_saved",
+                        "حواله‌ی فروش در ERP ثبت شد" + (referenceNo != null ? " (شماره سند: " + referenceNo + ")" : "") +
+                        " ولی ذخیره در برنامه ناموفق بود؛ دوباره ثبت نکنید و «بررسی در ERP» را بزنید.", referenceNo);
+                return 0;
+            }
+            if (rows == 0)
+            {
+                _logger?.LogWarning("ConsumptionVariance: stage {StageId} status changed concurrently; {From} → {To} skipped (ref {Ref})", stage.Id, string.Join(",", from), to, referenceNo);
+                if (to == SalesIssuanceStatus.Posted || to == SalesIssuanceStatus.Issued)
+                    throw new BranchOrderException(409, "changed",
+                        "وضعیت حواله‌ی فروش این روز هم‌زمان عوض شد" + (referenceNo != null ? " (شماره سند ERP: " + referenceNo + ")" : "") +
+                        "؛ دوباره ثبت نکنید و «بررسی در ERP» را بزنید.", referenceNo);
+                return rows;
+            }
+            try
+            {
+                await SyncDaySummaryAsync(stage.ConsumptionVarianceDayId);
+            }
+            catch (Exception ex)
+            {
+                // خود مرحله ذخیره شده؛ خلاصه‌ی روز با تغییر بعدی مرحله دوباره هم‌گام می‌شود
+                _logger?.LogError(ex, "ConsumptionVariance: syncing day summary for day {DayId} failed", stage.ConsumptionVarianceDayId);
+            }
+            return rows;
         }
 
         // ------------------------------------------------------------------ ۵) محاسبه‌ی انحراف
@@ -771,30 +1482,47 @@ namespace NSSemroonBranchApp.Application.Services
 
             var warnings = new List<string>();
             List<SalesIssuanceLineDto> sales;
-            switch (Effective(day))
+            // حواله‌ی مرحله‌ای: محاسبه از اولین مرحله‌ی تأییدشده مجاز است؛ مبنای فرمول «مصرف طبق فروش» است و «صادرشده» فقط مرحله‌های Issued.
+            // پیش‌شرط (۲۰۲۶-۱۱-۲۳): حداقل یک مرحله‌ی Issued، یا مصرف با «تثبیت مصرف بدون حواله» یخ زده باشد.
+            // اول خلاصه‌ی روز دوباره هم‌گام می‌شود (هم‌گام‌سازی جاافتاده‌ی قبلی) و روز تازه خوانده می‌شود.
+            await EnsureLegacyStageAsync(day);
+            await TrySyncDaySummaryAsync(day.Id);
+            day = await ReloadAsync(day.Id);
+            var stages = await StagesAsync(day.Id);
+            var stagesUsed = StagesFingerprint(day, stages);
+            var issuedByItem = new Dictionary<int, decimal>();
+            var staged = IsFrozen(day, stages);
+            if (staged)
             {
-                case SalesIssuanceStatus.Issued:
-                    sales = ReadLines(day.SalesLinesJson);
-                    break;
-                case SalesIssuanceStatus.None:
-                    var daySales = await _source.GetDaySalesAsync(fid, date);
-                    if (!daySales.HasItemSales && !daySales.HasChannelSales) throw new BranchOrderException(409, "sales_not_fetched", SalesNotFetchedMessage);
-                    var preview = await BuildExplosionAsync(erp, fid, date);
-                    if (preview.Lines.Count > 0) throw new BranchOrderException(409, "sales_not_issued", SalesNotIssuedMessage);
-                    if (preview.BlockReason != NoLinesMessage) throw new BranchOrderException(409, "sales_blocked", preview.BlockReason ?? SalesNotFetchedMessage);
-                    sales = new List<SalesIssuanceLineDto>();
-                    warnings.AddRange(preview.Warnings);
-                    warnings.Add("این روز ردیفی برای حواله‌ی فروش نداشت؛ فروش صفر در نظر گرفته شد.");
-                    break;
-                default:
-                    throw new BranchOrderException(409, "sales_unresolved", "وضعیت حواله‌ی فروش این روز روشن نیست (" + StatusLabel(Effective(day)) + ")؛ ابتدا آن را تکمیل یا بررسی کنید.");
+                var frozenWithoutStage = day.SalesLinesFrozenAt != null;
+                if (!frozenWithoutStage && !stages.Any(s => Effective(s) == SalesIssuanceStatus.Issued))
+                    throw new BranchOrderException(409, "sales_unresolved", "وضعیت حواله‌ی فروش این روز روشن نیست (" + StatusLabel(Effective(stages[^1])) +
+                                                                             ")؛ ابتدا مرحله‌ی ۱ را تکمیل یا بررسی کنید.");
+                sales = ReadLines(day.SalesLinesJson);
+                issuedByItem = IssuedByItem(stages, includePosted: false);
+                var open = stages.LastOrDefault(s => IsInFlight(Effective(s)));
+                if (open != null)
+                    warnings.Add("مرحله‌ی " + open.StageNo + " حواله‌ی فروش هنوز تمام نشده (" + StatusLabel(Effective(open)) + ")؛ «صادرشده» فقط مرحله‌های تأییدشده است.");
+                if (frozenWithoutStage && issuedByItem.Count == 0)
+                    warnings.Add("مصرف طبق فروش این روز بدون حواله تثبیت شده (هیچ کالایی موجودی نداشت)؛ همه‌ی کالاها «" + NoIssuanceLabel + "» هستند.");
+            }
+            else
+            {
+                var daySales = await _source.GetDaySalesAsync(fid, date);
+                if (!daySales.HasItemSales && !daySales.HasChannelSales) throw new BranchOrderException(409, "sales_not_fetched", SalesNotFetchedMessage);
+                var preview = await BuildExplosionAsync(erp, fid, date);
+                if (preview.Lines.Count > 0) throw new BranchOrderException(409, "sales_not_issued", SalesNotIssuedMessage);
+                if (preview.BlockReason != NoLinesMessage) throw new BranchOrderException(409, "sales_blocked", preview.BlockReason ?? SalesNotFetchedMessage);
+                sales = new List<SalesIssuanceLineDto>();
+                warnings.AddRange(preview.Warnings);
+                warnings.Add("این روز ردیفی برای حواله‌ی فروش نداشت؛ فروش صفر در نظر گرفته شد.");
             }
 
             // خواندن‌های ERP (همه قبل از هر ذخیره؛ فهرست ناقص = خطا و هیچ ذخیره‌ای)
             var opening = await DailyInventorySnapshotService.GetInventoryAsOfDateAsync(erp, fid, date);
             var receipts = await ConsumptionVarianceErp.ReadConfirmedDayDocumentsAsync(erp, "receipts", fid, date);
             var issuances = (await ConsumptionVarianceErp.ReadConfirmedDayDocumentsAsync(erp, "issuances", fid, date))
-                .Where(d => !IsOwnSalesIssuance(d, day)).ToList();
+                .Where(d => !IsOwnSalesIssuance(d, day, stages)).ToList();
             var pfas = (await ConsumptionVarianceErp.ReadCatalogAsync<ErpPfa>(erp, "product-feature-applicabilities"))
                 .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
 
@@ -849,7 +1577,9 @@ namespace NSSemroonBranchApp.Application.Services
             items.UnionWith(receiptsByItem.Keys);
             items.UnionWith(issuancesByItem.Keys);
             items.UnionWith(salesByItem.Keys);
+            items.UnionWith(issuedByItem.Keys);
             items.UnionWith(countedByItem.Keys);
+            var overIssued = issuedByItem.Where(kv => kv.Value > (salesByItem.TryGetValue(kv.Key, out var rq) ? rq : 0m)).Select(kv => kv.Key).ToList();
 
             var prices = await _source.LatestHifoPricesAsync(date, items.ToList());
 
@@ -873,6 +1603,13 @@ namespace NSSemroonBranchApp.Application.Services
                     IssuancesByPurposeJson = byPurpose.TryGetValue(id, out var bp) ? JsonSerializer.Serialize(bp, StoreJson) : null,
                     SalesQty = salesByItem.TryGetValue(id, out var sq) ? sq : 0m
                 };
+                if (staged)
+                {
+                    // «مصرف طبق فروش» (= SalesQty، مبنای فرمول)، «حواله‌ی فروش صادرشده» و «بدون حواله» = باقی‌مانده + بسته بدون حواله
+                    line.RequiredSalesQty = line.SalesQty;
+                    line.IssuedSalesQty = issuedByItem.TryGetValue(id, out var isq) ? isq : 0m;
+                    line.NotIssuedQty = Math.Max(0m, Math.Round(line.SalesQty - line.IssuedSalesQty.Value, ConsumptionVarianceExplosion.QtyDecimals));
+                }
                 line.HasUnconvertedUnits = unconverted.Contains(id);
                 line.ComputedClosingQty = line.HasUnconvertedUnits ? null : line.OpeningQty + line.ReceiptsQty - line.IssuancesQty - line.SalesQty;
                 if (countedExists)
@@ -900,6 +1637,12 @@ namespace NSSemroonBranchApp.Application.Services
                              string.Join("، ", lines.Where(l => l.HasUnconvertedUnits).Select(l => l.ItemName).Take(10)) + ".");
             var noPrice = lines.Count(l => l.VarianceQty.HasValue && l.UnitPrice == null);
             if (noPrice > 0) warnings.Add(noPrice + " کالا فی HIFO ذخیره‌شده ندارند؛ فقط مقدار انحراف نمایش داده می‌شود.");
+            var notIssuedCount = lines.Count(l => l.NotIssuedQty is > 0);
+            if (notIssuedCount > 0)
+                warnings.Add(notIssuedCount + " کالا حواله‌ی فروش ندارند یا حواله‌شان ناقص است («بدون حواله»)؛ فرمول با «مصرف طبق فروش» حساب شد.");
+            if (overIssued.Count > 0)
+                warnings.Add("جمع حواله‌ی فروش " + overIssued.Count + " کالا از مصرف طبق فروش بیشتر است: " +
+                             string.Join("، ", lines.Where(l => overIssued.Contains(l.ItemId)).Select(l => l.ItemName).Take(10)) + ".");
 
             // ذخیره‌ی snapshot (جایگزینی کامل ردیف‌های قبلی همان روز)
             // ذخیره‌ی snapshot (جایگزینی کامل ردیف‌های قبلی همان روز). اولین دستور تراکنش یک به‌روزرسانی شرطی روی ردیف روز است:
@@ -917,6 +1660,10 @@ namespace NSSemroonBranchApp.Application.Services
                     .Where(d => d.Id == day.Id && d.Status == ConsumptionVarianceDayStatus.Open)
                     .ExecuteUpdateAsync(s => s.SetProperty(d => d.UpdatedAt, lockStamp));
                 if (locked != 1) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
+                // مرحله‌ها از لحظه‌ی خواندن تا اینجا عوض شدند (ثبت/تأیید/آزادسازی هم‌زمان)؟ snapshot با «صادرشده»ی کهنه ذخیره نمی‌شود
+                var freshDay = await _db.ConsumptionVarianceDays.AsNoTracking().FirstAsync(d => d.Id == day.Id);
+                if (StagesFingerprint(freshDay, await StagesAsync(day.Id)) != stagesUsed)
+                    throw new BranchOrderException(409, "recompute_needed", "حواله‌ی فروش این روز هم‌زمان با محاسبه عوض شد؛ دوباره «محاسبه‌ی انحراف» را بزنید.");
                 await _db.ConsumptionVarianceLines.Where(l => l.ConsumptionVarianceDayId == day.Id).ExecuteDeleteAsync();
                 foreach (var l in lines) { l.ConsumptionVarianceDayId = day.Id; _db.ConsumptionVarianceLines.Add(l); }
                 await _db.SaveChangesAsync();
@@ -928,6 +1675,7 @@ namespace NSSemroonBranchApp.Application.Services
                     .SetProperty(d => d.ComputedBy, computedBy)
                     .SetProperty(d => d.CountedExists, countedExists)
                     .SetProperty(d => d.ComputedSalesStatus, (SalesIssuanceStatus?)salesStatusUsed)
+                    .SetProperty(d => d.ComputedStagesHash, stagesUsed)
                     .SetProperty(d => d.ComputedCountRows, countRows)
                     .SetProperty(d => d.ComputedCountUpdatedAt, countUpdated)
                     .SetProperty(d => d.WarningsJson, warningsJson)
@@ -942,17 +1690,26 @@ namespace NSSemroonBranchApp.Application.Services
 
             return new ConsumptionVarianceActionResultDto
             {
-                Message = "انحراف " + lines.Count + " کالا محاسبه شد" + (countedExists ? "." : " («" + NoCountLabel + "»)."),
+                Message = "انحراف " + lines.Count + " کالا محاسبه شد" + (countedExists ? "" : " («" + NoCountLabel + "»)") +
+                          (notIssuedCount > 0 ? "؛ " + notIssuedCount + " کالا بدون حواله یا با حواله‌ی ناقص." : "."),
                 Warnings = warnings,
+                NotIssuedCount = notIssuedCount,
                 State = await GetStateAsync(user, fid, date)
             };
         }
 
-        private static bool IsOwnSalesIssuance(ConsumptionVarianceErp.DayDocument doc, ConsumptionVarianceDay day)
+        /// <summary>حواله‌ی فروش همین ماژول (هر مرحله، با شناسه‌ی ERP یا شماره‌ی سند؛ و خلاصه‌ی قدیمی روز) — از «حواله‌های خروج» کنار می‌رود.</summary>
+        private static bool IsOwnSalesIssuance(ConsumptionVarianceErp.DayDocument doc, ConsumptionVarianceDay day, IReadOnlyList<ConsumptionVarianceIssuance> stages)
         {
+            var reference = doc.ReferenceNo.Trim();
+            foreach (var s in stages)
+            {
+                if (s.ErpId is int sid && doc.Id == sid) return true;
+                if (!string.IsNullOrWhiteSpace(s.ReferenceNo) && string.Equals(reference, s.ReferenceNo!.Trim(), StringComparison.Ordinal)) return true;
+            }
             if (day.SalesIssuanceErpId is int id && doc.Id == id) return true;
             return !string.IsNullOrWhiteSpace(day.SalesIssuanceReferenceNo)
-                   && string.Equals(doc.ReferenceNo.Trim(), day.SalesIssuanceReferenceNo!.Trim(), StringComparison.Ordinal);
+                   && string.Equals(reference, day.SalesIssuanceReferenceNo!.Trim(), StringComparison.Ordinal);
         }
 
         // ------------------------------------------------------------------ ۶) بستن روز
@@ -961,9 +1718,26 @@ namespace NSSemroonBranchApp.Application.Services
         {
             EnsureAccess(user);
             var (fid, date) = Target(user, request.FacilityId, request.Date);
-            var day = await _db.ConsumptionVarianceDays.FirstOrDefaultAsync(d => d.FacilityId == fid && d.Date == date);
+            var day = await _db.ConsumptionVarianceDays.AsNoTracking().FirstOrDefaultAsync(d => d.FacilityId == fid && d.Date == date);
+            var stagesNow = new List<ConsumptionVarianceIssuance>();
+            if (day != null && day.Status != ConsumptionVarianceDayStatus.Closed)
+            {
+                // حواله‌ی مرحله‌ای: تا وقتی مرحله‌ای در جریان است (Pending/Unknown/Posted) روز بسته نمی‌شود؛ کالاهای «ناقص» مانع نیستند (UI تأیید می‌گیرد).
+                // اول خلاصه‌ی روز هم‌گام می‌شود (اگر واقعاً عوض شده باشد محاسبه بی‌اعتبار و پایین‌تر not_computed).
+                await EnsureLegacyStageAsync(day);
+                await TrySyncDaySummaryAsync(day.Id);
+                day = await ReloadAsync(day.Id);
+                stagesNow = await StagesAsync(day.Id);
+                var open = stagesNow.LastOrDefault(s => IsInFlight(Effective(s)));
+                if (open != null)
+                    throw new BranchOrderException(409, "stage_in_flight",
+                        "مرحله‌ی " + open.StageNo + " حواله‌ی فروش هنوز تمام نشده (" + StatusLabel(Effective(open)) + ")؛ روز بسته نمی‌شود.", open.ReferenceNo);
+            }
             if (day == null || day.ComputedAt == null) throw new BranchOrderException(409, "not_computed", "ابتدا «محاسبه‌ی انحراف» را بزنید.");
             if (day.Status == ConsumptionVarianceDayStatus.Closed) throw new BranchOrderException(409, "day_closed", DayClosedMessage);
+            // اثر انگشت مرحله‌ها باید همان لحظه‌ی محاسبه باشد (snapshot پیش از این نسخه بدون اثر انگشت = محاسبه‌ی دوباره)
+            if (day.ComputedStagesHash != StagesFingerprint(day, stagesNow))
+                throw new BranchOrderException(409, "recompute_needed", RecomputeNeededMessage);
 
             // snapshot کهنه پذیرفته نمی‌شود: وضعیت حواله‌ی فروش، تعداد ردیف‌های شمارش تأییدشده و آخرین زمان تغییرشان باید همان لحظه‌ی محاسبه باشد
             var counts = await _db.InventoryCountEntries.AsNoTracking()
@@ -976,8 +1750,10 @@ namespace NSSemroonBranchApp.Application.Services
             var computedAt = day.ComputedAt;
             var closedBy = Trim(user.Username, 100);
             var now = DateTime.UtcNow;
+            var inFlightStatuses = new[] { SalesIssuanceStatus.Pending, SalesIssuanceStatus.Unknown, SalesIssuanceStatus.Posted };
             var rows = await _db.ConsumptionVarianceDays
-                .Where(d => d.Id == day.Id && d.Status == ConsumptionVarianceDayStatus.Open && d.ComputedAt == computedAt)
+                .Where(d => d.Id == day.Id && d.Status == ConsumptionVarianceDayStatus.Open && d.ComputedAt == computedAt
+                            && !_db.ConsumptionVarianceIssuances.Any(i => i.ConsumptionVarianceDayId == d.Id && inFlightStatuses.Contains(i.Status)))
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(d => d.Status, ConsumptionVarianceDayStatus.Closed)
                     .SetProperty(d => d.ClosedAt, (DateTime?)now)
@@ -985,10 +1761,12 @@ namespace NSSemroonBranchApp.Application.Services
                     .SetProperty(d => d.ClosedBy, closedBy)
                     .SetProperty(d => d.UpdatedAt, now));
             if (rows != 1) throw new BranchOrderException(409, "recompute_needed", RecomputeNeededMessage);
+            var state = await GetStateAsync(user, fid, date);
             return new ConsumptionVarianceActionResultDto
             {
-                Message = "روز " + TehranTime.ToJalali(date) + " بسته شد" + (day.CountedExists ? "." : " («" + NoCountLabel + "»؛ موجودی روز بعد = موجودی ERP)."),
-                State = await GetStateAsync(user, fid, date)
+                Message = "روز " + TehranTime.ToJalali(date) + " بسته شد" + (day.CountedExists ? "." : " («" + NoCountLabel + "»؛ موجودی روز بعد = موجودی ERP).") +
+                          (state.ShortItems.Count > 0 ? " " + state.ShortItems.Count + " کالا «" + ShortLabel + "» و بدون حواله ماند." : ""),
+                State = state
             };
         }
 
@@ -1040,8 +1818,10 @@ namespace NSSemroonBranchApp.Application.Services
             };
             for (var i = 0; i < info.Length; i++) { sheet.Cell(2 + i, 1).Value = info[i].Label; sheet.Cell(2 + i, 2).Value = info[i].Value; }
             var head = 2 + info.Length + 1;
-            string[] headers = { "کالا", "واحد", "موجودی ابتدای روز", "رسیدهای دریافتی", "حواله‌های خروج", "تفکیک حواله‌های خروج", "حواله‌ی فروش",
-                                 "موجودی پایان روز (محاسبه)", "موجودی شمارش‌شده", "انحراف از مصرف", "فی واحد", "مبلغ انحراف" };
+            string[] headers = { "کالا", "واحد", "موجودی ابتدای روز", "رسیدهای دریافتی", "حواله‌های خروج", "تفکیک حواله‌های خروج", "مصرف طبق فروش (فرمول)",
+                                 "موجودی پایان روز (محاسبه)", "موجودی شمارش‌شده", "انحراف از مصرف", "فی واحد", "مبلغ انحراف",
+                                 // افزوده‌ی ۲۰۲۶-۱۱-۲۳ (حواله‌ی مرحله‌ای): ستون ۷ = مصرف طبق فروش (مبنای فرمول)؛ ۱۳ تا ۱۵ صادرشده / بدون حواله / برچسب
+                                 "حواله‌ی فروش صادرشده", "بدون حواله", "وضعیت حواله" };
             for (var i = 0; i < headers.Length; i++) sheet.Cell(head, i + 1).Value = headers[i];
             sheet.Row(head).Style.Font.Bold = true;
             var row = head + 1;
@@ -1062,6 +1842,9 @@ namespace NSSemroonBranchApp.Application.Services
                 if (l.VarianceQty.HasValue) sheet.Cell(row, 10).Value = l.VarianceQty.Value;
                 if (l.UnitPrice.HasValue) sheet.Cell(row, 11).Value = l.UnitPrice.Value;
                 if (l.VarianceAmount.HasValue) sheet.Cell(row, 12).Value = l.VarianceAmount.Value;
+                if (l.IssuedSalesQty.HasValue) sheet.Cell(row, 13).Value = l.IssuedSalesQty.Value;
+                if (l.NotIssuedQty.HasValue) sheet.Cell(row, 14).Value = l.NotIssuedQty.Value;
+                if (!string.IsNullOrEmpty(l.NotIssuedTag)) sheet.Cell(row, 15).Value = l.NotIssuedTag;
                 row++;
             }
             if (state.TotalVarianceAmount.HasValue)
@@ -1131,16 +1914,30 @@ namespace NSSemroonBranchApp.Application.Services
                 ("شعبه", facilityName),
                 ("تاریخ", TehranTime.ToJalali(day)),
                 ("زمان خواندن موجودی", dto.StockReadAt is DateTime at ? TehranStamp(at) : (dto.StockWarning ?? "—")),
-                ("تعداد ردیف کسری", dto.StockAvailable ? dto.ShortageCount.ToString(CultureInfo.InvariantCulture) : "—")
+                ("تعداد ردیف کسری", dto.StockAvailable ? dto.ShortageCount.ToString(CultureInfo.InvariantCulture) : "—"),
+                ("مرحله", dto.StageNo.ToString(CultureInfo.InvariantCulture) + (dto.StageInFlight ? " (در جریان)" : "")),
+                ("تعداد کالای ناقص", dto.ShortItemCount.ToString(CultureInfo.InvariantCulture))
             };
             for (var i = 0; i < info.Length; i++) { sheet.Cell(2 + i, 1).Value = info[i].Label; sheet.Cell(2 + i, 2).Value = info[i].Value; }
             var head = 2 + info.Length + 1;
-            string[] headers = { "کالا", "واحد", "مقدار حواله", stockLabel + " (لحظه‌ی پیش‌نمایش)", "اختلاف", "وضعیت" };
+            // ستون‌های ۷ تا ۱۱ (۲۰۲۶-۱۱-۲۳، حواله‌ی مرحله‌ای): صادرشده، بسته بدون حواله، باقی‌مانده، این مرحله، وضعیت مرحله (ناقص/کامل/بسته)
+            string[] headers = { "کالا", "واحد", "مصرف طبق فروش", stockLabel + " (لحظه‌ی پیش‌نمایش)", "اختلاف", "وضعیت",
+                                 "صادرشده", "بسته بدون حواله", "باقی‌مانده", "این مرحله", "وضعیت مرحله" };
             for (var i = 0; i < headers.Length; i++) sheet.Cell(head, i + 1).Value = headers[i];
             sheet.Row(head).Style.Font.Bold = true;
             var row = head + 1;
+            var stageItems = dto.Items.ToDictionary(i => i.ItemId);
             foreach (var l in dto.Lines)
             {
+                if (stageItems.TryGetValue(l.ItemId, out var it))
+                {
+                    sheet.Cell(row, 7).Value = it.IssuedQty;
+                    sheet.Cell(row, 8).Value = it.ClosedQty;
+                    sheet.Cell(row, 9).Value = it.RemainingQty;
+                    sheet.Cell(row, 10).Value = it.ProposedQty;
+                    sheet.Cell(row, 11).Value = it.StatusLabel + (it.MissingQty > 0 ? " (" + Num(it.MissingQty) + ")" : "");
+                    if (it.MissingQty > 0) sheet.Cell(row, 11).Style.Font.FontColor = XLColor.Red;
+                }
                 sheet.Cell(row, 1).Value = l.ItemName;
                 sheet.Cell(row, 2).Value = l.UnitTitle;
                 sheet.Cell(row, 3).Value = l.Qty;
@@ -1251,70 +2048,6 @@ namespace NSSemroonBranchApp.Application.Services
             return await _db.ConsumptionVarianceDays.AsNoTracking().FirstAsync(d => d.Id == id);
         }
 
-        private Task<int> SetStatusAsync(int dayId, SalesIssuanceStatus from, SalesIssuanceStatus to, bool clearLines = false, string? referenceNo = null, DateTime? issuedAt = null)
-            => SetStatusAsync(dayId, new[] { from }, to, clearLines, referenceNo, issuedAt);
-
-        /// <summary>
-        /// تغییر وضعیت حواله با ExecuteUpdate (مستقل از ChangeTracker) و فقط اگر وضعیت فعلی یکی از «from» باشد، تا نویسنده‌ی دیررس
-        /// تلاش تازه‌تر را بازنویسی نکند. خروجی = تعداد ردیف به‌روزشده (۰ = وضعیت هم‌زمان عوض شده بود؛ لاگ می‌شود).
-        /// رفتن به Posted/Issued که ذخیره نشد = ۵۰۰/۴۰۹ با شماره‌ی سند (دوباره ثبت نشود).
-        /// </summary>
-        private async Task<int> SetStatusAsync(int dayId, SalesIssuanceStatus[] from, SalesIssuanceStatus to, bool clearLines = false, string? referenceNo = null, DateTime? issuedAt = null)
-        {
-            var now = DateTime.UtcNow;
-            var q = _db.ConsumptionVarianceDays.Where(d => d.Id == dayId && from.Contains(d.SalesIssuanceStatus));
-            int rows;
-            try
-            {
-                if (clearLines)
-                    rows = await q.ExecuteUpdateAsync(s => s
-                        .SetProperty(d => d.SalesIssuanceStatus, to)
-                        .SetProperty(d => d.SalesLinesHash, (string?)null)
-                        .SetProperty(d => d.SalesLinesJson, (string?)null)
-                        .SetProperty(d => d.SkippedJson, (string?)null)
-                        .SetProperty(d => d.SalesIssuanceReferenceNo, (string?)null)
-                        .SetProperty(d => d.SalesIssuanceErpId, (int?)null)
-                        .SetProperty(d => d.SalesIssuanceUpdatedAt, (DateTime?)now)
-                        .SetProperty(d => d.UpdatedAt, now));
-                else if (issuedAt != null)
-                    rows = await q.ExecuteUpdateAsync(s => s
-                        .SetProperty(d => d.SalesIssuanceStatus, to)
-                        .SetProperty(d => d.SalesIssuanceAt, issuedAt)
-                        .SetProperty(d => d.SalesIssuanceUpdatedAt, (DateTime?)now)
-                        .SetProperty(d => d.UpdatedAt, now));
-                else if (referenceNo != null)
-                    rows = await q.ExecuteUpdateAsync(s => s
-                        .SetProperty(d => d.SalesIssuanceStatus, to)
-                        .SetProperty(d => d.SalesIssuanceReferenceNo, referenceNo)
-                        .SetProperty(d => d.SalesIssuanceUpdatedAt, (DateTime?)now)
-                        .SetProperty(d => d.UpdatedAt, now));
-                else
-                    rows = await q.ExecuteUpdateAsync(s => s
-                        .SetProperty(d => d.SalesIssuanceStatus, to)
-                        .SetProperty(d => d.SalesIssuanceUpdatedAt, (DateTime?)now)
-                        .SetProperty(d => d.UpdatedAt, now));
-            }
-            catch (Exception ex)
-            {
-                // Pending می‌ماند؛ آن هم ثبت دوباره را می‌بندد و بعد از ۱۵ دقیقه «نامشخص» دیده می‌شود
-                _logger?.LogError(ex, "ConsumptionVariance: saving sales issuance status {Status} for day {DayId} failed (ref {Ref})", to, dayId, referenceNo);
-                if (to == SalesIssuanceStatus.Posted || to == SalesIssuanceStatus.Issued)
-                    throw new BranchOrderException(500, "sent_not_saved",
-                        "حواله‌ی فروش در ERP ثبت شد" + (referenceNo != null ? " (شماره سند: " + referenceNo + ")" : "") +
-                        " ولی ذخیره در برنامه ناموفق بود؛ دوباره ثبت نکنید و «بررسی در ERP» را بزنید.", referenceNo);
-                return 0;
-            }
-            if (rows == 0)
-            {
-                _logger?.LogWarning("ConsumptionVariance: day {DayId} status changed concurrently; {From} → {To} skipped (ref {Ref})", dayId, string.Join(",", from), to, referenceNo);
-                if (to == SalesIssuanceStatus.Posted || to == SalesIssuanceStatus.Issued)
-                    throw new BranchOrderException(409, "changed",
-                        "وضعیت حواله‌ی فروش این روز هم‌زمان عوض شد" + (referenceNo != null ? " (شماره سند ERP: " + referenceNo + ")" : "") +
-                        "؛ دوباره ثبت نکنید و «بررسی در ERP» را بزنید.", referenceNo);
-            }
-            return rows;
-        }
-
         /// <summary>خطای قطعی (درخواست به ERP نرسید یا صریحاً رد شد): ۴xx جز ۴۰۸/۴۰۹، یا خطای /auth (همان StaffMeal).</summary>
         private static bool IsDefiniteFailure(Exception ex)
             => ex is Infrastructure.ErpClient.ErpException e
@@ -1361,7 +2094,10 @@ namespace NSSemroonBranchApp.Application.Services
             CountedQty = l.CountedQty,
             VarianceQty = l.VarianceQty,
             UnitPrice = l.UnitPrice,
-            VarianceAmount = l.VarianceAmount
+            VarianceAmount = l.VarianceAmount,
+            RequiredSalesQty = l.RequiredSalesQty,
+            IssuedSalesQty = l.IssuedSalesQty,
+            NotIssuedQty = l.NotIssuedQty
         };
 
         internal static List<SalesIssuanceLineDto> ReadLines(string? json)

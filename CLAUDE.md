@@ -23,7 +23,7 @@ Feature plans, decisions and the deferred-work list live in `docs/plans/` (see i
 ## Hard rules
 
 - **Additive only.** Never rename or delete DB columns, tables, files, folders, URLs, routes, `data-v` ids or JSON fields. New features add columns with defaults, new tables and new endpoints. Production is upgraded in place.
-- **ERP and Sepidz are read-only.** The only allowed ERP writes are the existing flows: branch order send, staff-meal order, MRP/requirement issuance, transfer receive/accept, branch «ثبت حواله» (incl. cost center), stock-count adjustments, and the «انحراف مصرف روزانه» sales issuance (purpose 9, one per branch per day, post + accept; approved by the user 2026-11-22). Never add other writes without the user's explicit approval. Never test write flows against the real ERP; use the fake ERP in tests.
+- **ERP and Sepidz are read-only.** The only allowed ERP writes are the existing flows: branch order send, staff-meal order, MRP/requirement issuance, transfer receive/accept, branch «ثبت حواله» (incl. cost center), stock-count adjustments, and the «انحراف مصرف روزانه» sales issuance (purpose 9, staged: several per branch per day, one stage at a time, never beyond the BOM consumption per item; post + accept; approved by the user 2026-11-22/2026-11-23). Never add other writes without the user's explicit approval. Never test write flows against the real ERP; use the fake ERP in tests.
 - **No secrets in code, logs, git or handoff packages.**
   - Do not commit `appsettings.Development.json` or `*.local.txt`; `.gitignore` already covers them.
   - Do not put the AI-assistant API key, ERP or Sepidz passwords, or branch ERP passwords anywhere in the repo.

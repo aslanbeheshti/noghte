@@ -17,6 +17,95 @@ namespace NSSemroonBranchApp.Application.Common
         public string? LinesHash { get; set; }
         /// <summary>ثبت برای «امروز» فقط با تأیید صریح (فروش امروز شاید کامل نباشد و روز بعد از ثبت قفل می‌شود)</summary>
         public bool ConfirmToday { get; set; }
+        /// <summary>
+        /// حواله‌ی مرحله‌ای (۲۰۲۶-۱۱-۲۳): شماره‌ی مرحله‌ای که کاربر در پیش‌نمایش دید. null = رفتار قدیمی (مرحله‌ی بعدی، یا تأیید مرحله‌ی Posted).
+        /// مرحله‌ی تازه با شماره‌ای غیر از «مرحله‌ی بعد» = ۴۰۹ stale_view؛ با مرحله‌ی دیگری در جریان = ۴۰۹ stage_in_flight.
+        /// </summary>
+        public int? StageNo { get; set; }
+        /// <summary>
+        /// هش «مصرف طبق فروش» که کاربر در پیش‌نمایش دید (RequiredHash). وقتی مصرف هنوز یخ نزده (مرحله‌ی ۱) و فرستاده شود، باید با شکستن تازه برابر باشد؛
+        /// وگرنه ۴۰۹ stale_view (تغییر فروش کالایی که در این مرحله موجودی ندارد هم دیده می‌شود). UI همیشه می‌فرستد.
+        /// </summary>
+        public string? RequiredHash { get; set; }
+    }
+
+    /// <summary>
+    /// «تثبیت مصرف بدون حواله» (۲۰۲۶-۱۱-۲۳): وقتی در مرحله‌ی ۱ هیچ کالایی موجودی ندارد، مصرف طبق فروش بدون هیچ نوشتن ERP یخ می‌زند.
+    /// RequiredHash الزامی (همان پیش‌نمایش)؛ برای «امروز» تأیید صریح.
+    /// </summary>
+    public class FreezeRequiredSalesRequest
+    {
+        public int FacilityId { get; set; }
+        public DateOnly? Date { get; set; }
+        public string? RequiredHash { get; set; }
+        public bool ConfirmToday { get; set; }
+    }
+
+    /// <summary>«بستن بدون حواله» یک کالای «ناقص» (فقط ادمین کل؛ دلیل الزامی).</summary>
+    public class CloseSalesItemRequest
+    {
+        public int FacilityId { get; set; }
+        public DateOnly? Date { get; set; }
+        public int ItemId { get; set; }
+        public string? Reason { get; set; }
+    }
+
+    /// <summary>برگرداندن «بستن بدون حواله» (فقط ادمین کل، روز باز).</summary>
+    public class UndoCloseSalesItemRequest
+    {
+        public int FacilityId { get; set; }
+        public DateOnly? Date { get; set; }
+        public int ItemId { get; set; }
+    }
+
+    /// <summary>یک مرحله‌ی حواله‌ی فروش روز (برای فهرست مرحله‌ها).</summary>
+    public class SalesIssuanceStageDto
+    {
+        public int StageNo { get; set; }
+        /// <summary>pending / unknown / posted / issued</summary>
+        public string Status { get; set; } = "none";
+        public string StatusLabel { get; set; } = string.Empty;
+        public string? ReferenceNo { get; set; }
+        public int LineCount { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public string? CreatedBy { get; set; }
+        public DateTime? AcceptedAt { get; set; }
+    }
+
+    /// <summary>یک «بستن بدون حواله»ی فعال.</summary>
+    public class SalesItemClosureDto
+    {
+        public int ItemId { get; set; }
+        public string ItemName { get; set; } = string.Empty;
+        public string UnitTitle { get; set; } = string.Empty;
+        public decimal ClosedQty { get; set; }
+        public string Reason { get; set; } = string.Empty;
+        public string? ClosedBy { get; set; }
+        public DateTime ClosedAt { get; set; }
+    }
+
+    /// <summary>
+    /// یک کالای «مصرف طبق فروش» در پیش‌نمایش مرحله: مصرف، صادرشده (مرحله‌های Posted/Issued)، بسته بدون حواله، باقی‌مانده،
+    /// موجودی زنده‌ی ERP و «این مرحله» = min(باقی‌مانده، max(موجودی، ۰)). Status: short («ناقص») / complete («کامل») / closed («بسته بدون حواله»).
+    /// </summary>
+    public class SalesStageItemDto
+    {
+        public int ItemId { get; set; }
+        public string ItemName { get; set; } = string.Empty;
+        public int UnitId { get; set; }
+        public string UnitTitle { get; set; } = string.Empty;
+        public decimal RequiredQty { get; set; }
+        public decimal IssuedQty { get; set; }
+        public decimal ClosedQty { get; set; }
+        public decimal RemainingQty { get; set; }
+        /// <summary>null = موجودی خوانده نشد یا واحدش تبدیل نشد</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? ErpStockQty { get; set; }
+        public decimal ProposedQty { get; set; }
+        /// <summary>باقی‌مانده بعد از این مرحله (مقدار «ناقص»)</summary>
+        public decimal MissingQty { get; set; }
+        public string Status { get; set; } = "complete";
+        public string StatusLabel { get; set; } = string.Empty;
     }
 
     /// <summary>«بررسی در ERP»: آزادسازی فقط با تأیید صریح؛ ادمین کل می‌تواند یک شماره‌ی سند مشخص را بپذیرد.</summary>
@@ -88,6 +177,23 @@ namespace NSSemroonBranchApp.Application.Common
         public string? StockWarning { get; set; }
         /// <summary>تعداد ردیف‌های کسری (اختلاف منفی)</summary>
         public int ShortageCount { get; set; }
+
+        // افزوده‌ی ۲۰۲۶-۱۱-۲۳ (حواله‌ی مرحله‌ای). Lines = «مصرف طبق فروش» (کل روز)؛ LinesHash = هش StageLines.
+        /// <summary>شماره‌ی مرحله‌ای که این پیش‌نمایش برای آن است (مرحله‌ی در جریان، یا مرحله‌ی بعد)</summary>
+        public int StageNo { get; set; }
+        /// <summary>true = مرحله‌ی StageNo هم‌اکنون در جریان است (Posted = فقط تأیید؛ Pending/Unknown = بررسی)</summary>
+        public bool StageInFlight { get; set; }
+        /// <summary>ردیف‌های همین مرحله (فقط «این مرحله» &gt; ۰)؛ همان که ثبت می‌شود</summary>
+        public List<SalesIssuanceLineDto> StageLines { get; set; } = new();
+        /// <summary>هر کالا با مصرف/صادرشده/بسته/باقی‌مانده/موجودی/این مرحله/وضعیت</summary>
+        public List<SalesStageItemDto> Items { get; set; } = new();
+        /// <summary>تعداد کالاهای «ناقص» بعد از این مرحله (کالاهای مرحله‌ی Pending/Unknown = «در جریان»، شمرده نمی‌شوند)</summary>
+        public int ShortItemCount { get; set; }
+        /// <summary>هش «مصرف طبق فروش» (Lines)؛ با ثبت مرحله‌ی ۱ و «تثبیت مصرف بدون حواله» برگردانده می‌شود</summary>
+        public string RequiredHash { get; set; } = string.Empty;
+        /// <summary>دکمه‌ی «تثبیت مصرف بدون حواله» فعال باشد (مصرف یخ نزده، روز باز، هیچ کالایی موجودی ندارد)</summary>
+        public bool CanFreeze { get; set; }
+        public List<SalesIssuanceStageDto> Stages { get; set; } = new();
     }
 
     public class ConsumptionVarianceLineDto
@@ -109,6 +215,12 @@ namespace NSSemroonBranchApp.Application.Common
         public decimal? VarianceQty { get; set; }
         public decimal? UnitPrice { get; set; }
         public decimal? VarianceAmount { get; set; }
+        // افزوده‌ی ۲۰۲۶-۱۱-۲۳: SalesQty = «مصرف طبق فروش» (مبنای فرمول)
+        public decimal? RequiredSalesQty { get; set; }
+        public decimal? IssuedSalesQty { get; set; }
+        public decimal? NotIssuedQty { get; set; }
+        /// <summary>null / «ناقص» / «بسته بدون حواله» (بر اساس «بستن بدون حواله»های فعال همین حالا)</summary>
+        public string? NotIssuedTag { get; set; }
     }
 
     public class ConsumptionVarianceFacilityOption
@@ -150,6 +262,25 @@ namespace NSSemroonBranchApp.Application.Common
         public DateTime? SalesIssuanceAt { get; set; }
         public int SalesLineCount { get; set; }
 
+        // حواله‌ی مرحله‌ای (۲۰۲۶-۱۱-۲۳)
+        public List<SalesIssuanceStageDto> Stages { get; set; } = new();
+        public List<SalesItemClosureDto> Closures { get; set; } = new();
+        /// <summary>کالاهای «ناقص» (باقی‌مانده &gt; ۰؛ بدون خواندن ERP) — برای تأیید «بستن روز»</summary>
+        public List<SalesStageItemDto> ShortItems { get; set; } = new();
+        /// <summary>شماره‌ی مرحله‌ی در جریان (Pending/Unknown/Posted)؛ null = هیچ</summary>
+        public int? InFlightStageNo { get; set; }
+        /// <summary>شماره‌ی مرحله‌ی بعدی برای ثبت</summary>
+        public int NextStageNo { get; set; } = 1;
+        /// <summary>حداقل یک مرحله تأیید نهایی شده (محاسبه مجاز)</summary>
+        public bool AnyStageIssued { get; set; }
+        /// <summary>مصرف طبق فروش یخ زده (با مرحله‌ی ۱ یا «تثبیت مصرف بدون حواله»)</summary>
+        public bool RequiredFrozen { get; set; }
+        /// <summary>«تثبیت مصرف بدون حواله»: زمان و کاربر (null = با مرحله یخ زده یا هنوز نه)</summary>
+        public DateTime? SalesLinesFrozenAt { get; set; }
+        public string? SalesLinesFrozenBy { get; set; }
+        /// <summary>تعداد کالاهای snapshot با «بدون حواله» &gt; ۰</summary>
+        public int NotIssuedItemCount { get; set; }
+
         // مرحله ۴
         public bool CountConfirmed { get; set; }
         public int CountedItemCount { get; set; }
@@ -175,5 +306,7 @@ namespace NSSemroonBranchApp.Application.Common
         public string Message { get; set; } = string.Empty;
         public List<string> Warnings { get; set; } = new();
         public ConsumptionVarianceStateDto? State { get; set; }
+        /// <summary>محاسبه‌ی انحراف: تعداد کالاهای بدون حواله یا با حواله‌ی ناقص (۲۰۲۶-۱۱-۲۳)</summary>
+        public int NotIssuedCount { get; set; }
     }
 }

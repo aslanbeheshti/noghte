@@ -87,6 +87,19 @@ namespace NSSemroonBranchApp.Domain.Entities
 
         public string? ReopenedBy { get; set; }
 
+        // ---- حواله‌ی مرحله‌ای (۲۰۲۶-۱۱-۲۳) ----
+
+        /// <summary>
+        /// «تثبیت مصرف بدون حواله»: مصرف طبق فروش (SalesLinesJson) بدون هیچ حواله‌ای یخ زد، چون هیچ کالایی موجودی نداشت (بدون نوشتن ERP).
+        /// null = یخ نزده، یا با ثبت مرحله‌ی ۱ یخ زده است. با این علامت، آزاد شدن مرحله‌ی ۱ مصرف را آزاد نمی‌کند.
+        /// </summary>
+        public DateTime? SalesLinesFrozenAt { get; set; }
+
+        public string? SalesLinesFrozenBy { get; set; }
+
+        /// <summary>اثر انگشت مرحله‌ها (شناسه، وضعیت، شناسه‌ی ERP، شماره‌ی سند، هش ردیف‌ها، یخ‌زدن) لحظه‌ی آخرین محاسبه؛ بستن روز اگر عوض شده باشد ۴۰۹ recompute_needed</summary>
+        public string? ComputedStagesHash { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
@@ -142,6 +155,101 @@ namespace NSSemroonBranchApp.Domain.Entities
 
         /// <summary>مبلغ انحراف (ریال)؛ null بدون فی یا بدون شمارش</summary>
         public decimal? VarianceAmount { get; set; }
+
+        // افزوده‌ی ۲۰۲۶-۱۱-۲۳ (حواله‌ی مرحله‌ای): SalesQty همان «مصرف طبق فروش» فرمول است؛ این سه ستون کنار آن نمایش داده می‌شوند.
+        // null = snapshot قدیمی (پیش از حواله‌ی مرحله‌ای).
+
+        /// <summary>«مصرف طبق فروش» (شکستن BOM روز، یخ‌زده با ثبت مرحله‌ی ۱)</summary>
+        public decimal? RequiredSalesQty { get; set; }
+
+        /// <summary>«حواله‌ی فروش صادرشده»: جمع مرحله‌های تأییدشده (Issued) لحظه‌ی محاسبه</summary>
+        public decimal? IssuedSalesQty { get; set; }
+
+        /// <summary>«بدون حواله» = مصرف طبق فروش − صادرشده (باقی‌مانده‌ی «ناقص» + بسته بدون حواله)، حداقل ۰</summary>
+        public decimal? NotIssuedQty { get; set; }
+    }
+
+    /// <summary>
+    /// یک مرحله‌ی حواله‌ی فروش (purpose 9) یک روز (افزوده‌ی ۲۰۲۶-۱۱-۲۳). یکتا روی (روز، شماره‌ی مرحله).
+    /// ماشین وضعیت هر مرحله همان فاز ۱ است: Pending → Posted → Issued، تایم‌اوت = Unknown. هم‌زمان فقط یک مرحله «در جریان».
+    /// ردیف‌های مرحله بعد از ثبت عوض نمی‌شوند (جز پذیرفتن ردیف‌های واقعی ERP در «بررسی»). روزهای قدیمی با یک حواله = مرحله‌ی ۱.
+    /// </summary>
+    public class ConsumptionVarianceIssuance
+    {
+        public int Id { get; set; }
+
+        public int ConsumptionVarianceDayId { get; set; }
+
+        /// <summary>شماره‌ی مرحله (از ۱)</summary>
+        public int StageNo { get; set; }
+
+        public SalesIssuanceStatus Status { get; set; } = SalesIssuanceStatus.Pending;
+
+        /// <summary>شناسه‌ی حواله در ERP (تأیید و کنار گذاشتن از «حواله‌های خروج»)</summary>
+        public int? ErpId { get; set; }
+
+        /// <summary>شماره‌ی سند حواله در ERP</summary>
+        public string? ReferenceNo { get; set; }
+
+        /// <summary>ردیف‌های همین مرحله (JSON، همان چیزی که به ERP فرستاده شد)</summary>
+        public string? LinesJson { get; set; }
+
+        /// <summary>هش ردیف‌های همین مرحله</summary>
+        public string? LinesHash { get; set; }
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public int? CreatedByUserId { get; set; }
+
+        public string? CreatedBy { get; set; }
+
+        /// <summary>آخرین تغییر وضعیت (برای Pending کهنه)</summary>
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+        /// <summary>زمان تأیید نهایی (Issued)</summary>
+        public DateTime? AcceptedAt { get; set; }
+
+        public int? AcceptedByUserId { get; set; }
+
+        public string? AcceptedBy { get; set; }
+    }
+
+    /// <summary>
+    /// «بستن بدون حواله» یک کالای «ناقص» یک روز (افزوده‌ی ۲۰۲۶-۱۱-۲۳؛ فقط ادمین کل، با دلیل). مقدار بسته = باقی‌مانده‌ی همان لحظه.
+    /// برگشت (Undone) تا وقتی روز باز است؛ ردیف حذف نمی‌شود (تاریخچه).
+    /// </summary>
+    public class ConsumptionVarianceItemClosure
+    {
+        public int Id { get; set; }
+
+        public int ConsumptionVarianceDayId { get; set; }
+
+        /// <summary>productFeatureApplicabilityId</summary>
+        public int ItemId { get; set; }
+
+        public string ItemName { get; set; } = string.Empty;
+
+        public int UnitId { get; set; }
+
+        public string UnitTitle { get; set; } = string.Empty;
+
+        public decimal ClosedQty { get; set; }
+
+        public string Reason { get; set; } = string.Empty;
+
+        public int? ClosedByUserId { get; set; }
+
+        public string? ClosedBy { get; set; }
+
+        public DateTime ClosedAt { get; set; } = DateTime.UtcNow;
+
+        public bool Undone { get; set; }
+
+        public DateTime? UndoneAt { get; set; }
+
+        public int? UndoneByUserId { get; set; }
+
+        public string? UndoneBy { get; set; }
     }
 
     public enum ConsumptionVarianceDayStatus

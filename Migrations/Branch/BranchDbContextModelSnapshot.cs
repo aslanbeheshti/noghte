@@ -301,6 +301,10 @@ namespace NSShemroonPricingApp.Migrations.Branch
                     b.Property<int?>("ComputedSalesStatus")
                         .HasColumnType("int");
 
+                    b.Property<string>("ComputedStagesHash")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<bool>("CountedExists")
                         .HasColumnType("bit");
 
@@ -349,6 +353,13 @@ namespace NSShemroonPricingApp.Migrations.Branch
                     b.Property<DateTime?>("SalesIssuanceUpdatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("SalesLinesFrozenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SalesLinesFrozenBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("SalesLinesHash")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -374,6 +385,133 @@ namespace NSShemroonPricingApp.Migrations.Branch
                         .IsUnique();
 
                     b.ToTable("ConsumptionVarianceDays", "branch");
+                });
+
+            modelBuilder.Entity("NSSemroonBranchApp.Domain.Entities.ConsumptionVarianceIssuance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AcceptedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("AcceptedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConsumptionVarianceDayId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ErpId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LinesHash")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("LinesJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReferenceNo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("StageNo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsumptionVarianceDayId", "StageNo")
+                        .IsUnique();
+
+                    b.ToTable("ConsumptionVarianceIssuances", "branch");
+                });
+
+            modelBuilder.Entity("NSSemroonBranchApp.Domain.Entities.ConsumptionVarianceItemClosure", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ClosedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("ClosedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ClosedQty")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int>("ConsumptionVarianceDayId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("Undone")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UndoneAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UndoneBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("UndoneByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnitId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UnitTitle")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsumptionVarianceDayId", "ItemId");
+
+                    b.ToTable("ConsumptionVarianceItemClosures", "branch");
                 });
 
             modelBuilder.Entity("NSSemroonBranchApp.Domain.Entities.ConsumptionVarianceLine", b =>
@@ -402,6 +540,9 @@ namespace NSShemroonPricingApp.Migrations.Branch
                     b.Property<decimal>("IssuancesQty")
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<decimal?>("IssuedSalesQty")
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<int>("ItemId")
                         .HasColumnType("int");
 
@@ -410,10 +551,16 @@ namespace NSShemroonPricingApp.Migrations.Branch
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<decimal?>("NotIssuedQty")
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<decimal>("OpeningQty")
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("ReceiptsQty")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("RequiredSalesQty")
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("SalesQty")
@@ -1251,6 +1398,24 @@ namespace NSShemroonPricingApp.Migrations.Branch
                     b.HasOne("NSSemroonBranchApp.Domain.Entities.BranchOrder", null)
                         .WithMany("Lines")
                         .HasForeignKey("BranchOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NSSemroonBranchApp.Domain.Entities.ConsumptionVarianceIssuance", b =>
+                {
+                    b.HasOne("NSSemroonBranchApp.Domain.Entities.ConsumptionVarianceDay", null)
+                        .WithMany()
+                        .HasForeignKey("ConsumptionVarianceDayId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NSSemroonBranchApp.Domain.Entities.ConsumptionVarianceItemClosure", b =>
+                {
+                    b.HasOne("NSSemroonBranchApp.Domain.Entities.ConsumptionVarianceDay", null)
+                        .WithMany()
+                        .HasForeignKey("ConsumptionVarianceDayId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

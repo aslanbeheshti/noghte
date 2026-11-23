@@ -51,6 +51,25 @@
 - رمز ERP کاربر شعبه فقط نوشتنی است و هرگز نمایش داده نمی‌شود (خالی گذاشتن = بدون تغییر).
 - «ورود به جای کاربر» (impersonation) فقط داخل ماژول شعبه است و نام ادمین ثبت می‌شود.
 
+## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۲۱ (برای بسته‌ی بعدی): حواله‌ی فروش مرحله‌ای در «انحراف مصرف روزانه» (۲۰۲۶-۱۱-۲۳)
+
+> **نکته‌ی ارتقا:** یک migration شعبه دارد: `ConsumptionVarianceIssuanceStages` (بعد از `ConsumptionVariance`). فقط افزودنی:
+> - جدول تازه‌ی `branch.ConsumptionVarianceIssuances` (مرحله‌های حواله‌ی فروش؛ یکتا روی روز + شماره‌ی مرحله) و `branch.ConsumptionVarianceItemClosures` («بستن بدون حواله»)؛
+> - سه ستون nullable تازه روی `branch.ConsumptionVarianceLines`: `RequiredSalesQty`، `IssuedSalesQty`، `NotIssuedQty`؛
+> - سه ستون nullable تازه روی `branch.ConsumptionVarianceDays`: `SalesLinesFrozenAt`، `SalesLinesFrozenBy` («تثبیت مصرف بدون حواله») و `ComputedStagesHash` (اثر انگشت مرحله‌ها لحظه‌ی محاسبه؛ روزهای باز که قبل از ارتقا محاسبه شده‌اند پیش از «بستن روز» یک بار دوباره محاسبه می‌خواهند)؛
+> - **کپی داده:** هر روزی که حواله‌ی فروش قدیمی دارد (`SalesIssuanceStatus <> 0`) با همان وضعیت، شناسه‌ی ERP، شماره‌ی سند، ردیف‌ها، هش و زمان‌ها «مرحله‌ی ۱» می‌شود (تکرار بی‌اثر، `NOT EXISTS`). فیلدهای `SalesIssuance*` روز دست نمی‌خورند و از این به بعد خلاصه‌ی مرحله‌ها هستند.
+>
+> **بررسی بعد از اجرای schema:** `SELECT OBJECT_ID('branch.ConsumptionVarianceIssuances'), OBJECT_ID('branch.ConsumptionVarianceItemClosures'), COL_LENGTH('branch.ConsumptionVarianceLines','NotIssuedQty');` هیچ‌کدام نباید `NULL` باشد، و
+> `SELECT COUNT(*) FROM branch.ConsumptionVarianceDays d WHERE d.SalesIssuanceStatus <> 0 AND NOT EXISTS (SELECT 1 FROM branch.ConsumptionVarianceIssuances i WHERE i.ConsumptionVarianceDayId = d.Id);` باید `0` باشد.
+
+- **حواله‌ی فروش مرحله‌ای:** به‌جای یک حواله در روز، هر روز چند حواله‌ی فروش (purpose 9، ثبت + تأیید نهایی) ممکن است، هم‌زمان فقط یکی در جریان. هر مرحله فقط تا **موجودی ERP** همان لحظه صادر می‌شود: مقدار هر کالا = min(باقی‌مانده، موجودی) و جمع همه‌ی مرحله‌ها هرگز از «مصرف طبق فروش» (شکستن BOM روز، یخ‌زده با مرحله‌ی ۱) بیشتر نمی‌شود. توضیحات ERP: «حواله‌ی فروش روزانه (انحراف مصرف) — مرحله‌ی N».
+- کالای بی‌موجودی «**ناقص**» می‌ماند: با «**صدور حواله‌ی مرحله‌ی N**» بعد از رسید کالا، یا با «**بستن بدون حواله**» (فقط ادمین کل، با دلیل؛ قابل برگرداندن تا روز باز است) بسته می‌شود.
+- **«تثبیت مصرف بدون حواله»:** اگر در مرحله‌ی ۱ هیچ کالایی موجودی ERP نداشته باشد، این دکمه مصرف طبق فروش را **بدون هیچ نوشتن ERP** یخ می‌زند؛ بعد از آن محاسبه، «بستن بدون حواله» و «صدور حواله‌ی مرحله‌ی ۱» (بعد از رسید کالا) ممکن است.
+- در پیش‌نمایش، کالاهای مرحله‌ی نامشخص/در حال ثبت «در جریان» نشان داده می‌شوند. در جدول انحراف برچسب‌ها: «بدون حواله» (هیچ صادرشده‌ای)، «ناقص» (بخشی صادرشده)، «بسته بدون حواله».
+- «جمع‌بندی انحراف مصرف شعب»: وقتی مرحله‌ی بعدی در جریان است، روز همان وضعیت (مثلاً «در انتظار تأیید نهایی») را نشان می‌دهد و «نیازمند پیگیری» است، حتی اگر مرحله‌های قبلی تأیید شده باشند.
+- **محاسبه‌ی انحراف** از اولین مرحله‌ی تأییدشده (یا بعد از «تثبیت مصرف بدون حواله») مجاز است: پایان روز = ابتدا + رسید − حواله‌های خروج دیگر − **مصرف طبق فروش** (همه‌ی حواله‌های فروش این ماژول کنار می‌روند)؛ ستون‌های «حواله‌ی فروش صادرشده» و «بدون حواله» و برچسب «ناقص» / «بسته بدون حواله» کنار آن. **بستن روز** تا وقتی مرحله‌ای در جریان است `409 stage_in_flight`؛ با کالای «ناقص» مجاز است (تأیید با فهرست).
+- API (فقط افزودنی): `POST /api/branch/ConsumptionVariance/sales-issuance/close-item` و `POST .../sales-issuance/undo-close-item` (فقط ادمین کل)؛ `POST .../sales-issuance/freeze` (همان دسترسی ثبت حواله؛ بدون نوشتن ERP)؛ فیلدهای اختیاری `stageNo` و `requiredHash` در `POST .../sales-issuance`؛ فیلدهای تازه در پاسخ پیش‌نمایش (`stageNo`، `stageLines`، `items`، `stages`، `requiredHash`، `canFreeze`) و وضعیت (`stages`، `closures`، `shortItems`، `notIssuedItemCount`، `requiredFrozen`). هیچ مسیر یا فیلدی حذف یا تغییر نام نداده است.
+
 ## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۲۱ (برای بسته‌ی بعدی): «انحراف مصرف روزانه» شعبه (فاز ۱)
 
 > **نکته‌ی ارتقا:** یک migration شعبه دارد: `ConsumptionVariance` (ستون تازه‌ی `branch.BranchProfiles.CanUseConsumptionVariance bit NOT NULL DEFAULT 0` و دو جدول تازه‌ی `branch.ConsumptionVarianceDays` و `branch.ConsumptionVarianceLines`). همه‌ی کاربران شعبه‌ی موجود «خاموش» می‌مانند؛ تا ادمین گزینه را روشن نکند فقط ادمین کل صفحه را می‌بیند. هیچ ستون یا جدولی تغییر نام نداده است.

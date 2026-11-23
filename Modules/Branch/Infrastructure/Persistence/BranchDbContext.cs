@@ -46,6 +46,8 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
 
         public DbSet<ConsumptionVarianceDay> ConsumptionVarianceDays => Set<ConsumptionVarianceDay>();
         public DbSet<ConsumptionVarianceLine> ConsumptionVarianceLines => Set<ConsumptionVarianceLine>();
+        public DbSet<ConsumptionVarianceIssuance> ConsumptionVarianceIssuances => Set<ConsumptionVarianceIssuance>();
+        public DbSet<ConsumptionVarianceItemClosure> ConsumptionVarianceItemClosures => Set<ConsumptionVarianceItemClosure>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -292,6 +294,9 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
                 entity.Property(d => d.ComputedBy).HasMaxLength(100);
                 entity.Property(d => d.ClosedBy).HasMaxLength(100);
                 entity.Property(d => d.ReopenedBy).HasMaxLength(100);
+                // حواله‌ی مرحله‌ای (migration ConsumptionVarianceIssuanceStages): ستون‌های nullable تازه
+                entity.Property(d => d.SalesLinesFrozenBy).HasMaxLength(100);
+                entity.Property(d => d.ComputedStagesHash).HasMaxLength(100);
 
                 entity.HasMany(d => d.Lines)
                       .WithOne()
@@ -314,6 +319,35 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
                 entity.Property(l => l.VarianceQty).HasColumnType("decimal(18,4)");
                 entity.Property(l => l.UnitPrice).HasColumnType("decimal(18,2)");
                 entity.Property(l => l.VarianceAmount).HasColumnType("decimal(18,2)");
+                // حواله‌ی مرحله‌ای (migration ConsumptionVarianceIssuanceStages): ستون‌های nullable تازه
+                entity.Property(l => l.RequiredSalesQty).HasColumnType("decimal(18,4)");
+                entity.Property(l => l.IssuedSalesQty).HasColumnType("decimal(18,4)");
+                entity.Property(l => l.NotIssuedQty).HasColumnType("decimal(18,4)");
+            });
+
+            // «انحراف مصرف روزانه»: مرحله‌های حواله‌ی فروش (یکتا روی روز + مرحله) و «بستن بدون حواله» (۲۰۲۶-۱۱-۲۳)
+            modelBuilder.Entity<ConsumptionVarianceIssuance>(entity =>
+            {
+                entity.HasKey(i => i.Id);
+                entity.HasIndex(i => new { i.ConsumptionVarianceDayId, i.StageNo }).IsUnique();
+                entity.Property(i => i.ReferenceNo).HasMaxLength(500);
+                entity.Property(i => i.LinesHash).HasMaxLength(100);
+                entity.Property(i => i.CreatedBy).HasMaxLength(100);
+                entity.Property(i => i.AcceptedBy).HasMaxLength(100);
+                entity.HasOne<ConsumptionVarianceDay>().WithMany().HasForeignKey(i => i.ConsumptionVarianceDayId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ConsumptionVarianceItemClosure>(entity =>
+            {
+                entity.HasKey(c => c.Id);
+                entity.HasIndex(c => new { c.ConsumptionVarianceDayId, c.ItemId });
+                entity.Property(c => c.ItemName).HasMaxLength(300);
+                entity.Property(c => c.UnitTitle).HasMaxLength(100);
+                entity.Property(c => c.ClosedQty).HasColumnType("decimal(18,4)");
+                entity.Property(c => c.Reason).HasMaxLength(500);
+                entity.Property(c => c.ClosedBy).HasMaxLength(100);
+                entity.Property(c => c.UndoneBy).HasMaxLength(100);
+                entity.HasOne<ConsumptionVarianceDay>().WithMany().HasForeignKey(c => c.ConsumptionVarianceDayId).OnDelete(DeleteBehavior.Cascade);
             });
         }
     }

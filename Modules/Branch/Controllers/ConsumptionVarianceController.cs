@@ -43,7 +43,7 @@ namespace NSSemroonBranchApp.Controllers
         public Task<IActionResult> Preview([FromQuery] int facilityId, [FromQuery] DateOnly? date)
             => Run(user => _service.PreviewAsync(user, facilityId, date));
 
-        /// <summary>POST sales-issuance — مرحله‌ی ۳: یک حواله‌ی فروش (purpose 9) ثبت + تأیید نهایی؛ دومی ۴۰۹.</summary>
+        /// <summary>POST sales-issuance — مرحله‌ی ۳: حواله‌ی فروش مرحله‌ی بعد (purpose 9، تا موجودی) ثبت + تأیید نهایی، یا تأیید مرحله‌ی Posted؛ مرحله‌ی در جریان دیگر = ۴۰۹.</summary>
         [HttpPost("sales-issuance")]
         public Task<IActionResult> PostSalesIssuance([FromBody] PostSalesIssuanceRequest request)
             => Run(user => _service.PostSalesIssuanceAsync(user, request));
@@ -55,6 +55,29 @@ namespace NSSemroonBranchApp.Controllers
         [HttpPost("sales-issuance/check")]
         public Task<IActionResult> CheckSalesIssuance([FromBody] CheckSalesIssuanceRequest request)
             => Run(user => _service.CheckSalesIssuanceAsync(user, request));
+
+        /// <summary>
+        /// POST sales-issuance/freeze — «تثبیت مصرف بدون حواله»: وقتی در مرحله‌ی ۱ هیچ کالایی موجودی ندارد، مصرف طبق فروش بدون هیچ نوشتن ERP
+        /// یخ می‌زند (requiredHash همان پیش‌نمایش). همان دسترسی ثبت حواله (هر کاربر شعبه با دسترسی انحراف مصرف، و ادمین کل). فقط GET از ERP.
+        /// </summary>
+        [HttpPost("sales-issuance/freeze")]
+        public Task<IActionResult> FreezeRequiredSales([FromBody] FreezeRequiredSalesRequest request)
+            => Run(user => _service.FreezeRequiredSalesAsync(user, request));
+
+        /// <summary>
+        /// POST sales-issuance/close-item — فقط ادمین کل: «بستن بدون حواله»ی باقی‌مانده‌ی یک کالای «ناقص» با دلیل (روز باز، هیچ مرحله‌ای در جریان نباشد).
+        /// بدون هیچ تماس ERP (۲۰۲۶-۱۱-۲۳).
+        /// </summary>
+        [HttpPost("sales-issuance/close-item")]
+        [BranchAuthorize(Domain.Entities.BranchRoles.SuperAdmin)]
+        public Task<IActionResult> CloseSalesItem([FromBody] CloseSalesItemRequest request)
+            => Run(user => _service.CloseSalesItemAsync(user, request));
+
+        /// <summary>POST sales-issuance/undo-close-item — فقط ادمین کل: برگرداندن «بستن بدون حواله» (روز باز). بدون تماس ERP.</summary>
+        [HttpPost("sales-issuance/undo-close-item")]
+        [BranchAuthorize(Domain.Entities.BranchRoles.SuperAdmin)]
+        public Task<IActionResult> UndoCloseSalesItem([FromBody] UndoCloseSalesItemRequest request)
+            => Run(user => _service.UndoCloseSalesItemAsync(user, request));
 
         /// <summary>POST compute — مرحله‌ی ۵: محاسبه و ذخیره‌ی snapshot انحراف (روز بسته = ۴۰۹).</summary>
         [HttpPost("compute")]
