@@ -757,7 +757,9 @@ public class ConsumptionVarianceTests : IDisposable
             new { id = 9001, status = 2, referenceNo = "SI-1", purpose = 9, purposeTitle = "فروش", items = new object[] { new { productFeatureApplicabilityId = 1101, qty = 8m, unitId = 8 } } },
             // پیش‌نویس (status 1) شمرده نمی‌شود حتی اگر ERP فیلتر را نادیده بگیرد
             new { id = 7001, status = 1, referenceNo = "W-2", purpose = 2, items = new object[] { new { productFeatureApplicabilityId = 1101, qty = 100m, unitId = 8 } } }
-        }
+        },
+        // مبنای انحراف (۲۰۲۶-۱۱-۲۳): موجودی زنده‌ی ERP انبار شعبه = ۴ ⇒ انحراف = ۴ − ۵ = −۱
+        CurrentStock = new[] { Stock(1101, 4m, 8) }
     };
 
     [Fact]
@@ -781,32 +783,41 @@ public class ConsumptionVarianceTests : IDisposable
         Assert.Equal(2m, line.IssuancesQty);
         Assert.Equal(8m, line.SalesQty);
         Assert.Equal(5m, line.ComputedClosingQty);
+        Assert.Equal(4m, line.ErpClosingQty);
         Assert.Equal(4m, line.CountedQty);
         Assert.Equal(-1m, line.VarianceQty);
         Assert.Equal(1000m, line.UnitPrice);
         Assert.Equal(-1000m, line.VarianceAmount);
         Assert.Equal(2m, line.IssuancesByPurpose["ضایعات"]);
         Assert.True(r.State.CountedExists);
+        Assert.NotNull(r.State.ErpStockReadAt);
         Assert.Equal(-1000m, r.State.TotalVarianceAmount);
         Assert.Empty(erp.Posts);
         Assert.Empty(erp.Puts);
         Assert.All(erp.Gets.Where(g => g.StartsWith("receipts?") || g.Contains("&Status=2")), g => Assert.Contains("&Status=2", g));
+        // موجودی زنده با همان خواننده‌ی ستون موجودی پیش‌نمایش (BranchInventoryReader) خوانده شد
+        Assert.Contains(erp.Gets, g => g.StartsWith("inventory-items?FacilityId=" + Fid, StringComparison.Ordinal));
 
         using var check = NewDb();
-        Assert.Single(check.ConsumptionVarianceLines);
+        var stored = check.ConsumptionVarianceLines.Single();
+        Assert.Equal((4m, -1m), (stored.ErpClosingQty, stored.VarianceQty));
         Assert.NotNull(check.ConsumptionVarianceDays.Single().ComputedAt);
+        Assert.NotNull(check.ConsumptionVarianceDays.Single().ErpStockReadAt);
     }
 
+    /// <summary>ماتریس «بدون شمارش»: انحراف از موجودی ERP حساب می‌شود، ستون شمارش خالی؛ بستن روز مجاز.</summary>
     [Fact]
-    public async Task Compute_NoCount_NoVariance_Warning_ThenCloseFreezes()
+    public async Task Compute_NoCount_VarianceFromErp_ThenCloseAllowed()
     {
         SeedIssuedDay(8);
         using var ctx = NewDb();
         var svc = Svc(ctx, VarianceErp(), PastaSold(10, "اسنپ فود", 1));
         var r = await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
         Assert.False(r.State!.CountedExists);
-        Assert.All(r.State.Lines, l => { Assert.Null(l.CountedQty); Assert.Null(l.VarianceQty); });
-        Assert.Contains(r.Warnings, w => w.Contains("بدون شمارش"));
+        var line = r.State.Lines.Single(l => l.ItemId == 1101);
+        Assert.Null(line.CountedQty);
+        Assert.Equal((4m, -1m), (line.ErpClosingQty, line.VarianceQty));
+        Assert.DoesNotContain(r.Warnings, w => w.Contains("انحراف محاسبه نشد"));
 
         var closed = await svc.CloseDayAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
         Assert.Equal("closed", closed.State!.DayStatus);
@@ -817,8 +828,66 @@ public class ConsumptionVarianceTests : IDisposable
         Assert.Equal("day_closed", again.Code);
     }
 
+    /// <summary>ماتریس «با شمارش»: شمارش ۴٫۵ تأییدشده فقط نمایشی؛ انحراف همچنان ERP − محاسبه.</summary>
     [Fact]
-    public async Task Close_CountConfirmedAfterCompute_RequiresRecompute()
+    public async Task Compute_WithCount_VarianceStillErpBased_CountDisplayed()
+    {
+        SeedIssuedDay(8);
+        using (var db = NewDb())
+        {
+            db.InventoryCountEntries.Add(new InventoryCountEntry { FacilityId = Fid, WorkingDate = D, ItemId = 1101, CountedQty = 4.5m, IsConfirmed = true });
+            db.SaveChanges();
+        }
+        using var ctx = NewDb();
+        var r = await Svc(ctx, VarianceErp(), PastaSold(10, "اسنپ فود", 1)).ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        var line = r.State!.Lines.Single(l => l.ItemId == 1101);
+        Assert.Equal(4.5m, line.CountedQty);
+        Assert.Equal((5m, 4m, -1m), (line.ComputedClosingQty!.Value, line.ErpClosingQty!.Value, line.VarianceQty!.Value));
+        Assert.True(r.State.CountedExists);
+    }
+
+    /// <summary>ماتریس «بدون ردیف موجودی»: کالا در موجودی ERP نیست ⇒ موجودی ERP = ۰.</summary>
+    [Fact]
+    public async Task Compute_ItemAbsentFromErpInventory_ErpStockZero()
+    {
+        SeedIssuedDay(8);
+        var erp = VarianceErp();
+        erp.CurrentStock = new[] { Stock(1102, 9m, 8) };
+        using var ctx = NewDb();
+        var r = await Svc(ctx, erp, PastaSold(10, "اسنپ فود", 1)).ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        var line = r.State!.Lines.Single(l => l.ItemId == 1101);
+        Assert.Equal((0m, -5m), (line.ErpClosingQty!.Value, line.VarianceQty!.Value));
+        Assert.DoesNotContain(r.State.Lines, l => l.ItemId == 1102); // موجودی ERP کالای بی‌حرکت را به snapshot اضافه نمی‌کند
+    }
+
+    /// <summary>ماتریس «خواندن موجودی ناموفق»: رد ERP (فهرست ناقص) یا خطای شبکه ⇒ ۵۰۲ و هیچ ذخیره‌ای.</summary>
+    [Fact]
+    public async Task Compute_StockReadFailsOrIncomplete_502_SavesNothing()
+    {
+        SeedIssuedDay(8);
+        var refused = VarianceErp();
+        refused.CurrentStockRefused = true;
+        var down = VarianceErp();
+        down.Extra = path => path.StartsWith("inventory-items?FacilityId=", StringComparison.Ordinal) ? throw new HttpRequestException("down") : null;
+        foreach (var erp in new[] { refused, down })
+        {
+            using var ctx = NewDb();
+            var ex = await Refused(() => Svc(ctx, erp, PastaSold(10, "اسنپ فود", 1)).ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D }));
+            Assert.Equal((502, "stock_unavailable"), (ex.StatusCode, ex.Code));
+            Assert.StartsWith(ConsumptionVarianceService.ErpStockFailedMessage, ex.Message);
+            Assert.Empty(erp.Posts);
+            Assert.Empty(erp.Puts);
+            using var check = NewDb();
+            Assert.Empty(check.ConsumptionVarianceLines);
+            var day = check.ConsumptionVarianceDays.Single();
+            Assert.Null(day.ComputedAt);
+            Assert.Null(day.ErpStockReadAt);
+        }
+    }
+
+    /// <summary>ماتریس «روز بستن»: شمارش بعد از محاسبه تأیید شد ⇒ بستن روز مجاز (دیگر قید شمارش نیست).</summary>
+    [Fact]
+    public async Task Close_CountConfirmedAfterCompute_Allowed()
     {
         SeedIssuedDay(8);
         using var ctx = NewDb();
@@ -829,8 +898,67 @@ public class ConsumptionVarianceTests : IDisposable
             db.InventoryCountEntries.Add(new InventoryCountEntry { FacilityId = Fid, WorkingDate = D, ItemId = 1101, CountedQty = 4, IsConfirmed = true });
             db.SaveChanges();
         }
-        var ex = await Refused(() => svc.CloseDayAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D }));
-        Assert.Equal("recompute_needed", ex.Code);
+        var closed = await svc.CloseDayAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        Assert.Equal("closed", closed.State!.DayStatus);
+        // snapshot همان لحظه‌ی محاسبه ماند (شمارش بعدی در آن نیست)
+        Assert.Null(closed.State.Lines.Single(l => l.ItemId == 1101).CountedQty);
+    }
+
+    /// <summary>ماتریس «snapshot قدیمی»: محاسبه‌ی پیش از تغییر مبنا همان‌طور ذخیره‌شده نمایش داده می‌شود تا محاسبه‌ی دوباره.</summary>
+    [Fact]
+    public async Task OldSnapshot_ShownAsStored_UntilRecompute()
+    {
+        SeedIssuedDay(8);
+        using (var db = NewDb())
+        {
+            var day = db.ConsumptionVarianceDays.Single();
+            day.ComputedAt = DateTime.UtcNow.AddDays(-1);
+            day.CountedExists = true;
+            db.ConsumptionVarianceLines.Add(new ConsumptionVarianceLine
+            {
+                ConsumptionVarianceDayId = day.Id, ItemId = 1101, ItemName = "ماده 101", UnitId = 8, OpeningQty = 10, ReceiptsQty = 5, IssuancesQty = 2, SalesQty = 8,
+                ComputedClosingQty = 5, CountedQty = 7, VarianceQty = 2, UnitPrice = 1000, VarianceAmount = 2000
+            });
+            db.SaveChanges();
+        }
+        using var ctx = NewDb();
+        var svc = Svc(ctx, VarianceErp(), PastaSold(10, "اسنپ فود", 1));
+        var st = await svc.GetStateAsync(Clerk(), Fid, D);
+        Assert.Null(st.ErpStockReadAt);
+        var old = st.Lines.Single();
+        Assert.Equal((7m, 2m, 2000m), (old.CountedQty!.Value, old.VarianceQty!.Value, old.VarianceAmount!.Value));
+        Assert.Null(old.ErpClosingQty);
+
+        var r = await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        Assert.NotNull(r.State!.ErpStockReadAt);
+        Assert.Equal((4m, -1m), (r.State.Lines.Single().ErpClosingQty!.Value, r.State.Lines.Single().VarianceQty!.Value));
+    }
+
+    /// <summary>اکسل انحراف هم‌ترتیب صفحه: پایان روز، موجودی ERP، انحراف، فی، مبلغ، شمارش‌شده (اختیاری).</summary>
+    [Fact]
+    public async Task VarianceExcel_ErpColumnsInPageOrder()
+    {
+        SeedIssuedDay(8);
+        using (var db = NewDb())
+        {
+            db.InventoryCountEntries.Add(new InventoryCountEntry { FacilityId = Fid, WorkingDate = D, ItemId = 1101, CountedQty = 4.5m, IsConfirmed = true });
+            db.SaveChanges();
+        }
+        var src = PastaSold(10, "اسنپ فود", 1);
+        src.Prices[1101] = 1000m;
+        using var ctx = NewDb();
+        var svc = Svc(ctx, VarianceErp(), src);
+        await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        var (content, _) = await svc.ExportExcelAsync(Clerk(), Fid, D);
+        using var wb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(content));
+        var sheet = wb.Worksheet(1);
+        var head = sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "کالا");
+        Assert.Equal(new[] { "موجودی پایان روز (محاسبه)", "موجودی ERP (لحظه‌ی محاسبه)", "انحراف از مصرف", "فی واحد", "مبلغ انحراف", "شمارش‌شده (اختیاری)" },
+            Enumerable.Range(8, 6).Select(c => head.Cell(c).GetString()).ToArray());
+        var row = sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "ماده 101");
+        Assert.Equal((5m, 4m, -1m, -1000m, 4.5m),
+            (row.Cell(8).GetValue<decimal>(), row.Cell(9).GetValue<decimal>(), row.Cell(10).GetValue<decimal>(), row.Cell(12).GetValue<decimal>(), row.Cell(13).GetValue<decimal>()));
+        Assert.Contains(sheet.CellsUsed(), c => c.GetString() == "موجودی ERP (لحظه‌ی محاسبه)" && c.Address.ColumnNumber == 1);
     }
 
     [Fact]
@@ -907,7 +1035,36 @@ public class ConsumptionVarianceTests : IDisposable
         Assert.True(b.HasUnconvertedUnits);
         Assert.Null(b.ComputedClosingQty);
         Assert.Null(b.VarianceQty);
+        Assert.Equal(0m, b.ErpClosingQty); // موجودی ERP خوانده شد (بدون ردیف = ۰) ولی پایان روز نامعلوم ⇒ انحراف خالی
         Assert.Contains(r.Warnings, w => w.Contains("ضریب تبدیل"));
+    }
+
+    /// <summary>ماتریس «واحد بی‌تبدیل» در خود موجودی ERP: ردیف موجودی با واحد دیگر و بدون ضریب ⇒ موجودی ERP و انحراف خالی؛ با ضریب ⇒ تبدیل مثل پیش‌نمایش.</summary>
+    [Fact]
+    public async Task Compute_ErpStockInOtherUnit_ConvertedOrLeftEmpty()
+    {
+        SeedIssuedDay(8);
+        var erp = VarianceErp();
+        erp.CurrentStock = new[] { Stock(1101, 4000m, 7) };
+        erp.Extra = p => p == "unit-of-measures/7/conversions/8" ? Ok(new { rate = 0.001m })
+            : p.StartsWith("unit-of-measures/", StringComparison.Ordinal) ? Ok(new { }) : null;
+        using (var ctx = NewDb())
+        {
+            var r = await Svc(ctx, erp, PastaSold(10, "اسنپ فود", 1)).ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+            Assert.Equal((4m, -1m), (r.State!.Lines.Single().ErpClosingQty!.Value, r.State.Lines.Single().VarianceQty!.Value));
+        }
+
+        erp.CurrentStock = new[] { Stock(1101, 4m, 77) };
+        using (var ctx = NewDb())
+        {
+            var r = await Svc(ctx, erp, PastaSold(10, "اسنپ فود", 1)).ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+            var line = r.State!.Lines.Single();
+            Assert.Equal(5m, line.ComputedClosingQty);
+            Assert.Null(line.ErpClosingQty);
+            Assert.Null(line.VarianceQty);
+            Assert.Null(line.VarianceAmount);
+            Assert.Contains(r.Warnings, w => w.StartsWith("موجودی ERP این کالاها", StringComparison.Ordinal) && w.Contains("ماده 101"));
+        }
     }
 
     [Fact]
@@ -966,7 +1123,7 @@ public class ConsumptionVarianceTests : IDisposable
     }
 
     [Fact]
-    public async Task Close_AfterSalesRefetchOrCountEdit_RecomputeNeeded_AdminReopen()
+    public async Task Close_AfterCountEdit_NoRecomputeNeeded_AdminReopen()
     {
         SeedIssuedDay(8);
         using (var db = NewDb())
@@ -984,9 +1141,7 @@ public class ConsumptionVarianceTests : IDisposable
             c.UpdatedAt = DateTime.UtcNow.AddSeconds(5); // ویرایش شمارش بعد از محاسبه
             db.SaveChanges();
         }
-        Assert.Equal("recompute_needed", (await Refused(() => svc.CloseDayAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D }))).Code);
-
-        await svc.ComputeAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
+        // مبنای ERP (۲۰۲۶-۱۱-۲۳): ویرایش شمارش بعد از محاسبه دیگر محاسبه‌ی دوباره نمی‌خواهد
         var closed = await svc.CloseDayAsync(Clerk(), new ConsumptionVarianceDayRequest { FacilityId = Fid, Date = D });
         Assert.Equal("closed", closed.State!.DayStatus);
         Assert.Equal("clerk", closed.State.ClosedBy);
@@ -1444,7 +1599,7 @@ public class ConsumptionVarianceTests : IDisposable
     {
         var page = File.ReadAllText(Path.Combine(Root(), "wwwroot", "branch", "variance.html"));
         foreach (var t in new[] { "انحراف مصرف روزانه", "دریافت فروش سپیدز", "ثبت حواله‌ی فروش", "محاسبه‌ی انحراف", "بستن روز", "موجودی ابتدای روز",
-                                  "رسیدهای دریافتی", "حواله‌های خروج", "حواله‌ی فروش", "موجودی پایان روز (محاسبه)", "موجودی شمارش‌شده", "انحراف از مصرف",
+                                  "رسیدهای دریافتی", "حواله‌های خروج", "حواله‌ی فروش", "موجودی پایان روز (محاسبه)", "موجودی ERP (لحظه‌ی محاسبه)", "شمارش‌شده (اختیاری)", "erpStockReadAt", "erpClosingQty", "انحراف از مصرف",
                                   "/api/branch/ConsumptionVariance", "width=device-width" })
             Assert.Contains(t, page);
         var shell = File.ReadAllText(Path.Combine(Root(), "wwwroot", "shared", "js", "shell.js"));
@@ -2392,6 +2547,7 @@ public class ConsumptionVarianceTests : IDisposable
         Assert.Contains("staged: several per branch per day", claude);
         var deploy = File.ReadAllText(Path.Combine(Root(), "DEPLOY.md"));
         Assert.Contains("ConsumptionVarianceIssuanceStages", deploy);
+        Assert.Contains("ConsumptionVarianceErpStockBasis", deploy);
     }
 
     // ------------------------------------------------------------------ یافته‌های بازبینی و تصمیم‌های کاربر (۲۰۲۶-۱۱-۲۳)

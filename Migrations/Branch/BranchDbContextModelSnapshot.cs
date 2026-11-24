@@ -314,6 +314,9 @@ namespace NSShemroonPricingApp.Migrations.Branch
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("ErpStockReadAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("FacilityId")
                         .HasColumnType("int");
 
@@ -530,6 +533,9 @@ namespace NSShemroonPricingApp.Migrations.Branch
 
                     b.Property<decimal?>("CountedQty")
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("ErpClosingQty")
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<bool>("HasUnconvertedUnits")
                         .HasColumnType("bit");

@@ -33,7 +33,8 @@ namespace NSSemroonBranchApp.Application.Services
     /// «انحراف مصرف روزانه» فاز ۱ (پلن plan-ns-shemroon-branch-consumption-variance، ۲۰۲۶-۱۱-۲۲). مرحله‌ها برای هر شعبه و روز:
     /// ۱) دریافت فروش سپیدز همان شعبه و روز (فقط خواندن)؛ ۲) شکستن لایه‌ی ۱ BOM فروش با کانال و تبدیل واحد (ConsumptionVarianceExplosion)؛
     /// ۳) حواله‌ی فروش مرحله‌ای (purpose 9) از انبار شعبه، ثبت + تأیید نهایی، هر مرحله تا موجودی و هم‌زمان فقط یکی (Pending/Unknown/Posted/Issued؛ ۲۰۲۶-۱۱-۲۳)؛
-    /// ۴) شمارش در صفحه‌ی «شمارش انبار» (همان تصحیح موجودی موجود)؛ ۵) محاسبه‌ی انحراف = شمارش − (ابتدا + رسید − حواله − فروش)؛ ۶) بستن روز.
+    /// ۴) شمارش در صفحه‌ی «شمارش انبار» (اختیاری و فقط نمایشی از ۲۰۲۶-۱۱-۲۳)؛ ۵) محاسبه‌ی انحراف = موجودی زنده‌ی ERP − (ابتدا + رسید − حواله − فروش)
+    /// (پلن variance-erp-stock-basis)؛ ۶) بستن روز.
     /// تنها نوشتن‌های ERP این سرویس: POST issuances (purpose 9) و PUT issuances/{id}/status/accept. بقیه GET.
     /// خواندن‌های فهرستی کامل‌اند (ErpIncompleteListException = هیچ چیز ذخیره نمی‌شود). «کاردکس روزانه» دست نمی‌خورد.
     /// </summary>
@@ -61,7 +62,8 @@ namespace NSSemroonBranchApp.Application.Services
         public static readonly TimeSpan CheckGraceAfter = TimeSpan.FromMinutes(10);
 
         public const string ConfirmTodayMessage = "فروش امروز ممکن است هنوز کامل نباشد و بعد از ثبت، فروش این روز قفل می‌شود؛ برای ثبت امروز تأیید کنید.";
-        public const string RecomputeNeededMessage = "از آخرین محاسبه، حواله‌ی فروش یا شمارش این روز تغییر کرده؛ قبل از بستن روز دوباره «محاسبه‌ی انحراف» را بزنید.";
+        public const string RecomputeNeededMessage = "از آخرین محاسبه، حواله‌ی فروش این روز تغییر کرده؛ قبل از بستن روز دوباره «محاسبه‌ی انحراف» را بزنید.";
+        public const string ErpStockFailedMessage = "موجودی ERP انبار شعبه کامل خوانده نشد؛ انحراف محاسبه و ذخیره نشد. کمی بعد دوباره «محاسبه‌ی انحراف» را بزنید.";
 
         private static readonly JsonSerializerOptions StoreJson = new()
         {
@@ -167,6 +169,7 @@ namespace NSSemroonBranchApp.Application.Services
             state.ComputedAt = day.ComputedAt;
             state.ComputedBy = day.ComputedBy;
             state.CountedExists = day.CountedExists;
+            state.ErpStockReadAt = day.ErpStockReadAt;
             state.ClosedAt = day.ClosedAt;
             state.ClosedBy = day.ClosedBy;
             state.ReopenedAt = day.ReopenedAt;
@@ -1581,10 +1584,23 @@ namespace NSSemroonBranchApp.Application.Services
             items.UnionWith(countedByItem.Keys);
             var overIssued = issuedByItem.Where(kv => kv.Value > (salesByItem.TryGetValue(kv.Key, out var rq) ? rq : 0m)).Select(kv => kv.Key).ToList();
 
+            // مبنای انحراف (پلن variance-erp-stock-basis، ۲۰۲۶-۱۱-۲۳): موجودی زنده‌ی ERP انبار شعبه با همان خواننده‌ی سخت‌گیر ستون موجودی
+            // پیش‌نمایش (BranchInventoryReader)، به واحد انبار کالا (بدون ردیف = ۰). خواندن ناموفق یا ناقص = ۵۰۲ و هیچ ذخیره‌ای.
+            var stockKeys = items.OrderBy(x => x).Select(id => new SalesIssuanceLineDto
+            {
+                ItemId = id,
+                UnitId = pfas.TryGetValue(id, out var spf) ? spf.UnitId : 0,
+                ItemName = pfas.TryGetValue(id, out var npf) && !string.IsNullOrEmpty(npf.Title) ? npf.Title
+                    : opening.TryGetValue(id, out var so) && !string.IsNullOrEmpty(so.Name) ? so.Name : "#" + id
+            }).ToList();
+            var (erpStock, stockFailure, stockUnconverted) = await ReadStockAsync(erp, fid, stockKeys);
+            if (erpStock == null)
+                throw new BranchOrderException(502, "stock_unavailable", ErpStockFailedMessage + (string.IsNullOrWhiteSpace(stockFailure) ? "" : " (" + stockFailure + ")"));
+            var erpStockReadAt = DateTime.UtcNow;
+
             var prices = await _source.LatestHifoPricesAsync(date, items.ToList());
 
             var lines = new List<ConsumptionVarianceLine>();
-            var notCounted = 0;
             foreach (var id in items)
             {
                 opening.TryGetValue(id, out var o);
@@ -1612,15 +1628,10 @@ namespace NSSemroonBranchApp.Application.Services
                 }
                 line.HasUnconvertedUnits = unconverted.Contains(id);
                 line.ComputedClosingQty = line.HasUnconvertedUnits ? null : line.OpeningQty + line.ReceiptsQty - line.IssuancesQty - line.SalesQty;
-                if (countedExists)
-                {
-                    if (countedByItem.TryGetValue(id, out var cq))
-                    {
-                        line.CountedQty = cq;
-                        line.VarianceQty = line.ComputedClosingQty is decimal closing ? cq - closing : null;
-                    }
-                    else notCounted++;
-                }
+                // انحراف = موجودی ERP − پایان روز (محاسبه)؛ شمارش تأییدشده فقط نمایشی
+                line.ErpClosingQty = erpStock.TryGetValue(id, out var es) ? es : 0m;
+                line.VarianceQty = line.ComputedClosingQty is decimal closing && line.ErpClosingQty is decimal erpQty ? erpQty - closing : null;
+                if (countedByItem.TryGetValue(id, out var cq)) line.CountedQty = cq;
                 if (prices.TryGetValue(id, out var price))
                 {
                     var factor = pf?.UnitFactor is > 0 ? pf.UnitFactor : 1m;
@@ -1630,8 +1641,9 @@ namespace NSSemroonBranchApp.Application.Services
                 lines.Add(line);
             }
 
-            if (!countedExists) warnings.Add(NoCountLabel + ": برای این روز شمارش تأییدشده‌ای نیست؛ انحراف محاسبه نشد و موجودی روز بعد همان موجودی ERP است.");
-            else if (notCounted > 0) warnings.Add(notCounted + " کالا در شمارش تأییدشده‌ی این روز نبود؛ انحراف آن‌ها خالی است.");
+            if (stockUnconverted.Count > 0)
+                warnings.Add("موجودی ERP این کالاها با واحد دیگری است و ضریب تبدیل پیدا نشد؛ موجودی ERP و انحراف آن‌ها خالی است: " +
+                             string.Join("، ", stockUnconverted.Take(10)) + ".");
             if (unconverted.Count > 0)
                 warnings.Add(unconverted.Count + " کالا در رسید/حواله با واحدی آمده‌اند که ضریب تبدیلش به واحد انبار در ERP تعریف نشده؛ پایان روز و انحراف آن‌ها خالی است: " +
                              string.Join("، ", lines.Where(l => l.HasUnconvertedUnits).Select(l => l.ItemName).Take(10)) + ".");
@@ -1678,6 +1690,7 @@ namespace NSSemroonBranchApp.Application.Services
                     .SetProperty(d => d.ComputedStagesHash, stagesUsed)
                     .SetProperty(d => d.ComputedCountRows, countRows)
                     .SetProperty(d => d.ComputedCountUpdatedAt, countUpdated)
+                    .SetProperty(d => d.ErpStockReadAt, (DateTime?)erpStockReadAt)
                     .SetProperty(d => d.WarningsJson, warningsJson)
                     .SetProperty(d => d.UpdatedAt, DateTime.UtcNow));
                 await tx.CommitAsync();
@@ -1690,7 +1703,7 @@ namespace NSSemroonBranchApp.Application.Services
 
             return new ConsumptionVarianceActionResultDto
             {
-                Message = "انحراف " + lines.Count + " کالا محاسبه شد" + (countedExists ? "" : " («" + NoCountLabel + "»)") +
+                Message = "انحراف " + lines.Count + " کالا با موجودی ERP محاسبه شد" +
                           (notIssuedCount > 0 ? "؛ " + notIssuedCount + " کالا بدون حواله یا با حواله‌ی ناقص." : "."),
                 Warnings = warnings,
                 NotIssuedCount = notIssuedCount,
@@ -1739,12 +1752,9 @@ namespace NSSemroonBranchApp.Application.Services
             if (day.ComputedStagesHash != StagesFingerprint(day, stagesNow))
                 throw new BranchOrderException(409, "recompute_needed", RecomputeNeededMessage);
 
-            // snapshot کهنه پذیرفته نمی‌شود: وضعیت حواله‌ی فروش، تعداد ردیف‌های شمارش تأییدشده و آخرین زمان تغییرشان باید همان لحظه‌ی محاسبه باشد
-            var counts = await _db.InventoryCountEntries.AsNoTracking()
-                .Where(c => c.FacilityId == fid && c.WorkingDate == date && c.IsConfirmed)
-                .Select(c => c.UpdatedAt).ToListAsync();
-            var countUpdated = counts.Count == 0 ? (DateTime?)null : counts.Max();
-            if (day.ComputedSalesStatus != Effective(day) || day.ComputedCountRows != counts.Count || day.ComputedCountUpdatedAt != countUpdated)
+            // snapshot کهنه پذیرفته نمی‌شود: وضعیت حواله‌ی فروش باید همان لحظه‌ی محاسبه باشد. شمارش از ۲۰۲۶-۱۱-۲۳ اختیاری و فقط نمایشی است
+            // (مبنای انحراف موجودی ERP)، پس تأیید/تغییر شمارش بعد از محاسبه دیگر مانع بستن روز نیست.
+            if (day.ComputedSalesStatus != Effective(day))
                 throw new BranchOrderException(409, "recompute_needed", RecomputeNeededMessage);
 
             var computedAt = day.ComputedAt;
@@ -1764,7 +1774,7 @@ namespace NSSemroonBranchApp.Application.Services
             var state = await GetStateAsync(user, fid, date);
             return new ConsumptionVarianceActionResultDto
             {
-                Message = "روز " + TehranTime.ToJalali(date) + " بسته شد" + (day.CountedExists ? "." : " («" + NoCountLabel + "»؛ موجودی روز بعد = موجودی ERP).") +
+                Message = "روز " + TehranTime.ToJalali(date) + " بسته شد" + (day.CountedExists ? "." : " («" + NoCountLabel + "»؛ انحراف با موجودی ERP).") +
                           (state.ShortItems.Count > 0 ? " " + state.ShortItems.Count + " کالا «" + ShortLabel + "» و بدون حواله ماند." : ""),
                 State = state
             };
@@ -1813,14 +1823,16 @@ namespace NSSemroonBranchApp.Application.Services
             {
                 ("حواله‌ی فروش", state.SalesIssuanceLabel + (state.SalesIssuanceReferenceNo != null ? " — شماره " + state.SalesIssuanceReferenceNo : "")),
                 ("محاسبه", Stamp(state.ComputedAt, state.ComputedBy)),
+                ("موجودی ERP (لحظه‌ی محاسبه)", state.ErpStockReadAt == null ? (state.ComputedAt == null ? "—" : "محاسبه‌ی قدیمی (مبنای شمارش)") : Stamp(state.ErpStockReadAt, null)),
                 ("بستن روز", Stamp(state.ClosedAt, state.ClosedBy)),
                 ("بازگشایی", Stamp(state.ReopenedAt, state.ReopenedBy))
             };
             for (var i = 0; i < info.Length; i++) { sheet.Cell(2 + i, 1).Value = info[i].Label; sheet.Cell(2 + i, 2).Value = info[i].Value; }
             var head = 2 + info.Length + 1;
             string[] headers = { "کالا", "واحد", "موجودی ابتدای روز", "رسیدهای دریافتی", "حواله‌های خروج", "تفکیک حواله‌های خروج", "مصرف طبق فروش (فرمول)",
-                                 "موجودی پایان روز (محاسبه)", "موجودی شمارش‌شده", "انحراف از مصرف", "فی واحد", "مبلغ انحراف",
-                                 // افزوده‌ی ۲۰۲۶-۱۱-۲۳ (حواله‌ی مرحله‌ای): ستون ۷ = مصرف طبق فروش (مبنای فرمول)؛ ۱۳ تا ۱۵ صادرشده / بدون حواله / برچسب
+                                 // مبنای ERP (۲۰۲۶-۱۱-۲۳، هم‌ترتیب صفحه): ۹ موجودی ERP، ۱۰ انحراف، ۱۲ مبلغ، ۱۳ شمارش‌شده (اختیاری)
+                                 "موجودی پایان روز (محاسبه)", "موجودی ERP (لحظه‌ی محاسبه)", "انحراف از مصرف", "فی واحد", "مبلغ انحراف", "شمارش‌شده (اختیاری)",
+                                 // حواله‌ی مرحله‌ای: ستون ۷ = مصرف طبق فروش (مبنای فرمول)؛ ۱۴ تا ۱۶ صادرشده / بدون حواله / برچسب
                                  "حواله‌ی فروش صادرشده", "بدون حواله", "وضعیت حواله" };
             for (var i = 0; i < headers.Length; i++) sheet.Cell(head, i + 1).Value = headers[i];
             sheet.Row(head).Style.Font.Bold = true;
@@ -1838,13 +1850,14 @@ namespace NSSemroonBranchApp.Application.Services
                 sheet.Cell(row, 7).Value = l.SalesQty;
                 if (l.ComputedClosingQty.HasValue) sheet.Cell(row, 8).Value = l.ComputedClosingQty.Value;
                 else if (l.HasUnconvertedUnits) sheet.Cell(row, 8).Value = "واحد بدون تبدیل";
-                if (l.CountedQty.HasValue) sheet.Cell(row, 9).Value = l.CountedQty.Value;
+                if (l.ErpClosingQty.HasValue) sheet.Cell(row, 9).Value = l.ErpClosingQty.Value;
                 if (l.VarianceQty.HasValue) sheet.Cell(row, 10).Value = l.VarianceQty.Value;
                 if (l.UnitPrice.HasValue) sheet.Cell(row, 11).Value = l.UnitPrice.Value;
                 if (l.VarianceAmount.HasValue) sheet.Cell(row, 12).Value = l.VarianceAmount.Value;
-                if (l.IssuedSalesQty.HasValue) sheet.Cell(row, 13).Value = l.IssuedSalesQty.Value;
-                if (l.NotIssuedQty.HasValue) sheet.Cell(row, 14).Value = l.NotIssuedQty.Value;
-                if (!string.IsNullOrEmpty(l.NotIssuedTag)) sheet.Cell(row, 15).Value = l.NotIssuedTag;
+                if (l.CountedQty.HasValue) sheet.Cell(row, 13).Value = l.CountedQty.Value;
+                if (l.IssuedSalesQty.HasValue) sheet.Cell(row, 14).Value = l.IssuedSalesQty.Value;
+                if (l.NotIssuedQty.HasValue) sheet.Cell(row, 15).Value = l.NotIssuedQty.Value;
+                if (!string.IsNullOrEmpty(l.NotIssuedTag)) sheet.Cell(row, 16).Value = l.NotIssuedTag;
                 row++;
             }
             if (state.TotalVarianceAmount.HasValue)
@@ -2092,6 +2105,7 @@ namespace NSSemroonBranchApp.Application.Services
             ComputedClosingQty = l.ComputedClosingQty,
             HasUnconvertedUnits = l.HasUnconvertedUnits,
             CountedQty = l.CountedQty,
+            ErpClosingQty = l.ErpClosingQty,
             VarianceQty = l.VarianceQty,
             UnitPrice = l.UnitPrice,
             VarianceAmount = l.VarianceAmount,

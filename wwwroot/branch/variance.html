@@ -67,7 +67,7 @@
             <span class="ph-ic" aria-hidden="true"><i class="ti ti-scale"></i></span>
             <div>
               <h1>انحراف مصرف روزانه</h1>
-              <p class="sub">بعد از بستن صندوق: دریافت فروش سپیدز ← حواله‌ی فروش (لایه‌ی ۱ BOM) ← شمارش انبار ← محاسبه‌ی انحراف ← بستن روز.</p>
+              <p class="sub">بعد از بستن صندوق: دریافت فروش سپیدز ← حواله‌ی فروش (لایه‌ی ۱ BOM) ← شمارش انبار (اختیاری) ← محاسبه‌ی انحراف ← بستن روز.</p>
             </div>
           </div>
         </div>
@@ -117,9 +117,9 @@
 
           <!-- ۴ -->
           <div class="panel" id="step-3" tabindex="-1">
-            <div class="cv-step-h"><h2><span class="step-num">۳</span>شمارش انبار</h2></div>
+            <div class="cv-step-h"><h2><span class="step-num">۳</span>شمارش انبار <span class="muted">(اختیاری)</span></h2></div>
             <div class="cv-status" id="s4Status"></div>
-            <p class="cv-note">شمارش پایان روز را در صفحه‌ی «شمارش انبار» ثبت و تأیید نهایی کنید؛ همان تأیید، تصحیح موجودی ERP را ثبت می‌کند.</p>
+            <p class="cv-note">اختیاری: انحراف با موجودی ERP لحظه‌ی محاسبه حساب می‌شود و به شمارش نیازی ندارد. اگر شمارش پایان روز را در صفحه‌ی «شمارش انبار» ثبت و تأیید کنید، فقط در ستون «شمارش‌شده (اختیاری)» نمایش داده می‌شود (همان تأیید، تصحیح موجودی ERP را ثبت می‌کند).</p>
           </div>
 
           <!-- ۵ -->
@@ -138,7 +138,7 @@
           <div class="panel" id="step-5" tabindex="-1">
             <div class="cv-step-h"><h2><span class="step-num">۵</span>بستن روز</h2></div>
             <div class="cv-status" id="s6Status"></div>
-            <p class="cv-note">با بستن روز، نتیجه‌ی انحراف قطعی و قفل می‌شود و محاسبه‌ی دوباره ممکن نیست. موجودی شمارش‌شده موجودی ابتدای روز بعد است (بدون شمارش: موجودی ERP).</p>
+            <p class="cv-note">با بستن روز، نتیجه‌ی انحراف قطعی و قفل می‌شود و محاسبه‌ی دوباره ممکن نیست. تأیید شمارش بعد از محاسبه مانع بستن روز نیست؛ فقط تغییر حواله‌ی فروش محاسبه‌ی دوباره می‌خواهد.</p>
             <div class="cv-acts">
               <button type="button" class="btn" id="closeBtn"><i class="ti ti-lock" aria-hidden="true"></i>بستن روز</button>
               <button type="button" class="btn soft" id="reopenBtn" hidden><i class="ti ti-lock-open" aria-hidden="true"></i>بازگشایی روز (ادمین کل)</button>
@@ -285,13 +285,14 @@
         // ۴
         $('s4Status').innerHTML = (st.countConfirmed
             ? '<span class="flag-ok">شمارش تأییدشده دارد</span><span>' + n(st.countedItemCount) + ' کالا</span>'
-            : '<span class="flag-warn">شمارش تأییدشده ندارد</span>') +
+            : '<span class="flag-idle">شمارش تأییدشده ندارد (اختیاری)</span>') +
             (st.isAdmin && st.facilityId !== Number(localStorage.getItem('facilityId') || 0) ? '' : ' <a class="btn sm soft" href="' + esc(st.countUrl) + '"><i class="ti ti-clipboard-check" aria-hidden="true"></i>رفتن به شمارش انبار</a>');
 
         // ۵
         var s5 = st.computedAt
             ? '<span class="flag-ok">محاسبه شده</span><span class="muted">' + esc(when(st.computedAt)) + (st.computedBy ? ' (' + esc(st.computedBy) + ')' : '') + '</span>' +
-              (st.countedExists ? '' : '<span class="flag-warn">بدون شمارش</span>')
+              (st.erpStockReadAt ? '<span class="muted">موجودی ERP: ' + esc(when(st.erpStockReadAt)) + '</span>' : '') +
+              (st.countedExists ? '' : '<span class="flag-idle">بدون شمارش (اختیاری؛ انحراف با موجودی ERP)</span>')
             : '<span class="flag-idle">هنوز محاسبه نشده</span>';
         if (st.totalVarianceAmount != null) s5 += '<span>جمع مبلغ انحراف: <b>' + n0(st.totalVarianceAmount) + '</b> ریال</span>';
         if (st.computedAt && st.notIssuedItemCount > 0) s5 += '<span class="flag-short">' + n0(st.notIssuedItemCount) + ' کالا بدون حواله یا ناقص</span>';
@@ -418,19 +419,26 @@
                 (l.notIssuedTag ? ' <span class="' + (l.notIssuedTag === 'بسته بدون حواله' ? 'flag-idle' : 'flag-short') + '">' + esc(l.notIssuedTag) + '</span>' : '') + '</td>' +
                 '<td class="num"' + (l.hasUnconvertedUnits ? ' title="رسید/حواله با واحدی بدون ضریب تبدیل"' : '') + '>' +
                 (l.computedClosingQty == null && l.hasUnconvertedUnits ? 'واحد نامعلوم' : n(l.computedClosingQty)) + '</td>' +
-                '<td class="num">' + (l.countedQty == null ? (st.countedExists ? 'شمارش نشده' : '—') : n(l.countedQty)) + '</td>' +
+                '<td class="num stock">' + (l.erpClosingQty == null ? '—' : n(l.erpClosingQty)) + '</td>' +
                 '<td class="num' + (v == null ? '' : v < 0 ? ' neg' : v > 0 ? ' pos' : '') + '">' + n(v) + '</td>' +
-                '<td class="num">' + n0(l.varianceAmount) + '</td></tr>';
+                '<td class="num">' + n0(l.varianceAmount) + '</td>' +
+                '<td class="num muted">' + (l.countedQty == null ? '—' : n(l.countedQty)) + '</td></tr>';
         }).join('');
+        // مبنای انحراف از ۲۰۲۶-۱۱-۲۳: موجودی زنده‌ی ERP لحظه‌ی محاسبه؛ شمارش اختیاری و فقط نمایشی
+        var erpBasis = !!st.erpStockReadAt;
+        var erpReadAt = erpBasis ? '<span class="cv-readat">' + esc(when(st.erpStockReadAt)) + '</span>' : '';
         $('tableBox').innerHTML = '<div class="tbl-wrap" style="margin-top:12px"><table class="cv-tbl"><thead><tr>' +
             '<th>کالا</th><th>واحد</th><th class="num">موجودی ابتدای روز</th><th class="num">رسیدهای دریافتی</th><th class="num">حواله‌های خروج</th>' +
             '<th class="num">مصرف طبق فروش</th><th class="num">حواله‌ی فروش صادرشده</th><th class="num">بدون حواله</th>' +
-            '<th class="num">موجودی پایان روز (محاسبه)</th><th class="num">موجودی شمارش‌شده</th>' +
-            '<th class="num">انحراف از مصرف</th><th class="num">مبلغ انحراف (ریال)</th></tr></thead><tbody>' + rows + '</tbody>' +
-            (st.totalVarianceAmount != null ? '<tfoot><tr><td colspan="11">جمع مبلغ انحراف</td><td class="num">' + n0(st.totalVarianceAmount) + '</td></tr></tfoot>' : '') +
+            '<th class="num">موجودی پایان روز (محاسبه)</th><th class="num stock">موجودی ERP (لحظه‌ی محاسبه)' + erpReadAt + '</th>' +
+            '<th class="num">انحراف از مصرف</th><th class="num">مبلغ انحراف (ریال)</th><th class="num">شمارش‌شده (اختیاری)</th></tr></thead><tbody>' + rows + '</tbody>' +
+            (st.totalVarianceAmount != null ? '<tfoot><tr><td colspan="11">جمع مبلغ انحراف</td><td class="num">' + n0(st.totalVarianceAmount) + '</td><td></td></tr></tfoot>' : '') +
             '</table></div>' +
             (st.notIssuedItemCount > 0 ? '<p class="cv-note"><span class="flag-short">' + n0(st.notIssuedItemCount) + ' کالا بدون حواله یا با حواله‌ی ناقص</span></p>' : '') +
-            '<p class="cv-note">انحراف = موجودی شمارش‌شده − (ابتدای روز + رسید − حواله‌های خروج دیگر − مصرف طبق فروش). «حواله‌ی فروش صادرشده» فقط مرحله‌های تأییدشده است و «بدون حواله» = مصرف طبق فروش − صادرشده (ناقص یا بسته بدون حواله). برای تفکیک «حواله‌های خروج» روی عدد نگه دارید.</p>';
+            (erpBasis
+                ? '<p class="cv-note">انحراف = موجودی ERP (لحظه‌ی محاسبه) − (ابتدای روز + رسید − حواله‌های خروج دیگر − مصرف طبق فروش). موجودی ERP موجودی فعلی انبار شعبه است؛ برای روزهای گذشته حرکت‌های بعد از آن روز را هم دارد. «شمارش‌شده» فقط برای مقایسه نمایش داده می‌شود.'
+                : '<p class="cv-note">این نتیجه پیش از تغییر مبنا محاسبه شده (انحراف = شمارش − محاسبه). برای مبنای موجودی ERP دوباره «محاسبه‌ی انحراف» را بزنید.') +
+            ' «حواله‌ی فروش صادرشده» فقط مرحله‌های تأییدشده است و «بدون حواله» = مصرف طبق فروش − صادرشده (ناقص یا بسته بدون حواله). برای تفکیک «حواله‌های خروج» روی عدد نگه دارید.</p>';
     }
 
     async function run(fn) {
@@ -604,7 +612,7 @@
             : '';
         var ok = await confirmDialog({
             title: 'بستن روز',
-            message: 'روز ' + JalaliDate.isoToJalaliDisplay(st.date) + ' بسته شود؟ بعد از بستن، محاسبه‌ی دوباره ممکن نیست.' + (st.countedExists ? '' : ' این روز شمارش ندارد («بدون شمارش»).') + shortText,
+            message: 'روز ' + JalaliDate.isoToJalaliDisplay(st.date) + ' بسته شود؟ بعد از بستن، محاسبه‌ی دوباره ممکن نیست.' + (st.countedExists ? '' : ' این روز شمارش ندارد («بدون شمارش»)؛ انحراف با موجودی ERP است.') + shortText,
             confirmText: 'بستن روز', danger: true
         });
         if (!ok) return;

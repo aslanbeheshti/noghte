@@ -63,7 +63,7 @@ public class SalesVarianceHubUiTests
             ("ledger", "۳", "کاردکس روزانه", "/branch/saleschanges.html#ledger"),
             ("preview", "۴", "دریافت فروش و پیش‌نمایش حواله", "/branch/variance.html#step-1"),
             ("post", "۵", "ثبت حواله‌ی فروش در ERP", "/branch/variance.html#step-2"),
-            ("count", "۶", "شمارش انبار", "/branch/count.html"),
+            ("count", "۶", "شمارش انبار (اختیاری)", "/branch/count.html"),
             ("compute", "۷", "محاسبه‌ی انحراف", "/branch/variance.html#step-4"),
             ("close", "۸", "بستن روز", "/branch/variance.html#step-5"),
         };

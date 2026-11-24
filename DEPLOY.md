@@ -51,6 +51,16 @@
 - رمز ERP کاربر شعبه فقط نوشتنی است و هرگز نمایش داده نمی‌شود (خالی گذاشتن = بدون تغییر).
 - «ورود به جای کاربر» (impersonation) فقط داخل ماژول شعبه است و نام ادمین ثبت می‌شود.
 
+## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۲۱ (برای بسته‌ی بعدی): انحراف مصرف با موجودی ERP، شمارش اختیاری (۲۰۲۶-۱۱-۲۳)
+
+> **نکته‌ی ارتقا:** یک migration شعبه دارد: `ConsumptionVarianceErpStockBasis` (بعد از `ConsumptionVarianceIssuanceStages`). فقط افزودنی، بدون کپی داده:
+> - ستون nullable تازه‌ی `branch.ConsumptionVarianceLines.ErpClosingQty` (`decimal(18,3)`؛ موجودی زنده‌ی ERP لحظه‌ی محاسبه)؛
+> - ستون nullable تازه‌ی `branch.ConsumptionVarianceDays.ErpStockReadAt` (`datetime2`؛ زمان خواندن موجودی ERP).
+>
+> **رفتار:** «محاسبه‌ی انحراف» حالا موجودی زنده‌ی انبار شعبه را از ERP می‌خواند (فقط GET، همان خواننده‌ی ستون موجودی پیش‌نمایش) و انحراف = موجودی ERP − موجودی پایان روز (محاسبه). خواندن ناموفق/ناقص = خطای ۵۰۲ و هیچ ذخیره‌ای. شمارش انبار اختیاری و فقط نمایشی است و دیگر مانع «بستن روز» نیست. snapshotهای محاسبه‌شده‌ی قبل از ارتقا (مبنای شمارش، `ErpStockReadAt = NULL`) همان‌طور نمایش داده می‌شوند تا دوباره محاسبه شوند. ستون‌های اکسل انحراف جابه‌جا شده‌اند (ستون ۹ موجودی ERP، ۱۳ شمارش‌شده‌ی اختیاری).
+>
+> **بررسی بعد از اجرای schema:** `SELECT COL_LENGTH('branch.ConsumptionVarianceLines','ErpClosingQty'), COL_LENGTH('branch.ConsumptionVarianceDays','ErpStockReadAt');` هیچ‌کدام نباید `NULL` باشد.
+
 ## تغییرات بعد از بسته‌ی ۲۰۲۶-۱۱-۲۱ (برای بسته‌ی بعدی): حواله‌ی فروش مرحله‌ای در «انحراف مصرف روزانه» (۲۰۲۶-۱۱-۲۳)
 
 > **نکته‌ی ارتقا:** یک migration شعبه دارد: `ConsumptionVarianceIssuanceStages` (بعد از `ConsumptionVariance`). فقط افزودنی:

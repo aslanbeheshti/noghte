@@ -323,6 +323,8 @@ namespace NSSemroonBranchApp.Infrastructure.Persistence
                 entity.Property(l => l.RequiredSalesQty).HasColumnType("decimal(18,4)");
                 entity.Property(l => l.IssuedSalesQty).HasColumnType("decimal(18,4)");
                 entity.Property(l => l.NotIssuedQty).HasColumnType("decimal(18,4)");
+                // مبنای ERP (migration ConsumptionVarianceErpStockBasis): موجودی زنده‌ی ERP لحظه‌ی محاسبه
+                entity.Property(l => l.ErpClosingQty).HasColumnType("decimal(18,3)");
             });
 
             // «انحراف مصرف روزانه»: مرحله‌های حواله‌ی فروش (یکتا روی روز + مرحله) و «بستن بدون حواله» (۲۰۲۶-۱۱-۲۳)

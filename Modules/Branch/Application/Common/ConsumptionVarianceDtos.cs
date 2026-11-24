@@ -212,6 +212,8 @@ namespace NSSemroonBranchApp.Application.Common
         public decimal? ComputedClosingQty { get; set; }
         public bool HasUnconvertedUnits { get; set; }
         public decimal? CountedQty { get; set; }
+        /// <summary>موجودی زنده‌ی ERP لحظه‌ی محاسبه (مبنای انحراف از ۲۰۲۶-۱۱-۲۳)؛ null = snapshot قدیمی</summary>
+        public decimal? ErpClosingQty { get; set; }
         public decimal? VarianceQty { get; set; }
         public decimal? UnitPrice { get; set; }
         public decimal? VarianceAmount { get; set; }
@@ -290,6 +292,8 @@ namespace NSSemroonBranchApp.Application.Common
         public DateTime? ComputedAt { get; set; }
         public string? ComputedBy { get; set; }
         public bool CountedExists { get; set; }
+        /// <summary>زمان خواندن موجودی ERP در آخرین محاسبه؛ null = snapshot قدیمی (مبنای شمارش)</summary>
+        public DateTime? ErpStockReadAt { get; set; }
         public DateTime? ClosedAt { get; set; }
         public string? ClosedBy { get; set; }
         public DateTime? ReopenedAt { get; set; }

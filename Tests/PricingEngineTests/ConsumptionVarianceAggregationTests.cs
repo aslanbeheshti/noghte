@@ -164,19 +164,47 @@ public class ConsumptionVarianceAggregationTests : IDisposable
         Assert.Contains(r.Notes, x => x.Contains("باز"));
     }
 
+    /// <summary>
+    /// مبنای ERP (۲۰۲۶-۱۱-۲۳): روز «بدون شمارش» انحراف دارد (موجودی ERP − محاسبه) و در جمع‌ها می‌آید؛ شمارنده‌ی «بدون شمارش» همان معنی
+    /// («شمارش ثبت نشده») را دارد. snapshot قدیمیِ بدون شمارش (انحراف ذخیره‌نشده) همچنان بدون انحراف است.
+    /// </summary>
     [Fact]
-    public async Task NoCount_QuantitiesSummed_VarianceExcluded()
+    public async Task NoCount_VarianceFromErpIncluded_CounterKept()
+    {
+        // ERP ۶، محاسبه ۸ ⇒ انحراف −۲ × ۱۰۰
+        AddDay(A, D, counted: false, lines: ErpLine(Line(1, 10, 2, 1, 3, counted: null), erp: 6m));
+        var r = await Summary(D, D, A);
+        var a = r.Branches.Single();
+        Assert.Equal(1, a.NoCountDays);
+        Assert.False(a.Days.Single().CountedExists);
+        Assert.Equal(-200m, a.Days.Single().VarianceAmount);
+        var i = r.Items.Single();
+        Assert.Equal((10m, 2m, 1m, 3m, 8m), (i.OpeningQty, i.ReceiptsQty, i.IssuancesQty, i.SalesQty, i.ComputedClosingQty));
+        Assert.Equal((-2m, -200m, 1, 1), (i.VarianceQty, i.VarianceAmount, i.BranchesWithVariance, a.ItemsWithVariance));
+        Assert.Equal(-200m, a.NetAmount);
+        Assert.Contains(r.Notes, x => x.Contains("بدون شمارش") && x.Contains("موجودی ERP"));
+    }
+
+    [Fact]
+    public async Task NoCount_OldSnapshotWithoutVariance_QuantitiesSummed_VarianceEmpty()
     {
         AddDay(A, D, counted: false, lines: Line(1, 10, 2, 1, 3, counted: null));
         var r = await Summary(D, D, A);
         var a = r.Branches.Single();
         Assert.Equal(1, a.NoCountDays);
-        Assert.False(a.Days.Single().CountedExists);
         Assert.Null(a.Days.Single().VarianceAmount);
         var i = r.Items.Single();
-        Assert.Equal((10m, 2m, 1m, 3m, 8m), (i.OpeningQty, i.ReceiptsQty, i.IssuancesQty, i.SalesQty, i.ComputedClosingQty));
+        Assert.Equal(8m, i.ComputedClosingQty);
         Assert.Equal((0m, 0m, 0, 0), (i.VarianceQty, i.VarianceAmount, i.BranchesWithVariance, a.ItemsWithVariance));
-        Assert.Contains(r.Notes, x => x.Contains("بدون شمارش"));
+    }
+
+    /// <summary>ردیف مبنای ERP: موجودی ERP و انحراف = ERP − محاسبه (شمارش فقط نمایشی).</summary>
+    private static ConsumptionVarianceLine ErpLine(ConsumptionVarianceLine l, decimal erp)
+    {
+        l.ErpClosingQty = erp;
+        l.VarianceQty = l.ComputedClosingQty.HasValue ? erp - l.ComputedClosingQty.Value : null;
+        l.VarianceAmount = l.VarianceQty.HasValue && l.UnitPrice.HasValue ? l.VarianceQty.Value * l.UnitPrice.Value : null;
+        return l;
     }
 
     [Fact]

@@ -113,14 +113,14 @@ namespace NSSemroonBranchApp.Application.Services
 
         // ------------------------------------------------------------------ جمع‌بندی (بدون I/O؛ برای تست مستقیم هم)
 
-        /// <summary>ردیف snapshot با سهم واقعی آن در جمع‌ها (بعد از کنار گذاشتن بدون شمارش/بدون فی/بدون تبدیل).</summary>
+        /// <summary>ردیف snapshot با سهم واقعی آن در جمع‌ها (بعد از کنار گذاشتن بدون فی/بدون تبدیل).</summary>
         private sealed record LineShare(ConsumptionVarianceDay Day, ConsumptionVarianceLine Line, decimal? Closing, decimal? Variance, decimal? Amount, bool UnknownPrice, bool Unconverted);
 
         private static LineShare Share(ConsumptionVarianceDay day, ConsumptionVarianceLine l)
         {
             var unconverted = l.HasUnconvertedUnits;
-            // بدون شمارش (روز یا ردیف): انحراف نمی‌آید
-            var variance = unconverted || !day.CountedExists ? null : l.VarianceQty;
+            // مبنای ERP (۲۰۲۶-۱۱-۲۳): روز «بدون شمارش» هم انحراف دارد و جمع می‌شود. snapshotهای قدیمیِ بدون شمارش انحراف ذخیره‌شده ندارند (null).
+            var variance = unconverted ? null : l.VarianceQty;
             var unknownPrice = variance.HasValue && l.UnitPrice == null;
             var amount = variance.HasValue && l.UnitPrice != null ? l.VarianceAmount : null;
             return new LineShare(day, l, unconverted ? null : l.ComputedClosingQty, variance, amount, unknownPrice, unconverted);
@@ -235,7 +235,7 @@ namespace NSSemroonBranchApp.Application.Services
             if (t.UnconvertedLines > 0)
                 result.Notes.Add(N(t.UnconvertedLines) + " ردیف رسید/حواله با واحد بدون ضریب تبدیل دارد: پایان روز، انحراف و مبلغ آن‌ها در جمع‌ها نیامده است.");
             if (t.NoCountDays > 0)
-                result.Notes.Add(N(t.NoCountDays) + " روز «بدون شمارش» است: مقادیر آن جمع شد ولی انحرافی ندارد.");
+                result.Notes.Add(N(t.NoCountDays) + " روز «بدون شمارش» است (شمارش ثبت نشده)؛ انحراف آن با موجودی ERP حساب و در جمع آمده است.");
             if (t.OpenDays > 0)
                 result.Notes.Add(N(t.OpenDays) + " روز محاسبه شده ولی هنوز «باز» است؛ عدد آن تا بستن روز ممکن است تغییر کند.");
             if (t.FlaggedIssuanceDays > 0)

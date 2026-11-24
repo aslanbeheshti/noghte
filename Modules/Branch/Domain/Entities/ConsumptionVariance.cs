@@ -71,6 +71,9 @@ namespace NSSemroonBranchApp.Domain.Entities
         /// <summary>آخرین UpdatedAt ردیف‌های شمارش تأییدشده لحظه‌ی آخرین محاسبه</summary>
         public DateTime? ComputedCountUpdatedAt { get; set; }
 
+        /// <summary>زمان خواندن موجودی زنده‌ی ERP انبار شعبه در آخرین محاسبه (مبنای انحراف از ۲۰۲۶-۱۱-۲۳)؛ null = snapshot قدیمی (مبنای شمارش)</summary>
+        public DateTime? ErpStockReadAt { get; set; }
+
         /// <summary>کالاهای فروخته‌شده‌ای که در حواله‌ی فروش نیامدند (JSON، لحظه‌ی ثبت حواله؛ برای اکسل)</summary>
         public string? SkippedJson { get; set; }
 
@@ -147,7 +150,10 @@ namespace NSSemroonBranchApp.Domain.Entities
         /// <summary>موجودی شمارش‌شده‌ی تأییدشده؛ null = شمارش نشده</summary>
         public decimal? CountedQty { get; set; }
 
-        /// <summary>انحراف = شمارش − محاسبه؛ null بدون شمارش</summary>
+        /// <summary>موجودی زنده‌ی ERP انبار شعبه لحظه‌ی محاسبه به واحد انبار کالا (بدون ردیف = ۰)؛ null = snapshot قدیمی یا واحد بی‌تبدیل</summary>
+        public decimal? ErpClosingQty { get; set; }
+
+        /// <summary>انحراف = موجودی ERP − محاسبه (از ۲۰۲۶-۱۱-۲۳؛ snapshotهای قدیمی: شمارش − محاسبه)؛ null = واحد بی‌تبدیل</summary>
         public decimal? VarianceQty { get; set; }
 
         /// <summary>فی واحد انبار (آخرین HIFO ذخیره‌شده)؛ null = نامعلوم</summary>
