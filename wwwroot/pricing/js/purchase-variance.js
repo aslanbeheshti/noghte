@@ -37,6 +37,7 @@
   }
   function controls() {
     $('#pcv-run').disabled = state.busy || state.selected.size === 0;
+    $('#pcv-picker-label').textContent = state.selected.size ? 'انتخاب کالا (' + fa(state.selected.size) + ')' : 'انتخاب کالا';
     $('#pcv-items').querySelectorAll('input').forEach(function (cb) {
       cb.checked = state.selected.has(Number(cb.value));
       cb.disabled = !cb.checked && state.selected.size >= state.max;
@@ -46,7 +47,7 @@
         '" aria-label="حذف ' + esc(item.title) + '">' + esc(item.title) + ' ×</button>';
     }).join('');
   }
-  async function search() {
+  async function search(reveal) {
     var q = $('#pcv-search').value.trim(), seq = ++state.searchRequest;
     var message = $('#pcv-search-status');
     $('#pcv-items').innerHTML = '';
@@ -64,6 +65,7 @@
       return '<li><label><input type="checkbox" value="' + item.pfaId + '"><span>' + esc(item.title) +
         '</span><small class="muted"><bdi>' + esc(item.code) + '</bdi></small></label></li>';
     }).join('');
+    if (reveal && state.matches.length) $('#pcv-picker').open = true;
     controls();
   }
   function metrics(period, knownKg) {
@@ -198,7 +200,17 @@
       }
       state.ready = true;
       monthOptions(options.today);
-      $('#pcv-search-form').addEventListener('submit', function (e) { e.preventDefault(); search(); });
+      var picker = $('#pcv-picker');
+      $('#pcv-search-form').addEventListener('submit', function (e) { e.preventDefault(); search(true); });
+      document.addEventListener('click', function (e) {
+        if (picker.open && !picker.contains(e.target)) picker.open = false;
+      });
+      picker.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && picker.open) {
+          picker.open = false;
+          $('#pcv-picker-trigger').focus();
+        }
+      });
       $('#pcv-run-form').addEventListener('submit', function (e) { e.preventDefault(); report(); });
       $('#pcv-month').addEventListener('change', invalidate);
       $('#pcv-items').addEventListener('change', function (e) {

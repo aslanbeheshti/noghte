@@ -1343,7 +1343,10 @@
           <button class="btn" type="submit"><i class="ti ti-search" aria-hidden="true"></i>جست‌وجو</button>
         </form>
         <p id="pcv-search-status" class="muted" role="status"></p>
-        <ul id="pcv-items" class="pcv-items" aria-label="کالاهای پیدا شده"></ul>
+        <details class="pcv-picker" id="pcv-picker">
+          <summary class="btn" id="pcv-picker-trigger"><span id="pcv-picker-label">انتخاب کالا</span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+          <ul id="pcv-items" class="pcv-items" aria-label="کالاهای پیدا شده"></ul>
+        </details>
         <div id="pcv-selected" class="pcv-selected" aria-label="کالاهای انتخاب‌شده"></div>
         <form class="filters" id="pcv-run-form">
           <div class="field"><label for="pcv-month">ماه گزارش</label><select id="pcv-month"></select></div>
