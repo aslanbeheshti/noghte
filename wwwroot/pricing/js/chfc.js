@@ -10,7 +10,7 @@
   var NONE = 'none'; // ChannelFoodCostService.NoChannelKey
   var GUIDE = 30;    // راهنمای خنثی نمودار وقتی ردلاین برندی در کار نیست
   var C = { inited: false, role: null, currency: 'ریال', today: null, data: null, lastQs: null, reqQs: null, seq: 0, model: 1, pack: false, page: 1, timer: null, jobId: null, cache: {},
-    deb: null, sort: { k: 'net', dir: -1 }, open: {}, all: null, redlines: null, rlLoading: false };
+    deb: null, sort: { k: 'net', dir: -1 }, open: {}, unitPrices: {}, all: null, redlines: null, rlLoading: false };
   /* آخرین فیلترها و انتخاب‌ها در مرورگر می‌ماند تا با رفرش/برگشت به تب، همان گزارش دوباره نمایش داده شود */
   var KEY = 'ui.hifo.chfc';
   function saveState() {
@@ -109,6 +109,7 @@
   }
   function setData(d, qs) {
     C.data = d; C.lastQs = d ? qs : null; C.page = 1; C.open = {};
+    C.unitPrices = {};
     // کارت همه‌ی کانال‌ها از آخرین پاسخ بدون فیلتر کانال (با همین فیلترهای دیگر) نگه داشته می‌شود
     if (d && !d.channel) C.all = { base: baseQs(qs), channels: d.channels, noChannelTotal: d.noChannelTotal };
     $('#cf-xls').disabled = !d;
@@ -345,6 +346,30 @@
     return r * dir || b.netSales - a.netSales;
   }
   function rowKey(x, pre) { return pre + x.pfaId + '|' + x.channelKey; }
+  function dd(l, v) { return '<div><dt>' + l + '</dt><dd>' + v + '</dd></div>'; }
+  function unitDetails(pfaId, cost) {
+    var price = C.unitPrices[pfaId] || {};
+    var note = price.pending ? 'در حال دریافت از سپیدز…' : price.error ? 'دریافت قیمت ناموفق بود' : price.conflict ? 'چند قیمت در این روز' : '';
+    var value = moneyU(price.unitPrice) +
+      (price.date ? ' <small class="cu">· ' + esc(J.isoToJ(price.date)) + '</small>' : '') +
+      (note ? ' <small class="cu">· ' + note + '</small>' : '');
+    return dd('آخرین قیمت فروش استاندارد یک واحد', value) +
+      dd('بهای غذای یک واحد', moneyU(cost)) +
+      dd('فودکاست یک واحد بدون بسته‌بندی', cost != null && price.unitPrice > 0 ? pct2(cost / price.unitPrice * 100) : '—');
+  }
+  async function loadUnitPrice(pfaId) {
+    var d = C.data, existing = C.unitPrices[pfaId];
+    if (!d || (existing && !existing.error)) return;
+    var pending = C.unitPrices[pfaId] = { pending: true };
+    var url = API + '/standard-sale-price?pfaId=' + pfaId + '&to=' + encodeURIComponent(d.to) +
+      (d.branchId ? '&branchId=' + d.branchId : '');
+    var r = await App.get(url);
+    if (C.data !== d || C.unitPrices[pfaId] !== pending) return;
+    C.unitPrices[pfaId] = r.ok && r.data ? r.data : { error: true };
+    document.querySelectorAll('#hf-p-cf .cf-unit-dl[data-cfpfa="' + pfaId + '"]').forEach(function (dl) {
+      dl.innerHTML = unitDetails(pfaId, dl.dataset.unitCost === '' ? null : Number(dl.dataset.unitCost));
+    });
+  }
   function rowHtml(x, pre, colTxt) {
     var k = rowKey(x, pre), open = !!C.open[k], ws = x.warnings || [];
     var h = '<tr class="cf-r' + (open ? ' open' : '') + '" data-cfk="' + esc(k) + '">' +
@@ -364,12 +389,13 @@
         dd('روزهای پوشش‌دار', fa(x.coveredDays) + ' از ' + fa(x.salesDays)) +
         ((x.methods || []).length ? dd('روش‌های فروش', esc(x.methods.join('، '))) : '') +
         '</dl>' +
+        '<dl class="cf-dl cf-unit-dl" data-cfpfa="' + x.pfaId + '" data-unit-cost="' + (x.unitFoodCost ?? '') + '">' +
+        unitDetails(x.pfaId, x.unitFoodCost) + '</dl>' +
         (x.reason ? '<p class="cf-reason">' + esc(x.reason) + '</p>' : '') +
         (ws.length ? '<ul class="cf-rw">' + ws.map(function (m) { return '<li>' + UI.icon('alert-triangle') + esc(m) + '</li>'; }).join('') + '</ul>' : '') +
         '</td></tr>';
     }
     return h;
-    function dd(l, v) { return '<div><dt>' + l + '</dt><dd>' + v + '</dd></div>'; }
   }
   function renderRows() {
     var d = C.data;
@@ -414,7 +440,11 @@
     var tr = e.target.closest('tr.cf-r');
     if (!tr || e.target.closest('a')) return;
     var k = tr.dataset.cfk;
-    if (C.open[k]) delete C.open[k]; else C.open[k] = true;
+    if (C.open[k]) delete C.open[k];
+    else {
+      C.open[k] = true;
+      loadUnitPrice(Number(k.slice(1, k.indexOf('|'))));
+    }
     if (k.charAt(0) === 'n') renderNoChannel(); else renderRows();
     if (e.detail !== 0) return; // فقط برای صفحه‌کلید: فوکوس به همان ردیفِ دوباره ساخته‌شده برمی‌گردد
     var b = document.querySelector('#hf-p-cf tr.cf-r[data-cfk="' + (w.CSS && CSS.escape ? CSS.escape(k) : k) + '"] .cf-rowbtn');

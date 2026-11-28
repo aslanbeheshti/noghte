@@ -13,7 +13,7 @@ namespace NSShemroonPricingApp.Controllers
     /// <summary>
     /// تب «فودکاست به تفکیک کانال» ماژول HIFO (هزینه‌ی کانال، فاز B): گزارش (Admin، Finance و Viewer، مثل تب فودکاست) و اکسل
     /// (Admin و Finance). مدل ۱ از اجراهای HIFO ذخیره‌شده، مدل ۲ از نتیجه‌ی کش‌شده‌ی تب مدل دوم (محاسبه همان‌جا یا با api/hifo/model2/runs).
-    /// فقط دیتابیس اپ خوانده می‌شود؛ ERP و سپیدز تماس ندارند و چیزی ذخیره نمی‌شود.
+    /// گزارش و اکسل فقط دیتابیس اپ را می‌خوانند. فی هر غذا از گزارش فقط‌خواندنی سپیدز خوانده می‌شود.
     /// </summary>
     [ApiController]
     [Route("api/hifo/channel-food-cost")]
@@ -97,6 +97,24 @@ namespace NSShemroonPricingApp.Controllers
                   ?? await _db.Branches.AsNoTracking().Where(b => b.Id == r.BranchId).Select(b => b.Title).FirstOrDefaultAsync(ct)
                   ?? "#" + r.BranchId;
             return File(ChannelFoodCostExcel.Build(r, branchTitle, packaging == true, settings.Currency), ExcelExportService.ContentType, ChannelFoodCostExcel.FileName(r));
+        }
+
+        [HttpGet("standard-sale-price")]
+        [RoleAuthorize(Roles.Admin, Roles.Finance, Roles.Viewer)]
+        public async Task<IActionResult> StandardSalePrice([FromQuery] int pfaId, [FromQuery] int? branchId,
+            [FromQuery] string? to, [FromServices] HifoStandardSalePriceService prices, CancellationToken ct)
+        {
+            if (pfaId <= 0 || branchId is <= 0 || !SepidzController.TryDay(to, out var through))
+                return BadRequest(new { message = "غذا، شعبه یا تاریخ معتبر نیست." });
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(25));
+            try { return Ok(await prices.GetAsync(pfaId, branchId, through, timeout.Token)); }
+            catch (SepidzException) { return StatusCode(503, new { message = "دریافت قیمت استاندارد از سپیدز ناموفق بود." }); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return StatusCode(503, new { message = "سپیدز در مهلت مقرر پاسخ نداد." });
+            }
         }
     }
 }

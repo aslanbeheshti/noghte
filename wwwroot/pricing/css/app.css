@@ -1108,6 +1108,7 @@ th.cf-sorted{color:var(--primary-ink)}
 .cf-det>td{background:var(--primary-tint-2);white-space:normal;padding-top:2px}
 .cf-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 18px;margin:0;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm)}
 .cf-dl div{min-width:0}
+.cf-unit-dl{margin-block-start:8px}
 .cf-dl dt{font-size:11px;color:var(--ink-3)}
 .cf-dl dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;font-size:12.5px}
 .cf-reason{margin:8px 2px 0;font-size:12px;color:var(--ink-2)}

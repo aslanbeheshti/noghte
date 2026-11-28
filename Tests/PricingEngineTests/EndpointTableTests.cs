@@ -542,7 +542,7 @@ public class EndpointTableTests
     {
         var routes = Table.Value.Where(e => e.Controller == typeof(HifoChannelFoodCostController).FullName)
             .Select(e => e.Verb + " " + Normalize(e.Route)).OrderBy(x => x, StringComparer.Ordinal).ToList();
-        Assert.Equal(new[] { "GET /api/hifo/channel-food-cost", "GET /api/hifo/channel-food-cost/excel" }, routes);
+        Assert.Equal(new[] { "GET /api/hifo/channel-food-cost", "GET /api/hifo/channel-food-cost/excel", "GET /api/hifo/channel-food-cost/standard-sale-price" }, routes);
         var all = Table.Value.Where(e => e.Route.StartsWith("/api/hifo", StringComparison.OrdinalIgnoreCase)).Select(e => e.Verb + " " + Normalize(e.Route)).ToList();
         Assert.Equal(all.Count, all.Distinct().Count());
 
@@ -555,6 +555,7 @@ public class EndpointTableTests
             return (string[])field.GetValue(attr)!;
         }
         Assert.Equal(new[] { "Admin", "Finance", "Viewer" }, RolesOf("Report"));
+        Assert.Equal(new[] { "Admin", "Finance", "Viewer" }, RolesOf("StandardSalePrice"));
         Assert.Equal(new[] { "Admin", "Finance" }, RolesOf("Excel"));
     }
 

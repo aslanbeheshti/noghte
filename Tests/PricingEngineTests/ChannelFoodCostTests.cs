@@ -260,6 +260,82 @@ public sealed class ChannelFoodCostTests : IDisposable
     }
 
     [Fact]
+    public async Task UnitDetail_UsesLatestStandardPriceThroughEndDateAcrossChannels()
+    {
+        SeedRun(Oct(1), 35_000m, Json((false, new[] { 1, 2 }, 30_000m), (true, new[] { 1 }, 5_000m)));
+        ChannelSale(Oct(2), "اسنپ فود", 10, 900_000m, itemSale: false);
+        ChannelSale(Oct(2), "سالن", 3, 450_000m, itemSale: false);
+        using (var db = Db())
+        {
+            db.SepidzItemSales.AddRange(
+                new SepidzItemSale { SaleDate = Oct(1), SepidzBranchId = 2, ItemNumber = 1, Quantity = 2, GrossTotal = 200_000m },
+                new SepidzItemSale { SaleDate = Oct(4), SepidzBranchId = 2, ItemNumber = 1, Quantity = 2, GrossTotal = 240_000m, TotalDiscount = 60_000m, NetSales = 180_000m },
+                new SepidzItemSale { SaleDate = Oct(5), SepidzBranchId = 2, ItemNumber = 1, Quantity = 1, GrossTotal = 999_000m });
+            await db.SaveChangesAsync();
+        }
+
+        Task<IReadOnlyDictionary<int, List<SepidzItemSaleRow>>> Read(DateOnly day, IReadOnlyList<int> branches, CancellationToken _)
+        {
+            Assert.Equal(2, Assert.Single(branches));
+            // مبلغ تجمیعی آرشیو در روز ۴ فی ۱۲۰٬۰۰۰ می‌دهد، ولی قیمت گزارش اصلی ۱۲۵٬۰۰۰ است.
+            return Task.FromResult<IReadOnlyDictionary<int, List<SepidzItemSaleRow>>>(new Dictionary<int, List<SepidzItemSaleRow>>
+            {
+                [2] = day == Oct(5) ? new() : new() { new() { Number = 1, Quantity = 2, UnitPrice = day == Oct(4) ? 125_000m : 100_000m } }
+            });
+        }
+
+        using var lookupDb = Db();
+        var latest = await HifoStandardSalePriceService.FindAsync(lookupDb, Pasta, null, Oct(4), Read, default);
+        Assert.Equal(new HifoStandardSalePrice(Oct(4), 125_000m), latest);
+        var afterCancellation = await HifoStandardSalePriceService.FindAsync(lookupDb, Pasta, null, Oct(5), Read, default);
+        Assert.Equal(latest, afterCancellation);
+        var earlier = await HifoStandardSalePriceService.FindAsync(lookupDb, Pasta, null, Oct(2), Read, default);
+        Assert.Equal(new HifoStandardSalePrice(Oct(1), 100_000m), earlier);
+
+        var snap = Assert.Single((await Report(Oct(2), Oct(4), channel: "1")).Rows);
+        Assert.Equal(900_000m, snap.NetSales);
+        Assert.Equal(50_000m, snap.PackagingCost);
+        Assert.Equal(33.33m, snap.FoodCostPct);
+        Assert.Equal(30_000m, snap.UnitFoodCost);
+    }
+
+    [Fact]
+    public async Task UnitDetail_DetectsConflictsInsideOneBranchAndUsesSelectedBranch()
+    {
+        ChannelSale(Oct(2), "اسنپ فود", 10, 900_000m, itemSale: false);
+        int branchId, otherId;
+        using (var db = Db())
+        {
+            branchId = await db.Branches.Select(b => b.Id).SingleAsync();
+            var other = new Branch { Title = "شعبه دیگر", ErpFacilityId = 12 };
+            db.Branches.Add(other);
+            await db.SaveChangesAsync();
+            otherId = other.Id;
+            db.SepidzBranchMaps.Add(new SepidzBranchMap { SepidzBranchId = 3, BranchId = other.Id });
+            db.SepidzItemSales.AddRange(
+                new SepidzItemSale { SaleDate = Oct(2), SepidzBranchId = 2, ItemNumber = 1, Quantity = 2, GrossTotal = 200_000m },
+                new SepidzItemSale { SaleDate = Oct(2), SepidzBranchId = 3, ItemNumber = 1, Quantity = 1, GrossTotal = 120_000m });
+            await db.SaveChangesAsync();
+        }
+
+        Task<IReadOnlyDictionary<int, List<SepidzItemSaleRow>>> Read(DateOnly day, IReadOnlyList<int> branches, CancellationToken _)
+        {
+            Assert.Equal(Oct(2), day);
+            return Task.FromResult<IReadOnlyDictionary<int, List<SepidzItemSaleRow>>>(branches.ToDictionary(id => id,
+                id => id == 2 ? new List<SepidzItemSaleRow> { new() { Number = 1, Quantity = 1, UnitPrice = 100_000m },
+                                                             new() { Number = 1, Quantity = 1, UnitPrice = 120_000m } }
+                              : new List<SepidzItemSaleRow> { new() { Number = 1, Quantity = 1, UnitPrice = 120_000m } }));
+        }
+
+        using var lookupDb = Db();
+        var conflict = await HifoStandardSalePriceService.FindAsync(lookupDb, Pasta, branchId, Oct(2), Read, default);
+        Assert.Equal(new HifoStandardSalePrice(Oct(2), null, true), conflict);
+        var selected = await HifoStandardSalePriceService.FindAsync(lookupDb, Pasta, otherId, Oct(2), Read, default);
+        Assert.Equal(new HifoStandardSalePrice(Oct(2), 120_000m), selected);
+        Assert.Null(Assert.Single((await Report(Oct(2), Oct(2))).Rows).UnitFoodCost);
+    }
+
+    [Fact]
     public async Task UnmappedMethod_SeparateNoChannelRow_NotInChannelTotals()
     {
         SeedRun(Oct(1), 35_000m, Json((false, new[] { 1, 2, 3, 4 }, 30_000m), (true, new[] { 1, 2, 3 }, 5_000m)));
