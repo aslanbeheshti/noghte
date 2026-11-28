@@ -128,28 +128,18 @@ namespace NSShemroonPricingApp.Application.Pricing
 
             var reader = factory.CreateReader(connection);
 
-            // منبع «محاسبه داخل اپ»: کش فاکتورهای خرید (فقط فاکتورهای جدید/تغییرکرده از ERP خوانده می‌شوند)
-            // و فی اولین انبارگردانی ایمپورت‌شده برای انبار مبنا. منبع ERP هیچ‌کدام را لازم ندارد.
+            // هر دو منبع برای آخرین قیمت خرید از کش خالص استفاده می‌کنند. فی انبارگردانی فقط برای محاسبهٔ داخل اپ است.
             var priceSource = PriceSources.IsValid(settings.PriceSource) ? settings.PriceSource : PriceSources.App;
-            PurchaseInvoiceIndex? invoices = null;
+            var cache = services.GetRequiredService<IPurchaseInvoiceCacheService>();
+            var refreshed = await cache.RefreshAsync(reader, progress, ct);
             IReadOnlyDictionary<int, decimal>? openingFees = null;
-            var unreadInvoices = 0;
-            var invoiceListUnavailable = false;
-            if (priceSource == PriceSources.App)
-            {
-                var cache = services.GetRequiredService<IPurchaseInvoiceCacheService>();
-                var refreshed = await cache.RefreshAsync(reader, progress, ct);
-                invoices = refreshed.Index;
-                unreadInvoices = refreshed.Failed;
-                invoiceListUnavailable = refreshed.ListUnavailable;
-                if (settings.ReferenceFacilityId is int facilityId)
-                    openingFees = await services.GetRequiredService<IOpeningBalanceStore>().LoadFeesAsync(facilityId, ct);
-            }
+            if (priceSource == PriceSources.App && settings.ReferenceFacilityId is int facilityId)
+                openingFees = await services.GetRequiredService<IOpeningBalanceStore>().LoadFeesAsync(facilityId, ct);
 
             var engine = new PricingEngine(reader, new PricingEngineOptions
             {
                 PriceSource = priceSource,
-                Invoices = invoices,
+                Invoices = refreshed.Index,
                 OpeningFees = openingFees,
                 Date = date,
                 Today = TehranTime.Today(),
@@ -168,8 +158,8 @@ namespace NSShemroonPricingApp.Application.Pricing
             });
 
             var result = await engine.RunAsync(progress, ct);
-            if (invoiceListUnavailable) result.RunWarnings.Add(PricingWarnings.InvoiceListUnavailable);
-            if (unreadInvoices > 0) result.RunWarnings.Add(PricingWarnings.InvoicesUnreadable(unreadInvoices));
+            if (refreshed.ListUnavailable) result.RunWarnings.Add(PricingWarnings.InvoiceListUnavailable);
+            if (refreshed.Failed > 0) result.RunWarnings.Add(PricingWarnings.InvoicesUnreadable(refreshed.Failed));
             var meta = new SnapshotMeta
             {
                 Source = source,

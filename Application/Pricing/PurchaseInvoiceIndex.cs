@@ -81,11 +81,11 @@ namespace NSShemroonPricingApp.Application.Pricing
 
         /// <summary>
         /// چند سطر یک PFA در یک فاکتور: اگر همه یک واحد دارند، میانگین وزنی فی با مقدار؛ وگرنه سطر با بیشترین مقدار.
-        /// سطر با فی ≤ ۰ نادیده گرفته می‌شود.
+        /// فی صفر حاصل از تخفیف کامل هم معتبر است.
         /// </summary>
         private static PurchasePriceLine? Aggregate(int invoiceId, DateOnly date, int pfaId, List<(int PfaId, decimal Qty, int UnitId, decimal Fee)> lines)
         {
-            var valid = lines.Where(l => l.Fee > 0).ToList();
+            var valid = lines.Where(l => l.Fee >= 0).ToList();
             if (valid.Count == 0) return null;
 
             if (valid.Select(l => l.UnitId).Distinct().Count() == 1)
@@ -169,6 +169,8 @@ namespace NSShemroonPricingApp.Application.Pricing
 
     public class PurchaseInvoiceCacheService : IPurchaseInvoiceCacheService
     {
+        private const string NetPriceSignaturePrefix = "net-unit-v1|";
+
         // دو اجرای هم‌زمان (دستی + شبانه) یک فاکتور را دوبار درج نکنند
         private static readonly SemaphoreSlim RefreshLock = new(1, 1);
 
@@ -191,7 +193,7 @@ namespace NSShemroonPricingApp.Application.Pricing
         public static readonly TimeSpan MaxDetailAge = TimeSpan.FromHours(24);
 
         internal static string Signature(ErpPurchaseInvoiceHeader h)
-            => string.Join("|",
+            => NetPriceSignaturePrefix + string.Join("|",
                 h.Status.ToString(CultureInfo.InvariantCulture),
                 h.Date ?? "",
                 h.Total?.ToString(CultureInfo.InvariantCulture) ?? "",
@@ -327,13 +329,17 @@ namespace NSShemroonPricingApp.Application.Pricing
                         entity.FetchedAt = now;
                         foreach (var item in detail.Items ?? new())
                         {
-                            if (item.ProductFeatureApplicabilityId <= 0) continue;
+                            var discount = item.DiscountAmount.GetValueOrDefault();
+                            if (item.ProductFeatureApplicabilityId <= 0 || item.Fee <= 0 ||
+                                (discount != 0 && item.Qty <= 0)) continue;
+                            var netFee = discount == 0 ? item.Fee : item.Fee - discount / item.Qty;
+                            if (netFee < 0) continue;
                             entity.Lines.Add(new PurchaseInvoiceCacheLine
                             {
                                 PfaId = item.ProductFeatureApplicabilityId,
                                 Qty = item.Qty,
                                 UnitId = item.UnitId,
-                                Fee = item.Fee
+                                Fee = netFee
                             });
                         }
                     }
@@ -353,7 +359,7 @@ namespace NSShemroonPricingApp.Application.Pricing
         public async Task<PurchaseInvoiceIndex> LoadIndexAsync(CancellationToken ct = default)
         {
             var rows = await _db.PurchaseInvoiceCaches.AsNoTracking()
-                .Where(c => c.Status == PurchaseInvoiceIndex.ApprovedStatus)
+                .Where(c => c.Status == PurchaseInvoiceIndex.ApprovedStatus && c.Signature.StartsWith(NetPriceSignaturePrefix))
                 .Include(c => c.Lines)
                 .ToListAsync(ct);
             return new PurchaseInvoiceIndex(rows.Select(c => new CachedPurchaseInvoice

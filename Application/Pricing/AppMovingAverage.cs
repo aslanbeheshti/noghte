@@ -335,7 +335,8 @@ namespace NSShemroonPricingApp.Application.Pricing
                 q += qty;
                 // پایه‌گذاری دوباره فقط در سند انبارگردانی (موجودی صفر/منفی بود): ارزش منفی انباشته کنار می‌رود
                 a = rebase ? q * cost.Value : a + qty * cost.Value;
-                if (cost.Value > 0) lastInCost = cost.Value;
+                if (cost.Value > 0 || (cost.Value == 0 && source is AppCostSource.LinkedInvoice or AppCostSource.LastPurchase or AppCostSource.FirstPurchase))
+                    lastInCost = cost.Value;
                 if (q > 0 && !unvaluedInMix) lastAvg = a / q;
 
                 if (step != null)

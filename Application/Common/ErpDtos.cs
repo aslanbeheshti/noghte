@@ -281,6 +281,8 @@ namespace NSShemroonPricingApp.Application.Common
         public int UnitId { get; set; }
         /// <summary>فی به ازای واحد سطر (unitId)، بدون مالیات</summary>
         public decimal Fee { get; set; }
+        /// <summary>مبلغ تخفیف کل سطر صورتحساب.</summary>
+        public decimal? DiscountAmount { get; set; }
     }
 
     public class ErpInvoiceInventoryTransaction

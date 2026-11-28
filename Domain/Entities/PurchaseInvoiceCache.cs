@@ -12,7 +12,7 @@ namespace NSShemroonPricingApp.Domain.Entities
         public DateOnly? InvoiceDate { get; set; }
         public int Status { get; set; }
 
-        /// <summary>امضای سرفاکتور برای تشخیص تغییر (status|date|total|creationDate|lastModifiedOn)</summary>
+        /// <summary>نسخهٔ مبنای قیمت و امضای سرفاکتور برای تشخیص نیاز به بازخوانی.</summary>
         public string Signature { get; set; } = string.Empty;
 
         /// <summary>شماره‌ی رسیدهای انبار متصل (referenceNo)، با «,» جدا شده</summary>
@@ -30,7 +30,7 @@ namespace NSShemroonPricingApp.Domain.Entities
         public int PfaId { get; set; }
         public decimal Qty { get; set; }
         public int UnitId { get; set; }
-        /// <summary>فی به ازای واحد سطر (UnitId)، بدون مالیات</summary>
+        /// <summary>فی خالص به ازای واحد سطر (UnitId)، پس از تخفیف و بدون مالیات.</summary>
         public decimal Fee { get; set; }
     }
 }

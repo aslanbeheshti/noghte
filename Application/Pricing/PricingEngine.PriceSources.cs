@@ -48,30 +48,36 @@ namespace NSShemroonPricingApp.Application.Pricing
         // ================================================================== ERP (فاز ۱)
 
         /// <summary>
-        /// روش فاز ۱ بدون تغییر: آخرین قیمت = purchase-invoices/last-purchase-price (تا امروز، نه تاریخ مبنا)،
-        /// میانگین = مانده‌ی جاری کاردکس مالی کالا در (دوره، انبار مبنا).
+        /// آخرین قیمت از سطر خالص صورتحساب و میانگین از ماندهٔ کاردکس مالی کالا در دوره و انبار مبنا.
         /// </summary>
         private sealed class ErpPriceSource : IPriceSource
         {
             private readonly PricingEngine _e;
+            private readonly AppPriceSource? _purchasePrices;
             private readonly ConcurrentDictionary<int, decimal?> _lastPrices = new();
             private readonly ConcurrentDictionary<int, List<ErpKardexItem>> _kardex = new();
             private readonly Dictionary<int, MovingAverageResult> _avgMemo = new();
 
-            public ErpPriceSource(PricingEngine engine) => _e = engine;
+            public ErpPriceSource(PricingEngine engine)
+            {
+                _e = engine;
+                if (engine._o.Invoices != null) _purchasePrices = new AppPriceSource(engine);
+            }
 
             public void UseStock(List<ErpInventoryItem>? stock) { }
 
             public void AddRaw(int productId, IReadOnlyCollection<int> pfaIds, Needs needs)
             {
-                foreach (var id in pfaIds) needs.LastPricePfas.Add(id);
+                if (_purchasePrices != null) _purchasePrices.AddRaw(productId, pfaIds, needs);
+                else foreach (var id in pfaIds) needs.LastPricePfas.Add(id);
                 if (_e._period != null && _e._o.FacilityId != null) needs.KardexProducts.Add(productId);
             }
 
             public IEnumerable<Func<CancellationToken, Task>> Prefetch(Needs needs)
             {
-                foreach (var pfaId in needs.LastPricePfas)
-                    yield return async token => _lastPrices[pfaId] = await _e._reader.GetLastPurchasePriceAsync(pfaId, token);
+                if (_purchasePrices == null)
+                    foreach (var pfaId in needs.LastPricePfas)
+                        yield return async token => _lastPrices[pfaId] = await _e._reader.GetLastPurchasePriceAsync(pfaId, token);
 
                 foreach (var productId in needs.KardexProducts)
                     yield return async token => _kardex[productId] =
@@ -79,8 +85,9 @@ namespace NSShemroonPricingApp.Application.Pricing
             }
 
             public (decimal? Fee, List<string> Warnings) LastPrice(int pfaId)
-                => (_lastPrices.TryGetValue(pfaId, out var fee) && fee is > 0 ? UnitBasis(fee.Value, _e.FactorOf(pfaId)) : null,
-                    new List<string>());
+                => _purchasePrices?.LastInvoicePrice(pfaId) ??
+                    (_lastPrices.TryGetValue(pfaId, out var fee) && fee is > 0 ? UnitBasis(fee.Value, _e.FactorOf(pfaId)) : null,
+                        new List<string>());
 
             public MovingAverageResult Average(int productId, IReadOnlyCollection<int> pfaIds)
             {
@@ -123,7 +130,7 @@ namespace NSShemroonPricingApp.Application.Pricing
             public OwnStockWalk? OwnWalk(int bomPfaId) => null;
             public decimal? AverageOn(int productId, IReadOnlyCollection<int> pfaIds, DateOnly day) => null;
 
-            // last-purchase-price در ERP واقعی قابل اتکا نیست و فاکتورها خوانده نمی‌شوند: میانگین ۳ خرید آخر ندارد
+            // حالت کاردکس مالی همچنان میانگین سه خرید آخر ندارد.
             public (decimal? Value, int Count, List<string> Warnings) Last3(int pfaId) => (null, 0, new List<string>());
         }
 
@@ -230,9 +237,16 @@ namespace NSShemroonPricingApp.Application.Pricing
             /// (بدون تقسیم دوباره بر unitFactor). مقدار گردش‌ها هم × unitFactor می‌شود (QtyFactor)، پس هر دو به واحد پایه‌اند.
             /// </summary>
             private decimal FeePerBase(int pfaId, PurchasePriceLine line, List<string> warnings)
+                => line.Fee / InvoiceQuantityFactor(pfaId, line, warnings);
+
+            private decimal InvoiceQuantityFactor(int pfaId, PurchasePriceLine line, List<string> warnings)
             {
                 var pfaUnit = _e._pfas.TryGetValue(pfaId, out var pf) ? pf.UnitId : 0;
-                if (line.UnitId <= 0 || line.UnitId == pfaUnit) return UnitBasis(line.Fee, _e.FactorOf(pfaId));
+                if (line.UnitId <= 0 || line.UnitId == pfaUnit)
+                {
+                    var factor = _e.FactorOf(pfaId);
+                    return factor > 0 ? factor : 1m;
+                }
 
                 var unit = _e.ProductUnitOfPfa(pfaId);
                 var rate = 1m;
@@ -241,14 +255,20 @@ namespace NSShemroonPricingApp.Application.Pricing
                     if (_e.ConversionRate(line.UnitId, unit) is decimal r) rate = r;
                     else warnings.Add(PricingWarnings.MissingConversion(_e.UnitName(line.UnitId), _e.UnitName(unit)));
                 }
-                return line.Fee / rate;
+                return rate;
+            }
+
+            public (decimal? Fee, List<string> Warnings) LastInvoicePrice(int pfaId)
+            {
+                var warnings = new List<string>();
+                var line = _index.LastOnOrBefore(pfaId, _e._o.Date);
+                return (line == null ? null : FeePerBase(pfaId, line, warnings), warnings);
             }
 
             public (decimal? Fee, List<string> Warnings) LastPrice(int pfaId)
             {
-                var warnings = new List<string>();
-                var line = _index.LastOnOrBefore(pfaId, _e._o.Date);
-                if (line != null) return (FeePerBase(pfaId, line, warnings), warnings);
+                var (fee, warnings) = LastInvoicePrice(pfaId);
+                if (fee.HasValue) return (fee, warnings);
                 // هیچ خرید تأییدشده‌ای تا تاریخ مبنا نیست: فی ایمپورت‌شده‌ی ابتدای دوره (همان فی به ازای واحد پایه که پیمایش میانگین می‌خورد)
                 if (_openingFees.TryGetValue(pfaId, out var opening) && opening > 0)
                 {
@@ -259,8 +279,8 @@ namespace NSShemroonPricingApp.Application.Pricing
             }
 
             /// <summary>
-            /// Σ(مقدار × فی) ÷ Σمقدار روی حداکثر ۳ خرید آخر، همه به واحد پایه: فی هر سطر با FeePerBase، و مقدار پایه = مقدار سطر × فی سطر ÷ فی پایه
-            /// (یعنی مبلغ سطر ÷ فی پایه، پس تبدیل واحد مقدار همان تبدیل فی است). سطرهای بدون مقدار وزن ندارند؛ اگر هیچ‌کدام مقدار ندارد، میانگین ساده.
+            /// جمع مبلغ خالص تقسیم بر مقدار به واحد پایه روی حداکثر ۳ خرید آخر.
+            /// سطرهای بدون مقدار وزن ندارند و اگر هیچ‌کدام مقدار ندارد، میانگین ساده محاسبه می‌شود.
             /// </summary>
             public (decimal? Value, int Count, List<string> Warnings) Last3(int pfaId)
             {
@@ -268,23 +288,21 @@ namespace NSShemroonPricingApp.Application.Pricing
                 var lines = _index.LastNOnOrBefore(pfaId, _e._o.Date, 3);
                 if (lines.Count == 0) return (null, 0, warnings);
 
-                var perBase = lines.Select(l => (Line: l, Fee: FeePerBase(pfaId, l, warnings))).Where(x => x.Fee > 0).ToList();
-                if (perBase.Count == 0) return (null, 0, warnings.Distinct().ToList());
+                var perBase = lines.Select(l => (Line: l, Factor: InvoiceQuantityFactor(pfaId, l, warnings))).ToList();
 
                 decimal amount = 0, qty = 0;
                 var used = 0;
-                foreach (var (line, fee) in perBase)
+                foreach (var (line, factor) in perBase)
                 {
                     if (line.Qty <= 0) continue;
-                    var lineAmount = line.Qty * line.Fee;
-                    amount += lineAmount;
-                    qty += lineAmount / fee;
+                    amount += line.Qty * line.Fee;
+                    qty += line.Qty * factor;
                     used++;
                 }
                 // تعداد = خریدهایی که واقعاً در میانگین آمدند؛ اگر هیچ‌کدام مقدار ندارد، میانگین ساده‌ی همه
                 return qty > 0
                     ? (amount / qty, used, warnings.Distinct().ToList())
-                    : (perBase.Average(x => x.Fee), perBase.Count, warnings.Distinct().ToList());
+                    : (perBase.Average(x => x.Line.Fee / x.Factor), perBase.Count, warnings.Distinct().ToList());
             }
 
             public MovingAverageResult Average(int productId, IReadOnlyCollection<int> pfaIds)
@@ -452,7 +470,7 @@ namespace NSShemroonPricingApp.Application.Pricing
             public void Trace(int pfaId, RawTrace trace)
             {
                 var (fee, lastWarnings) = LastPrice(pfaId);
-                trace.LastPrice = fee is > 0 ? fee : null;
+                trace.LastPrice = fee;
                 trace.LastFeeOnOrBefore = day =>
                 {
                     var line = _index.LastOnOrBefore(pfaId, day);

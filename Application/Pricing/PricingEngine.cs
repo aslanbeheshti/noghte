@@ -1048,7 +1048,7 @@ namespace NSShemroonPricingApp.Application.Pricing
             foreach (var id in candidates)
             {
                 var (fee, warnings) = _source.LastPrice(id);
-                if (fee is > 0)
+                if (fee is >= 0)
                 {
                     values.Add(fee.Value);
                     lastWarnings.AddRange(warnings);
@@ -1087,7 +1087,7 @@ namespace NSShemroonPricingApp.Application.Pricing
             {
                 var (value, n, w) = _source.Last3(id);
                 warnings.AddRange(w); // هشدار تبدیل واحد حتی وقتی Last3 قیمت نگرفت، تا «—» بی‌دلیل نماند
-                if (value is > 0)
+                if (value is >= 0)
                 {
                     values.Add(value.Value);
                     count = Math.Max(count, n);
@@ -1118,8 +1118,16 @@ namespace NSShemroonPricingApp.Application.Pricing
             }
             if (node.UnitHifo == null)
             {
-                node.IncompleteHifo = true;
-                node.HifoWarnings.Add(HifoWarnings.NoPrice);
+                if (node.UnitLast == 0 || node.UnitLast3 == 0)
+                {
+                    node.UnitHifo = 0;
+                    node.HifoSource = node.UnitLast == 0 ? HifoSources.Last : HifoSources.Last3;
+                }
+                else
+                {
+                    node.IncompleteHifo = true;
+                    node.HifoWarnings.Add(HifoWarnings.NoPrice);
+                }
             }
         }
 

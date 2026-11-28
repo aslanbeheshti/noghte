@@ -691,7 +691,8 @@ public sealed class HifoTests
     [Fact]
     public async Task Start_RunsEngineWithHifoLane_RowsCarryHifo()
     {
-        var erp = SpinachDish().Invoice(1, "2026-09-25", Spinach, 100m, qty: 2);
+        var erp = SpinachDish().Invoice(1, "2026-09-25", Spinach, 125m, qty: 2);
+        erp.InvoiceDetails[1]!.Items![0].DiscountAmount = 50m;
         var (sp, connection) = RunServices(erp);
         using var _ = connection;
         var runs = new HifoRunService(ScopeFactory(sp), Microsoft.Extensions.Logging.Abstractions.NullLogger<HifoRunService>.Instance);
@@ -705,6 +706,7 @@ public sealed class HifoTests
         var raw = Assert.Single(run.Rows!, r => !r.IsProduct);
         Assert.Equal(Spinach, raw.PfaId);
         Assert.Equal(100m, raw.HifoPrice);
+        Assert.Equal(100m, raw.Last3Price);
         Assert.Equal(HifoSources.Last, raw.HifoSource);
         var dish = Assert.Single(run.Rows!, r => r.IsProduct);
         Assert.Equal(Dish, dish.PfaId);

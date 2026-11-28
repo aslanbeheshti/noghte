@@ -54,6 +54,8 @@ namespace NSShemroonPricingApp.Application.Pricing
         /// </summary>
         public IReadOnlyDictionary<int, decimal>? FixedRawPrices { get; set; }
 
+        internal bool IncludeZeroFixedRawPrices { get; set; }
+
         /// <summary>
         /// «کالاهای بی‌هزینه» (تنظیمات): کد کالا یا کد PFA یکسان‌شده (<see cref="ZeroCostCodeList.Normalize"/>).
         /// کالای بدون BOM با این کد در همه‌ی روش‌ها (آخرین قیمت، میانگین، HIFO، قیمت ثابت مدل دوم) ۰ و کامل است.

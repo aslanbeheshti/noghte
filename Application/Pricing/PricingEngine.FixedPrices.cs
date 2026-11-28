@@ -10,7 +10,7 @@ namespace NSShemroonPricingApp.Application.Pricing
     public partial class PricingEngine
     {
         /// <summary>
-        /// مسیر HIFO یک کالای خام در حالت قیمت ثابت: قیمت هر واریانت از نقشه (فقط مثبت)، بعد قاعده‌ی چند واریانت.
+        /// مسیر HIFO یک کالای خام در حالت قیمت ثابت: قیمت هر واریانت از نقشهٔ اجرای ذخیره‌شده، بعد قاعده‌ی چند واریانت.
         /// هیچ قیمتی = ناقص با هشدار (مثل HIFO به والدها می‌رسد و بخش قیمت‌دار جمع می‌شود).
         /// </summary>
         private NodeCost FixedRawCost(int productId, List<int>? pfaIds)
@@ -20,7 +20,7 @@ namespace NSShemroonPricingApp.Application.Pricing
             var candidates = CandidatePfas(productId, pfaIds);
             foreach (var id in candidates)
             {
-                if (_o.FixedRawPrices!.TryGetValue(id, out var p) && p > 0) values.Add(p);
+                if (_o.FixedRawPrices!.TryGetValue(id, out var p) && (p > 0 || (p == 0 && _o.IncludeZeroFixedRawPrices))) values.Add(p);
             }
             if (values.Count > 0)
             {

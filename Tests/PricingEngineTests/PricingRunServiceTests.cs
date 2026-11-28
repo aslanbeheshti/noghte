@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSShemroonPricingApp.Application.Common;
@@ -5,13 +7,30 @@ using NSShemroonPricingApp.Application.Interfaces;
 using NSShemroonPricingApp.Application.Pricing;
 using NSShemroonPricingApp.Application.Services;
 using NSShemroonPricingApp.Domain.Entities;
+using NSShemroonPricingApp.Infrastructure.Persistence;
 using static PricingEngineTests.FakeErpReader;
 
 namespace PricingEngineTests;
 
 /// <summary>تنظیمات ذخیره‌شده واقعاً به موتور و به meta‌ی snapshot می‌رسند.</summary>
-public class PricingRunServiceTests
+public class PricingRunServiceTests : IDisposable
 {
+    private readonly SqliteConnection _connection = new("Data Source=:memory:");
+
+    private ServiceCollection CreateServices()
+    {
+        _connection.Open();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
+        using var db = new AppDbContext(options);
+        db.Database.EnsureCreated();
+        var services = new ServiceCollection();
+        services.AddScoped(_ => new AppDbContext(options));
+        services.AddScoped<IPurchaseInvoiceCacheService, PurchaseInvoiceCacheService>();
+        return services;
+    }
+
+    public void Dispose() => _connection.Dispose();
+
     [Fact]
     public async Task ComputeAsync_PassesRulePeriodAndFacilityFromSettings()
     {
@@ -19,9 +38,11 @@ public class PricingRunServiceTests
             .Product(2, 1, "R-102", "ران مرغ", 1, "کیلوگرم", 1, 21)
             .Product(30, 3, "F-301", "غذا", 1, "پرس")
             .Bom(300, Ing(2, 1m, 1, 20, 21))
-            .SimpleKardex(2, 1m, 50m);
-        erp.LastPrices[20] = 100m;
-        erp.LastPrices[21] = 300m;
+            .SimpleKardex(2, 1m, 50m)
+            .Invoice(1, "2026-09-23", 20, 100m)
+            .Invoice(2, "2026-09-23", 21, 400m, qty: 2);
+        erp.InvoiceDetails[2]!.Items![0].DiscountAmount = 200m;
+        erp.LastPrices[21] = 900m;
 
         var settings = new PricingSettings
         {
@@ -35,7 +56,7 @@ public class PricingRunServiceTests
             ReferenceFacilityTitle = "انبار مرکزی"
         };
 
-        var services = new ServiceCollection();
+        var services = CreateServices();
         services.AddSingleton<ISettingsService>(new FakeSettings(settings));
         services.AddSingleton<IErpClientFactory>(new FakeFactory(erp));
         services.AddSingleton<IOpeningBalanceStore>(new NoOpenings());
@@ -47,6 +68,8 @@ public class PricingRunServiceTests
 
         var row = Assert.Single(result.Rows, r => r.Kind != ProductKinds.Raw);
         Assert.Equal(300m, row.LastPrice);             // max، نه میانگین ۲۰۰
+        Assert.Equal(50m, row.AvgPrice);
+        Assert.Equal(2, erp.InvoiceDetailCalls.Count);
         Assert.Equal(7, result.Period!.Id);            // دوره‌ی ثابت
         Assert.All(erp.KardexCalls, c => { Assert.Equal(7, c.PeriodId); Assert.Equal(11, c.FacilityId); });
         Assert.NotEmpty(erp.KardexCalls);
@@ -66,8 +89,8 @@ public class PricingRunServiceTests
             .Product(5, 1, "W-501", "آب شرب", 1, "کیلوگرم")
             .Product(30, 3, "F-301", "سوپ", 1, "پرس")
             .Bom(300, Ing(2, 1m, 1), Ing(5, 0.8m, 1))
-            .SimpleKardex(2, 1m, 50m);
-        erp.LastPrices[20] = 100m;
+            .SimpleKardex(2, 1m, 50m)
+            .Invoice(1, "2026-09-23", 20, 100m);
 
         var settings = new PricingSettings
         {
@@ -79,7 +102,7 @@ public class PricingRunServiceTests
             ZeroCostCodes = "w-۵۰۱" // حروف کوچک و ارقام فارسی
         };
 
-        var services = new ServiceCollection();
+        var services = CreateServices();
         services.AddSingleton<ISettingsService>(new FakeSettings(settings));
         services.AddSingleton<IErpClientFactory>(new FakeFactory(erp));
         services.AddSingleton<IOpeningBalanceStore>(new NoOpenings());
@@ -107,8 +130,8 @@ public class PricingRunServiceTests
             .Product(5, 1, "W-501", "آب شرب", 1, "کیلوگرم")
             .Product(30, 3, "F-301", "سوپ", 1, "پرس")
             .Bom(300, Ing(2, 1m, 1), Ing(5, 0.8m, 1))
-            .SimpleKardex(2, 1m, 50m);
-        erp.LastPrices[20] = 100m;
+            .SimpleKardex(2, 1m, 50m)
+            .Invoice(1, "2026-09-23", 20, 100m);
 
         var settings = new PricingSettings
         {
@@ -120,7 +143,7 @@ public class PricingRunServiceTests
             BomExcludedCodes = "w-۵۰۱"
         };
 
-        var services = new ServiceCollection();
+        var services = CreateServices();
         services.AddSingleton<ISettingsService>(new FakeSettings(settings));
         services.AddSingleton<IErpClientFactory>(new FakeFactory(erp));
         services.AddSingleton<IOpeningBalanceStore>(new NoOpenings());

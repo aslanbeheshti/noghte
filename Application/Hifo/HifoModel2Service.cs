@@ -351,11 +351,11 @@ namespace NSShemroonPricingApp.Application.Hifo
             if (expectedRunId != null && expectedRunId != check.RunId) throw new PricingException(RunReplacedMessage);
 
             progress?.Report(new PricingProgress { Message = "در حال خواندن قیمت‌های HIFO روز ارزیابی و فروش سپیدز…" });
-            // قیمت HIFO مواد اولیه (ردیف‌های غیر BOM) اجرای روز ارزیابی؛ فقط قیمت مثبت (بی‌قیمت = ناقص، مثل HIFO)
+            // فی ذخیره‌شدهٔ مواد اولیهٔ اجرای روز ارزیابی، از جمله فی خالص صفر با تخفیف کامل.
             var prices = (await _db.HifoRunItems.AsNoTracking()
                     .Where(i => i.HifoRunId == check.RunId && i.HifoSource != HifoSources.Bom)
-                    .Select(i => new { i.PfaId, i.HifoPrice }).ToListAsync(ct))
-                .Where(i => i.HifoPrice is > 0)
+                    .Select(i => new { i.PfaId, i.HifoPrice, i.HifoSource }).ToListAsync(ct))
+                .Where(i => i.HifoPrice is > 0 || (i.HifoPrice == 0 && i.HifoSource is HifoSources.Last or HifoSources.Last3))
                 .GroupBy(i => i.PfaId).ToDictionary(g => g.Key, g => g.First().HifoPrice!.Value);
 
             var (fc, fcDays, err) = await _fc.GetDailyAsync(q.ToFoodCost(), ct);
@@ -408,6 +408,7 @@ namespace NSShemroonPricingApp.Application.Hifo
                         MaxConcurrency = 6,
                         ComputeHifo = true,
                         FixedRawPrices = prices,
+                        IncludeZeroFixedRawPrices = true,
                         ZeroCostCodes = ZeroCostCodeList.ToSet(settings.ZeroCostCodes),
                         BomExcludedCodes = ZeroCostCodeList.ToSet(settings.BomExcludedCodes)
                     });

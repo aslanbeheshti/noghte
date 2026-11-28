@@ -377,7 +377,7 @@ public sealed class AppPriceSourceTests : IDisposable
     // ------------------------------------------------------------------ source = ERP
 
     [Fact]
-    public async Task SourceErp_PhaseOneKardexAndEndpointUnchanged_NoAppCalls()
+    public async Task SourceErp_UsesInvoiceIndexForLastPriceAndFinancialKardexForAverage()
     {
         var erp = SpinachDish().WithDefaultPeriod()
             .Invoice(1, "2026-09-23", Spinach, 60m, referenceNos: "R-1")
@@ -388,8 +388,9 @@ public sealed class AppPriceSourceTests : IDisposable
         var result = await Run(erp, Options(erp, source: PriceSources.Erp));
 
         var row = RawRow(result);
-        Assert.Equal(75m, row.LastPrice);  // endpoint ERP
+        Assert.Equal(60m, row.LastPrice);
         Assert.Equal(70m, row.AvgPrice);   // مانده‌ی کاردکس
+        Assert.Equal(0, erp.LastPriceCalls);
         Assert.Equal(2, result.Period!.Id);
         Assert.Empty(erp.TransactionCalls);
         Assert.NotEmpty(erp.KardexCalls);
@@ -454,6 +455,29 @@ public sealed class AppPriceSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task InvoiceCache_LegacyGrossPriceExcludedAndRefetchedAsNetPrice()
+    {
+        var erp = new FakeErpReader().Invoice(1, "2026-09-23", Spinach, 100m, qty: 2, referenceNos: "R-1");
+        using (var db = new AppDbContext(_db))
+        {
+            db.PurchaseInvoiceCaches.Add(new PurchaseInvoiceCache
+            {
+                Id = 1, Status = 2, InvoiceDate = new DateOnly(2026, 9, 23), ReferenceNos = "R-1",
+                Signature = "2|2026-09-23|||",
+                Lines = new() { new() { PfaId = Spinach, Qty = 2, UnitId = 1, Fee = 100m } }
+            });
+            await db.SaveChangesAsync();
+            Assert.Null((await new PurchaseInvoiceCacheService(db).LoadIndexAsync()).ByReference("R-1", Spinach));
+        }
+
+        erp.InvoiceDetails[1]!.Items![0].DiscountAmount = 200m;
+        var result = await Refresh(erp);
+        Assert.Single(erp.InvoiceDetailCalls);
+        Assert.Equal(0m, result.Index.ByReference("R-1", Spinach)!.Fee);
+        Assert.Equal(0m, result.Index.LastOnOrBefore(Spinach, Today)!.Fee);
+    }
+
+    [Fact]
     public async Task InvoiceCache_UnreadableDetail_NotCached_RetriedNextRun()
     {
         var erp = new FakeErpReader().Invoice(1, "2026-09-23", Spinach, 100m);
@@ -476,11 +500,12 @@ public sealed class AppPriceSourceTests : IDisposable
     public async Task RunService_AppMode_LoadsInvoiceCacheAndOpeningFees()
     {
         var erp = SpinachDish()
-            .Invoice(18656, "2026-09-23", Spinach, 60m, qty: 10, referenceNos: "1405-01-01-0000010")
+            .Invoice(18656, "2026-09-23", Spinach, 80m, qty: 10, referenceNos: "1405-01-01-0000010")
             .Moves(Spinach,
                 Tx(1, "انبارگردانی", 18, "2026-09-22"),
                 Tx(1, "خرید", 10, "2026-09-23", "1405-01-01-0000010"),
                 Tx(-1, "انتقال", 10, "2026-09-24"));
+        erp.InvoiceDetails[18656]!.Items![0].DiscountAmount = 200m;
         using (var db = new AppDbContext(_db))
         {
             db.OpeningBalances.Add(new OpeningBalance { FacilityId = Facility, PfaId = Spinach, ProductId = 1, ProductCode = "1001037", Fee = 50m });
@@ -610,7 +635,7 @@ public sealed class AppPriceSourceTests : IDisposable
     }
 
     [Fact]
-    public void Index_WeightedSameUnitLines_ZeroFeeIgnored_SameReferenceLaterInvoiceWins()
+    public void Index_WeightedSameUnitLines_IncludesZeroFee_SameReferenceLaterInvoiceWins()
     {
         var d1 = new DateOnly(2026, 9, 23);
         var d2 = new DateOnly(2026, 9, 24);
@@ -622,7 +647,7 @@ public sealed class AppPriceSourceTests : IDisposable
             new CachedPurchaseInvoice { Id = 4, Date = d2, Status = 1, ReferenceNos = new[] { "R" }, Lines = new[] { (10, 1m, 1, 999m) } }
         });
 
-        Assert.Equal(175m, index.LastOnOrBefore(11, d1)!.Fee); // (1×100 + 3×200) / 4؛ سطر فی صفر کنار رفت
+        Assert.Equal(700m / 9m, index.LastOnOrBefore(11, d1)!.Fee);
         Assert.Equal(70m, index.ByReference("R", 10)!.Fee);    // دو فاکتور تأییدشده با یک رسید: جدیدتر
         Assert.Equal(3, index.ApprovedInvoiceCount);
         Assert.Equal(2, index.FirstOnOrAfter(10, d1)!.InvoiceId);

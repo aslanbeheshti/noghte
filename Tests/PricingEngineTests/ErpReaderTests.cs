@@ -81,6 +81,19 @@ public class ErpReaderTests
     }
 
     [Fact]
+    public async Task PurchaseInvoiceDetail_ReadsWholeLineDiscountSeparatelyFromTax()
+    {
+        var reader = Reader(_ => """
+            {"succeeded":true,"result":{"id":1,"items":[{"productFeatureApplicabilityId":10,"qty":2,"unitId":1,"fee":100,"discountAmount":20,"taxAmount":18}]}}
+            """);
+
+        var invoice = await reader.GetPurchaseInvoiceAsync(1);
+        var item = Assert.Single(invoice!.Items!);
+        Assert.Equal(100m, item.Fee);
+        Assert.Equal(20m, item.DiscountAmount);
+    }
+
+    [Fact]
     public async Task KardexSummary_PagedWithFacilityFilter_NonFatalIsNull_FatalPropagates()
     {
         var client = new StubClient(p => "{\"succeeded\":true,\"result\":{\"totalItems\":2,\"items\":[" +
