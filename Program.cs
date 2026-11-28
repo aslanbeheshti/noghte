@@ -57,6 +57,7 @@ builder.Services.AddScoped<IConsolidatedInvoiceService, ConsolidatedInvoiceServi
 builder.Services.AddScoped<ITransferInvoiceService, TransferInvoiceService>();
 builder.Services.AddScoped<IManualPriceService, ManualPriceService>();
 builder.Services.AddScoped<IItemKardexService, ItemKardexService>();
+builder.Services.AddScoped<PurchaseCostVarianceService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IDashboardService, DashboardService>();

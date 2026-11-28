@@ -312,8 +312,9 @@ namespace NSShemroonPricingApp.Infrastructure.ErpClient
                 throw new ErpException("فهرست «" + kind + "» ERP قابل خواندن نبود: " + ex.Message, 422, string.Empty, ex);
             }
             // سند تکراری (همان id مثبت در صفحه‌ی بعد) یک بار؛ id صفر/منفی تکراری حساب نمی‌شود؛ فیلتر بازه دوباره در اپ (روز تهران)
-            var unique = all.Where(d => d.Id <= 0).Concat(all.Where(d => d.Id > 0).GroupBy(d => d.Id).Select(g => g.First()));
-            var result = new ErpDocList();
+            var valid = all.Where(d => d != null).ToArray();
+            var unique = valid.Where(d => d.Id <= 0).Concat(valid.Where(d => d.Id > 0).GroupBy(d => d.Id).Select(g => g.First()));
+            var result = new ErpDocList { InvalidRecords = all.Count - valid.Length };
             foreach (var d in unique)
             {
                 var day = TehranTime.DayOf(DocDate(kind, d));

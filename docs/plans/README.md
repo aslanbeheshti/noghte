@@ -47,3 +47,4 @@
 | 2026-11-24 | «انحراف مصرف روزانه»: انحراف = موجودی لحظه‌ای ERP − پایان روز محاسبه‌شده؛ شمارش اختیاری و فقط نمایشی؛ migration `ConsumptionVarianceErpStockBasis` | `plan-ns-shemroon-branch-variance-erp-stock-basis.md` |
 | 2026-11-28 | قیمت واحد خالص صورتحساب خرید ERP | `plan-ns-shemroon-net-purchase-unit-price.md` |
 | 2026-11-28 | قیمت فروش استاندارد، بهای واحد و فودکاست واحد در جزئیات غذا | `plan-ns-shemroon-channel-food-cost-unit-detail.md` |
+| 2026-11-28 | علت تغییر هزینه خرید و اولین فاکتور گران‌تر | `plan-ns-shemroon-purchase-cost-variance.md` |

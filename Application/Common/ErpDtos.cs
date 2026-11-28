@@ -267,22 +267,65 @@ namespace NSShemroonPricingApp.Application.Common
     /// <summary>جزئیات یک فاکتور خرید (GET purchase-invoices/{id}).</summary>
     public class ErpPurchaseInvoice : ErpPurchaseInvoiceHeader
     {
+        public string? Number { get; set; }
+        public int? Supplier { get; set; }
+        public string? SupplierName { get; set; }
+        public List<ErpPurchaseInvoiceStatus>? StatusHistories { get; set; }
         public List<ErpPurchaseInvoiceItem>? Items { get; set; }
         /// <summary>رسیدهای انبار متصل به فاکتور (در سطح فاکتور، نه سطر)</summary>
         public List<ErpInvoiceInventoryTransaction>? InventoryTransactions { get; set; }
     }
 
+    public class ErpPurchaseInvoiceStatus
+    {
+        public int Status { get; set; }
+        public string? CreationDate { get; set; }
+    }
+
     public class ErpPurchaseInvoiceItem
     {
+        private decimal _fee;
         public int Id { get; set; }
         public int ProductId { get; set; }
         public int ProductFeatureApplicabilityId { get; set; }
         public decimal Qty { get; set; }
         public int UnitId { get; set; }
         /// <summary>فی به ازای واحد سطر (unitId)، بدون مالیات</summary>
-        public decimal Fee { get; set; }
+        public decimal Fee
+        {
+            get => _fee;
+            set { _fee = value; HasFee = true; }
+        }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        internal bool HasFee { get; private set; }
         /// <summary>مبلغ تخفیف کل سطر صورتحساب.</summary>
         public decimal? DiscountAmount { get; set; }
+
+        internal bool TryGetNetAmount(out decimal amount)
+        {
+            amount = 0;
+            var discount = DiscountAmount.GetValueOrDefault();
+            if (!HasFee || Qty <= 0 || Fee < 0 || discount < 0) return false;
+
+            try { amount = NetOfDiscount(Qty * Fee, discount); }
+            catch (OverflowException) { return false; }
+            return amount >= 0;
+        }
+
+        internal bool TryGetPricingNetFee(out decimal fee)
+        {
+            fee = Fee;
+            if (Fee <= 0) return false;
+            var discount = DiscountAmount.GetValueOrDefault();
+            if (discount == 0) return true;
+            if (Qty <= 0) return false;
+
+            fee = NetOfDiscount(Fee, discount / Qty);
+            return fee >= 0;
+        }
+
+        private static decimal NetOfDiscount(decimal gross, decimal discount) => gross - discount;
     }
 
     public class ErpInvoiceInventoryTransaction

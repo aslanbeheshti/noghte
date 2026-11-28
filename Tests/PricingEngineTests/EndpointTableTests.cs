@@ -483,6 +483,23 @@ public class EndpointTableTests
     }
 
     [Fact]
+    public async Task PurchaseCostVariance_RoutesAreReadOnlyAndAdminFinanceOnly()
+    {
+        var controller = typeof(PurchaseCostVarianceController);
+        var endpoints = Table.Value.Where(e => e.Controller == controller.FullName).OrderBy(e => e.Route).ToArray();
+        Assert.Equal(new[] { "GET /api/purchase-cost-variance/items", "GET /api/purchase-cost-variance/report" },
+            endpoints.Select(e => e.Verb + " " + Normalize(e.Route)));
+        foreach (var e in endpoints)
+        {
+            Assert.Equal(200, await PlatformMatrixTests.StatusFor(controller, e.Action, "Admin"));
+            Assert.Equal(200, await PlatformMatrixTests.StatusFor(controller, e.Action, "Finance"));
+            Assert.Equal(403, await PlatformMatrixTests.StatusFor(controller, e.Action, "Warehouse"));
+            Assert.Equal(403, await PlatformMatrixTests.StatusFor(controller, e.Action, "Viewer"));
+            Assert.Equal(401, await PlatformMatrixTests.StatusFor(controller, e.Action, null));
+        }
+    }
+
+    [Fact]
     public void ErpStatusReport_Routes_ViewAllThree_ComputeAdminFinance_NoPutDelete()
     {
         var routes = Table.Value.Where(e => e.Controller == typeof(ErpStatusReportController).FullName)

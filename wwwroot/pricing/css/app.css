@@ -1163,3 +1163,32 @@ th.cf-sorted{color:var(--primary-ink)}
 #hf-tabbar .hf-head{margin:0}
 /* کاشی‌های مواد اولیه/برنده‌ها/نیمه‌ساخته/ناقص در «محاسبات بهای تمام‌شده» نمایش داده نمی‌شوند (درخواست کاربر ۱۴۰۵/۰۸/۳۰؛ سه تب اول — بقیه‌ی تب‌ها از قبل پنهان بودند) */
 #v-hifo #hf-kpis{display:none!important}
+.pcv-inputs,.pcv-result{display:grid;gap:14px}
+.pcv-search{flex:1;min-width:min(100%,210px)}
+.pcv-items,.pcv-selected{display:flex;flex-wrap:wrap;gap:8px}
+.pcv-items label{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--line);border-radius:var(--r-sm)}
+.pcv-inputs p{margin:0}
+.pcv-inputs p:empty,.pcv-items:empty,.pcv-selected:empty{display:none}
+.pcv-selected .btn{min-width:0}
+.pcv-result{margin-top:14px}
+.pcv-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pcv-summary article,.pcv-panels article{min-width:0}
+.pcv-summary strong{display:block;margin:6px 0;font-size:clamp(17px,2vw,25px);font-variant-numeric:tabular-nums}
+.pcv-panels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.pcv-effects{width:100%;table-layout:fixed}
+.pcv-effects th,.pcv-effects td{padding:7px 5px;overflow-wrap:anywhere}
+.pcv-effects th:first-child{width:36%}
+.pcv-effects th:last-child{width:33%}
+.pcv-meter{display:block;direction:ltr;position:relative;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.pcv-meter i{position:absolute;background:var(--primary);height:100%}
+.pcv-meter i.pcv-negative{background:var(--ok)}
+.pcv-effect-amount{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:end}
+.pcv-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.pcv-pair div{padding:10px;border:1px solid var(--line);border-radius:var(--r-sm);overflow-wrap:anywhere}
+.pcv-pair strong{display:block;margin:4px 0}
+.pcv-details>summary{cursor:pointer;font-weight:700}
+.pcv-increases{margin-top:10px}
+.pcv-details .tbl-wrap{margin-top:10px}
+.pcv-doc-title{overflow-wrap:anywhere}
+@media(max-width:850px){.pcv-panels{grid-template-columns:1fr}}
+@media(max-width:590px){.pcv-summary,.pcv-pair{grid-template-columns:1fr}}

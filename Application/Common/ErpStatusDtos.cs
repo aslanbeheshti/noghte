@@ -103,6 +103,7 @@ namespace NSShemroonPricingApp.Application.Common
         public ErpDocList() { }
         public ErpDocList(IEnumerable<ErpDocHeader> items) : base(items) { }
         public int Undated { get; set; }
+        public int InvalidRecords { get; set; }
     }
 
     /// <summary>یک BOM در boms/{date} با نوعش (فقط برای شمارش و پوشش).</summary>

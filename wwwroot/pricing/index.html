@@ -53,6 +53,7 @@
           <button data-v="sales" data-roles="Admin,Finance" hidden><i class="ti ti-chart-arrows-vertical" aria-hidden="true"></i><span>مقایسه فروش و بهای ارسالی</span></button>
           <button data-v="chsales" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-arrows-split-2" aria-hidden="true"></i><span>فروش کالا به تفکیک کانال</span></button>
           <button data-v="erpstatus" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-report-analytics" aria-hidden="true"></i><span>گزارش وضعیت ERP</span></button>
+          <button data-v="purchase-variance" data-roles="Admin,Finance" hidden><i class="ti ti-chart-waterfall" aria-hidden="true"></i><span>علت تغییر هزینه خرید</span></button>
         </div>
       </div>
       <div class="nav-group" data-ng="base">
@@ -1324,6 +1325,35 @@
       </div>
     </section>
 
+    <section class="view pcv" id="v-purchase-variance">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-chart-waterfall"></i></span>
+          <div><h1>علت تغییر هزینه خرید</h1>
+            <p class="sub">فاکتورهای خرید تأییدشده پس از تخفیف، پیش از مالیات و برگشتی</p>
+          </div>
+        </div>
+      </div>
+      <div class="card pcv-inputs">
+        <form class="filters" id="pcv-search-form">
+          <div class="field pcv-search">
+            <label for="pcv-search">نام یا کد کالا</label>
+            <input id="pcv-search" type="search" value="مرغ" maxlength="80" autocomplete="off">
+          </div>
+          <button class="btn" type="submit"><i class="ti ti-search" aria-hidden="true"></i>جست‌وجو</button>
+        </form>
+        <p id="pcv-search-status" class="muted" role="status"></p>
+        <div id="pcv-items" class="pcv-items" role="group" aria-label="کالاهای پیدا شده"></div>
+        <div id="pcv-selected" class="pcv-selected" aria-label="کالاهای انتخاب‌شده"></div>
+        <form class="filters" id="pcv-run-form">
+          <div class="field"><label for="pcv-month">ماه گزارش</label><select id="pcv-month"></select></div>
+          <button class="btn primary" type="submit" id="pcv-run" disabled><i class="ti ti-calculator" aria-hidden="true"></i>مقایسه با ماه قبل</button>
+        </form>
+        <p id="pcv-status" class="muted" role="status"></p>
+      </div>
+      <div id="pcv-result" hidden></div>
+    </section>
+
     <!-- «گزارش وضعیت ERP» — api/erp-status-report: گزارش ذخیره‌شده‌ی هر ماه شمسی / بازه (Admin، Finance، Viewer بدون مبالغ)؛ «محاسبه» فقط Admin و Finance (GET از ERP) -->
     <section class="view" id="v-erpstatus">
       <div class="page-head">
@@ -1684,6 +1714,7 @@
 <script src="js/erpstatus.js"></script>
 <script src="js/chsales.js"></script>
 <script src="js/chfc.js"></script>
+<script src="js/purchase-variance.js"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>

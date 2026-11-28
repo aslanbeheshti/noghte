@@ -71,6 +71,7 @@
     if (v === 'sales') openSales();
     if (v === 'chsales' && window.ChannelSalesView) window.ChannelSalesView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran() });
     if (v === 'erpstatus' && window.ErpStatusView) window.ErpStatusView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran() });
+    if (v === 'purchase-variance' && window.PurchaseVarianceView) window.PurchaseVarianceView.open({ currency: cur(), today: PUB.todayTehran || J.todayTehran() });
     if (v === 'openings') { obErrors(null); loadOpenings(); }
     if (v === 'manualprices') openManualPrices();
     if (v === 'hifo' && window.HifoView) window.HifoView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran(), tab: sub || null });

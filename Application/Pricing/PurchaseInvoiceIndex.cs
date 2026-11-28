@@ -329,11 +329,7 @@ namespace NSShemroonPricingApp.Application.Pricing
                         entity.FetchedAt = now;
                         foreach (var item in detail.Items ?? new())
                         {
-                            var discount = item.DiscountAmount.GetValueOrDefault();
-                            if (item.ProductFeatureApplicabilityId <= 0 || item.Fee <= 0 ||
-                                (discount != 0 && item.Qty <= 0)) continue;
-                            var netFee = discount == 0 ? item.Fee : item.Fee - discount / item.Qty;
-                            if (netFee < 0) continue;
+                            if (item.ProductFeatureApplicabilityId <= 0 || !item.TryGetPricingNetFee(out var netFee)) continue;
                             entity.Lines.Add(new PurchaseInvoiceCacheLine
                             {
                                 PfaId = item.ProductFeatureApplicabilityId,
