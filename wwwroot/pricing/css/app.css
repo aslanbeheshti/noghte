@@ -1165,8 +1165,13 @@ th.cf-sorted{color:var(--primary-ink)}
 #v-hifo #hf-kpis{display:none!important}
 .pcv-inputs,.pcv-result{display:grid;gap:14px}
 .pcv-search{flex:1;min-width:min(100%,210px)}
-.pcv-items,.pcv-selected{display:flex;flex-wrap:wrap;gap:8px}
-.pcv-items label{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--line);border-radius:var(--r-sm)}
+.pcv-items{list-style:none;margin:0;padding:0;max-height:18rem;overflow:auto;border:1px solid var(--line);border-radius:var(--r-sm)}
+.pcv-items li+li{border-top:1px solid var(--line)}
+.pcv-items label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 12px;cursor:pointer}
+.pcv-items label:hover,.pcv-items label:has(input:checked){background:var(--primary-tint-2)}
+.pcv-items label span{overflow-wrap:anywhere}
+.pcv-items input{margin:0}
+.pcv-selected{display:flex;flex-wrap:wrap;gap:8px}
 .pcv-inputs p{margin:0}
 .pcv-inputs p:empty,.pcv-items:empty,.pcv-selected:empty{display:none}
 .pcv-selected .btn{min-width:0}

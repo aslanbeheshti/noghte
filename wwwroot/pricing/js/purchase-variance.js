@@ -61,8 +61,8 @@
     message.textContent = r.data.truncated ? (state.matches.length ? 'بخشی از نتایج در دسترس است.' :
       'فهرست ERP کامل خوانده نشد و در بخش خوانده‌شده کالایی پیدا نشد.') : state.matches.length ? '' : 'کالایی پیدا نشد.';
     $('#pcv-items').innerHTML = state.matches.map(function (item) {
-      return '<label><input type="checkbox" value="' + item.pfaId + '">' + esc(item.title) +
-        ' <small class="muted"><bdi>' + esc(item.code) + '</bdi></small></label>';
+      return '<li><label><input type="checkbox" value="' + item.pfaId + '"><span>' + esc(item.title) +
+        '</span><small class="muted"><bdi>' + esc(item.code) + '</bdi></small></label></li>';
     }).join('');
     controls();
   }
