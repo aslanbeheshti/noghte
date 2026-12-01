@@ -36,6 +36,25 @@ python3 -m http.server 8080
 
 بعد `http://localhost:8080` را باز کن.
 
+## سورس واقعی
+
+`NSShemroonPricingApp/` — سورس کامل برنامه (ASP.NET Core + `wwwroot`) از بستهٔ تحویل ۱۴۰۵-۰۹-۰۸.
+مستندات تحویل در `NSShemroonPricingApp/docs-handoff/`.
+
+## کارت «تحلیل تغییر فودکست» (جدید)
+
+زیر کارت «بهای تمام‌شده و فودکاست» در داشبورد پنل مرکزی:
+
+| فایل | نقش |
+|---|---|
+| `Application/Hifo/FoodCostChangeService.cs` | تفکیک تغییر: حجم، نرخ مواد، ترکیب منو، ترکیب×نرخ، اثر متقابل |
+| `Controllers/FoodCostChangeController.cs` | `GET /api/hifo/food-cost-change` |
+| `wwwroot/pricing/js/fc-change.js` | فیلترها، کارت‌های KPI، نمودار پل، جدول غذاها |
+| `wwwroot/pricing/js/app.js` | ثبت کارت با کلید `fcchange` |
+| `wwwroot/pricing/index.html` | مارک‌آپ کارت |
+
+پیش‌نمایش استاتیک (دادهٔ نمونه): `real-ui/pricing/index.html` → بخش داشبورد.
+
 ## رابط واقعی (real-ui)
 
 نسخهٔ استاتیک رابط کاربری واقعی پروژه، برای دیدن بدون سرور:
