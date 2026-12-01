@@ -36,6 +36,26 @@
   فقط همان پوشهٔ `preview` سرو می‌شود، ولی برای دادهٔ واقعی از تونل عمومی استفاده نکن.
 - برای توقف: `Ctrl+C` در مک، بستن پنجره در ویندوز.
 
+## اگر مک هشدار «Apple could not verify» داد
+فایل‌های `.command` که از اینترنت دانلود می‌شوند امضای اپل ندارند و Gatekeeper جلویشان را می‌گیرد.
+این خطای اسکریپت نیست. سه راه:
+
+**۱) از ترمینال (ساده‌ترین):**
+```bash
+cd ~/Downloads/foodcost-preview
+xattr -d com.apple.quarantine tunnel.command serve.command
+bash tunnel.command
+```
+
+**۲) راست‌کلیک → Open** روی فایل، و در هشدار دوباره Open. یک بار کافی است.
+
+**۳) بدون اسکریپت:**
+```bash
+cd ~/Downloads/foodcost-preview
+python3 -m http.server 8080 &
+cloudflared tunnel --url http://localhost:8080
+```
+
 ## چه چیزی زنده است
 - فیلتر شعبه (۳ شعبه)، دورهٔ مقایسه (ماه‌به‌ماه / سه‌ماهه)، دستهٔ کالا.
 - چهار KPI: فودکست دو دوره، درصد تغییر، سهم از فروش، اثر قیمت.
