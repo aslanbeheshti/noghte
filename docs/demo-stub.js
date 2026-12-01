@@ -151,7 +151,22 @@
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     if (url.indexOf('/api/auth/me') >= 0) return fake(ME);
     if (url.indexOf('/api/auth/logout') >= 0) return fake({ success: true });
+    if (url.indexOf('/api/auth/login') >= 0) {
+      var body = {};
+      try { body = JSON.parse((init && init.body) || '{}'); } catch (e) { }
+      var m = body.module === 'branch' ? 'branch' : 'pricing';
+      var who = Object.assign({}, ME, {
+        module: m, token: 'demo-token',
+        redirect: m === 'branch' ? 'branch/dashboard.html' : 'pricing/index.html'
+      });
+      return fake(who);
+    }
     if (url.indexOf('/api/hifo/food-cost-change') >= 0) return fake(fcChangePayload());
+    if (url.indexOf('/api/auth/branch-users') >= 0) return fake([
+      { facilityId: 43, facilityName: 'شمرون مرکزی', usernames: ['admin', 'markaz'] },
+      { facilityId: 49, facilityName: 'شعبهٔ ونک', usernames: ['vanak'] },
+      { facilityId: 47, facilityName: 'شعبهٔ سعادت‌آباد', usernames: ['saadat'] }
+    ]);
     if (url.indexOf('/api/branches') >= 0) return fake(BRANCHES);
     if (url.indexOf('/api/') >= 0) return fake(payload());
     return orig ? orig(input, init) : fake(payload());

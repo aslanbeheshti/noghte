@@ -107,6 +107,16 @@
 
 <script src="../demo-stub.js"></script>
 <script src="../shared/js/session.js"></script>
+<script>
+/* تور ایمنی نمای استاتیک: هیچ صفحه‌ای نباید به ریشهٔ دامنه (صفحهٔ ورود واقعی) بپرد. */
+(function(){ var n=0; var t=setInterval(function(){
+  if (window.Session && window.Session.toLogin) {
+    window.Session.toLogin = function(){ /* بی‌اثر در نمای استاتیک */ };
+    clearInterval(t);
+  }
+  if (++n > 40) clearInterval(t);
+}, 50); })();
+</script>
 <script src="../shared/js/ui.js"></script>
 <script src="../shared/js/shell.js"></script>
 <script src="js/common.js"></script>
