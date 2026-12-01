@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>ثبت حواله | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+  /* فرم‌ها: در موبایل تک‌ستونی */
+  .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px 20px}
+  #facilityCostCenterSettings .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;align-items:end;margin-top:14px}
+  #facilityCostCenterSettings .field{min-width:0}
+  #facilityCostCenterSettings select{box-sizing:border-box;min-width:0}
+  @media (max-width:640px){#facilityCostCenterSettings .form-grid{grid-template-columns:minmax(0,1fr)}}
+  .add-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:14px;align-items:end}
+  .add-grid .add-name{grid-column:span 2}
+  @media (max-width:520px){.add-grid .add-name{grid-column:auto}}
+  .filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
+
+  /* جست‌وجوی کالا */
+  .search-wrap{position:relative}
+  .search-wrap.search{max-width:none}
+  .search-results{position:absolute;z-index:20;inset-inline:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow-hover);max-height:240px;overflow-y:auto;display:none}
+  .search-result-item{display:block;width:100%;text-align:right;background:transparent;border:0;border-bottom:1px solid var(--line);padding:9px 14px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+  .search-result-item:last-child{border-bottom:0}
+  .search-result-item:hover,.search-result-item:focus-visible{background:var(--primary-tint-2);color:var(--primary-ink)}
+  .search-results .sr-msg{padding:10px 14px;font-size:12.5px;color:var(--danger)}
+
+  /* لیست حواله‌ها: ردیف بازشونده */
+  .detail-row td{padding:0;border-bottom:0;white-space:normal}
+  tbody tr.detail-row:hover td{background:transparent}
+  .detail-panel{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-md);padding:14px;margin:6px 12px 12px;display:none}
+  .detail-panel table{min-width:0;background:var(--white)}
+  .msg-ok{color:var(--ok)}
+  .msg-err{color:var(--danger)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-issuance">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-file-plus"></i></span>
+            <div>
+              <h1>ثبت حواله</h1>
+              <p class="sub">ثبت موقت انواع حواله (انتقال، تست، پرسنلی، فروش، ضایعات، ...) در ERP و پیگیری حواله‌های ثبت‌شده.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpis" id="issuanceKpis"></div>
+
+        <details class="panel" id="wasteReasonSettings" hidden>
+          <summary>تنظیم ریزعلت‌های ضایعات شعب</summary>
+          <p class="muted">ریزعلت‌هایی را انتخاب کنید که در حوالهٔ ضایعات برای همهٔ شعب نمایش داده شوند.</p>
+          <div id="wasteReasonChoices" class="form-grid"></div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="clearWasteReasonSettings" disabled>پاک کردن انتخاب‌ها</button>
+            <button type="button" class="btn primary" id="saveWasteReasonSettings" disabled>ذخیرهٔ ریزعلت‌های مجاز</button>
+          </div>
+          <p id="wasteReasonSettingsStatus" class="status" role="status"></p>
+        </details>
+
+        <details class="panel" id="facilityCostCenterSettings" hidden>
+          <summary>تنظیم مرکز هزینهٔ شعب</summary>
+          <div class="form-grid">
+            <div class="field">
+              <label for="costCenterFacility">شعبه</label>
+              <select id="costCenterFacility" disabled></select>
+            </div>
+            <div class="field">
+              <label for="assignedCostCenter">مرکز هزینهٔ حوالهٔ پرسنلی و ملزومات مصرفی</label>
+              <select id="assignedCostCenter" disabled></select>
+            </div>
+          </div>
+          <div class="btn-row"><button type="button" class="btn primary" id="saveFacilityCostCenter" disabled>ذخیرهٔ مرکز هزینهٔ شعبه</button></div>
+          <p id="facilityCostCenterStatus" class="status" role="status"></p>
+        </details>
+
+        <div class="steps">
+          <div class="panel">
+            <h2><span class="step-num">۱</span>اطلاعات حواله</h2>
+            <div class="form-grid">
+              <div class="field">
+                <label for="issuanceDate_jalali">تاریخ</label>
+                <input type="date" id="issuanceDate">
+              </div>
+              <div class="field">
+                <label for="purpose">دلیل حواله</label>
+                <select id="purpose" onchange="onPurposeChange()"></select>
+              </div>
+              <div class="field" id="destinationCell">
+                <label for="destinationFacility">مقصد (شعبه)</label>
+                <select id="destinationFacility"></select>
+              </div>
+              <div class="field" id="wasteReasonCell" style="display:none;">
+                <label for="wasteReason">ریزعلت ضایعات</label>
+                <select id="wasteReason"></select>
+                <p id="wasteReasonStatus" class="status" role="status"></p>
+              </div>
+              <div class="field" id="costCenterCell" style="display:none;">
+                <label for="costCenter">مرکز هزینه <span class="muted">(الزامی)</span></label>
+                <select id="costCenter" required aria-required="true"></select>
+                <div id="costCenterError" class="msg-err" style="display:none;margin-top:6px;font-size:12px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2><span class="step-num">۲</span>افزودن کالا</h2>
+            <div class="search-wrap search">
+              <i class="ti ti-search" aria-hidden="true"></i>
+              <input type="text" id="itemSearchBox" placeholder="حداقل ۲ حرف از نام کالا را تایپ کنید..." aria-label="جست‌وجوی کالا" autocomplete="off">
+              <div id="searchResults" class="search-results"></div>
+            </div>
+            <div class="add-grid">
+              <div class="field add-name">
+                <label for="selectedItemName">کالای انتخاب‌شده</label>
+                <input type="text" id="selectedItemName" placeholder="کالای انتخاب‌شده" readonly>
+              </div>
+              <div class="field">
+                <label for="selectedUnitTitle">واحد</label>
+                <input type="text" id="selectedUnitTitle" placeholder="واحد" readonly>
+              </div>
+              <div class="field">
+                <label for="selectedQty">مقدار</label>
+                <input type="number" id="selectedQty" placeholder="مقدار">
+              </div>
+              <button type="button" class="btn soft" onclick="addItemToList()"><i class="ti ti-plus" aria-hidden="true"></i>افزودن به لیست</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2><span class="step-num">۳</span>اقلام حواله</h2>
+            <div class="tbl-wrap" id="itemsWrap" hidden>
+              <table id="itemsTable">
+                <thead><tr><th>کالا</th><th>واحد</th><th class="n">مقدار</th><th></th></tr></thead>
+                <tbody id="itemsTableBody"></tbody>
+              </table>
+            </div>
+            <div id="noItemsMsg" class="empty">
+              <div class="empty-st">
+                <span class="ei" aria-hidden="true"><i class="ti ti-inbox"></i></span>
+                <b>هنوز کالایی اضافه نشده.</b>
+                <span>کالا را در مرحله‌ی ۲ جست‌وجو و به لیست اضافه کنید.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel panel-accent">
+            <div class="btn-row" style="justify-content:flex-start;margin-top:0;">
+              <button type="button" class="btn primary" id="submitIssuanceBtn" onclick="submitIssuance()"><i class="ti ti-send" aria-hidden="true"></i>ثبت موقت حواله در ERP</button>
+            </div>
+            <div id="submitMsg" style="margin-top:16px;"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="card-head">
+            <h2><i class="ti ti-list-details" aria-hidden="true"></i>لیست حواله‌های ثبت‌شده</h2>
+          </div>
+          <p class="muted" style="margin:0 0 12px;">روی هر ردیف کلیک کنید تا اقلام آن حواله را ببینید.</p>
+          <div class="filter-grid">
+            <input type="text" id="searchBox" placeholder="جست‌وجو با شماره سند..." aria-label="جست‌وجو با شماره سند">
+            <select id="filterPurpose" aria-label="فیلتر دلیل"><option value="">همه‌ی دلایل</option></select>
+            <select id="filterStatus" aria-label="فیلتر وضعیت"><option value="">همه‌ی وضعیت‌ها</option></select>
+            <div><input type="date" id="filterDateFrom" title="از تاریخ" aria-label="از تاریخ"></div>
+            <div><input type="date" id="filterDateTo" title="تا تاریخ" aria-label="تا تاریخ"></div>
+          </div>
+          <div class="btn-row" style="justify-content:flex-start;">
+            <button type="button" class="btn" onclick="loadMyIssuances()"><i class="ti ti-refresh" aria-hidden="true"></i>جست‌وجو / به‌روزرسانی</button>
+          </div>
+
+          <div id="listLoading" class="loading" style="display:none;margin-top:14px;">در حال بارگذاری...</div>
+          <div class="tbl-wrap" id="issuancesWrap" style="margin-top:14px;" hidden>
+            <table id="issuancesTable">
+              <thead><tr><th>شماره سند</th><th>تاریخ</th><th>دلیل</th><th>مقصد</th><th>مرکز هزینه</th><th>وضعیت</th></tr></thead>
+              <tbody id="issuancesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script src="js/jalali.js"></script>
+<script>
+    initShell();
+
+    var issuanceItems = [];
+    var selectedItem = null;
+    var searchTimer = null;
+    var TRANSFER_PURPOSE_CODE = 7;
+    var WASTE_PURPOSE_CODE = 2;
+    var COST_CENTER_PURPOSE_CODES = [4, 10]; // پرسنلی، ملزومات مصرفی (/enums/ISSUANCE-PURPOSE-TYPE)
+    var costCentersLoaded = false;
+    var branchCostCenter = '';
+    var wasteReasonsReady = false;
+    var wasteReasonsRequest = 0;
+    function requiresCostCenter(purpose) { return COST_CENTER_PURPOSE_CODES.indexOf(purpose) !== -1; }
+    var currentIssuancesData = [];
+    var isAdmin = localStorage.getItem('role') === 'SuperAdmin';
+    var TEMP_STATUS_CODE = 1; // تاییدشده (/enums/INVENTORY-TRANSACTION-STATUS-TYPE): ۱=موقت
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    // کاشی‌های بالای صفحه فقط از داده‌ی همین صفحه
+    function renderKpis() {
+        var transfers = currentIssuancesData.filter(function (i) { return !!i.destinationFacilityTitle; }).length;
+        UI.kpis(document.getElementById('issuanceKpis'), [
+            { label: 'اقلام حواله‌ی جاری', value: issuanceItems.length.toLocaleString('fa-IR'), icon: 'shopping-cart', accent: true, hint: 'هنوز ثبت نشده' },
+            { label: 'حواله‌های فهرست', value: currentIssuancesData.length.toLocaleString('fa-IR'), icon: 'file-invoice', hint: 'با فیلترهای فعلی' },
+            { label: 'حواله‌های انتقال در فهرست', value: transfers.toLocaleString('fa-IR'), icon: 'truck-delivery', hint: 'دارای شعبه‌ی مقصد' }
+        ]);
+    }
+    renderKpis();
+
+    document.getElementById('issuanceDate').value = new Date().toISOString().split('T')[0];
+    JalaliDate.initJalaliDateInput('issuanceDate');
+
+    document.getElementById('filterDateFrom').value = '';
+    document.getElementById('filterDateTo').value = '';
+    JalaliDate.initJalaliDateInput('filterDateFrom');
+    JalaliDate.initJalaliDateInput('filterDateTo');
+
+    async function loadFacilities() {
+        var select = document.getElementById('destinationFacility');
+        var facilities = await apiGet('/api/branch/Issuance/facilities');
+        if (apiFailed(facilities) || !Array.isArray(facilities)) {
+            select.innerHTML = '<option value="">لیست شعب دریافت نشد</option>';
+            if (facilities) notify(apiErrorMessage(facilities, 'دریافت لیست شعب ناموفق بود.'), true);
+            return;
+        }
+        select.innerHTML = '<option value="">انتخاب مقصد...</option>';
+        facilities.forEach(function (f) {
+            var opt = document.createElement('option');
+            opt.value = f.id;
+            opt.textContent = f.title;
+            select.appendChild(opt);
+        });
+    }
+
+    async function loadPurposes() {
+        var select = document.getElementById('purpose');
+        var filterSelect = document.getElementById('filterPurpose');
+        var purposes = await apiGet('/api/branch/Issuance/purposes');
+
+        if (apiFailed(purposes) || !Array.isArray(purposes)) {
+            select.innerHTML = '<option value="">لیست دلایل دریافت نشد</option>';
+            if (purposes) notify(apiErrorMessage(purposes, 'دریافت دلایل حواله ناموفق بود.'), true);
+            onPurposeChange();
+            return;
+        }
+
+        select.innerHTML = '<option value="">انتخاب دلیل...</option>';
+        purposes.forEach(function (p) {
+            var opt = document.createElement('option');
+            opt.value = p.code;
+            opt.textContent = p.title;
+            select.appendChild(opt);
+
+            var fopt = document.createElement('option');
+            fopt.value = p.code;
+            fopt.textContent = p.title;
+            filterSelect.appendChild(fopt);
+        });
+        onPurposeChange();
+    }
+
+    async function loadWasteReasons() {
+        var requestId = ++wasteReasonsRequest;
+        var select = document.getElementById('wasteReason');
+        var status = document.getElementById('wasteReasonStatus');
+        var previous = select.value;
+        wasteReasonsReady = false;
+        select.disabled = true;
+        UI.status(status, 'در حال دریافت ریزعلت‌ها…');
+        updateSubmitBlock();
+        var reasons = await apiGet('/api/branch/Issuance/waste-reasons');
+        if (requestId !== wasteReasonsRequest) return;
+
+        if (apiFailed(reasons) || !Array.isArray(reasons)) {
+            select.innerHTML = '<option value="">لیست ریزعلت‌ها دریافت نشد</option>';
+            if (reasons) UI.status(status, apiErrorMessage(reasons, 'دریافت ریزعلت‌های ضایعات ناموفق بود.'), 'err');
+            return;
+        }
+        if (!reasons.length) {
+            select.innerHTML = '<option value="">ریزعلت فعالی در دسترس نیست</option>';
+            UI.status(status, 'فهرست ریزعلت‌های مجاز را با ادمین کل بررسی کنید.', 'err');
+            return;
+        }
+
+        select.innerHTML = '<option value="">انتخاب ریزعلت...</option>';
+        reasons.forEach(function (r) {
+            var opt = document.createElement('option');
+            opt.value = r.code;
+            opt.textContent = r.title;
+            select.appendChild(opt);
+        });
+        if (reasons.some(function (reason) { return String(reason.code) === previous; })) select.value = previous;
+        select.disabled = false;
+        wasteReasonsReady = true;
+        UI.status(status, '');
+        updateSubmitBlock();
+    }
+
+    var wasteSettingsPanel = document.getElementById('wasteReasonSettings');
+    var wasteSettingsStatus = document.getElementById('wasteReasonSettingsStatus');
+    var wasteChoices = document.getElementById('wasteReasonChoices');
+    var saveWasteSettings = document.getElementById('saveWasteReasonSettings');
+    var clearWasteSettings = document.getElementById('clearWasteReasonSettings');
+    var wasteSettingsBusy = false;
+    wasteSettingsPanel.hidden = !isAdmin || Session.isImpersonating();
+
+    function renderWasteSettings(settings) {
+        var allowed = settings.allowedCodes == null ? null : new Set(settings.allowedCodes);
+        wasteChoices.replaceChildren();
+        settings.options.forEach(function (reason) {
+            var label = document.createElement('label');
+            var box = document.createElement('input');
+            box.type = 'checkbox';
+            box.value = reason.code;
+            box.checked = allowed === null || allowed.has(reason.code);
+            label.append(box, ' ' + reason.title);
+            wasteChoices.append(label);
+        });
+        if (allowed === null) UI.status(wasteSettingsStatus, 'تا نخستین ذخیره، همهٔ ریزعلت‌های فعال ERP نمایش داده می‌شوند.');
+        else UI.status(wasteSettingsStatus, '');
+    }
+
+    function setWasteSettingsBusy(busy) {
+        wasteSettingsBusy = busy;
+        saveWasteSettings.disabled = clearWasteSettings.disabled = busy || !wasteChoices.childElementCount;
+        wasteChoices.querySelectorAll('input').forEach(function (box) { box.disabled = busy; });
+    }
+
+    wasteSettingsPanel.addEventListener('toggle', async function () {
+        if (!wasteSettingsPanel.open || wasteSettingsPanel.hidden || wasteSettingsBusy) return;
+        setWasteSettingsBusy(true);
+        UI.status(wasteSettingsStatus, 'در حال دریافت فهرست ERP…');
+        try {
+            var result = await apiGet('/api/branch/Issuance/waste-reason-settings');
+            if (apiFailed(result) || !Array.isArray(result.options)) {
+                UI.status(wasteSettingsStatus, apiErrorMessage(result, 'دریافت تنظیمات ناموفق بود. پنل را دوباره باز کنید.'), 'err');
+                return;
+            }
+            renderWasteSettings(result);
+        } finally { setWasteSettingsBusy(false); }
+    });
+
+    clearWasteSettings.addEventListener('click', function () {
+        wasteChoices.querySelectorAll('input').forEach(function (box) { box.checked = false; });
+    });
+
+    saveWasteSettings.addEventListener('click', async function () {
+        if (wasteSettingsBusy || wasteSettingsPanel.hidden) return;
+        var allowedCodes = Array.from(wasteChoices.querySelectorAll('input:checked'), function (box) { return Number(box.value); });
+        if (!allowedCodes.length) {
+            UI.status(wasteSettingsStatus, 'حداقل یک ریزعلت را انتخاب کنید.', 'err');
+            return;
+        }
+        setWasteSettingsBusy(true);
+        try {
+            var result = await apiPut('/api/branch/Issuance/waste-reason-settings', { allowedCodes: allowedCodes });
+            if (apiFailed(result) || !Array.isArray(result.options)) {
+                UI.status(wasteSettingsStatus, apiErrorMessage(result, 'ذخیرهٔ تنظیمات ناموفق بود.'), 'err');
+                return;
+            }
+            renderWasteSettings(result);
+            UI.status(wasteSettingsStatus, 'ریزعلت‌های مجاز شعب ذخیره شدند.', 'ok');
+        } finally { setWasteSettingsBusy(false); }
+    });
+
+    // مراکز هزینه فقط از ERP (enums/COST-CENTER، فعال‌ها به ترتیب ERP)؛ کاربر فقط از همین فهرست انتخاب می‌کند.
+    async function loadCostCenters() {
+        var select = document.getElementById('costCenter');
+        var errorEl = document.getElementById('costCenterError');
+
+        costCentersLoaded = false;
+        branchCostCenter = '';
+        select.disabled = true;
+        select.innerHTML = '<option value="">در حال دریافت مراکز هزینه…</option>';
+        errorEl.style.display = 'none';
+        updateSubmitBlock();
+
+        var centers = await apiGet('/api/branch/Issuance/cost-centers');
+        if (!centers) return; // 401: به صفحه‌ی ورود رفته
+
+        var problem = null;
+        if (apiFailed(centers) || !Array.isArray(centers)) {
+            problem = apiErrorMessage(centers, 'دریافت مراکز هزینه از ERP ناموفق بود؛ دوباره تلاش کنید.');
+        } else if (centers.length === 0) {
+            problem = isAdmin ? 'در ERP هیچ مرکز هزینهٔ فعالی تعریف نشده است.' : 'مرکز هزینهٔ فعال برای شعبهٔ شما مشخص نشده است. با ادمین کل هماهنگ کنید.';
+        }
+
+        if (problem) {
+            select.innerHTML = '<option value="">مرکز هزینه‌ای برای انتخاب نیست</option>';
+            errorEl.innerHTML = esc(problem) + ' ثبت حواله‌ی «پرسنلی» و «ملزومات مصرفی» فعلاً ممکن نیست. ' +
+                '<button type="button" class="btn sm" onclick="loadCostCenters()"><i class="ti ti-refresh" aria-hidden="true"></i>تلاش دوباره</button>';
+            errorEl.style.display = 'block';
+            updateSubmitBlock();
+            return;
+        }
+
+        costCentersLoaded = true;
+        select.disabled = false;
+        errorEl.style.display = 'none';
+        select.innerHTML = !isAdmin && centers.length === 1 ? '' : '<option value="">انتخاب مرکز هزینه...</option>';
+        centers.forEach(function (c) {
+            var opt = document.createElement('option');
+            opt.value = c.code;
+            opt.textContent = c.title;
+            select.appendChild(opt);
+        });
+        if (!isAdmin && centers.length === 1) {
+            branchCostCenter = String(centers[0].code);
+            select.value = branchCostCenter;
+        }
+        updateSubmitBlock();
+    }
+
+    var facilityCostCenterPanel = document.getElementById('facilityCostCenterSettings');
+    var costCenterFacility = document.getElementById('costCenterFacility');
+    var assignedCostCenter = document.getElementById('assignedCostCenter');
+    var saveFacilityCostCenter = document.getElementById('saveFacilityCostCenter');
+    var facilityCostCenterStatus = document.getElementById('facilityCostCenterStatus');
+    facilityCostCenterPanel.hidden = !isAdmin || Session.isImpersonating();
+
+    facilityCostCenterPanel.addEventListener('toggle', async function () {
+        if (!facilityCostCenterPanel.open || facilityCostCenterPanel.hidden || costCenterFacility.options.length) return;
+        costCenterFacility.replaceChildren(new Option('در حال دریافت شعب…', ''));
+        var facilities = await apiGet('/api/branch/BranchOrder/facilities');
+        costCenterFacility.replaceChildren();
+        if (!Array.isArray(facilities) || !facilities.length) {
+            UI.status(facilityCostCenterStatus, apiErrorMessage(facilities, 'شعبه‌ای برای تنظیم مرکز هزینه در دسترس نیست.'), 'err');
+            return;
+        }
+        costCenterFacility.append(new Option('انتخاب شعبه…', ''));
+        facilities.forEach(function (facility) { costCenterFacility.append(new Option(facility.name, facility.id)); });
+        costCenterFacility.disabled = false;
+        UI.status(facilityCostCenterStatus, '');
+    });
+
+    function renderFacilityCostCenter(settings) {
+        var automatic = settings.options.find(function (option) { return option.code === settings.automaticCode; });
+        var automaticLabel = automatic ? 'خودکار — ' + automatic.title : 'خودکار — مرکز هم‌نام پیدا نشد';
+        assignedCostCenter.replaceChildren(new Option(automaticLabel, ''));
+        settings.options.forEach(function (center) { assignedCostCenter.append(new Option(center.title, center.code)); });
+        var invalid = settings.assignedCode != null && !settings.options.some(function (center) { return center.code === settings.assignedCode; });
+        if (invalid) assignedCostCenter.append(new Option('مرکز فعلی در ERP غیرفعال است', settings.assignedCode));
+        assignedCostCenter.value = settings.assignedCode == null ? '' : String(settings.assignedCode);
+        UI.status(facilityCostCenterStatus, invalid ? 'یک مرکز هزینهٔ فعال برای شعبه انتخاب کنید.' : '', invalid ? 'err' : '');
+    }
+
+    async function changeFacilityCostCenter(save) {
+        var facility = costCenterFacility.value;
+        assignedCostCenter.disabled = saveFacilityCostCenter.disabled = true;
+        if (!facility) {
+            assignedCostCenter.replaceChildren();
+            UI.status(facilityCostCenterStatus, '');
+            return;
+        }
+        costCenterFacility.disabled = true;
+        if (!save) assignedCostCenter.replaceChildren();
+        UI.status(facilityCostCenterStatus, save ? 'در حال ذخیره…' : 'در حال دریافت مراکز هزینه…');
+        try {
+            var url = '/api/branch/Issuance/cost-center-settings?facilityId=' + encodeURIComponent(facility);
+            var result = save ? await apiPut(url, { costCenter: assignedCostCenter.value ? Number(assignedCostCenter.value) : null }) : await apiGet(url);
+            if (apiFailed(result) || !Array.isArray(result.options)) {
+                UI.status(facilityCostCenterStatus, apiErrorMessage(result, 'دریافت یا ذخیرهٔ مرکز هزینه ناموفق بود.'), 'err');
+                return;
+            }
+            renderFacilityCostCenter(result);
+            if (save) UI.status(facilityCostCenterStatus, 'مرکز هزینهٔ شعبه ذخیره شد.', 'ok');
+        } finally {
+            costCenterFacility.disabled = false;
+            assignedCostCenter.disabled = saveFacilityCostCenter.disabled = !assignedCostCenter.options.length;
+        }
+    }
+
+    costCenterFacility.addEventListener('change', function () { changeFacilityCostCenter(false); });
+    saveFacilityCostCenter.addEventListener('click', function () { changeFacilityCostCenter(true); });
+
+    async function loadStatuses() {
+        var filterSelect = document.getElementById('filterStatus');
+        var statuses = await apiGet('/api/branch/Issuance/statuses');
+
+        if (apiFailed(statuses) || !Array.isArray(statuses)) {
+            if (statuses) notify(apiErrorMessage(statuses, 'دریافت لیست وضعیت‌ها ناموفق بود.'), true);
+            return;
+        }
+
+        statuses.forEach(function (s) {
+            var opt = document.createElement('option');
+            opt.value = s.code;
+            opt.textContent = s.title;
+            filterSelect.appendChild(opt);
+        });
+    }
+
+    function onPurposeChange() {
+        var purpose = parseInt(document.getElementById('purpose').value);
+        document.getElementById('destinationCell').style.display = (purpose === TRANSFER_PURPOSE_CODE) ? '' : 'none';
+        document.getElementById('wasteReasonCell').style.display = (purpose === WASTE_PURPOSE_CODE) ? '' : 'none';
+        if (purpose === WASTE_PURPOSE_CODE) loadWasteReasons();
+        var needsCostCenter = requiresCostCenter(purpose);
+        document.getElementById('costCenterCell').style.display = needsCostCenter ? '' : 'none';
+        if (!needsCostCenter || !isAdmin) document.getElementById('costCenter').value = needsCostCenter ? branchCostCenter : '';
+        updateSubmitBlock();
+    }
+
+    // اگر فهرست مراکز هزینه نیامده باشد، دکمه‌ی ثبت فقط برای پرسنلی/ملزومات مصرفی قفل است.
+    // در حین ثبت (isSubmitting) دکمه قفل می‌ماند؛ بارگذاری دیرهنگام مراکز هزینه آن را باز نمی‌کند.
+    var isSubmitting = false;
+    function updateSubmitBlock() {
+        var purpose = parseInt(document.getElementById('purpose').value);
+        document.getElementById('submitIssuanceBtn').disabled = isSubmitting || (requiresCostCenter(purpose) && !costCentersLoaded) ||
+            (purpose === WASTE_PURPOSE_CODE && !wasteReasonsReady);
+    }
+
+    document.getElementById('itemSearchBox').addEventListener('input', function () {
+        var query = this.value;
+        clearTimeout(searchTimer);
+
+        if (query.trim().length < 2) {
+            document.getElementById('searchResults').style.display = 'none';
+            return;
+        }
+
+        searchTimer = setTimeout(async function () {
+            var results = await apiGet('/api/branch/Issuance/search-items?query=' + encodeURIComponent(query));
+            if (apiFailed(results) || !Array.isArray(results)) {
+                var box = document.getElementById('searchResults');
+                if (!results) { box.style.display = 'none'; return; }
+                box.innerHTML = '<div class="sr-msg">' + esc(apiErrorMessage(results, 'جست‌وجوی کالا ناموفق بود.')) + '</div>';
+                box.style.display = 'block';
+                return;
+            }
+            renderSearchResults(results);
+        }, 400);
+    });
+
+    function renderSearchResults(results) {
+        var box = document.getElementById('searchResults');
+        box.innerHTML = '';
+
+        if (results.length === 0) {
+            box.style.display = 'none';
+            return;
+        }
+
+        results.forEach(function (r) {
+            var item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'search-result-item';
+            item.textContent = r.itemName + ' (شناسه: ' + r.itemId + ')';
+            item.onclick = function () {
+                selectedItem = r;
+                document.getElementById('selectedItemName').value = r.itemName;
+                document.getElementById('selectedUnitTitle').value = r.unitTitle;
+                document.getElementById('itemSearchBox').value = '';
+                box.style.display = 'none';
+                document.getElementById('selectedQty').focus();
+            };
+            box.appendChild(item);
+        });
+
+        box.style.display = 'block';
+    }
+
+    function addItemToList() {
+        if (!selectedItem) {
+            notify('لطفاً اول یک کالا را از لیست جست‌وجو انتخاب کنید.', true);
+            return;
+        }
+
+        var qty = parseFloat(document.getElementById('selectedQty').value);
+        if (isNaN(qty) || qty <= 0) {
+            notify('لطفاً مقدار معتبر وارد کنید.', true);
+            return;
+        }
+
+        issuanceItems.push({
+            itemId: selectedItem.itemId,
+            itemName: selectedItem.itemName,
+            unitId: selectedItem.unitId,
+            unitTitle: selectedItem.unitTitle,
+            qty: qty
+        });
+
+        renderItemsTable();
+
+        selectedItem = null;
+        document.getElementById('selectedItemName').value = '';
+        document.getElementById('selectedUnitTitle').value = '';
+        document.getElementById('selectedQty').value = '';
+    }
+
+    function renderItemsTable() {
+        var body = document.getElementById('itemsTableBody');
+        body.innerHTML = '';
+
+        issuanceItems.forEach(function (item, index) {
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<td>' + esc(item.itemName) + '</td>' +
+                '<td>' + esc(item.unitTitle) + '</td>' +
+                '<td class="n">' + item.qty + '</td>' +
+                '<td><button type="button" class="btn sm danger" onclick="removeItem(' + index + ')"><i class="ti ti-trash" aria-hidden="true"></i>حذف</button></td>';
+            body.appendChild(tr);
+        });
+
+        document.getElementById('itemsWrap').hidden = issuanceItems.length === 0;
+        document.getElementById('noItemsMsg').style.display = issuanceItems.length === 0 ? 'block' : 'none';
+        renderKpis();
+    }
+
+    function removeItem(index) {
+        issuanceItems.splice(index, 1);
+        renderItemsTable();
+    }
+
+    async function submitIssuance() {
+        var msgBox = document.getElementById('submitMsg');
+
+        var purpose = parseInt(document.getElementById('purpose').value);
+        var date = document.getElementById('issuanceDate').value;
+        var isTransfer = purpose === TRANSFER_PURPOSE_CODE;
+        var isWaste = purpose === WASTE_PURPOSE_CODE;
+        var destinationFacilityId = isTransfer ? parseInt(document.getElementById('destinationFacility').value) : null;
+        var wasteReason = isWaste ? parseInt(document.getElementById('wasteReason').value) : null;
+        var needsCostCenter = requiresCostCenter(purpose);
+        var costCenterValue = document.getElementById('costCenter').value;
+        var costCenter = (needsCostCenter && costCenterValue !== '') ? parseInt(costCenterValue) : null;
+
+        if (!purpose) {
+            msgBox.innerHTML = '<div class="error-box">لطفاً دلیل حواله را انتخاب کنید.</div>';
+            return;
+        }
+        if (isTransfer && !destinationFacilityId) {
+            msgBox.innerHTML = '<div class="error-box">برای دلیل «انتقال»، انتخاب مقصد الزامی است.</div>';
+            return;
+        }
+        if (isWaste && !wasteReason) {
+            msgBox.innerHTML = '<div class="error-box">برای دلیل «ضایعات»، انتخاب ریزعلت الزامی است.</div>';
+            return;
+        }
+        if (needsCostCenter && !costCentersLoaded) {
+            msgBox.innerHTML = '<div class="error-box">فهرست مراکز هزینه از ERP دریافت نشده؛ ثبت این حواله ممکن نیست. «تلاش دوباره» را بزنید.</div>';
+            return;
+        }
+        if (needsCostCenter && costCenterValue === '') {
+            msgBox.innerHTML = '<div class="error-box">مرکز هزینه را انتخاب کنید</div>';
+            return;
+        }
+        if (issuanceItems.length === 0) {
+            msgBox.innerHTML = '<div class="error-box">حداقل یک قلم کالا اضافه کنید.</div>';
+            return;
+        }
+
+        var ok = await confirmDialog({
+            title: 'ثبت موقت حواله',
+            message: 'این حواله به‌صورت موقت در ERP ثبت می‌شود؟',
+            confirmText: 'ثبت حواله'
+        });
+        if (!ok) return;
+
+        msgBox.innerHTML = '<div class="loading">در حال ثبت و تأیید...</div>';
+
+        isSubmitting = true;
+        updateSubmitBlock();
+        var result;
+        try {
+            result = await apiPost('/api/branch/Issuance/register', {
+                destinationFacilityId: destinationFacilityId,
+                purpose: purpose,
+                date: date,
+                items: issuanceItems.map(function (i) {
+                    return { itemId: i.itemId, unitId: i.unitId, qty: i.qty };
+                }),
+                wasteReason: wasteReason,
+                costCenter: costCenter
+            });
+        } finally {
+            isSubmitting = false;
+            updateSubmitBlock();
+        }
+
+        if (!result) { msgBox.innerHTML = ''; return; }
+
+        if (!apiFailed(result) && result.success) {
+            msgBox.innerHTML = '<div class="success-box">' + esc(result.message) + (result.referenceNo ? ' — شماره سند: ' + esc(result.referenceNo) : '') + '</div>';
+            issuanceItems = [];
+            renderItemsTable();
+            document.getElementById('costCenter').value = '';
+            onPurposeChange();
+            loadMyIssuances();
+        } else {
+            msgBox.innerHTML = '<div class="error-box">' + esc(apiErrorMessage(result, 'ثبت حواله ناموفق بود.')) + '</div>';
+            if (isWaste) loadWasteReasons();
+            if (needsCostCenter) loadCostCenters();
+        }
+    }
+
+    async function loadMyIssuances() {
+        var search = document.getElementById('searchBox').value;
+        var purpose = document.getElementById('filterPurpose').value;
+        var status = document.getElementById('filterStatus').value;
+        var dateFrom = document.getElementById('filterDateFrom').value;
+        var dateTo = document.getElementById('filterDateTo').value;
+
+        document.getElementById('listLoading').style.display = 'flex';
+        document.getElementById('issuancesWrap').hidden = true;
+
+        var params = [];
+        if (search && search.trim()) params.push('search=' + encodeURIComponent(search.trim()));
+        if (purpose) params.push('purpose=' + purpose);
+        if (status) params.push('status=' + status);
+        if (dateFrom) params.push('dateFrom=' + dateFrom);
+        if (dateTo) params.push('dateTo=' + dateTo);
+
+        var path = '/api/branch/Issuance/my-issuances' + (params.length > 0 ? '?' + params.join('&') : '');
+
+        var data = await apiGet(path);
+        document.getElementById('listLoading').style.display = 'none';
+        if (!data) return;
+
+        var body = document.getElementById('issuancesTableBody');
+        body.innerHTML = '';
+
+        if (apiFailed(data) || !Array.isArray(data)) {
+            currentIssuancesData = [];
+            body.innerHTML = UI.emptyRow(6, { icon: 'alert-triangle', title: apiErrorMessage(data, 'دریافت لیست حواله‌ها ناموفق بود.'), hint: 'دوباره «جست‌وجو / به‌روزرسانی» را بزنید.' });
+            document.getElementById('issuancesWrap').hidden = false;
+            renderKpis();
+            return;
+        }
+        currentIssuancesData = data;
+
+        if (currentIssuancesData.length === 0) {
+            body.innerHTML = UI.emptyRow(6, { icon: 'file-search', title: 'حواله‌ای یافت نشد.', hint: 'فیلترها را تغییر دهید.' });
+        }
+
+        currentIssuancesData.forEach(function (item, index) {
+            var occuredDate = new Date(item.occuredOn).toLocaleDateString('fa-IR');
+            var tr = document.createElement('tr');
+            tr.className = 'issuance-row click';
+            tr.tabIndex = 0;
+            tr.onclick = function () { toggleIssuanceDetail(index); };
+            tr.onkeydown = function (e) {
+                if (e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleIssuanceDetail(index); }
+            };
+            tr.innerHTML =
+                '<td>' + esc(item.referenceNo || '—') + '</td>' +
+                '<td>' + occuredDate + '</td>' +
+                '<td>' + esc(item.purposeTitle || '—') + '</td>' +
+                '<td>' + esc(item.destinationFacilityTitle || '—') + '</td>' +
+                '<td>' + esc(item.costCenterTitle || '—') + '</td>' +
+                '<td><span class="badge">' + esc(item.statusName || '—') + '</span></td>';
+            body.appendChild(tr);
+
+            var detailRow = document.createElement('tr');
+            detailRow.className = 'detail-row';
+            var detailCell = document.createElement('td');
+            detailCell.colSpan = 6;
+            detailCell.innerHTML = '<div class="detail-panel" id="issuance-detail-' + index + '"></div>';
+            detailRow.appendChild(detailCell);
+            body.appendChild(detailRow);
+        });
+
+        document.getElementById('issuancesWrap').hidden = false;
+        renderKpis();
+    }
+
+    async function toggleIssuanceDetail(index) {
+        var panel = document.getElementById('issuance-detail-' + index);
+        var isOpen = panel.style.display === 'block';
+
+        if (isOpen) {
+            panel.style.display = 'none';
+            return;
+        }
+
+        if (!panel.dataset.loaded) {
+            panel.innerHTML = '<div class="loading">در حال بارگذاری جزئیات...</div>';
+            panel.style.display = 'block';
+
+            var issuanceId = currentIssuancesData[index].issuanceId;
+            var detail = await apiGet('/api/branch/Issuance/' + issuanceId);
+
+            if (apiFailed(detail)) {
+                panel.innerHTML = '<p class="msg-err" style="margin:0;">' + esc(detail ? apiErrorMessage(detail, 'جزئیات پیدا نشد.') : 'جزئیات پیدا نشد.') + '</p>';
+                return;
+            }
+
+            var html = '';
+            if (detail.costCenter || detail.costCenterTitle) {
+                html += '<p class="detail-cost-center" style="margin:0 0 10px;">مرکز هزینه: <b>' +
+                    esc(detail.costCenterTitle || ('کد ' + detail.costCenter)) + '</b></p>';
+            }
+            html += '<table><thead><tr><th>کالا</th><th>واحد</th><th class="n">مقدار</th></tr></thead><tbody>';
+            (detail.items || []).forEach(function (it) {
+                html += '<tr><td>' + esc(it.itemName) + '</td><td>' + esc(it.unitTitle) + '</td><td class="n">' + it.qty + '</td></tr>';
+            });
+            html += '</tbody></table>';
+
+            if (isAdmin && detail.status === TEMP_STATUS_CODE) {
+                html += '<div class="btn-row" style="justify-content:flex-start;margin-top:14px;">' +
+                    '<button type="button" class="btn primary sm" onclick="confirmIssuance(' + issuanceId + ', this)"><i class="ti ti-circle-check" aria-hidden="true"></i>تایید نهایی</button>' +
+                    '<span class="confirm-msg"></span>' +
+                    '</div>';
+            }
+
+            panel.innerHTML = html;
+            panel.dataset.loaded = '1';
+        } else {
+            panel.style.display = 'block';
+        }
+    }
+
+    async function confirmIssuance(issuanceId, buttonEl) {
+        var ok = await confirmDialog({
+            title: 'تأیید نهایی حواله',
+            message: 'این حواله به‌صورت نهایی در ERP تأیید می‌شود؟',
+            confirmText: 'تأیید نهایی'
+        });
+        if (!ok) return;
+
+        var msgEl = buttonEl.parentElement.querySelector('.confirm-msg');
+        buttonEl.disabled = true;
+
+        var result = await apiPost('/api/branch/Issuance/' + issuanceId + '/confirm', {});
+
+        if (!result) {
+            buttonEl.disabled = false;
+            return;
+        }
+
+        if (!apiFailed(result) && result.success) {
+            msgEl.innerHTML = '<span class="msg-ok">' + esc(result.message) + '</span>';
+            await loadMyIssuances();
+        } else {
+            msgEl.innerHTML = '<span class="msg-err">' + esc(apiErrorMessage(result, 'تأیید حواله ناموفق بود.')) + '</span>';
+            buttonEl.disabled = false;
+        }
+    }
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('.search-wrap')) {
+            document.getElementById('searchResults').style.display = 'none';
+        }
+    });
+
+    loadFacilities();
+    loadPurposes();
+    loadCostCenters();
+    loadStatuses();
+    loadMyIssuances();
+</script>
+</body>
+</html>

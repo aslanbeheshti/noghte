@@ -232,7 +232,52 @@
           <p class="hint" id="dc-hint"></p>
         </div>
       </div>
-      </div><!-- /d-body -->
+      <!-- تحلیل تغییر فودکست — api/hifo/food-cost-change؛ دو دوره از همان گزارش فودکاست ٪، شکسته به اثر حجم، نرخ، ترکیب منو -->
+      <div class="card ds-card fc-card" data-dk="fcchange" id="d-fcchange" hidden>
+        <div class="card-head">
+          <h2><i class="ti ti-chart-bar-popular" aria-hidden="true"></i>تحلیل تغییر فودکست</h2>
+          <div class="btn-row ds-act">
+            <button type="button" class="btn ghost sm" data-goto="hifo">فودکاست ٪ (سپیدز)<i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <div class="filters fc-ctl">
+          <div class="field"><label for="fc-month">دوره</label><select id="fc-month"></select></div>
+          <div class="field"><label for="fc-compare">مقایسه با</label><select id="fc-compare"></select></div>
+          <div class="field"><label for="fc-branch">شعبه</label><select id="fc-branch"><option value="">همه‌ی شعب</option></select></div>
+          <button type="button" class="btn primary" id="fc-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <div class="status" id="fc-status" role="status"></div>
+        <div class="ds-stats" id="fc-stats"></div>
+        <div id="fc-empty"></div>
+        <div id="fc-body" hidden>
+          <h3 class="dc-sub">پل تغییر هزینهٔ مواد</h3>
+          <div class="chart" id="fc-bridge"></div>
+          <div class="ch-legend" id="fc-legend"></div>
+          <h3 class="dc-sub">اثر هر غذا در تغییر</h3>
+          <div class="filters fc-search">
+            <div class="field"><label for="fc-q" class="sr-only">جستجوی غذا</label>
+              <input id="fc-q" type="search" placeholder="جستجوی نام یا کد غذا" autocomplete="off"></div>
+          </div>
+          <div class="tbl-wrap">
+            <table class="fc-tbl">
+              <thead><tr>
+                <th scope="col">غذا</th>
+                <th scope="col">مقدار دوره</th>
+                <th scope="col">مقدار مبنا</th>
+                <th scope="col">بهای واحد دوره</th>
+                <th scope="col">بهای واحد مبنا</th>
+                <th scope="col">اثر نرخ</th>
+                <th scope="col">اثر مقدار</th>
+                <th scope="col">تغییر هزینه</th>
+                <th scope="col">سهم</th>
+              </tr></thead>
+              <tbody id="fc-tbody"></tbody>
+            </table>
+          </div>
+          <p class="hint" id="fc-hint"></p>
+        </div>
+      </div>
+            </div><!-- /d-body -->
       <!-- صحنه‌ی تزئینی: وانت فرش‌باکس از انبار مرکزی بار می‌گیرد و به شعبه باغ فردوس می‌برد (فقط صفحه‌های عریض) -->
     </section>
 
@@ -1719,6 +1764,7 @@
 <script src="js/chsales.js"></script>
 <script src="js/chfc.js"></script>
 <script src="js/purchase-variance.js"></script>
+<script src="js/fc-change.js"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>

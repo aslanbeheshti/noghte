@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="NSShemroonPricingApp.csproj" />
+  <Folder Name="/Tests/">
+    <Project Path="Tests/PricingEngineTests/PricingEngineTests.csproj" />
+  </Folder>
+</Solution>

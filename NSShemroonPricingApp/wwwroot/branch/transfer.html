@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>رسیدهای دریافتی | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+  /* ردیف هر حواله = کارت بازشونده */
+  .transfer-row{background:var(--surface);border-radius:var(--r-md);box-shadow:var(--shadow);padding:14px 18px;margin-bottom:10px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;transition:box-shadow .2s}
+  .transfer-row:hover{box-shadow:var(--shadow-hover)}
+  .transfer-row:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  .transfer-row-info{display:flex;gap:8px 24px;flex-wrap:wrap;font-size:13px;color:var(--ink-2);min-width:0}
+  .transfer-row-info .ti{color:var(--primary);font-size:16px;vertical-align:-3px;margin-left:4px}
+  .transfer-detail{background:var(--surface-2);border:1px solid var(--line);border-radius:0 0 var(--r-md) var(--r-md);margin:-14px 0 12px;padding:18px;display:none}
+  .transfer-detail .tbl-wrap table{min-width:520px}
+  .msg-ok{color:var(--ok)}
+  .msg-err{color:var(--danger)}
+  .list-tools{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+  .list-tools .hint{margin:0;flex:1 1 280px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-transfer">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-truck-delivery"></i></span>
+            <div>
+              <h1>رسیدهای دریافتی</h1>
+              <p class="sub">انتقال‌های ناتمام از شعب دیگر، ثبت دریافت و مشاهده‌ی رسیدهای تأییدشده.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpis" id="transferKpis"></div>
+
+        <div class="tab-bar" role="tablist">
+          <button type="button" class="tab-btn active" id="tabBtnPending" role="tab" aria-selected="true" onclick="switchTab('pending')">رسیدهای موقت</button>
+          <button type="button" class="tab-btn" id="tabBtnConfirmed" role="tab" aria-selected="false" onclick="switchTab('confirmed')">رسیدهای تأییدشده</button>
+          <button type="button" class="tab-btn" id="tabBtnDrafts" role="tab" aria-selected="false" onclick="switchTab('drafts')" hidden>پیش‌نویس‌های شعب</button>
+        </div>
+
+        <div id="panelPending">
+          <div class="panel">
+            <div class="list-tools">
+              <p id="transferHint" class="hint"></p>
+              <button type="button" class="btn" onclick="loadIncoming()"><i class="ti ti-refresh" aria-hidden="true"></i>به‌روزرسانی لیست</button>
+            </div>
+            <p class="status" id="pendingStatus"></p>
+          </div>
+
+          <div id="loading" class="loading">در حال بارگذاری...</div>
+          <div id="emptyMsg" class="empty" style="display:none;">
+            <div class="empty-st">
+              <span class="ei" aria-hidden="true"><i class="ti ti-inbox"></i></span>
+              <b>هیچ حواله‌ی ناتمامی برای این شعبه یافت نشد.</b>
+            </div>
+          </div>
+          <div id="transfersContainer"></div>
+        </div>
+
+        <div id="panelConfirmed" style="display:none;">
+          <div class="panel">
+            <div class="list-tools">
+              <p class="hint">لیست رسیدهایی که در ERP نهایی/تأیید شده‌اند (فقط مشاهده).</p>
+              <button type="button" class="btn" onclick="loadConfirmedReceipts()"><i class="ti ti-refresh" aria-hidden="true"></i>به‌روزرسانی لیست</button>
+            </div>
+            <p class="status" id="confirmedStatus"></p>
+          </div>
+
+          <div id="confirmedLoading" class="loading" style="display:none;">در حال بارگذاری...</div>
+          <div id="confirmedEmptyMsg" class="empty" style="display:none;">
+            <div class="empty-st">
+              <span class="ei" aria-hidden="true"><i class="ti ti-file-check"></i></span>
+              <b>هیچ رسید تأییدشده‌ای یافت نشد.</b>
+            </div>
+          </div>
+          <div id="confirmedContainer"></div>
+        </div>
+
+        <div id="panelDrafts" hidden>
+          <div class="panel">
+            <div class="list-tools">
+              <p class="hint">مقدار حواله و مقدار پیشنهادی شعبه را بررسی کنید و سپس رسید را برای ERP تأیید کنید.</p>
+              <button type="button" class="btn" onclick="loadDrafts()"><i class="ti ti-refresh" aria-hidden="true"></i>به‌روزرسانی لیست</button>
+            </div>
+            <p class="status" id="draftStatus" role="status"></p>
+          </div>
+          <div id="draftQueue"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script>
+    initShell();
+
+    var transfersData = [];
+    var confirmedData = [];
+    var confirmedLoaded = false;
+    var isAdmin = localStorage.getItem('role') === 'SuperAdmin';
+    var canApproveDrafts = isAdmin && !Session.isImpersonating();
+    var incomingBusy = false;
+    var receiving = new Set();
+    var draftBusy = false;
+    document.getElementById('tabBtnDrafts').hidden = !canApproveDrafts;
+    // ثبت/ویرایش دریافتی: ادمین کل و کاربر شعبه (سرور فقط حواله‌های مقصد شعبه‌ی خود کاربر را می‌پذیرد)
+    var canReceive = isAdmin || localStorage.getItem('role') === 'Branch';
+    // «ثبت اصلاحات»: تنظیم هر شعبه در «مدیریت کاربران»؛ منبع اصلی canEditReceipts از /api/auth/me (رویداد shell:me).
+    // تا رسیدن پاسخ: ادمین کل و نشست «ورود به‌جای کاربر» مجاز؛ بقیه مقدار ذخیره‌شده‌ی آخرین me (Session.save)؛
+    // اگر هنوز نامعلوم است دکمه پنهان و راهنما خنثی. سرور هم دریافت با اصلاحات را جداگانه رد می‌کند.
+    var storedCanEdit = localStorage.getItem('canEditReceipts');
+    var canEditReceiptsKnown = isAdmin || !!(window.Session && Session.isImpersonating && Session.isImpersonating()) ||
+        storedCanEdit === 'true' || storedCanEdit === 'false';
+    var canEditReceipts = isAdmin || !!(window.Session && Session.isImpersonating && Session.isImpersonating()) || storedCanEdit === 'true';
+    window.addEventListener('shell:me', function (e) {
+        var me = e.detail || {};
+        canEditReceiptsKnown = true;
+        canEditReceipts = me.canEditReceipts === true;
+        applyCorrectionsPermission();
+    });
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    // کاشی‌ها فقط از داده‌ی همین صفحه؛ تأییدشده‌ها تا باز شدن تب بارگذاری نمی‌شوند
+    function renderKpis() {
+        var itemCount = 0;
+        var sources = {};
+        (transfersData || []).forEach(function (t) {
+            itemCount += (t.items || []).length;
+            if (t.sourceFacilityTitle) sources[t.sourceFacilityTitle] = true;
+        });
+        UI.kpis(document.getElementById('transferKpis'), [
+            { label: 'رسیدهای موقت', value: (transfersData || []).length.toLocaleString('fa-IR'), icon: 'truck-delivery', accent: true, hint: 'در انتظار دریافت' },
+            { label: 'اقلام در انتظار', value: itemCount.toLocaleString('fa-IR'), icon: 'package' },
+            { label: 'شعب مبدأ', value: Object.keys(sources).length.toLocaleString('fa-IR'), icon: 'building-store' },
+            { label: 'رسیدهای تأییدشده', value: confirmedLoaded ? (confirmedData || []).length.toLocaleString('fa-IR') : '—', icon: 'file-check', hint: confirmedLoaded ? '' : 'با باز کردن تب بارگذاری می‌شود' }
+        ]);
+    }
+    renderKpis();
+
+    function renderHint() {
+        document.getElementById('transferHint').textContent = canReceive
+            ? 'روی هر ردیف کلیک کنید تا اقلام آن باز شود؛ مقدار دریافتی همان مقدار حواله است. ' +
+              (canEditReceipts
+                ? (isAdmin ? 'برای تغییر، «ثبت اصلاحات» را بزنید. ' : 'مقادیر تغییریافته به‌صورت پیش‌نویس در صف تأیید ادمین قرار می‌گیرند. ')
+                : canEditReceiptsKnown
+                  ? 'ثبت اصلاحات رسید برای این شعبه غیرفعال است؛ حواله فقط با همان مقدار ارسالی دریافت می‌شود. '
+                  : 'اجازه‌ی «ثبت اصلاحات» هنوز از سرور خوانده نشده است؛ اگر دکمه‌ی آن ظاهر نشد، صفحه را دوباره بارگذاری کنید. ') +
+              'دکمه‌ی «دریافت» کنار هر ردیف، حواله را با همان مقدار اصلی ثبت می‌کند.' +
+              (isAdmin ? '' : ' فقط حواله‌هایی که مقصدشان انبار شعبه‌ی شماست قابل دریافت‌اند.')
+            : 'روی هر ردیف کلیک کنید تا اقلام آن را ببینید.';
+    }
+    renderHint();
+
+    // نمایش/پنهان «ثبت اصلاحات» با اجازه‌ی فعلی؛ اگر اجازه نیست، اصلاحات در جریان/تأییدشده دور ریخته می‌شود
+    // تا مسیر «دریافت» هرگز اقلام ویرایش‌شده نفرستد.
+    var CORRECTIONS_CLEARED_MSG = 'ثبت اصلاحات برای این شعبه غیرفعال شد؛ مقادیر به مقدار حواله برگشت.';
+
+    // مقادیر یک ردیف به مقدار حواله برمی‌گردد و حالت اصلاح پاک می‌شود؛ پیام (اگر باشد) زیر همان ردیف
+    function resetRowCorrections(index, message) {
+        var p = detailParts(index);
+        p.inputs.forEach(function (input) { input.value = input.getAttribute('data-original-qty'); input.removeAttribute('aria-invalid'); });
+        editState[index] = undefined;
+        setEditing(index, false);
+        if (p.msg) p.msg.innerHTML = message ? '<span class="msg-err">' + esc(message) + '</span>' : '';
+    }
+
+    function applyCorrectionsPermission() {
+        renderHint();
+        (transfersData || []).forEach(function (t, index) {
+            var edit = document.getElementById('edit-' + index);
+            if (!edit || t.receiptDraft) return;
+            if (!canEditReceipts && editState[index]) resetRowCorrections(index, CORRECTIONS_CLEARED_MSG);
+            if (editState[index] !== 'editing') edit.hidden = !canEditReceipts;
+        });
+    }
+
+    // پاسخ سرور «ثبت اصلاحات غیرفعال است» (مثلاً تنظیم وسط کار عوض شده): اجازه خاموش و ردیف‌ها برگردانده می‌شوند
+    function markCorrectionsDisabled() {
+        canEditReceiptsKnown = true;
+        canEditReceipts = false;
+        try { localStorage.setItem('canEditReceipts', 'false'); } catch (e) { }
+        applyCorrectionsPermission();
+    }
+
+    function switchTab(name) {
+        if (name === 'drafts' && !canApproveDrafts) return;
+        var isPending = name === 'pending';
+        var isConfirmed = name === 'confirmed';
+        var isDrafts = name === 'drafts';
+        document.getElementById('panelPending').style.display = isPending ? '' : 'none';
+        document.getElementById('panelConfirmed').style.display = isConfirmed ? '' : 'none';
+        document.getElementById('panelDrafts').hidden = !isDrafts;
+        [['tabBtnPending', isPending], ['tabBtnConfirmed', isConfirmed], ['tabBtnDrafts', isDrafts]].forEach(function (entry) {
+            var tab = document.getElementById(entry[0]);
+            tab.classList.toggle('active', entry[1]);
+            tab.setAttribute('aria-selected', String(entry[1]));
+        });
+
+        if (isConfirmed && !confirmedLoaded) loadConfirmedReceipts();
+        if (isDrafts) loadDrafts();
+    }
+
+    function draftItemsHtml(draft) {
+        var grouped = new Map();
+        [draft.originalItems || [], draft.proposedItems || []].forEach(function (items, column) {
+            items.forEach(function (item) {
+                var key = item.itemId + '/' + item.unitId;
+                if (!grouped.has(key)) grouped.set(key, { item: item, qty: [0, 0] });
+                grouped.get(key).qty[column] += Number(item.qty);
+            });
+        });
+        var rows = Array.from(grouped.values()).map(function (line) {
+            return '<tr><td>' + esc(line.item.itemName) + '</td><td>' + esc(line.item.unitTitle) + '</td>' +
+                '<td class="n">' + esc(line.qty[0]) + '</td><td class="n"><strong>' + esc(line.qty[1]) + '</strong></td></tr>';
+        }).join('');
+        return '<div class="tbl-wrap"><table><thead><tr><th>کالا</th><th>واحد</th>' +
+            '<th>مقدار حواله</th><th>مقدار پیشنهادی شعبه</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+
+    async function loadDrafts() {
+        if (!canApproveDrafts || draftBusy) return;
+        draftBusy = true;
+        var status = document.getElementById('draftStatus');
+        var queue = document.getElementById('draftQueue');
+        UI.status(status, 'در حال دریافت پیش‌نویس‌ها…');
+        try {
+            var drafts = await apiGet('/api/branch/Transfer/drafts');
+            if (!Array.isArray(drafts)) {
+                UI.status(status, apiErrorMessage(drafts, 'دریافت پیش‌نویس‌ها ناموفق بود.'), 'err');
+                return;
+            }
+            queue.replaceChildren();
+            UI.status(status, drafts.length ? '' : 'پیش‌نویسی در انتظار تأیید نیست.');
+            drafts.forEach(function (draft) {
+                var row = document.createElement('details');
+                row.className = 'panel';
+                row.innerHTML = '<summary><strong>' + esc(draft.referenceNo || draft.issuanceId) + '</strong> · ' +
+                    esc(draft.destinationFacilityTitle || draft.destinationFacilityId) + ' · ' + esc(draft.submittedBy) + '</summary>' +
+                    draftItemsHtml(draft) + '<div class="btn-row"><button type="button" class="btn primary">تأیید و ارسال به ERP</button></div>';
+                var button = row.querySelector('button');
+                button.addEventListener('click', function () { approveDraft(draft, button); });
+                queue.appendChild(row);
+            });
+        } finally { draftBusy = false; }
+    }
+
+    async function approveDraft(draft, button) {
+        if (!canApproveDrafts || draftBusy) return;
+        var status = document.getElementById('draftStatus');
+        draftBusy = true;
+        var result;
+        try {
+            var ok = await confirmDialog({ title: 'تأیید پیش‌نویس رسید',
+                message: 'رسید حوالهٔ ' + (draft.referenceNo || draft.issuanceId) + ' با مقادیر پیشنهادی شعبه به ERP ارسال شود؟',
+                confirmText: 'تأیید و ارسال به ERP' });
+            if (!ok) return;
+            button.disabled = true;
+            result = await apiPost('/api/branch/Transfer/' + draft.issuanceId + '/draft/approve', {});
+            if (apiFailed(result) || !result.success) {
+                UI.status(status, apiErrorMessage(result, 'تأیید پیش‌نویس ناموفق بود.'), 'err');
+                return;
+            }
+            button.closest('details').remove();
+            UI.status(status, result.message + (result.receiptReferenceNo ? ' · ' + result.receiptReferenceNo : ''), 'ok');
+            var index = transfersData.findIndex(function (transfer) { return transfer.issuanceId === draft.issuanceId; });
+            if (index !== -1 && transfersData[index].receiptDraft && document.getElementById('detail-' + index)) {
+                showSavedDraft(index, Object.assign({}, draft, { status: 'approved' }));
+            }
+            confirmedLoaded = false;
+        } finally {
+            draftBusy = false;
+            button.disabled = false;
+        }
+    }
+
+    // ردیف کارت‌مانند با کیبورد هم باز می‌شود
+    function bindRowToggle(row, fn) {
+        row.tabIndex = 0;
+        row.setAttribute('role', 'button');
+        row.onclick = fn;
+        row.onkeydown = function (e) {
+            if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); }
+        };
+    }
+
+    function rowInfoHtml(r) {
+        var occuredDate = new Date(r.occuredOn).toLocaleDateString('fa-IR');
+        return '<div class="transfer-row-info">' +
+            '<span><i class="ti ti-file-text" aria-hidden="true"></i>شماره سند: <strong>' + esc(r.referenceNo || '—') + '</strong></span>' +
+            '<span><i class="ti ti-building-store" aria-hidden="true"></i>از: <strong>' + esc(r.sourceFacilityTitle || '—') + '</strong></span>' +
+            // مقصد حواله (فقط حواله‌های ناتمام این فیلد را دارند؛ رسیدهای تأییدشده ندارند)
+            (('destinationFacilityTitle' in r)
+                ? '<span><i class="ti ti-building-warehouse" aria-hidden="true"></i>به: <strong>' + esc(r.destinationFacilityTitle || '—') + '</strong></span>'
+                : '') +
+            '<span><i class="ti ti-calendar" aria-hidden="true"></i>تاریخ: ' + occuredDate + '</span>' +
+            '</div>';
+    }
+
+    async function loadConfirmedReceipts() {
+        var statusEl = document.getElementById('confirmedStatus');
+        UI.status(statusEl, '');
+        document.getElementById('confirmedLoading').style.display = 'flex';
+        document.getElementById('confirmedEmptyMsg').style.display = 'none';
+        document.getElementById('confirmedContainer').innerHTML = '';
+
+        var data = await apiGet('/api/branch/Transfer/confirmed');
+        confirmedLoaded = true;
+        document.getElementById('confirmedLoading').style.display = 'none';
+
+        if (apiFailed(data) || !Array.isArray(data)) {
+            confirmedData = [];
+            if (data) UI.status(statusEl, apiErrorMessage(data, 'دریافت رسیدهای تأییدشده ناموفق بود.'), 'err');
+            renderKpis();
+            return;
+        }
+        confirmedData = data;
+        renderKpis();
+
+        if (confirmedData.length === 0) {
+            document.getElementById('confirmedEmptyMsg').style.display = 'block';
+            return;
+        }
+
+        var container = document.getElementById('confirmedContainer');
+
+        confirmedData.forEach(function (r, index) {
+            var row = document.createElement('div');
+            row.className = 'transfer-row';
+            bindRowToggle(row, function () { toggleConfirmedDetail(index); });
+
+            row.innerHTML = rowInfoHtml(r) +
+                '<span class="badge flag-ok">' + esc(r.statusName || 'تایید شده') + '</span>';
+
+            container.appendChild(row);
+
+            var detail = document.createElement('div');
+            detail.className = 'transfer-detail';
+            detail.id = 'confirmed-detail-' + index;
+
+            var tableHtml = '<div class="tbl-wrap"><table><thead><tr><th>کالا</th><th>واحد</th><th class="n">مقدار</th></tr></thead><tbody>';
+
+            (r.items || []).forEach(function (item) {
+                tableHtml += '<tr>' +
+                    '<td>' + esc(item.itemName) + '</td>' +
+                    '<td>' + esc(item.unitTitle) + '</td>' +
+                    '<td class="n">' + item.qty + '</td>' +
+                    '</tr>';
+            });
+
+            tableHtml += '</tbody></table></div>';
+
+            detail.innerHTML = r.receiptDraft
+                ? draftItemsHtml(r.receiptDraft) + '<p class="status">تأیید پیش‌نویس توسط ' + esc(r.receiptDraft.approvedBy || 'ادمین') + '</p>'
+                : tableHtml;
+            container.appendChild(detail);
+        });
+    }
+
+    function toggleConfirmedDetail(index) {
+        var detail = document.getElementById('confirmed-detail-' + index);
+        var isOpen = detail.style.display === 'block';
+        detail.style.display = isOpen ? 'none' : 'block';
+    }
+
+    async function loadIncoming() {
+        if (incomingBusy || receiving.size) return;
+        incomingBusy = true;
+        var statusEl = document.getElementById('pendingStatus');
+        UI.status(statusEl, '');
+        document.getElementById('loading').style.display = 'flex';
+        document.getElementById('emptyMsg').style.display = 'none';
+        document.getElementById('transfersContainer').innerHTML = '';
+
+        var data = await apiGet('/api/branch/Transfer/incoming');
+        incomingBusy = false;
+        document.getElementById('loading').style.display = 'none';
+
+        if (apiFailed(data) || !Array.isArray(data)) {
+            transfersData = [];
+            if (data) UI.status(statusEl, apiErrorMessage(data, 'دریافت لیست حواله‌های ناتمام ناموفق بود.'), 'err');
+            renderKpis();
+            return;
+        }
+        transfersData = data;
+        editState = {};
+        renderKpis();
+
+        if (transfersData.length === 0) {
+            document.getElementById('emptyMsg').style.display = 'block';
+            return;
+        }
+
+        var container = document.getElementById('transfersContainer');
+
+        transfersData.forEach(function (t, index) {
+            var row = document.createElement('div');
+            row.className = 'transfer-row';
+            bindRowToggle(row, function () { toggleDetail(index); });
+
+            var quickReceiveBtnHtml = canReceive
+                ? '<button type="button" class="btn primary sm" id="quick-' + index + '" onclick="event.stopPropagation(); quickReceive(' + index + ', this)">' + RECEIVE_BUTTON + '</button>'
+                : '';
+
+            row.innerHTML = rowInfoHtml(t) + quickReceiveBtnHtml;
+
+            container.appendChild(row);
+
+            var detail = document.createElement('div');
+            detail.className = 'transfer-detail';
+            detail.id = 'detail-' + index;
+
+            // اولین نمایش: «مقدار دریافتی» دقیقاً همان مقدار حواله و غیرقابل ویرایش؛ ویرایش فقط بعد از «ثبت اصلاحات»
+            var tableHtml = '<div class="tbl-wrap"><table><thead><tr><th>کالا</th><th>واحد</th><th class="n">مقدار حواله</th><th>مقدار دریافتی</th></tr></thead><tbody>';
+
+            (t.items || []).forEach(function (item) {
+                tableHtml += '<tr>' +
+                    '<td>' + esc(item.itemName) + '</td>' +
+                    '<td>' + esc(item.unitTitle) + '</td>' +
+                    '<td class="n">' + item.qty + '</td>' +
+                    '<td><input type="number" class="qty-input received-qty-input" aria-label="مقدار دریافتی ' + esc(item.itemName) + '" ' +
+                    'data-item-id="' + item.itemId + '" data-unit-id="' + item.unitId + '" ' +
+                    'data-original-qty="' + item.qty + '" value="' + item.qty + '" disabled></td>' +
+                    '</tr>';
+            });
+
+            tableHtml += '</tbody></table></div>';
+
+            var footerHtml = canReceive
+                ? '<div class="btn-row" style="justify-content:flex-start;margin-top:14px;">' +
+                  '<button type="button" class="btn soft" id="edit-' + index + '" onclick="startCorrections(' + index + ')"' + (canEditReceipts ? '' : ' hidden') + '><i class="ti ti-pencil" aria-hidden="true"></i>ثبت اصلاحات</button>' +
+                  '<button type="button" class="btn soft" id="confirm-' + index + '" onclick="confirmCorrections(' + index + ')" hidden><i class="ti ti-pencil-check" aria-hidden="true"></i>بررسی اصلاحات</button>' +
+                  '<button type="button" class="btn ghost" id="cancel-' + index + '" onclick="cancelCorrections(' + index + ')" hidden><i class="ti ti-x" aria-hidden="true"></i>انصراف</button>' +
+                  '<button type="button" class="btn primary" id="receive-' + index + '" onclick="finalReceive(' + index + ', this)"><i class="ti ti-package-import" aria-hidden="true"></i>دریافت</button>' +
+                  '<span class="receive-msg" aria-live="polite"></span>' +
+                  '</div>'
+                : '';
+
+            detail.innerHTML = tableHtml + footerHtml;
+            container.appendChild(detail);
+            if (t.receiptDraft) showSavedDraft(index, t.receiptDraft);
+        });
+    }
+
+    function toggleDetail(index) {
+        var detail = document.getElementById('detail-' + index);
+        var isOpen = detail.style.display === 'block';
+        detail.style.display = isOpen ? 'none' : 'block';
+    }
+
+    /* فرایند اصلاح مقدار دریافتی:
+       ۱) نمایش اول: مقدار دریافتی = مقدار حواله، قفل؛ «دریافت» فعال.
+       ۲) «ثبت اصلاحات»: ورودی‌ها باز، «دریافت» (و «دریافت» سریع ردیف) غیرفعال.
+       ۳) «تأیید اصلاحات»: اعتبارسنجی، قفل دوباره، «دریافت» فعال با مقادیر اصلاح‌شده. «انصراف» مقادیر را برمی‌گرداند. */
+    var editState = {}; // index -> 'editing' | 'confirmed'
+    var RECEIVE_BUTTON = '<i class="ti ti-package-import" aria-hidden="true"></i>دریافت';
+    var DRAFT_BUTTON = '<i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیرهٔ پیش‌نویس';
+    var DRAFT_PENDING = 'در انتظار تأیید ادمین';
+
+    function detailParts(index) {
+        var detail = document.getElementById('detail-' + index);
+        return {
+            inputs: detail.querySelectorAll('.received-qty-input'),
+            msg: detail.querySelector('.receive-msg'),
+            edit: document.getElementById('edit-' + index),
+            confirm: document.getElementById('confirm-' + index),
+            cancel: document.getElementById('cancel-' + index),
+            receive: document.getElementById('receive-' + index),
+            quick: document.getElementById('quick-' + index)
+        };
+    }
+
+    function setEditing(index, on) {
+        var p = detailParts(index);
+        p.inputs.forEach(function (input) { input.disabled = !on; });
+        p.edit.hidden = on || !canEditReceipts;
+        p.confirm.hidden = !on;
+        p.cancel.hidden = !on;
+        p.receive.disabled = on;
+        p.receive.innerHTML = !isAdmin && editState[index] === 'confirmed' ? DRAFT_BUTTON : RECEIVE_BUTTON;
+        if (p.quick && !p.quick.dataset.done) {
+            p.quick.disabled = on;
+            p.quick.innerHTML = p.receive.innerHTML;
+        }
+    }
+
+    function showSavedDraft(index, draft) {
+        transfersData[index].receiptDraft = draft;
+        editState[index] = undefined;
+        var detail = document.getElementById('detail-' + index);
+        var p = detailParts(index);
+        var approved = draft.status === 'approved';
+        var label = approved ? 'رسید تأیید شد' : DRAFT_PENDING;
+        detail.innerHTML = draftItemsHtml(draft) + '<p class="status" role="status">' + label + '</p>';
+        if (p.quick) {
+            p.quick.disabled = true;
+            p.quick.textContent = label;
+        }
+    }
+
+    function startCorrections(index) {
+        if (!canEditReceipts || receiving.has(index) || transfersData[index].receiptDraft) return;
+        var p = detailParts(index);
+        editState[index] = 'editing';
+        setEditing(index, true);
+        p.msg.innerHTML = '<span class="muted">مقادیر دریافتی را اصلاح کنید و بعد «بررسی اصلاحات» را بزنید.</span>';
+        if (p.inputs[0]) { p.inputs[0].focus(); p.inputs[0].select(); }
+    }
+
+    function confirmCorrections(index) {
+        var p = detailParts(index);
+        var allValid = true, changed = 0;
+        p.inputs.forEach(function (input) {
+            var val = parseFloat(input.value);
+            var bad = isNaN(val) || val < 0;
+            if (bad) { allValid = false; input.setAttribute('aria-invalid', 'true'); } else input.removeAttribute('aria-invalid');
+            if (!bad && val !== parseFloat(input.getAttribute('data-original-qty'))) changed++;
+        });
+        if (!allValid) {
+            p.msg.innerHTML = '<span class="msg-err">مقادیر واردشده معتبر نیستند (فقط عدد ۰ یا بیشتر).</span>';
+            return;
+        }
+        editState[index] = changed ? 'confirmed' : undefined;
+        setEditing(index, false);
+        p.msg.innerHTML = changed
+            ? '<span class="msg-ok">' + changed + ' قلم تغییر کرد. ' + (isAdmin ? 'برای ثبت در ERP «دریافت» را بزنید.' : 'برای ارسال اصلاحات به ادمین، پیش‌نویس را ذخیره کنید.') + '</span>'
+            : '<span class="muted">مقداری تغییر نکرد؛ با «دریافت» همان مقدار حواله ثبت می‌شود.</span>';
+        p.receive.focus();
+    }
+
+    function cancelCorrections(index) {
+        var p = detailParts(index);
+        p.inputs.forEach(function (input) { input.value = input.getAttribute('data-original-qty'); input.removeAttribute('aria-invalid'); });
+        editState[index] = undefined;
+        setEditing(index, false);
+        p.msg.innerHTML = '';
+        p.edit.focus();
+    }
+
+    async function finalReceive(index, buttonEl) {
+        var transfer = transfersData[index];
+        if (!transfer || transfer.receiptDraft || receiving.has(index) || editState[index] === 'editing') return;
+        var parts = detailParts(index);
+        var edited = false;
+        var items = Array.from(parts.inputs, function (input) {
+            var qty = Number(input.value);
+            if (qty !== Number(input.dataset.originalQty)) edited = true;
+            return { itemId: Number(input.dataset.itemId), unitId: Number(input.dataset.unitId), qty: qty };
+        });
+        var drafting = !isAdmin && edited;
+        var completed = false;
+        receiving.add(index);
+        parts.receive.disabled = parts.edit.disabled = true;
+        if (parts.quick) parts.quick.disabled = true;
+        try {
+            var ok = await confirmDialog({
+                title: drafting ? 'ذخیرهٔ پیش‌نویس رسید' : 'دریافت حواله',
+                message: drafting ? 'مقادیر اصلاح‌شده برای بررسی ادمین ذخیره شوند؟' : 'دریافت این حواله تأیید می‌شود؟',
+                confirmText: drafting ? 'ذخیرهٔ پیش‌نویس' : 'دریافت'
+            });
+            if (!ok) return;
+            if (edited && !canEditReceipts) {
+                resetRowCorrections(index, CORRECTIONS_CLEARED_MSG);
+                return;
+            }
+
+            parts.msg.textContent = 'در حال ثبت…';
+            var path = '/api/branch/Transfer/' + transfer.issuanceId + (drafting ? '/draft' : '/receive');
+            var result = await apiPost(path, { items: edited ? items : null });
+            if (!result) return;
+            if (apiFailed(result) && result.code === 'receipt_corrections_disabled') {
+                markCorrectionsDisabled();
+                resetRowCorrections(index, apiErrorMessage(result, CORRECTIONS_CLEARED_MSG));
+                return;
+            }
+            if (apiFailed(result) || (drafting ? !result.issuanceId : !result.success)) {
+                var message = apiErrorMessage(result, drafting ? 'ذخیرهٔ پیش‌نویس ناموفق بود.' : 'ثبت دریافت ناموفق بود.');
+                parts.msg.innerHTML = '<span class="msg-err">' + esc(message) + '</span>';
+                if (buttonEl === parts.quick) notify(message, true);
+                return;
+            }
+            completed = true;
+            if (drafting) {
+                showSavedDraft(index, result);
+                notify(DRAFT_PENDING);
+                return;
+            }
+            parts.msg.innerHTML = '<span class="msg-ok">' + esc(result.message) + (result.receiptReferenceNo ? ' — ' + esc(result.receiptReferenceNo) : '') + '</span>';
+            if (parts.quick) {
+                parts.quick.dataset.done = '1';
+                parts.quick.innerHTML = '<i class="ti ti-check" aria-hidden="true"></i>دریافت شد';
+            }
+            confirmedLoaded = false;
+        } finally {
+            receiving.delete(index);
+            if (!completed) {
+                parts.receive.disabled = parts.edit.disabled = false;
+                if (parts.quick) parts.quick.disabled = false;
+            }
+        }
+    }
+
+    function quickReceive(index, buttonEl) {
+        return finalReceive(index, buttonEl);
+    }
+
+    loadIncoming();
+</script>
+</body>
+</html>

@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>جمع‌بندی انحراف مصرف شعب | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+    .panel h2{display:flex;align-items:center;gap:10px}
+    .panel .hint{margin:0 0 14px;line-height:1.8}
+    .date-field{flex:0 1 220px}
+    #fromDate_jalali,#toDate_jalali{width:100%}
+    .av-branches{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 14px;margin:6px 0 4px}
+    .av-branches .chk input{width:18px;height:18px;min-height:auto;accent-color:var(--primary);flex:none}
+    .av-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+    .av-bar .muted{font-size:12.5px}
+    .av-tbl td.num,.av-tbl th.num{font-variant-numeric:tabular-nums;direction:ltr;text-align:center;white-space:nowrap}
+    .av-tbl td.neg{color:var(--danger);font-weight:700}
+    .av-tbl td.pos{color:var(--ok);font-weight:700}
+    .av-tbl tfoot td{font-weight:800}
+    .av-tbl tr.clk{cursor:pointer}
+    .av-tbl tr.clk:hover td{background:var(--surface-2)}
+    .av-tbl tr.clk.open td{background:var(--primary-tint)}
+    .av-tbl tr.detail > td{background:var(--surface-2);padding:10px 12px}
+    .av-tbl .ti-chevron-down{transition:transform .2s var(--ease)}
+    .av-tbl tr.open .ti-chevron-down{transform:rotate(180deg)}
+    .av-sub{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--white)}
+    .av-sub table{width:100%}
+    .av-tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:var(--r-pill);margin-inline-start:4px;white-space:nowrap}
+    .av-tag.warn{background:var(--warn-tint, #fff4e0);color:var(--warn, #a15c00)}
+    .av-tag.bad{background:var(--danger-tint);color:var(--danger)}
+    .av-note{font-size:12.5px;color:var(--ink-3);margin:8px 0 0}
+    .av-empty{font-size:13px;color:var(--ink-3);padding:10px 0}
+    .av-head{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px;color:var(--ink-2);margin:0 0 12px}
+    .av-head b{color:var(--ink)}
+    .av-stale{margin:0 0 12px}
+    @media (max-width:520px){
+        .date-field{flex:1 1 100%}
+        .row > .btn{flex:1 1 100%}
+        .av-bar .btn{flex:1 1 auto}
+        .tbl-tools .search{max-width:none}
+    }
+    @media (prefers-reduced-motion: reduce){
+        .av-tbl .ti-chevron-down{transition:none}
+    }
+        /* مبلغ‌های بزرگ (مثل خالص انحراف) بریده نشوند و علامت منفی دیده شود */
+        #avKpis .kv{white-space:normal;overflow:visible;text-overflow:clip}
+        #avKpis .kv .kn{font-size:clamp(17px,1.7vw,26px);white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-admin-variance">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-chart-histogram"></i></span>
+            <div>
+              <h1>جمع‌بندی انحراف مصرف شعب</h1>
+              <p class="sub">جمع انحراف‌های ذخیره‌شده‌ی شعب انتخاب‌شده برای یک روز یا یک بازه (فقط گزارش؛ چیزی اجرا نمی‌شود).</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="accessDenied" class="error-box" style="display:none;">
+            فقط ادمین کل به این بخش دسترسی دارد.
+        </div>
+
+        <div id="mainContent" style="display:none;">
+            <div class="kpis" id="avKpis"></div>
+
+            <div class="panel">
+                <h2><span class="step-num">۱</span>بازه و شعب</h2>
+                <p class="hint">
+                    فقط روزهایی که در صفحه‌ی «انحراف مصرف روزانه» محاسبه و ذخیره شده‌اند جمع می‌شوند (بسته و باز). روزهای محاسبه‌نشده جدا شمرده می‌شوند. حداکثر ۹۳ روز.
+                </p>
+                <div class="row">
+                    <div class="field date-field">
+                        <label for="fromDate_jalali">از تاریخ</label>
+                        <input type="date" id="fromDate">
+                    </div>
+                    <div class="field date-field">
+                        <label for="toDate_jalali">تا تاریخ</label>
+                        <input type="date" id="toDate">
+                    </div>
+                </div>
+                <div id="branchesLoading" class="loading" style="display:none;">در حال بارگذاری...</div>
+                <div class="av-branches" id="branchList" role="group" aria-label="شعب"></div>
+                <div class="av-bar">
+                    <button type="button" class="btn sm soft" id="allBtn"><i class="ti ti-checks" aria-hidden="true"></i>همه</button>
+                    <button type="button" class="btn sm ghost" id="noneBtn"><i class="ti ti-square" aria-hidden="true"></i>هیچ</button>
+                    <span class="muted" id="tickCount"></span>
+                </div>
+                <div class="btn-row">
+                    <button type="button" class="btn primary" id="runBtn"><i class="ti ti-sum" aria-hidden="true"></i>جمع‌بندی</button>
+                </div>
+            </div>
+
+            <div id="resultBox" style="display:none;">
+                <div class="error-box av-stale" id="staleBanner" role="status" hidden>نتیجه مربوط به انتخاب قبلی است — دوباره جمع‌بندی بزنید.</div>
+                <div class="panel">
+                    <p class="av-head" id="resultHead"></p>
+                    <h2><span class="step-num">۲</span>خلاصه‌ی شعب</h2>
+                    <p class="av-note" style="margin:0 0 10px">برای دیدن روزهای هر شعبه روی ردیف آن بزنید.</p>
+                    <div id="branchTable"></div>
+                    <ul class="warns" id="notes" hidden></ul>
+                </div>
+
+                <div class="panel panel-accent">
+                    <h2><span class="step-num">۳</span>جمع کالاها</h2>
+                    <div class="tbl-tools">
+                        <div class="left">
+                            <label class="search"><i class="ti ti-search" aria-hidden="true"></i><input type="search" id="itemSearch" placeholder="جست‌وجوی کالا…" aria-label="جست‌وجوی کالا"></label>
+                            <span class="muted" id="itemCount"></span>
+                        </div>
+                        <button type="button" class="btn soft" id="exportBtn"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+                    </div>
+                    <div id="itemTable"></div>
+                    <p class="av-note">مرتب بر قدر مطلق مبلغ انحراف. ردیف‌های «بدون فی» در مقدار انحراف می‌آیند ولی مبلغشان در جمع‌ها نیست؛ ردیف‌های «واحد بدون تبدیل» پایان روز و انحرافشان در جمع‌ها نیست. ستون‌های موجودی (ابتدای روز، پایان روز، شمارش‌شده) جمع ساده‌ی همه‌ی شعبه-روزها هستند؛ ردیف‌های «واحد بدون تبدیل» فقط از پایان روز و انحراف کنار گذاشته می‌شوند. برای تفکیک شعب روی ردیف کالا بزنید.</p>
+                </div>
+            </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script src="js/jalali.js"></script>
+<script>
+    initShell();
+
+    var API = '/api/branch/AdminConsumptionVariance';
+    var MAX_DAYS = 93;
+    var ITEM_PAGE = 300;
+    var FA = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 3 });
+    var FA0 = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 0 });
+    var V = { options: null, result: null, query: null, openBranch: null, openItem: null, itemLimit: ITEM_PAGE, busy: false, exporting: false, resultIds: [] };
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function n(v) { return v == null ? '—' : FA.format(Number(v)); }
+    function n0(v) { return v == null ? '—' : FA0.format(Number(v)); }
+    function sign(v) { return v == null || Number(v) === 0 ? '' : Number(v) < 0 ? ' neg' : ' pos'; }
+    function jd(iso) { return JalaliDate.isoToJalaliDisplay(iso); }
+    /** یکسان‌سازی جست‌وجو: ي→ی، ك→ک، حذف نیم‌فاصله (U+200C)، حروف کوچک */
+    function norm(s) { return String(s == null ? '' : s).replace(/\u064A/g, '\u06CC').replace(/\u0643/g, '\u06A9').replace(/\u200C/g, '').toLowerCase(); }
+    function dayNum(iso) { var p = iso.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000; }
+
+    if (localStorage.getItem('role') !== 'SuperAdmin') {
+        $('accessDenied').style.display = 'block';
+    } else {
+        $('mainContent').style.display = 'block';
+        JalaliDate.initJalaliDateInput('fromDate');
+        JalaliDate.initJalaliDateInput('toDate');
+        renderKpis(null);
+        loadOptions();
+    }
+
+    function setDate(id, iso) {
+        $(id).value = iso || '';
+        $(id).dispatchEvent(new Event('change'));
+    }
+
+    async function loadOptions() {
+        $('branchesLoading').style.display = 'flex';
+        var data = await apiGet(API + '/branches');
+        $('branchesLoading').style.display = 'none';
+        if (data === null) return; // 401 → صفحه‌ی ورود
+        if (apiFailed(data)) {
+            var msg = apiErrorMessage(data, 'دریافت فهرست شعب ناموفق بود.');
+            $('branchList').innerHTML = '<div class="error-box">' + esc(msg) + '</div>';
+            notify(msg, true);
+            return;
+        }
+        V.options = data;
+        MAX_DAYS = data.maxRangeDays || MAX_DAYS;
+        $('fromDate').max = data.today; $('toDate').max = data.today;
+        setDate('fromDate', data.yesterday);
+        setDate('toDate', data.yesterday);
+        if (!data.facilities.length) {
+            $('branchList').innerHTML = '<p class="av-empty">شعبه‌ای در دسترس شما نیست.</p>';
+            return;
+        }
+        $('branchList').innerHTML = data.facilities.map(function (f) {
+            return '<label class="chk"><input type="checkbox" class="av-fac" value="' + esc(f.id) + '" checked>' + esc(f.name) + '</label>';
+        }).join('');
+        Array.prototype.forEach.call(document.querySelectorAll('.av-fac'), function (c) { c.addEventListener('change', function () { updateTickCount(); markStale(); }); });
+        updateTickCount();
+        $('fromDate').addEventListener('change', markStale);
+        $('toDate').addEventListener('change', markStale);
+    }
+
+    /** انتخاب فعلی با نتیجه‌ی نمایش‌داده‌شده فرق دارد؟ بنر «نتیجه مربوط به انتخاب قبلی است» */
+    function markStale() {
+        if (!V.result) return;
+        var same = $('fromDate').value === V.result.from && $('toDate').value === V.result.to && tickedIds().join(',') === V.resultIds.join(',');
+        $('staleBanner').hidden = same;
+    }
+
+    function tickedIds() {
+        return Array.prototype.map.call(document.querySelectorAll('.av-fac:checked'), function (c) { return c.value; });
+    }
+
+    function updateTickCount() {
+        var all = document.querySelectorAll('.av-fac').length;
+        $('tickCount').textContent = n(tickedIds().length) + ' از ' + n(all) + ' شعبه انتخاب شده';
+    }
+
+    $('allBtn').onclick = function () { Array.prototype.forEach.call(document.querySelectorAll('.av-fac'), function (c) { c.checked = true; }); updateTickCount(); markStale(); };
+    $('noneBtn').onclick = function () { Array.prototype.forEach.call(document.querySelectorAll('.av-fac'), function (c) { c.checked = false; }); updateTickCount(); markStale(); };
+
+    function renderKpis(r, loading) {
+        var t = r ? r.totals : null;
+        UI.kpis($('avKpis'), [
+            { label: 'شعب', value: r ? n(r.branches.length) : '—', icon: 'building-store', accent: true, loading: loading },
+            { label: 'روزهای محاسبه‌شده', value: t ? n(t.computedDays) + ' / ' + n(t.daysInRange) : '—', icon: 'calendar-check', loading: loading },
+            { label: 'مبلغ خالص انحراف (ریال)', value: t ? n0(t.netAmount) : '—', icon: 'scale', loading: loading },
+            { label: 'کالاهای دارای انحراف', value: t ? n(t.itemsWithVariance) : '—', icon: 'alert-triangle', loading: loading }
+        ]);
+    }
+
+    $('runBtn').onclick = async function () {
+        if (V.busy) return;
+        var ids = tickedIds();
+        var from = $('fromDate').value, to = $('toDate').value;
+        if (!ids.length) { notify('حداقل یک شعبه را انتخاب کنید.', true); return; }
+        if (!from || !to) { notify('تاریخ شروع و پایان را انتخاب کنید.', true); return; }
+        if (from > to) { notify('تاریخ شروع نباید بعد از تاریخ پایان باشد.', true); return; }
+        if (dayNum(to) - dayNum(from) + 1 > MAX_DAYS) { notify('بازه‌ی انتخاب‌شده حداکثر ' + n(MAX_DAYS) + ' روز می‌تواند باشد.', true); return; }
+
+        var q = '?facilityIds=' + encodeURIComponent(ids.join(',')) + '&from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to);
+        V.busy = true; $('runBtn').disabled = true;
+        renderKpis(null, true);
+        var r = await apiGet(API + '/summary' + q);
+        V.busy = false; $('runBtn').disabled = false;
+        if (r === null) return;
+        if (apiFailed(r)) {
+            // نتیجه‌ی قبلی دیگر معتبر نیست: پنهان
+            V.result = null; V.query = null; V.resultIds = [];
+            $('resultBox').style.display = 'none';
+            renderKpis(null);
+            notify(apiErrorMessage(r, 'جمع‌بندی ناموفق بود.'), true);
+            return;
+        }
+        V.result = r; V.query = q; V.resultIds = ids; V.openBranch = null; V.openItem = null; V.itemLimit = ITEM_PAGE;
+        $('resultBox').style.display = 'block';
+        $('staleBanner').hidden = true;
+        $('resultHead').innerHTML = '<span>بازه: <b>' + esc(jd(r.from)) + (r.from === r.to ? '' : ' تا ' + esc(jd(r.to))) + '</b> (' + n(r.dayCount) + ' روز)</span>' +
+            '<span>شعب: <b>' + r.branches.map(function (b) { return esc(b.facilityName); }).join('، ') + '</b></span>';
+        markStale();
+        renderKpis(r);
+        renderBranches();
+        renderItems();
+    };
+
+    // ------------------------------------------------------------------ خلاصه‌ی شعب
+
+    function issuanceCell(b) {
+        if (!b.flaggedIssuanceDays) return '<td class="num">' + n(0) + '</td>';
+        var tip = [];
+        if (b.unknownDays) tip.push('نامشخص: ' + n(b.unknownDays));
+        if (b.pendingDays) tip.push('در حال ثبت: ' + n(b.pendingDays));
+        if (b.postedDays) tip.push('در انتظار تأیید نهایی: ' + n(b.postedDays));
+        return '<td class="num" title="' + esc(tip.join('، ')) + '"><span class="av-tag bad">' + n(b.flaggedIssuanceDays) + '</span></td>';
+    }
+
+    function branchCells(b, isTotal) {
+        return (isTotal ? '<td class="num" title="جمع شعبه‌-روزها (تعداد روزها × تعداد شعب)">' + n(b.daysInRange) + ' شعبه‌-روز</td>' : '<td class="num">' + n(b.daysInRange) + '</td>') + '<td class="num">' + n(b.computedDays) + '</td><td class="num">' + n(b.closedDays) + '</td>' +
+            '<td class="num">' + (b.openDays ? '<span class="av-tag warn">' + n(b.openDays) + '</span>' : n(0)) + '</td>' +
+            '<td class="num">' + n(b.noCountDays) + '</td>' +
+            '<td class="num">' + (b.missingDays ? '<span class="av-tag warn">' + n(b.missingDays) + '</span>' : n(0)) + '</td>' +
+            '<td class="num">' + n(b.issuedDays) + '</td>' + issuanceCell(b) +
+            '<td class="num pos">' + n0(b.surplusAmount) + '</td><td class="num neg">' + n0(b.shortageAmount) + '</td>' +
+            '<td class="num' + sign(b.netAmount) + '">' + n0(b.netAmount) + '</td><td class="num">' + n(b.itemsWithVariance) + '</td>';
+    }
+
+    var BRANCH_HEAD = '<th>شعبه</th><th class="num">روزها</th><th class="num">محاسبه‌شده</th><th class="num">بسته</th><th class="num">باز</th>' +
+        '<th class="num">بدون شمارش</th><th class="num">محاسبه نشده</th><th class="num">حواله‌ی فروش تأییدشده</th><th class="num">حواله‌ی نیازمند پیگیری</th>' +
+        '<th class="num">مازاد (ریال)</th><th class="num">کسری (ریال)</th><th class="num">خالص (ریال)</th><th class="num">کالاهای دارای انحراف</th>';
+
+    function renderBranches() {
+        var r = V.result;
+        var rows = r.branches.map(function (b) {
+            var open = V.openBranch === b.facilityId;
+            var h = '<tr class="clk' + (open ? ' open' : '') + '" tabindex="0" role="button" aria-expanded="' + open + '" data-fid="' + esc(b.facilityId) + '">' +
+                '<td><i class="ti ti-chevron-down" aria-hidden="true"></i> ' + esc(b.facilityName) + '</td>' + branchCells(b) + '</tr>';
+            if (open) h += '<tr class="detail"><td colspan="13">' + branchDays(b) + '</td></tr>';
+            return h;
+        }).join('');
+        $('branchTable').innerHTML = '<div class="tbl-wrap"><table class="av-tbl"><thead><tr>' + BRANCH_HEAD + '</tr></thead><tbody>' + rows + '</tbody>' +
+            '<tfoot><tr><td>' + esc(r.totals.facilityName) + '</td>' + branchCells(r.totals, true) + '</tr></tfoot></table></div>' +
+            '<p class="av-note">' + esc(jd(r.from)) + (r.from === r.to ? '' : ' تا ' + esc(jd(r.to))) + ' — ' + n(r.dayCount) + ' روز</p>';
+        bindRows('#branchTable tr.clk', function (tr) {
+            var fid = Number(tr.getAttribute('data-fid'));
+            V.openBranch = V.openBranch === fid ? null : fid;
+            renderBranches();
+        });
+        var notes = r.notes || [];
+        $('notes').hidden = notes.length === 0;
+        $('notes').innerHTML = notes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+    }
+
+    function branchDays(b) {
+        var rows = b.days.map(function (d) {
+            var st = d.status === 'closed' ? '<span class="flag-ok">بسته</span>'
+                : d.status === 'open' ? '<span class="flag-warn">باز</span>'
+                : '<span class="flag-idle">محاسبه نشده</span>';
+            if (d.computed && !d.countedExists) st += ' <span class="av-tag warn">بدون شمارش</span>';
+            var iss = '<span class="' + (d.issuanceFlagged ? 'flag-short' : d.salesIssuanceStatus === 'issued' ? 'flag-ok' : 'flag-idle') + '">' + esc(d.salesIssuanceLabel) + '</span>';
+            return '<tr><td>' + esc(jd(d.date)) + '</td><td>' + st + '</td><td>' + iss + '</td>' +
+                '<td class="num' + sign(d.varianceAmount) + '">' + n0(d.varianceAmount) + '</td>' +
+                '<td><a class="btn sm soft" href="' + esc(d.url) + '"><i class="ti ti-external-link" aria-hidden="true"></i>باز کردن روز</a></td></tr>';
+        }).join('');
+        return '<div class="av-sub"><table class="av-tbl"><thead><tr><th>روز</th><th>وضعیت</th><th>حواله‌ی فروش</th><th class="num">مبلغ انحراف (ریال)</th><th></th></tr></thead>' +
+            '<tbody>' + rows + '</tbody></table></div>';
+    }
+
+    function bindRows(selector, fn) {
+        Array.prototype.forEach.call(document.querySelectorAll(selector), function (tr) {
+            tr.addEventListener('click', function (e) { if (e.target.closest('a')) return; fn(tr); });
+            tr.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(tr); } });
+        });
+    }
+
+    // ------------------------------------------------------------------ جمع کالاها
+
+    function flags(t) {
+        var h = '';
+        if (t.unknownPriceLines) h += '<span class="av-tag warn" title="مبلغ این ردیف‌ها در جمع‌ها نیامده">' + n(t.unknownPriceLines) + ' بدون فی</span>';
+        if (t.unconvertedLines) h += '<span class="av-tag bad" title="پایان روز و انحراف این ردیف‌ها در جمع‌ها نیامده">' + n(t.unconvertedLines) + ' واحد بدون تبدیل</span>';
+        return h;
+    }
+
+    function qtyCells(t) {
+        return '<td class="num">' + n(t.openingQty) + '</td><td class="num">' + n(t.receiptsQty) + '</td><td class="num">' + n(t.issuancesQty) + '</td>' +
+            '<td class="num">' + n(t.salesQty) + '</td><td class="num">' + n(t.computedClosingQty) + '</td><td class="num">' + n(t.countedQty) + '</td>' +
+            '<td class="num' + sign(t.varianceQty) + '">' + n(t.varianceQty) + '</td><td class="num' + sign(t.varianceAmount) + '">' + n0(t.varianceAmount) + '</td>';
+    }
+
+    var QTY_HEAD = '<th class="num">موجودی ابتدای روز</th><th class="num">رسیدهای دریافتی</th><th class="num">حواله‌های خروج</th><th class="num">حواله‌ی فروش</th>' +
+        '<th class="num">موجودی پایان روز (محاسبه)</th><th class="num">موجودی شمارش‌شده</th><th class="num">انحراف از مصرف</th><th class="num">مبلغ انحراف (ریال)</th>';
+
+    function itemKey(i) { return i.itemId + ':' + i.unitId; }
+
+    function renderItems() {
+        var r = V.result;
+        var term = norm(($('itemSearch').value || '').trim());
+        var list = term ? r.items.filter(function (i) { return norm(i.itemName).indexOf(term) >= 0 || String(i.itemId) === term; }) : r.items;
+        $('itemCount').textContent = n(list.length) + ' کالا';
+        $('exportBtn').disabled = V.exporting;
+        if (!r.items.length) { $('itemTable').innerHTML = '<p class="av-empty">در روزهای محاسبه‌شده‌ی این بازه کالایی نیست.</p>'; return; }
+        if (!list.length) { $('itemTable').innerHTML = '<p class="av-empty">کالایی با این جست‌وجو پیدا نشد.</p>'; return; }
+        var shown = list.slice(0, V.itemLimit);
+        var rows = shown.map(function (i) {
+            var key = itemKey(i), open = V.openItem === key;
+            var h = '<tr class="clk' + (open ? ' open' : '') + '" tabindex="0" role="button" aria-expanded="' + open + '" data-key="' + esc(key) + '">' +
+                '<td><i class="ti ti-chevron-down" aria-hidden="true"></i> ' + esc(i.itemName) + flags(i) + '</td><td>' + esc(i.unitTitle) + '</td>' + qtyCells(i) +
+                '<td class="num">' + n(i.branchesWithVariance) + '</td></tr>';
+            if (open) h += '<tr class="detail"><td colspan="11">' + itemBranches(i) + '</td></tr>';
+            return h;
+        }).join('');
+        var total = list.reduce(function (s, i) { return s + Number(i.varianceAmount || 0); }, 0);
+        $('itemTable').innerHTML = '<div class="tbl-wrap"><table class="av-tbl"><thead><tr><th>کالا</th><th>واحد</th>' + QTY_HEAD + '<th class="num">شعب دارای انحراف</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody><tfoot><tr><td colspan="9">جمع مبلغ انحراف' + (term ? ' (کالاهای جست‌وجوشده)' : '') + '</td><td class="num' + sign(total) + '">' + n0(total) + '</td><td></td></tr></tfoot></table></div>' +
+            (list.length > shown.length ? '<div class="btn-row"><button type="button" class="btn sm" id="moreItems">نمایش بیشتر (' + n(list.length - shown.length) + ' کالای دیگر)</button></div>' : '');
+        bindRows('#itemTable tr.clk', function (tr) {
+            var key = tr.getAttribute('data-key');
+            V.openItem = V.openItem === key ? null : key;
+            renderItems();
+        });
+        if ($('moreItems')) $('moreItems').onclick = function () { V.itemLimit += ITEM_PAGE; renderItems(); };
+    }
+
+    function itemBranches(i) {
+        var rows = i.branches.map(function (b) {
+            return '<tr><td>' + esc(b.facilityName) + flags(b) + '</td><td class="num">' + n(b.lineCount) + '</td>' + qtyCells(b) + '</tr>';
+        }).join('');
+        return '<div class="av-sub"><table class="av-tbl"><thead><tr><th>شعبه</th><th class="num">روزها</th>' + QTY_HEAD + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+
+    var searchTimer = null;
+    $('itemSearch').addEventListener('input', function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () { V.itemLimit = ITEM_PAGE; if (V.result) renderItems(); }, 200);
+    });
+
+    $('exportBtn').onclick = async function () {
+        if (!V.query || V.exporting) return;
+        V.exporting = true;
+        var btn = $('exportBtn');
+        btn.disabled = true;
+        try {
+            // خطا (از جمله ۴۰۳/۴۰۰) را خود apiDownload با اعلان نشان می‌دهد
+            await apiDownload(API + '/summary/export' + V.query, 'consumption-variance-summary.xlsx');
+        } catch (e) {
+            notify('دریافت فایل ناموفق بود.', true);
+        } finally {
+            V.exporting = false;
+            btn.disabled = false;
+        }
+    };
+</script>
+</body>
+</html>

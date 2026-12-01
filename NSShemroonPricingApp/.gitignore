@@ -1,0 +1,23 @@
+# Build output and IDE
+bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+publish/
+
+# Secrets and local-only files (never commit)
+appsettings.Development.json
+appsettings.*.local.json
+*.local.txt
+*.local.json
+.env
+*.pfx
+*.key
+
+# Database backups
+*.bak
+*.mdf
+*.ldf
+db-backup/

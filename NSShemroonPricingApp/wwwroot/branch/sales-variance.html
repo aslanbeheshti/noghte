@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>محاسبات فروش و انحراف مصرف | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+  /* «محاسبات فروش و انحراف مصرف» (پلن plan-ns-shemroon-branch-sales-variance-hub، ۲۰۲۶-۱۱-۲۳):
+     همان زبان دیداری صفحه‌ی اول «محاسبات بهای تمام‌شده» (#hf-home در pricing؛ .hf-*) — کپی شده، نه وابسته به CSS قیمت‌گذاری.
+     هر بخش = یک قاب با یک ردیف «جریان» از گره‌های گرد شماره‌دار و پیکان خط‌چین؛ در گوشی گره‌ها زیر هم. */
+  .sv-home{display:flex;flex-direction:column;gap:18px;min-width:0}
+  .sv-sec{min-width:0;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 20px 22px}
+  .sv-sec[hidden]{display:none}
+  .sv-sec-h{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:14px;font-weight:800;color:var(--ink-2)}
+  .sv-sec-h::after{content:"";flex:1;height:1px;background:linear-gradient(to left,var(--line-2),transparent)}
+  .sv-sec-h .ti{font-size:18px;color:var(--primary)}
+  .sv-lock-note{display:flex;align-items:center;gap:8px;margin:-4px 0 14px;padding:8px 12px;border-radius:var(--r-sm);background:var(--warn-tint);color:var(--warn-ink);font-size:12.5px;line-height:1.8}
+  .sv-lock-note[hidden]{display:none}
+  /* ردیف جریان: flex در RTL از راست به چپ؛ --gap جای پیکان بین دو گره */
+  .sv-flow{--gap:52px;display:flex;justify-content:center;align-items:flex-start;gap:var(--gap);min-width:0;flex-wrap:nowrap}
+  /* رنگ هر گره: --ac متن/مرز، --ac-2 انتهای گرادیان، --ac-rgb سایه، --ac-prev رنگ گره‌ی قبلی برای پیکان */
+  .sv-card{--ac:#5B4CF0;--ac-2:#8B7CF6;--ac-tint:#EEEBFF;--ac-rgb:91,76,240;--ac-prev:var(--ac)}
+  .sv-card[data-svcard="preview"]{--ac:#BE185D;--ac-2:#F472B6;--ac-tint:#FDEAF3;--ac-rgb:190,24,93;--ac-prev:#BE185D}
+  .sv-card[data-svcard="post"]{--ac:#B45309;--ac-2:#FBBF24;--ac-tint:#FFF3E2;--ac-rgb:217,119,6;--ac-prev:#BE185D}
+  .sv-card[data-svcard="count"]{--ac:#0F766E;--ac-2:#2DD4BF;--ac-tint:#E3F6F3;--ac-rgb:15,118,110;--ac-prev:#B45309}
+  .sv-card[data-svcard="compute"]{--ac:#1D4ED8;--ac-2:#60A5FA;--ac-tint:#E8EFFE;--ac-rgb:29,78,216;--ac-prev:#0F766E}
+  .sv-card[data-svcard="close"]{--ac:#4338CA;--ac-2:#818CF8;--ac-tint:#ECEBFD;--ac-rgb:67,56,202;--ac-prev:#1D4ED8}
+  .sv-card[data-svcard="admin-all"]{--ac:#334155;--ac-2:#94A3B8;--ac-tint:#EEF1F5;--ac-rgb:51,65,85;--ac-prev:#334155}
+  .sv-card[data-svcard="admin-variance"]{--ac:#9D174D;--ac-2:#F472B6;--ac-tint:#FCE8F1;--ac-rgb:157,23,77;--ac-prev:#334155}
+  /* پیوند = جعبه‌ی جای گره (بدون حرکت، تا پیکانش ثابت بماند)؛ ظاهر و حرکت روی .sv-node */
+  .sv-card{position:relative;overflow:visible;display:block;flex:0 1 168px;min-width:0;padding:0;margin:0;border:0;background:none;font:inherit;color:var(--ink);text-align:center;cursor:pointer;border-radius:28px;text-decoration:none}
+  .sv-card[hidden]{display:none}
+  .sv-card:focus-visible{outline:3px solid var(--ac);outline-offset:4px}
+  .sv-node{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;min-height:142px;padding:18px 12px 14px;border-radius:28px;
+    background:linear-gradient(180deg,var(--ac-tint) 0%,var(--surface) 70%);border:1px solid rgba(var(--ac-rgb),.2);box-shadow:0 10px 24px -14px rgba(var(--ac-rgb),.45);
+    transition:transform .35s var(--ease),box-shadow .35s var(--ease),border-color .25s}
+  .sv-card:hover .sv-node,.sv-card:focus-visible .sv-node{border-color:rgba(var(--ac-rgb),.45);box-shadow:0 0 0 4px rgba(var(--ac-rgb),.12),0 18px 36px -12px rgba(var(--ac-rgb),.55)}
+  .sv-card-n{position:absolute;top:10px;left:10px;min-width:22px;height:22px;padding:0 5px;border-radius:var(--r-pill);display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;background:var(--ac)}
+  .sv-card-ic{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff;background:linear-gradient(135deg,var(--ac-2) 0%,var(--ac) 100%);
+    box-shadow:0 0 0 5px var(--surface),0 10px 20px -6px rgba(var(--ac-rgb),.6);transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+  .sv-card-ic .ti{font-size:25px}
+  html:not(.icons-ok) .sv-card-ic{display:none}
+  .sv-card:hover .sv-card-ic,.sv-card:focus-visible .sv-card-ic{box-shadow:0 0 0 5px var(--surface),0 0 0 9px rgba(var(--ac-rgb),.14),0 14px 26px -6px rgba(var(--ac-rgb),.7)}
+  .sv-node-t{display:block;min-width:0}
+  .sv-node-t b{display:block;font-size:13.5px;font-weight:800;line-height:1.6;color:var(--ink)}
+  .sv-card-d{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:3px;font-size:11px;line-height:1.7;color:var(--ink-3)}
+  /* قفل (کاربر شعبه بدون «دسترسی انحراف مصرف»): خاکستری، بدون پیوند، نشان قفل */
+  .sv-lock{display:none;position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;place-items:center;background:var(--surface-3);color:var(--ink-2);font-size:13px}
+  .sv-card.is-locked{cursor:not-allowed}
+  .sv-card.is-locked .sv-node{filter:grayscale(1);opacity:.62;box-shadow:none}
+  .sv-card.is-locked .sv-lock{display:grid}
+  .sv-card.is-locked:hover .sv-node{transform:none}
+  /* پیکان از گره‌ی پیدای قبلی به این گره: خط‌چین گرادیانی + سر پیکان رو به چپ */
+  .sv-card:not([hidden]) ~ .sv-card:not([hidden])::before{content:"";position:absolute;top:44px;left:calc(100% + 8px);width:calc(var(--gap) - 18px);height:3px;border-radius:2px;pointer-events:none;
+    background:linear-gradient(to left,var(--ac-prev),var(--ac));
+    -webkit-mask:linear-gradient(to left,#000 0 62%,transparent 62%) 0 0/12px 100% repeat-x;mask:linear-gradient(to left,#000 0 62%,transparent 62%) 0 0/12px 100% repeat-x}
+  .sv-card:not([hidden]) ~ .sv-card:not([hidden])::after{content:"";position:absolute;top:39.5px;left:calc(100% + 4px);width:10px;height:12px;pointer-events:none;background:var(--ac);clip-path:polygon(0 50%,100% 0,100% 100%)}
+  /* ردیف ادمین: دو پیوند مستقل، بدون پیکان */
+  .sv-flow.sv-noarrow .sv-card::before,.sv-flow.sv-noarrow .sv-card::after{content:none!important}
+  @media (prefers-reduced-motion:no-preference){
+    .sv-card:not(.is-locked):hover .sv-node,.sv-card:not(.is-locked):focus-visible .sv-node{transform:translateY(-4px)}
+    .sv-card:not(.is-locked):hover .sv-card-ic,.sv-card:not(.is-locked):focus-visible .sv-card-ic{transform:scale(1.08)}
+    .sv-home .sv-sec,.sv-home .sv-card{animation:fade-up .55s var(--ease) backwards;animation-delay:calc(var(--i,0) * 60ms)}
+    .sv-home .sv-sec + .sv-sec{--i:4}
+    .sv-card:nth-child(2){--i:1}.sv-card:nth-child(3){--i:2}.sv-card:nth-child(4){--i:3}.sv-card:nth-child(5){--i:4}
+    .sv-home .sv-card:not([hidden]) ~ .sv-card:not([hidden])::before{animation:sv-dash-x .9s linear infinite}
+  }
+  @keyframes sv-dash-x{to{-webkit-mask-position:-12px 0;mask-position:-12px 0}}
+  @keyframes sv-dash-y{to{-webkit-mask-position:0 12px;mask-position:0 12px}}
+  /* عرض متوسط: پنج گره در یک ردیف جا نمی‌شود؛ توضیح پنهانِ دیداری (در نام پیوند می‌ماند) */
+  @media (min-width:641px) and (max-width:1199px){
+    .sv-flow{--gap:40px}
+    .sv-card-d{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+  }
+  /* گوشی: گره‌ها زیر هم (قرص افقی)، پیکان رو به پایین */
+  @media (max-width:640px){
+    .sv-home{gap:14px}
+    .sv-sec{padding:14px 14px 16px}
+    .sv-flow{--gap:30px;flex-direction:column;align-items:stretch}
+    .sv-card{flex:none;width:100%;text-align:start;border-radius:24px}
+    .sv-node{flex-direction:row;align-items:center;gap:14px;min-height:0;padding:10px 40px 10px 40px;border-radius:24px;background:linear-gradient(to left,var(--ac-tint) 0%,var(--surface) 75%)}
+    .sv-card-n{top:50%;left:12px;transform:translateY(-50%)}
+    .sv-lock{top:50%;right:12px;transform:translateY(-50%)}
+    .sv-card:not(.is-locked) .sv-node{padding-right:14px}
+    .sv-card-ic{width:42px;height:42px;box-shadow:0 0 0 4px var(--surface),0 8px 16px -6px rgba(var(--ac-rgb),.6)}
+    .sv-card-ic .ti{font-size:21px}
+    .sv-node-t{flex:1;min-width:0}
+    .sv-card-d{margin-top:1px}
+    .sv-card:not([hidden]) ~ .sv-card:not([hidden])::before{top:auto;right:auto;bottom:calc(100% + 8px);left:calc(50% - 1.5px);width:3px;height:calc(var(--gap) - 18px);
+      background:linear-gradient(to bottom,var(--ac-prev),var(--ac));
+      -webkit-mask:linear-gradient(to bottom,#000 0 62%,transparent 62%) 0 0/100% 12px repeat-y;mask:linear-gradient(to bottom,#000 0 62%,transparent 62%) 0 0/100% 12px repeat-y}
+    .sv-card:not([hidden]) ~ .sv-card:not([hidden])::after{top:auto;right:auto;bottom:calc(100% + 4px);left:calc(50% - 6px);width:12px;height:10px;clip-path:polygon(0 0,100% 0,50% 100%)}
+    .sv-flow.sv-noarrow{--gap:12px}
+  }
+  @media (max-width:640px) and (prefers-reduced-motion:no-preference){
+    .sv-home .sv-card:not([hidden]) ~ .sv-card:not([hidden])::before{animation:sv-dash-y .9s linear infinite}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-sales-variance">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-route"></i></span>
+            <div>
+              <h1>محاسبات فروش و انحراف مصرف</h1>
+              <p class="sub">مراحل از پیش‌نمایش حوالهٔ فروش تا محاسبهٔ انحراف و بستن روز.</p>
+            </div>
+          </div>
+        </div>
+
+        <nav class="sv-home" id="svHome" aria-label="مراحل محاسبات فروش و انحراف مصرف">
+          <section class="sv-sec" aria-labelledby="svSecVariance">
+            <h2 class="sv-sec-h" id="svSecVariance"><i class="ti ti-scale" aria-hidden="true"></i>حواله‌ی فروش و انحراف</h2>
+            <p class="sv-lock-note" id="svLockNote" hidden><i class="ti ti-lock" aria-hidden="true"></i>مراحل قفل‌شده به «دسترسی انحراف مصرف» نیاز دارند؛ از ادمین کل بخواهید آن را برایتان فعال کند.</p>
+            <div class="sv-flow">
+              <a class="sv-card" data-svcard="preview" data-svlock="1" data-href="/branch/variance.html#step-1" href="/branch/variance.html#step-1"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۱</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-cloud-download"></i></span><span class="sv-node-t"><b>دریافت فروش و پیش‌نمایش حواله</b><span class="sv-card-d">فروش سپیدز روز و پیش‌نمایش حواله‌ی فروش (لایه‌ی ۱ BOM)</span></span></span></a>
+              <a class="sv-card" data-svcard="post" data-svlock="1" data-href="/branch/variance.html#step-2" href="/branch/variance.html#step-2"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۲</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-send"></i></span><span class="sv-node-t"><b>ثبت حواله‌ی فروش در ERP</b><span class="sv-card-d">ثبت و تأیید نهایی حواله‌ی فروش روز در ERP</span></span></span></a>
+              <a class="sv-card" data-svcard="count" data-href="/branch/count.html" href="/branch/count.html"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۳</span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-clipboard-check"></i></span><span class="sv-node-t"><b>شمارش انبار</b><span class="sv-card-d">شمارش پایان روز و تأیید نهایی (تصحیح موجودی ERP)</span></span></span></a>
+              <a class="sv-card" data-svcard="compute" data-svlock="1" data-href="/branch/variance.html#step-4" href="/branch/variance.html#step-4"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۴</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-calculator"></i></span><span class="sv-node-t"><b>محاسبه‌ی انحراف</b><span class="sv-card-d">مقایسه‌ی موجودی محاسبه‌شده با موجودی ERP و خروجی اکسل</span></span></span></a>
+              <a class="sv-card" data-svcard="close" data-svlock="1" data-href="/branch/variance.html#step-5" href="/branch/variance.html#step-5"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۵</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-lock-check"></i></span><span class="sv-node-t"><b>بستن روز</b><span class="sv-card-d">قطعی شدن انحراف روز (مبنای موجودی ERP)</span></span></span></a>
+            </div>
+          </section>
+
+          <div><a class="btn sm" id="svSecSales" href="/branch/saleschanges.html#sales">فروش واقعی، مصرف مواد و کاردکس روزانه</a></div>
+
+          <section class="sv-sec" id="svAdmin" aria-labelledby="svSecAdmin" hidden>
+            <h2 class="sv-sec-h" id="svSecAdmin"><i class="ti ti-shield-check" aria-hidden="true"></i>ادمین کل</h2>
+            <div class="sv-flow sv-noarrow">
+              <a class="sv-card" data-svcard="admin-all" data-href="/branch/saleschanges.html#admin" href="/branch/saleschanges.html#admin"><span class="sv-node"><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-building-store"></i></span><span class="sv-node-t"><b>همه‌ی شعب</b><span class="sv-card-d">کاردکس همه‌ی شعب و بستن/بازکردن روز و دوره</span></span></span></a>
+              <a class="sv-card" data-svcard="admin-variance" data-href="/branch/admin-variance.html" href="/branch/admin-variance.html"><span class="sv-node"><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-chart-histogram"></i></span><span class="sv-node-t"><b>جمع‌بندی انحراف مصرف شعب</b><span class="sv-card-d">جمع انحراف‌های ذخیره‌شده‌ی شعب برای روز یا بازه</span></span></span></a>
+            </div>
+          </section>
+        </nav>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script>
+    initShell();
+
+    (function () {
+        var LOCK_MSG = 'این مرحله به «دسترسی انحراف مصرف» نیاز دارد؛ از ادمین کل بخواهید آن را برایتان فعال کند.';
+
+        /** قفل مراحل ۱، ۲، ۴ و ۵ (همان قاعده‌ی منوی قدیم «انحراف مصرف روزانه»): ادمین کل همیشه باز؛
+            بقیه طبق canUseConsumptionVariance. فقط نمایش است؛ سرور همچنان دسترسی را بررسی می‌کند. */
+        function applyAccess(role, canVariance) {
+            var isAdmin = role === 'SuperAdmin';
+            var locked = !isAdmin && canVariance !== true;
+            Array.prototype.forEach.call(document.querySelectorAll('#svHome a[data-svlock]'), function (a) {
+                a.classList.toggle('is-locked', locked);
+                if (locked) {
+                    a.removeAttribute('href');
+                    a.setAttribute('role', 'link');
+                    a.setAttribute('tabindex', '0');
+                    a.setAttribute('aria-disabled', 'true');
+                    a.setAttribute('aria-describedby', 'svLockNote');
+                } else {
+                    a.setAttribute('href', a.getAttribute('data-href'));
+                    a.removeAttribute('role');
+                    a.removeAttribute('tabindex');
+                    a.removeAttribute('aria-disabled');
+                    a.removeAttribute('aria-describedby');
+                }
+            });
+            document.getElementById('svLockNote').hidden = !locked;
+            document.getElementById('svAdmin').hidden = !isAdmin;
+        }
+
+        // گره‌ی قفل: پیمایش نمی‌کند؛ با کلیک یا Enter/Space فقط پیام را نشان می‌دهد
+        document.getElementById('svHome').addEventListener('click', function (e) {
+            var a = e.target.closest('a.is-locked');
+            if (!a) return;
+            e.preventDefault();
+            notify(LOCK_MSG, true);
+        });
+        document.getElementById('svHome').addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            var a = e.target.closest('a.is-locked');
+            if (!a) return;
+            e.preventDefault();
+            notify(LOCK_MSG, true);
+        });
+
+        // اول از localStorage، بعد از /api/auth/me (رویداد shell:me)
+        applyAccess(Session.get('role'), Session.get('canUseConsumptionVariance') === 'true');
+        window.addEventListener('shell:me', function (e) {
+            var me = e.detail || {};
+            applyAccess(me.role, me.canUseConsumptionVariance === true);
+        });
+    })();
+</script>
+</body>
+</html>

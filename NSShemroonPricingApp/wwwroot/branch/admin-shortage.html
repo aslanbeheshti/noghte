@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>جمع‌بندی کسری شعب | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+    .panel h2{display:flex;align-items:center;gap:10px}
+    .panel .hint{margin:0 0 14px;line-height:1.8}
+    .date-field{flex:0 1 220px}
+    #workingDate_jalali{width:100%}
+
+    /* کارت هر شعبه */
+    .branch-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 16px;margin-bottom:12px;transition:border-color .2s,box-shadow .25s}
+    .branch-card:hover{border-color:var(--line-hover)}
+    .branch-card.open{border-color:var(--primary-tint-3);box-shadow:var(--shadow)}
+    .branch-card-header{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;flex-wrap:wrap;min-height:36px}
+    .branch-card-header input[type=checkbox]{width:18px;height:18px;min-height:auto;accent-color:var(--primary);cursor:pointer;flex:none}
+    .branch-card-title{font-weight:700;font-size:14.5px;color:var(--ink);display:inline-flex;align-items:center;gap:8px;min-width:0}
+    .branch-card-title .ti{color:var(--primary);font-size:18px}
+    .branch-card-chevron{margin-inline-start:auto}
+    .branch-card-chevron .ti{transition:transform .2s var(--ease)}
+    .branch-card.open .branch-card-chevron .ti{transform:rotate(180deg)}
+    .branch-card-body{margin-top:12px;padding-top:4px;border-top:1px solid var(--line)}
+    .branch-sub-block{margin-top:12px}
+    .branch-sub-title{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:8px}
+    .mini-tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--white)}
+    .mini-tbl table{width:100%}
+
+    .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+    .pager .muted{font-size:12.5px}
+    .combined-sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    .contrib{white-space:normal;min-width:220px;font-size:12px;color:var(--ink-3);line-height:1.8}
+
+    @media (max-width:520px){
+        .date-field{flex:1 1 100%}
+        .row > .btn{flex:1 1 100%}
+        #combineBar .btn,#combinedActions .btn{width:100%}
+        .branch-card{padding:10px 12px}
+    }
+    @media (prefers-reduced-motion: reduce){
+        .branch-card,.branch-card-chevron .ti{transition:none}
+    }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-admin-shortage">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-report-analytics"></i></span>
+            <div>
+              <h1>جمع‌بندی کسری شعب</h1>
+              <p class="sub">کسری تسویه‌نشده‌ی هر شعبه و ترکیب چند شعبه در یک لیست.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="accessDenied" class="error-box" style="display:none;">
+            فقط ادمین کل به این بخش دسترسی دارد.
+        </div>
+
+        <div id="mainContent" style="display:none;">
+            <div class="kpis" id="shortageKpis"></div>
+
+            <div class="panel">
+                <h2><span class="step-num">۱</span>تاریخ</h2>
+                <p class="hint">
+                    کسری‌های هنوز تسویه‌نشده (پیش‌نویس) هر شعبه — از هر دو ماژول «درخواست نیازمندی خودکار» و «MRP» — برای این تاریخ نمایش داده می‌شود.
+                </p>
+                <div class="row">
+                    <div class="field date-field">
+                        <label for="workingDate_jalali">تاریخ</label>
+                        <input type="date" id="workingDate">
+                    </div>
+                    <button type="button" class="btn primary" id="loadBranchesBtn" onclick="loadBranches()"><i class="ti ti-search" aria-hidden="true"></i>نمایش</button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2><span class="step-num">۲</span>کسری هر شعبه</h2>
+                <div id="branchesLoading" class="loading" style="display:none;">در حال بارگذاری...</div>
+                <div id="branchesEmpty" class="empty-state" style="display:none;">
+                    <div class="empty-st">
+                        <span class="ei"><i class="ti ti-inbox" aria-hidden="true"></i></span>
+                        <b>هیچ کسری تسویه‌نشده‌ای برای این تاریخ ثبت نشده.</b>
+                        <span>تاریخ دیگری را امتحان کنید.</span>
+                    </div>
+                </div>
+                <div id="branchesContainer"></div>
+                <div id="combineBar" class="btn-row" style="margin-top:16px;display:none;">
+                    <button type="button" class="btn primary" id="combineBtn" onclick="loadCombined()"><i class="ti ti-arrows-join" aria-hidden="true"></i>جمع کردن شعب انتخاب‌شده</button>
+                </div>
+            </div>
+
+            <div class="panel panel-accent" id="combinedPanel" style="display:none;">
+                <h2><span class="step-num">۳</span>نیازمندی ترکیبی</h2>
+                <div id="combinedLoading" class="loading" style="display:none;">در حال بارگذاری...</div>
+                <div id="combinedContainer"></div>
+                <div id="combinedActions" class="btn-row" style="margin-top:16px;display:none;">
+                    <button type="button" class="btn soft" id="exportBtn" onclick="exportCombinedExcel()"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+                </div>
+            </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script src="js/jalali.js"></script>
+<script>
+    initShell();
+
+    if (localStorage.getItem('role') !== 'SuperAdmin') {
+        document.getElementById('accessDenied').style.display = 'block';
+    } else {
+        document.getElementById('mainContent').style.display = 'block';
+        document.getElementById('workingDate').value = new Date().toISOString().split('T')[0];
+        JalaliDate.initJalaliDateInput('workingDate');
+        renderKpis(null);
+    }
+
+    var branches = [];
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function faNum(n) { return Number(n || 0).toLocaleString('fa-IR'); }
+
+    // شاخص‌ها فقط از داده‌ی همین لیست شعب (بدون درخواست اضافه)؛ list=null یعنی هنوز بارگذاری نشده
+    function renderKpis(list, loading) {
+        var host = document.getElementById('shortageKpis');
+        var reqTotal = 0, mrpTotal = 0;
+        (list || []).forEach(function (b) {
+            reqTotal += b.requirementShortage && b.requirementShortage.items ? b.requirementShortage.items.length : 0;
+            mrpTotal += b.mrpShortage && b.mrpShortage.items ? b.mrpShortage.items.length : 0;
+        });
+        var none = !list;
+        UI.kpis(host, [
+            { label: 'شعب دارای کسری', value: none ? '—' : faNum(list.length), icon: 'building-store', accent: true, loading: loading },
+            { label: 'کل اقلام کسری', value: none ? '—' : faNum(reqTotal + mrpTotal), icon: 'alert-triangle', loading: loading },
+            { label: 'اقلام نیازمندی خودکار', value: none ? '—' : faNum(reqTotal), icon: 'refresh', loading: loading },
+            { label: 'اقلام MRP', value: none ? '—' : faNum(mrpTotal), icon: 'package', loading: loading }
+        ]);
+    }
+
+    async function loadBranches() {
+        var date = document.getElementById('workingDate').value;
+        if (!date) { notify('اول یک تاریخ انتخاب کنید.', true); return; }
+
+        var loadingEl = document.getElementById('branchesLoading');
+        var emptyEl = document.getElementById('branchesEmpty');
+        var container = document.getElementById('branchesContainer');
+        var combineBar = document.getElementById('combineBar');
+        var btn = document.getElementById('loadBranchesBtn');
+
+        loadingEl.style.display = 'flex';
+        emptyEl.style.display = 'none';
+        container.innerHTML = '';
+        combineBar.style.display = 'none';
+        document.getElementById('combinedPanel').style.display = 'none';
+        btn.disabled = true;
+        renderKpis(null, true);
+
+        var data = await apiGet('/api/branch/AdminShortage/branches?date=' + date);
+        loadingEl.style.display = 'none';
+        btn.disabled = false;
+
+        if (data === null) return; // 401 → صفحه‌ی ورود
+        if (apiFailed(data) || !Array.isArray(data)) {
+            branches = [];
+            renderKpis(null);
+            var msg = apiErrorMessage(data, 'دریافت کسری شعب ناموفق بود.');
+            container.innerHTML = '<div class="error-box">' + esc(msg) + '</div>';
+            notify(msg, true);
+            return;
+        }
+
+        branches = data;
+        renderKpis(branches);
+
+        if (branches.length === 0) {
+            emptyEl.style.display = 'block';
+            return;
+        }
+
+        renderBranches();
+        combineBar.style.display = 'flex';
+    }
+
+    var SHORTAGE_ITEM_PAGE_SIZE = 5;
+    var branchTableState = {}; // tableId ("req-49" / "mrp-49") -> { items, page }
+
+    function renderBranches() {
+        var container = document.getElementById('branchesContainer');
+        container.innerHTML = '';
+        branchTableState = {};
+
+        branches.forEach(function (branch) {
+            var card = document.createElement('div');
+            card.className = 'branch-card';
+            card.id = 'branchCard-' + branch.facilityId;
+
+            var reqItems = branch.requirementShortage && branch.requirementShortage.items ? branch.requirementShortage.items : [];
+            var mrpItems = branch.mrpShortage && branch.mrpShortage.items ? branch.mrpShortage.items : [];
+            var reqCount = branch.requirementShortage ? reqItems.length : 0;
+            var mrpCount = branch.mrpShortage ? mrpItems.length : 0;
+
+            var html = '<div class="branch-card-header" onclick="toggleBranchCard(' + branch.facilityId + ')">' +
+                '<input type="checkbox" class="branch-checkbox" data-facility-id="' + esc(branch.facilityId) + '" checked onclick="event.stopPropagation()" aria-label="انتخاب ' + esc(branch.facilityName) + ' برای جمع کردن">' +
+                '<span class="branch-card-title"><i class="ti ti-building-store" aria-hidden="true"></i>' + esc(branch.facilityName) + '</span>' +
+                '<span class="badge">' + faNum(reqCount + mrpCount) + ' قلم کسری</span>' +
+                '<button type="button" class="btn sm icon ghost branch-card-chevron" id="chevron-' + branch.facilityId + '" aria-expanded="false" aria-controls="branchBody-' + branch.facilityId + '" aria-label="نمایش جزئیات ' + esc(branch.facilityName) + '"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>' +
+                '</div>';
+
+            html += '<div class="branch-card-body" id="branchBody-' + branch.facilityId + '" style="display:none;">';
+
+            if (branch.requirementShortage) {
+                var reqTableId = 'req-' + branch.facilityId;
+                branchTableState[reqTableId] = { items: reqItems, page: 0 };
+                html += buildShortageTableHtml('درخواست نیازمندی خودکار', 'refresh', reqTableId);
+            }
+            if (branch.mrpShortage) {
+                var mrpTableId = 'mrp-' + branch.facilityId;
+                branchTableState[mrpTableId] = { items: mrpItems, page: 0 };
+                html += buildShortageTableHtml('MRP', 'package', mrpTableId);
+            }
+
+            html += '</div>';
+
+            card.innerHTML = html;
+            container.appendChild(card);
+        });
+
+        Object.keys(branchTableState).forEach(function (tableId) {
+            renderShortageItemPage(tableId);
+        });
+    }
+
+    function buildShortageTableHtml(title, icon, tableId) {
+        var state = branchTableState[tableId];
+        return '<div class="branch-sub-block">' +
+            '<div class="branch-sub-title"><i class="ti ti-' + icon + '" aria-hidden="true"></i>' + esc(title) + '<span class="badge">' + faNum(state.items.length) + ' قلم</span></div>' +
+            '<div class="mini-tbl"><table><thead><tr><th>کالا</th><th>کسری</th></tr></thead><tbody id="tbody-' + tableId + '"></tbody></table></div>' +
+            '<div class="pager">' +
+            '<button type="button" class="btn sm" id="prevBtn-' + tableId + '" onclick="goShortageItemPrevPage(\'' + tableId + '\')"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>' +
+            '<span class="muted" id="pageInfo-' + tableId + '"></span>' +
+            '<button type="button" class="btn sm" id="nextBtn-' + tableId + '" onclick="goShortageItemNextPage(\'' + tableId + '\')">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>' +
+            '</div>' +
+            '</div>';
+    }
+
+    function renderShortageItemPage(tableId) {
+        var state = branchTableState[tableId];
+        var body = document.getElementById('tbody-' + tableId);
+        if (!state || !body) return;
+        body.innerHTML = '';
+
+        var start = state.page * SHORTAGE_ITEM_PAGE_SIZE;
+        var pageItems = state.items.slice(start, start + SHORTAGE_ITEM_PAGE_SIZE);
+
+        if (pageItems.length === 0) {
+            body.innerHTML = UI.emptyRow(2, { icon: 'inbox', title: 'قلمی ثبت نشده' });
+        }
+        pageItems.forEach(function (item) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td>' + esc(item.itemName) + '</td><td>' + esc(item.shortageQty) + '</td>';
+            body.appendChild(tr);
+        });
+
+        var totalPages = Math.max(1, Math.ceil(state.items.length / SHORTAGE_ITEM_PAGE_SIZE));
+        document.getElementById('pageInfo-' + tableId).textContent = 'صفحه ' + (state.page + 1) + ' از ' + totalPages;
+        document.getElementById('prevBtn-' + tableId).disabled = state.page === 0;
+        document.getElementById('nextBtn-' + tableId).disabled = state.page >= totalPages - 1;
+    }
+
+    function goShortageItemNextPage(tableId) {
+        var state = branchTableState[tableId];
+        var totalPages = Math.ceil(state.items.length / SHORTAGE_ITEM_PAGE_SIZE);
+        if (state.page < totalPages - 1) {
+            state.page++;
+            renderShortageItemPage(tableId);
+        }
+    }
+
+    function goShortageItemPrevPage(tableId) {
+        var state = branchTableState[tableId];
+        if (state.page > 0) {
+            state.page--;
+            renderShortageItemPage(tableId);
+        }
+    }
+
+    function toggleBranchCard(facilityId) {
+        var body = document.getElementById('branchBody-' + facilityId);
+        var chevron = document.getElementById('chevron-' + facilityId);
+        var card = document.getElementById('branchCard-' + facilityId);
+        if (!body) return;
+        var isOpen = body.style.display === 'block';
+        body.style.display = isOpen ? 'none' : 'block';
+        if (card) card.classList.toggle('open', !isOpen);
+        if (chevron) chevron.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+    }
+
+    function getSelectedFacilityIds() {
+        var boxes = document.querySelectorAll('.branch-checkbox:checked');
+        return Array.prototype.map.call(boxes, function (b) { return b.getAttribute('data-facility-id'); }).join(',');
+    }
+
+    var lastCombinedDate = null;
+
+    var COMBINED_PAGE_SIZE = 10;
+    var combinedItems = [];
+    var combinedPage = 0;
+
+    async function loadCombined() {
+        var facilityIds = getSelectedFacilityIds();
+        if (!facilityIds) { notify('حداقل یک شعبه را انتخاب کنید.', true); return; }
+
+        var date = document.getElementById('workingDate').value;
+        lastCombinedDate = date;
+
+        var panel = document.getElementById('combinedPanel');
+        var loadingEl = document.getElementById('combinedLoading');
+        var container = document.getElementById('combinedContainer');
+        var actions = document.getElementById('combinedActions');
+        var btn = document.getElementById('combineBtn');
+
+        panel.style.display = 'block';
+        loadingEl.style.display = 'flex';
+        container.innerHTML = '';
+        actions.style.display = 'none';
+        btn.disabled = true;
+
+        var result = await apiGet('/api/branch/AdminShortage/combined?facilityIds=' + facilityIds + '&date=' + date);
+        loadingEl.style.display = 'none';
+        btn.disabled = false;
+
+        if (result === null) return; // 401 → صفحه‌ی ورود
+        if (apiFailed(result)) {
+            // 403 = شعبه‌ای خارج از دسترسی این ادمین در انتخاب هست
+            combinedItems = [];
+            var msg = apiErrorMessage(result, 'جمع کردن کسری شعب ناموفق بود.');
+            container.innerHTML = '<div class="error-box">' + esc(msg) + '</div>';
+            notify(msg, true);
+            return;
+        }
+
+        if (!result.items || result.items.length === 0) {
+            combinedItems = [];
+            container.innerHTML = '<div class="empty-state"><div class="empty-st"><span class="ei"><i class="ti ti-inbox" aria-hidden="true"></i></span>' +
+                '<b>کسری‌ای برای شعب انتخاب‌شده پیدا نشد.</b></div></div>';
+            return;
+        }
+
+        combinedItems = result.items;
+        combinedPage = 0;
+
+        var html = '<div class="combined-sum"><span class="badge">' + faNum(result.facilityCount) + ' شعبه</span><span class="badge">' + faNum(result.items.length) + ' قلم کالا</span></div>';
+        html += '<div class="tbl-wrap"><table><thead><tr><th>کالا</th><th>واحد</th><th>مجموع کسری</th><th>شعب مشارکت‌کننده</th></tr></thead><tbody id="combinedTableBody"></tbody></table></div>';
+        html += '<div class="pager">' +
+            '<button type="button" class="btn sm" id="combinedPrevBtn" onclick="goCombinedPrevPage()"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>' +
+            '<span class="muted" id="combinedPageInfo"></span>' +
+            '<button type="button" class="btn sm" id="combinedNextBtn" onclick="goCombinedNextPage()">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>' +
+            '</div>';
+
+        container.innerHTML = html;
+        renderCombinedPage();
+        actions.style.display = 'flex';
+    }
+
+    function renderCombinedPage() {
+        var body = document.getElementById('combinedTableBody');
+        if (!body) return;
+        body.innerHTML = '';
+
+        var start = combinedPage * COMBINED_PAGE_SIZE;
+        var pageItems = combinedItems.slice(start, start + COMBINED_PAGE_SIZE);
+
+        pageItems.forEach(function (item) {
+            var contributionsText = (item.contributions || []).map(function (c) {
+                return c.facilityName + ' (' + c.source + '): ' + c.qty;
+            }).join('، ');
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td>' + esc(item.itemName) + '</td><td>' + esc(item.unitTitle || '—') + '</td><td>' + esc(item.totalShortageQty) + '</td><td class="contrib">' + esc(contributionsText) + '</td>';
+            body.appendChild(tr);
+        });
+
+        var totalPages = Math.max(1, Math.ceil(combinedItems.length / COMBINED_PAGE_SIZE));
+        document.getElementById('combinedPageInfo').textContent = 'صفحه ' + (combinedPage + 1) + ' از ' + totalPages;
+        document.getElementById('combinedPrevBtn').disabled = combinedPage === 0;
+        document.getElementById('combinedNextBtn').disabled = combinedPage >= totalPages - 1;
+    }
+
+    function goCombinedNextPage() {
+        var totalPages = Math.ceil(combinedItems.length / COMBINED_PAGE_SIZE);
+        if (combinedPage < totalPages - 1) {
+            combinedPage++;
+            renderCombinedPage();
+        }
+    }
+
+    function goCombinedPrevPage() {
+        if (combinedPage > 0) {
+            combinedPage--;
+            renderCombinedPage();
+        }
+    }
+
+    async function exportCombinedExcel() {
+        var facilityIds = getSelectedFacilityIds();
+        if (!facilityIds || !lastCombinedDate) return;
+
+        var btn = document.getElementById('exportBtn');
+        btn.disabled = true;
+        try {
+            // خطا (از جمله 403 و متن ساده‌ی 500) را خود apiDownload با اعلان نشان می‌دهد
+            await apiDownload('/api/branch/AdminShortage/combined/export?facilityIds=' + facilityIds + '&date=' + lastCombinedDate, 'combined-shortage.xlsx');
+        } catch (e) {
+            notify('دریافت فایل ناموفق بود.', true);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+</script>
+</body>
+</html>

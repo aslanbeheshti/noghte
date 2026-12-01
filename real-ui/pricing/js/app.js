@@ -132,6 +132,7 @@
     dashHello();
     loadDashSales(); // کارت فروش شعب مستقل از api/dashboard
     loadDashCost(); // کارت بهای تمام‌شده و فودکاست (api/hifo/cost-trend)
+    loadDashFcChange(); // کارت تحلیل تغییر فودکست (api/hifo/food-cost-change)
     if (!DASH.data) dashSkeleton();
     DASH.rseq++; // پاسخ قدیمی‌ترِ فیلتر بازه روی این بارگذاری ننشیند
     DASH.loading = App.get('/api/dashboard' + dashQuery()).then(function (r) {
@@ -4116,6 +4117,15 @@
       var ms = $('#dc-m2status'); ms.className = 'status'; ms.textContent = '';
     }
   }
+  /** کارت «تحلیل تغییر فودکست»؛ منطق نمایش در js/fc-change.js است و این فقط نمایش/پنهان و بارگذاری را مدیریت می‌کند. */
+  function loadDashFcChange() {
+    var card = $('#d-fcchange');
+    if (!card) return;
+    if (!canSee('hifo')) { card.hidden = true; return; }
+    card.hidden = false;
+    if (!dkOn('fcchange')) return; // پنهان در «سفارشی‌سازی داشبورد»
+    if (window.FcChangeCard) window.FcChangeCard.load();
+  }
   async function dcStartModel2() {
     // فیلترهای نتیجه‌ی نمایش‌داده‌شده (نه انتخاب فعلی فرم)؛ اگر انتخاب عوض شده، اول همان را نمایش بده
     var d = DC.data; if (!d) return;
@@ -4473,13 +4483,14 @@
   }
 
   /* ---------- داشبورد قابل سفارشی‌سازی (ui.dash.<username>) ---------- */
-  var DK_KEYS = ['kpis', 'invtrend', 'share', 'prices', 'recent', 'warn', 'sales', 'cost'];
+  var DK_KEYS = ['kpis', 'invtrend', 'share', 'prices', 'recent', 'warn', 'sales', 'cost', 'fcchange'];
   var DK_HALF = ['share', 'prices', 'recent', 'warn'];
   var DK_TITLE = {
     kpis: 'کاشی‌های خلاصه', invtrend: 'روند فاکتورهای شعب', share: 'سهم شعب', prices: 'روند قیمت اقلام اصلی',
-    recent: 'آخرین فاکتورها', warn: 'آخرین هشدارها', sales: 'فروش شعب در برابر مواد ارسالی از مرکز', cost: 'بهای تمام‌شده و فودکاست'
+    recent: 'آخرین فاکتورها', warn: 'آخرین هشدارها', sales: 'فروش شعب در برابر مواد ارسالی از مرکز', cost: 'بهای تمام‌شده و فودکاست',
+    fcchange: 'تحلیل تغییر فودکست'
   };
-  var DK_DEF_ON = { kpis: true, invtrend: true, sales: true, cost: true };
+  var DK_DEF_ON = { kpis: true, invtrend: true, sales: true, cost: true, fcchange: true };
   // temp: نمایش موقت (زنگ هشدار) — هرگز ذخیره نمی‌شود؛ با ورود بعدی به داشبورد پاک می‌شود
   var DK = { p: null, key: null, temp: {}, keepTemp: false };
   function dkStoreKey() { return 'ui.dash.' + uiUser(); }
@@ -4509,6 +4520,7 @@
       if (k === 'kpis') return true;
       if (k === 'sales') return canSee('sales');
       if (k === 'cost') return canSee('hifo');
+      if (k === 'fcchange') return canSee('hifo');
       if (k === 'warn') return !!d || !!$('#d-body > [data-dk="warn"]');
       if (k === 'prices') return d ? !!d.prices : !!$('#d-body > [data-dk="prices"]');
       return d ? !!d.invoices : !!$('#d-body > [data-dk="' + k + '"]');
@@ -4564,6 +4576,7 @@
     if (!$('#v-dashboard').classList.contains('on')) return;
     if (k === 'sales') loadDashSales();
     else if (k === 'cost') loadDashCost();
+    else if (k === 'fcchange') loadDashFcChange();
     else if (k) dashRenderOne(k);
     window.dispatchEvent(new Event('resize'));
   }

@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>شمارش انبار - تصحیح موجودی | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="/shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+    /* سرِ کارت هر مرحله: شماره + عنوان، خط جداکننده زیر سر کارت */
+    .steps .card-head{padding-bottom:12px;border-bottom:1px solid var(--line)}
+    .steps .card-head h2{padding-bottom:0;border-bottom:0}
+    .step-desc{color:var(--ink-3);font-size:12.5px;margin:0 0 14px;line-height:1.8}
+    /* جعبه‌ی ایمپورت/خروجی اکسل */
+    .io-box{margin-bottom:16px;padding:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-md)}
+    .io-box .io-title{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:13px;font-weight:700;color:var(--ink-2)}
+    .io-box .io-title .ti{color:var(--primary);font-size:17px}
+    .io-box .row{margin-top:10px}
+    .io-box .row .field{flex:1 1 240px}
+    .io-msg:not(:empty){margin-top:12px}
+    .io-msg p{margin:6px 0 0;font-size:12.5px;color:var(--ink-3)}
+    .date-field{max-width:240px}
+    /* صفحه‌بندی جدول */
+    .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .pager .pg-info{color:var(--ink-3);font-size:12.5px;font-variant-numeric:tabular-nums}
+    .steps .tbl-wrap table{min-width:480px}
+    .steps .tbl-wrap .qty-input{width:110px}
+    /* ۱۰ ردیف در هر صفحه، کامل و بدون اسکرول عمودی (فقط اسکرول افقی در صورت نیاز) */
+    #invTableWrap{max-height:none;overflow-y:visible;overflow-x:auto}
+    #invSearchWrap{max-width:none;margin-bottom:12px}
+    #countScopeField{max-width:260px;margin-bottom:16px}
+    #classEditorPanel .row{align-items:end;margin-bottom:12px}
+    #classEditorTable select{min-width:120px}
+    #classEditorTable small{display:block;color:var(--ink-3)}
+    #classEditorSearch{margin:12px 0}
+    #classEditorActions{margin-top:12px}
+    @media (max-width:860px){
+        .date-field{max-width:none}
+        .btn-row{justify-content:stretch}
+        .btn-row > .btn{flex:1 1 auto}
+    }
+    @media (max-width:420px){
+        .pager .btn{flex:1 1 0}
+        .pager .pg-info{order:-1;width:100%;text-align:center}
+    }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-count">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-clipboard-check"></i></span>
+            <div>
+              <h1>شمارش انبار - تصحیح موجودی</h1>
+              <p class="sub" id="countSubtitle">شمارش موجودی کالاهای شعبه، ذخیره‌ی موقت و ارسال تصحیح موجودی به ERP.</p>
+            </div>
+          </div>
+        </div>
+
+        <section class="panel" id="classEditorPanel" hidden aria-labelledby="classEditorTitle">
+          <div class="card-head"><h2 id="classEditorTitle">طبقه‌بندی کالاهای شمارش</h2></div>
+          <div class="row">
+            <div class="field date-field">
+              <label for="classFacility">شعبه</label>
+              <select id="classFacility" disabled></select>
+            </div>
+            <button type="button" class="btn" id="classEdit" disabled><i class="ti ti-edit" aria-hidden="true"></i>ویرایش طبقه‌بندی</button>
+          </div>
+          <div id="classEditorStatus" class="io-msg" role="status"></div>
+          <div id="classEditorWarning" class="io-msg" role="status"></div>
+          <div id="classEditorList" hidden>
+            <div class="search" id="classEditorSearch">
+              <i class="ti ti-search" aria-hidden="true"></i>
+              <input type="search" id="classSearch" placeholder="جست‌وجوی نام یا شناسهٔ کالا…" aria-label="جست‌وجوی نام یا شناسهٔ کالا">
+            </div>
+            <div class="tbl-wrap">
+              <table id="classEditorTable">
+                <thead><tr><th>کالا</th><th>طبقه</th></tr></thead>
+                <tbody id="classEditorBody"></tbody>
+              </table>
+            </div>
+            <div class="btn-row" id="classEditorActions" hidden>
+              <span id="classChangeCount" aria-live="polite"></span>
+              <button type="button" class="btn primary" id="classSave"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره و بستن</button>
+              <button type="button" class="btn ghost" id="classCancel">انصراف</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="countWorkflow" hidden>
+        <div class="kpis" id="countKpis"></div>
+
+        <div class="steps">
+          <div class="panel">
+            <div class="card-head"><h2><span class="step-num">۱</span>تاریخ کاری</h2></div>
+            <div class="field date-field">
+              <label for="workingDate">تاریخ</label>
+              <input type="date" id="workingDate">
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="card-head"><h2><span class="step-num">۲</span>کالاهای شمارش‌شده (موجودی)</h2></div>
+            <p class="step-desc">
+              مقدار شمارش‌شده را جلوی هر کالا وارد کنید. می‌توانید چند بار «ذخیره‌ی موقت» بزنید (مثلاً هر بار چند کالا)،
+              و در پایان «تایید نهایی» را بزنید تا رسماً به ERP ارسال شود.
+            </p>
+
+            <div class="field" id="countScopeField">
+              <label for="countScope">محدودهٔ شمارش</label>
+              <select id="countScope" disabled>
+                <option value="">همهٔ کالاها</option>
+                <option value="1">A</option>
+                <option value="2">A + B</option>
+                <option value="3">A + B + C</option>
+              </select>
+              <div id="countScopeStatus" role="status"></div>
+              <button type="button" class="btn sm" id="retryCountClasses" hidden>دریافت دوبارهٔ طبقه‌بندی</button>
+            </div>
+
+            <div class="io-box">
+              <p class="io-title"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>شمارش با اکسل</p>
+              <button type="button" class="btn sm" onclick="downloadCountTemplate()"><i class="ti ti-download" aria-hidden="true"></i>دانلود اکسل (با مقادیر ذخیره‌شده‌ی فعلی)</button>
+              <div class="row">
+                <div class="field">
+                  <label for="countExcelFile">فایل اکسل</label>
+                  <input type="file" id="countExcelFile" accept=".xlsx">
+                </div>
+                <button type="button" class="btn primary" onclick="uploadCountExcel()"><i class="ti ti-upload" aria-hidden="true"></i>آپلود و ذخیره</button>
+              </div>
+              <div id="countExcelMsg" class="io-msg"></div>
+            </div>
+
+            <div id="invLoading" class="loading">در حال بارگذاری لیست کالاها از ERP...</div>
+            <p id="invReadWarning" class="step-desc" role="status" hidden>فهرست دریافتی از ERP ناقص است و ممکن است بعضی کالاها هنوز نمایش داده نشوند.</p>
+            <p id="invScopeEmpty" class="step-desc" hidden>در فهرست دریافتی، کالایی در محدودهٔ انتخاب‌شده پیدا نشد.</p>
+            <div class="search" id="invSearchWrap" style="display:none;">
+              <i class="ti ti-search" aria-hidden="true"></i>
+              <input type="search" id="invSearch" placeholder="جست‌وجوی کالا..." aria-label="جست‌وجوی کالا">
+            </div>
+            <div class="tbl-wrap" id="invTableWrap" style="display:none;">
+              <table id="invTable">
+                <thead><tr><th>کالا</th><th>کلاس کالا</th><th>واحد</th><th>مقدار شمارش‌شده</th></tr></thead>
+                <tbody id="invTableBody"></tbody>
+              </table>
+            </div>
+            <div class="pager" id="invPagerBar" style="display:none;">
+              <button type="button" class="btn sm" id="invPrevBtn" onclick="goInvPrevPage()"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>
+              <span id="invPageInfo" class="pg-info"></span>
+              <button type="button" class="btn sm" id="invNextBtn" onclick="goInvNextPage()">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" class="btn" onclick="savePartialCount()"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره‌ی موقت</button>
+              <button type="button" class="btn primary" onclick="confirmFinalCount()"><i class="ti ti-send" aria-hidden="true"></i>تایید نهایی موجودی (ارسال به ERP)</button>
+            </div>
+            <div id="countMsg" class="io-msg"></div>
+          </div>
+        </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="js/jalali.js"></script>
+<script src="/shared/js/session.js"></script>
+<script src="/shared/js/ui.js"></script>
+<script src="/shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script>
+    initShell();
+
+    var liveInventory = [];
+    var displayInvList = [];
+    var savedCounts = {};
+    var confirmedItemIds = new Set();
+    var enteredCounts = {};
+    var currentInvPage = 0;
+    var INV_PAGE_SIZE = 10;
+
+    var facilityId = localStorage.getItem('facilityId');
+    var isClassAdmin = Session.get('role') === 'SuperAdmin';
+    var countClasses = new Map();
+    var classLabels = ['بدون طبقه', 'A', 'B', 'C'];
+    var classesReady = false;
+    var inventoryReady = false;
+    var countBusy = false;
+    var classFacility = document.getElementById('classFacility');
+    var classItems = [];
+    var classChanges = new Map();
+    var classEditing = false;
+
+    function countScope() {
+        return Number(document.getElementById('countScope').value) || null;
+    }
+
+    function isInCountScope(itemId) {
+        var scope = countScope();
+        return scope === null || (countClasses.has(itemId) && countClasses.get(itemId) <= scope);
+    }
+
+    function isConfirmedInScope(itemId) {
+        return countScope() !== null && confirmedItemIds.has(itemId);
+    }
+
+    function countQuery(workingDate, scope) {
+        return '?date=' + encodeURIComponent(workingDate) + (scope === null ? '' : '&maxClass=' + scope);
+    }
+
+    function setCountBusy(busy) {
+        countBusy = busy;
+        document.getElementById('workingDate').disabled = busy;
+        document.getElementById('workingDate_jalali').disabled = busy;
+        document.getElementById('countScope').disabled = busy || !classesReady;
+        document.querySelectorAll('#countWorkflow button, #countExcelFile, #invSearch')
+            .forEach(function (el) { el.disabled = busy; });
+        document.querySelectorAll('.counted-input').forEach(function (el) { el.readOnly = busy || el.hasAttribute('data-confirmed'); });
+        updateInvPagination();
+    }
+
+    // تاریخ کاری: از ?date=yyyy-mm-dd (پیوند صفحه‌ی «درخواست نیازمندی خودکار») یا امروز
+    (function () {
+        var qd = new URLSearchParams(window.location.search).get('date');
+        var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        document.getElementById('workingDate').value = (qd && /^\d{4}-\d{2}-\d{2}$/.test(qd))
+            ? qd
+            : d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); // تاریخ محلی (نه UTC)
+    })();
+    JalaliDate.initJalaliDateInput('workingDate');
+
+    function escHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function errorBox(msg) {
+        return '<div class="error-box">' + escHtml(msg) + '</div>';
+    }
+
+    function faNum(n) {
+        return Number(n || 0).toLocaleString('fa-IR');
+    }
+
+    // کارت‌های خلاصه فقط از داده‌ی همین صفحه (بدون فراخوانی تازه)
+    function refreshKpis() {
+        var scopedInventory = liveInventory.filter(function (item) { return isInCountScope(item.itemId); });
+        var countedCount = Object.keys(enteredCounts).filter(function (k) {
+            var q = enteredCounts[k];
+            return isInCountScope(Number(k)) && Number.isFinite(q) && q >= 0;
+        }).length;
+        UI.kpis(document.getElementById('countKpis'), [
+            { label: 'کالاهای قابل شمارش', value: faNum(scopedInventory.length), icon: 'packages', accent: true },
+            { label: 'شمارش‌شده', value: faNum(countedCount), icon: 'checklist', hint: 'شامل مقادیر ذخیره‌ی موقت' }
+        ]);
+    }
+
+    async function loadSavedCounts() {
+        var workingDate = document.getElementById('workingDate').value;
+        var saved = await apiGet('/api/branch/InventoryCount?facilityId=' + facilityId + '&date=' + workingDate);
+        if (Array.isArray(saved)) {
+            savedCounts = {};
+            confirmedItemIds.clear();
+            saved.forEach(function (item) {
+                savedCounts[item.itemId] = item.countedQty;
+                if (item.isConfirmed) confirmedItemIds.add(item.itemId);
+            });
+            return true;
+        } else if (saved && apiFailed(saved)) {
+            notify(apiErrorMessage(saved, 'دریافت شمارش‌های ذخیره‌شده ناموفق بود.'), true);
+        }
+        return false;
+    }
+
+    async function loadCountClasses() {
+        var retry = document.getElementById('retryCountClasses');
+        var result = await apiGet('/api/branch/InventoryCountClasses?facilityId=' + encodeURIComponent(facilityId));
+        if (Array.isArray(result)) {
+            countClasses = new Map(result.map(function (item) { return [item.itemId, item.countClass]; }));
+            classesReady = true;
+            document.getElementById('countScopeStatus').textContent = '';
+            retry.hidden = true;
+        } else if (result) {
+            document.getElementById('countScopeStatus').textContent = apiErrorMessage(result, 'دریافت طبقه‌بندی کالاها ناموفق بود.');
+            retry.hidden = false;
+        }
+    }
+
+    async function refreshCountClassesAfterChange() {
+        captureCurrentInvPageInputs();
+        await loadCountClasses();
+        applyCountFilter();
+    }
+
+    async function loadInventory() {
+        savedCounts = {};
+        confirmedItemIds.clear();
+        await loadSavedCounts();
+        enteredCounts = Object.assign({}, savedCounts);
+
+        var warning = document.getElementById('invReadWarning');
+        warning.hidden = true;
+        var inv = await apiGet('/api/branch/Inventory/live', function (response) {
+            warning.hidden = response.headers.get('X-Erp-List-Incomplete') !== 'true';
+        });
+        var invLoadingEl = document.getElementById('invLoading');
+        invLoadingEl.style.display = 'none';
+
+        if (inv === null) return;
+        if (apiFailed(inv)) {
+            inventoryReady = false;
+            liveInventory = [];
+            applyCountFilter();
+            invLoadingEl.className = '';
+            invLoadingEl.innerHTML = errorBox(apiErrorMessage(inv, 'دریافت لیست کالاها از ERP ناموفق بود.'));
+            invLoadingEl.style.display = 'block';
+            refreshKpis();
+            return;
+        }
+
+        liveInventory = sortItemsByName(Array.isArray(inv) ? inv : []);
+        inventoryReady = true;
+        applyCountFilter();
+
+        if (liveInventory.length === 0) {
+            invLoadingEl.className = '';
+            invLoadingEl.innerHTML = '<div class="empty-st" style="padding:28px 0;"><span class="ei"><i class="ti ti-inbox" aria-hidden="true"></i></span><b>کالایی یافت نشد.</b></div>';
+            invLoadingEl.style.display = 'block';
+            refreshKpis();
+            return;
+        }
+
+    }
+
+    function sortItemsByName(items) {
+        return items.slice().sort(function (a, b) {
+            return String(a.itemName || '').localeCompare(String(b.itemName || ''), 'fa');
+        });
+    }
+
+    // نرمال‌سازی حروف عربی/فارسی مشابه (ي↔ی، ك↔ک) و حذف نیم‌فاصله، برای جست‌وجوی مثل ERP
+    function normalizeForSearch(text) {
+        return (text || '')
+            .replace(/ي/g, 'ی')
+            .replace(/ك/g, 'ک')
+            .replace(/‌/g, ' ')
+            .trim();
+    }
+
+    function matchesSearch(itemName, query) {
+        var normalizedName = normalizeForSearch(itemName);
+        var words = normalizeForSearch(query).split(/\s+/).filter(function (w) { return w.length > 0; });
+        return words.every(function (word) {
+            return normalizedName.indexOf(word) !== -1;
+        });
+    }
+
+    function captureCurrentInvPageInputs() {
+        document.querySelectorAll('.counted-input').forEach(function (input) {
+            var itemId = parseInt(input.getAttribute('data-item-id'));
+            if (input.value === '') {
+                delete enteredCounts[itemId];
+            } else {
+                enteredCounts[itemId] = parseFloat(input.value);
+            }
+        });
+    }
+
+    function renderInventoryPage() {
+        var tableWrap = document.getElementById('invTableWrap');
+        var pagerBar = document.getElementById('invPagerBar');
+        var body = document.getElementById('invTableBody');
+        body.innerHTML = '';
+
+        var start = currentInvPage * INV_PAGE_SIZE;
+        var pageItems = displayInvList.slice(start, start + INV_PAGE_SIZE);
+
+        pageItems.forEach(function (item) {
+            var currentVal = enteredCounts.hasOwnProperty(item.itemId) ? enteredCounts[item.itemId] : '';
+            var classLabel = classLabels[countClasses.get(item.itemId)] || '—';
+            var confirmed = isConfirmedInScope(item.itemId);
+            if (confirmed) currentVal = savedCounts[item.itemId];
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<td>' + escHtml(item.itemName) + '</td>' +
+                '<td>' + escHtml(classLabel) + '</td>' +
+                '<td>' + escHtml(item.unitTitle) + '</td>' +
+                '<td><input type="number" class="qty-input counted-input" data-item-id="' + escHtml(item.itemId) + '" data-item-name="' + escHtml(item.itemName) + '" data-unit-id="' + escHtml(item.unitId) + '" placeholder="0" value="' + escHtml(currentVal) + '" aria-label="مقدار شمارش‌شده"' +
+                (confirmed ? ' data-confirmed readonly' : (countBusy ? ' readonly' : '')) + '>' + (confirmed ? '<small> تأیید شده</small>' : '') + '</td>';
+            body.appendChild(tr);
+        });
+
+        tableWrap.style.display = displayInvList.length > 0 ? '' : 'none';
+        pagerBar.style.display = displayInvList.length > 0 ? 'flex' : 'none';
+        updateInvPagination();
+        refreshKpis();
+    }
+
+    function updateInvPagination() {
+        var totalPages = Math.max(1, Math.ceil(displayInvList.length / INV_PAGE_SIZE));
+        document.getElementById('invPageInfo').textContent = 'صفحه ' + (currentInvPage + 1) + ' از ' + totalPages;
+        document.getElementById('invPrevBtn').disabled = countBusy || currentInvPage === 0;
+        document.getElementById('invNextBtn').disabled = countBusy || currentInvPage >= totalPages - 1;
+    }
+
+    function goInvNextPage() {
+        var totalPages = Math.ceil(displayInvList.length / INV_PAGE_SIZE);
+        if (currentInvPage < totalPages - 1) {
+            captureCurrentInvPageInputs();
+            currentInvPage++;
+            renderInventoryPage();
+        }
+    }
+
+    function goInvPrevPage() {
+        if (currentInvPage > 0) {
+            captureCurrentInvPageInputs();
+            currentInvPage--;
+            renderInventoryPage();
+        }
+    }
+
+    function applyCountFilter() {
+        var term = document.getElementById('invSearch').value.trim();
+        var scoped = liveInventory.filter(function (item) { return isInCountScope(item.itemId); });
+        document.getElementById('invSearchWrap').style.display = scoped.length ? '' : 'none';
+        document.getElementById('invScopeEmpty').hidden = !inventoryReady || !liveInventory.length || scoped.length > 0;
+        displayInvList = scoped.filter(function (item) {
+            return !term || matchesSearch(item.itemName, term);
+        });
+        currentInvPage = 0;
+        renderInventoryPage();
+    }
+
+    document.getElementById('invSearch').addEventListener('input', function () {
+        captureCurrentInvPageInputs();
+        applyCountFilter();
+    });
+
+    document.getElementById('countScope').addEventListener('change', function () {
+        captureCurrentInvPageInputs();
+        document.getElementById('countMsg').textContent = '';
+        document.getElementById('countExcelMsg').textContent = '';
+        applyCountFilter();
+    });
+
+    document.getElementById('retryCountClasses').addEventListener('click', function () {
+        runCountAction(refreshCountClassesAfterChange);
+    });
+
+    document.getElementById('invTableBody').addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        if (!e.target.classList || !e.target.classList.contains('counted-input') || e.target.readOnly) return;
+        e.preventDefault();
+
+        var inputs = Array.prototype.slice.call(document.querySelectorAll('.counted-input:not([readonly])'));
+        var idx = inputs.indexOf(e.target);
+
+        if (idx > -1 && idx < inputs.length - 1) {
+            inputs[idx + 1].focus();
+            inputs[idx + 1].select();
+            return;
+        }
+
+        var totalPages = Math.ceil(displayInvList.length / INV_PAGE_SIZE);
+        if (currentInvPage < totalPages - 1) {
+            goInvNextPage();
+            var firstInput = document.querySelector('.counted-input:not([readonly])');
+            if (firstInput) {
+                firstInput.focus();
+                firstInput.select();
+            }
+        }
+    });
+
+    function collectCountedItems() {
+        captureCurrentInvPageInputs();
+        var result = [];
+        Object.keys(enteredCounts).forEach(function (itemIdKey) {
+            var itemId = parseInt(itemIdKey);
+            var qty = enteredCounts[itemId];
+            if (!isInCountScope(itemId) || isConfirmedInScope(itemId) || !Number.isFinite(qty) || qty < 0) return;
+
+            var item = liveInventory.filter(function (i) { return i.itemId === itemId; })[0];
+            if (!item) return;
+
+            result.push({
+                itemId: itemId,
+                itemName: item.itemName,
+                unitId: item.unitId,
+                countedQty: qty
+            });
+        });
+        return result;
+    }
+
+    // خروجی: false فقط وقتی ذخیره در سرور ناموفق بود (تا تایید نهایی با داده‌ی ذخیره‌نشده ادامه ندهد)
+    async function saveCount(workingDate, scope) {
+        var msgBox = document.getElementById('countMsg');
+        var items = collectCountedItems();
+
+        if (items.length === 0) {
+            msgBox.innerHTML = errorBox('هیچ مقداری وارد نشده است.');
+            return true;
+        }
+
+        var result = await apiPost('/api/branch/InventoryCount/save', {
+            facilityId: parseInt(facilityId),
+            workingDate: workingDate,
+            maxClass: scope,
+            items: items.map(function (i) {
+                return { itemId: i.itemId, itemName: i.itemName, unitId: i.unitId, countedQty: i.countedQty };
+            })
+        });
+
+        if (result === null) return false;
+        if (apiFailed(result)) {
+            if (result.code === 'count_scope_mismatch') await refreshCountClassesAfterChange();
+            msgBox.innerHTML = errorBox(apiErrorMessage(result, 'ذخیره‌ی موقت ناموفق بود.'));
+            return false;
+        }
+
+        msgBox.innerHTML = '<div class="success-box">' + escHtml(result.message || 'ذخیره شد.') + '</div>';
+        await loadSavedCounts();
+        refreshKpis();
+        return true;
+    }
+
+    async function runCountAction(action) {
+        if (countBusy) return;
+        var workingDate = document.getElementById('workingDate').value;
+        var scope = countScope();
+        setCountBusy(true);
+        try {
+            await action(workingDate, scope);
+        } finally {
+            setCountBusy(false);
+        }
+    }
+
+    function savePartialCount() {
+        return runCountAction(saveCount);
+    }
+
+    function confirmFinalCount() {
+        return runCountAction(confirmCount);
+    }
+
+    async function confirmCount(workingDate, scope) {
+        var msgBox = document.getElementById('countMsg');
+        var scopeName = document.getElementById('countScope').selectedOptions[0].textContent;
+        var expectedClassItemIds = scope === null ? null : Array.from(countClasses.keys()).filter(isInCountScope);
+
+        var ok = await confirmDialog({
+            title: 'تایید نهایی موجودی',
+            message: 'شمارش‌های در انتظار تأیید در محدودهٔ «' + scopeName + '» به‌عنوان تصحیح موجودی به ERP ارسال می‌شوند. ادامه می‌دهید؟',
+            confirmText: 'تایید و ارسال به ERP'
+        });
+        if (!ok) return;
+
+        if (!(await saveCount(workingDate, scope))) return;
+
+        msgBox.innerHTML = '<div class="loading">در حال ارسال نهایی به ERP...</div>';
+
+        var result = await apiPost('/api/branch/InventoryCount/confirm' + countQuery(workingDate, scope), { expectedClassItemIds: expectedClassItemIds });
+
+        if (!result) {
+            msgBox.innerHTML = '';
+            return;
+        }
+
+        if (result.code === 'count_scope_changed') await refreshCountClassesAfterChange();
+
+        var html = (!apiFailed(result) && result.success)
+            ? '<div class="success-box">' + escHtml(result.message) + ' (' + escHtml(result.confirmedItemsCount) + ' قلم)</div>'
+            : errorBox(apiErrorMessage(result, 'ارسال نهایی به ERP ناموفق بود.'));
+
+        msgBox.innerHTML = html;
+        if (result.success && await loadSavedCounts()) renderInventoryPage();
+    }
+
+    function downloadCountTemplate() {
+        return runCountAction(function (workingDate, scope) {
+            return apiDownload('/api/branch/InventoryCount/export' + countQuery(workingDate, scope), 'inventory-count.xlsx');
+        });
+    }
+
+    function uploadCountExcel() {
+        return runCountAction(importCountExcel);
+    }
+
+    async function importCountExcel(workingDate, scope) {
+        var fileInput = document.getElementById('countExcelFile');
+        var msgBox = document.getElementById('countExcelMsg');
+
+        if (!fileInput.files || fileInput.files.length === 0) {
+            msgBox.innerHTML = errorBox('لطفاً یک فایل انتخاب کنید.');
+            return;
+        }
+
+        msgBox.innerHTML = '<div class="loading">در حال پردازش فایل...</div>';
+
+        var formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        captureCurrentInvPageInputs();
+        var previousSaved = savedCounts;
+        var result = await apiUpload('/api/branch/InventoryCount/import-excel' + countQuery(workingDate, scope), formData);
+        if (result === null) return;
+        if (apiFailed(result) || !result.success) {
+            msgBox.innerHTML = errorBox(apiErrorMessage(result, 'خطا در آپلود فایل.'));
+            return;
+        }
+
+        msgBox.innerHTML = '<div class="success-box">' + escHtml(result.message) + ' (از ' + escHtml(result.totalRowsRead) + ' ردیف خوانده‌شده)</div>';
+
+        if (await loadSavedCounts()) {
+            var merged = Object.assign({}, savedCounts);
+            var importedIds = new Set((result.savedItemIds || []).map(String));
+            var touched = new Set(Object.keys(previousSaved).concat(Object.keys(enteredCounts)));
+            touched.forEach(function (id) {
+                if (importedIds.has(id) || enteredCounts[id] === previousSaved[id]) return;
+                if (Object.hasOwn(enteredCounts, id)) merged[id] = enteredCounts[id];
+                else delete merged[id];
+            });
+            enteredCounts = merged;
+            renderInventoryPage();
+        }
+    }
+
+    // تغییر تاریخ: شمارش‌های ذخیره‌شده‌ی همان تاریخ دوباره خوانده می‌شود (مقادیر ذخیره‌نشده‌ی تاریخ قبلی کنار گذاشته می‌شوند)
+    var lastDate = document.getElementById('workingDate').value;
+    document.getElementById('workingDate').addEventListener('change', async function () {
+        var nd = document.getElementById('workingDate').value;
+        if (!nd || nd === lastDate) return;
+        if (countBusy) {
+            this.value = lastDate;
+            this.dispatchEvent(new Event('change'));
+            return;
+        }
+        captureCurrentInvPageInputs();
+        var dateInput = this;
+        await runCountAction(async function () {
+            var dirty = Object.keys(Object.assign({}, savedCounts, enteredCounts)).some(function (k) { return enteredCounts[k] !== savedCounts[k]; });
+            if (dirty && !(await confirmDialog({ title: 'تغییر تاریخ', message: 'مقادیر ذخیره‌نشده‌ی تاریخ قبلی کنار گذاشته شوند؟', confirmText: 'تغییر تاریخ', danger: true }))) {
+                dateInput.value = lastDate;
+                dateInput.dispatchEvent(new Event('change'));
+                return;
+            }
+            lastDate = nd;
+            document.getElementById('countMsg').textContent = '';
+            document.getElementById('countExcelMsg').textContent = '';
+            var el = document.getElementById('invLoading');
+            el.className = 'loading'; el.textContent = 'در حال بارگذاری...'; el.style.display = 'block';
+            await loadInventory();
+        });
+    });
+
+    var classStatus = document.getElementById('classEditorStatus');
+    var classWarning = document.getElementById('classEditorWarning');
+    var classList = document.getElementById('classEditorList');
+    var classEditButton = document.getElementById('classEdit');
+    var classSaveButton = document.getElementById('classSave');
+    var classCancelButton = document.getElementById('classCancel');
+    var classSearch = document.getElementById('classSearch');
+    var classTableBody = document.getElementById('classEditorBody');
+
+    async function loadClassFacilities() {
+        var facilities = await apiGet('/api/branch/BranchOrder/facilities');
+        if (facilities === null) return;
+        if (!Array.isArray(facilities)) {
+            classStatus.innerHTML = errorBox(apiErrorMessage(facilities, 'دریافت فهرست شعب ناموفق بود.'));
+            return;
+        }
+        if (!facilities.length) {
+            classStatus.textContent = 'شعبه‌ای برای نمایش در دسترس نیست.';
+            return;
+        }
+        classFacility.append(new Option('انتخاب شعبه', ''));
+        facilities.forEach(function (facility) {
+            classFacility.append(new Option(facility.name, facility.id));
+        });
+        classFacility.disabled = false;
+    }
+
+    classFacility.addEventListener('change', async function () {
+        var selected = classFacility.value;
+        classItems = [];
+        classSearch.value = '';
+        classList.hidden = true;
+        classEditButton.disabled = true;
+        classWarning.textContent = '';
+        classStatus.textContent = selected ? 'در حال دریافت کالاهای شعبه…' : '';
+        if (!selected) return;
+
+        classFacility.disabled = true;
+        var result = await apiGet('/api/branch/InventoryCountClasses/items?facilityId=' + encodeURIComponent(selected));
+        classFacility.disabled = false;
+        classStatus.textContent = '';
+        if (result === null) return;
+        if (apiFailed(result) || !Array.isArray(result.items)) {
+            classStatus.innerHTML = errorBox(apiErrorMessage(result, 'دریافت کالاهای شعبه ناموفق بود.'));
+            return;
+        }
+
+        classItems = sortItemsByName(result.items);
+        classWarning.textContent = result.warning || '';
+        classList.hidden = false;
+        classEditButton.disabled = classItems.length === 0;
+        renderClassItems();
+    });
+
+    function renderClassItems() {
+        var term = classSearch.value.trim();
+        var rows = classItems.filter(function (item) {
+            return !term || matchesSearch(item.itemName, term) || String(item.itemId).includes(term) || faNum(item.itemId).includes(term);
+        });
+        classTableBody.replaceChildren();
+        if (!rows.length) {
+            var empty = classTableBody.insertRow().insertCell();
+            empty.colSpan = 2;
+            empty.textContent = 'کالایی پیدا نشد.';
+        }
+
+        rows.forEach(function (item) {
+            var row = classTableBody.insertRow();
+            var name = row.insertCell();
+            name.textContent = item.itemName || ('کالای ' + faNum(item.itemId));
+            var details = document.createElement('small');
+            details.textContent = 'شناسهٔ ' + faNum(item.itemId) + (item.inLiveInventory ? '' : ' · در فهرست فعلی ERP نیست');
+            name.append(details);
+
+            var cell = row.insertCell();
+            if (!classEditing) {
+                cell.textContent = classLabels[item.countClass || 0];
+                return;
+            }
+            var select = document.createElement('select');
+            select.setAttribute('aria-label', 'طبقهٔ ' + (item.itemName || faNum(item.itemId)));
+            classLabels.forEach(function (label, i) { select.append(new Option(label, i)); });
+            select.value = classChanges.has(item.itemId) ? classChanges.get(item.itemId) || 0 : item.countClass || 0;
+            select.addEventListener('change', function () {
+                var next = Number(this.value) || null;
+                if (next === item.countClass) classChanges.delete(item.itemId);
+                else classChanges.set(item.itemId, next);
+                renderClassChangeCount();
+            });
+            cell.append(select);
+        });
+    }
+
+    function renderClassChangeCount() {
+        document.getElementById('classChangeCount').textContent = faNum(classChanges.size) + ' تغییر ذخیره‌نشده';
+    }
+
+    function setClassEditing(editing) {
+        classEditing = editing;
+        classChanges.clear();
+        classFacility.disabled = editing;
+        classEditButton.hidden = editing;
+        document.getElementById('classEditorActions').hidden = !editing;
+        renderClassChangeCount();
+        renderClassItems();
+        (editing ? classSearch : classEditButton).focus();
+    }
+
+    classSearch.addEventListener('input', renderClassItems);
+    classEditButton.addEventListener('click', function () {
+        classStatus.textContent = '';
+        setClassEditing(true);
+    });
+    classCancelButton.addEventListener('click', async function () {
+        if (classChanges.size && !(await confirmDialog({ title: 'انصراف از طبقه‌بندی', message: 'تغییرات ذخیره‌نشده کنار گذاشته شوند؟', confirmText: 'انصراف از تغییرات', danger: true }))) return;
+        classStatus.textContent = '';
+        setClassEditing(false);
+    });
+    classSaveButton.addEventListener('click', async function () {
+        if (!classChanges.size) {
+            setClassEditing(false);
+            return;
+        }
+
+        var changes = classItems.filter(function (item) { return classChanges.has(item.itemId); }).map(function (item) {
+            return { itemId: item.itemId, itemName: item.itemName.slice(0, 300), countClass: classChanges.get(item.itemId) };
+        });
+        var controls = classList.querySelectorAll('input, select, button');
+        controls.forEach(function (control) { control.disabled = true; });
+        var result = await apiPost('/api/branch/InventoryCountClasses/save', { facilityId: Number(classFacility.value), changes: changes });
+        controls.forEach(function (control) { control.disabled = false; });
+        if (result === null) return;
+        if (apiFailed(result)) {
+            classStatus.innerHTML = errorBox(apiErrorMessage(result, 'ذخیرهٔ طبقه‌بندی ناموفق بود.'));
+            return;
+        }
+
+        classItems = classItems.filter(function (item) {
+            if (classChanges.has(item.itemId)) item.countClass = classChanges.get(item.itemId);
+            return item.inLiveInventory || item.countClass !== null;
+        });
+        setClassEditing(false);
+        classEditButton.disabled = classItems.length === 0;
+        classStatus.innerHTML = '<div class="success-box">طبقه‌بندی ذخیره شد.</div>';
+
+        if (classesReady && Number(classFacility.value) === Number(facilityId)) {
+            captureCurrentInvPageInputs();
+            changes.forEach(function (change) {
+                if (change.countClass === null) countClasses.delete(change.itemId);
+                else countClasses.set(change.itemId, change.countClass);
+            });
+            applyCountFilter();
+        }
+    });
+
+    if (isClassAdmin) {
+        document.getElementById('countSubtitle').textContent = 'تعیین طبقهٔ A، B یا C برای کالاهای هر شعبه.';
+        document.getElementById('classEditorPanel').hidden = false;
+        loadClassFacilities();
+    }
+    if (!isClassAdmin || Number(facilityId) > 0) {
+        document.getElementById('countWorkflow').hidden = false;
+        refreshKpis();
+        runCountAction(async function () {
+            await Promise.all([loadInventory(), loadCountClasses()]);
+            renderInventoryPage();
+        });
+    }
+</script>
+</body>
+</html>
