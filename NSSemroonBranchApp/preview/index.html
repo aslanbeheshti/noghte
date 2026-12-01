@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تحلیل تغییر فودکست — نمونهٔ اولیه</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#15211f; --muted:#6b7b78;
+    --line:#e3e8e7; --accent:#0f766e; --accent-soft:#e6f2f0;
+    --up:#c2410c; --down:#0f766e; --amber:#b45309;
+    --shadow:0 1px 2px rgba(16,32,30,.06),0 8px 24px rgba(16,32,30,.05);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Vazirmatn","IRANSans","Segoe UI",Tahoma,system-ui,sans-serif;
+    font-size:14px; line-height:1.7;
+  }
+  .shell{max-width:1280px;margin:0 auto;padding:24px 20px 64px}
+  header.top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+  .brand{display:flex;gap:12px;align-items:center}
+  .mark{width:38px;height:38px;border-radius:11px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:17px}
+  h1{font-size:19px;margin:0;font-weight:700}
+  .sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .badge{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:600;white-space:nowrap}
+
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:18px}
+  .field{display:flex;flex-direction:column;gap:3px}
+  .field label{font-size:11px;color:var(--muted);font-weight:600}
+  select{appearance:none;border:1px solid var(--line);background:#fbfcfc;border-radius:9px;padding:7px 10px;font:inherit;font-size:13px;color:var(--ink);min-width:150px;cursor:pointer}
+  select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
+  .chip{border:1px solid var(--line);background:#fbfcfc;border-radius:999px;padding:5px 12px;font-size:12.5px;cursor:pointer;color:#41524f;transition:.15s}
+  .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+  .k-label{font-size:12px;color:var(--muted);font-weight:600}
+  .k-value{font-size:24px;font-weight:700;letter-spacing:-.4px;margin-top:6px;font-variant-numeric:tabular-nums}
+  .k-unit{font-size:12px;color:var(--muted);font-weight:500;margin-inline-start:4px}
+  .k-delta{font-size:12.5px;margin-top:6px;font-weight:600}
+  .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--muted)}
+  .k-foot{font-size:11.5px;color:var(--muted);margin-top:2px}
+
+  .grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;margin-bottom:16px}
+  .card h2{font-size:14px;margin:0 0 2px;font-weight:700}
+  .card .hint{font-size:11.5px;color:var(--muted);margin-bottom:10px}
+  .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+
+  .anomaly{display:flex;gap:10px;padding:9px 0;border-top:1px dashed var(--line);align-items:flex-start}
+  .anomaly:first-of-type{border-top:0}
+  .an-badge{flex:0 0 auto;font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 7px;margin-top:3px}
+  .an-badge.high{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+  .an-badge.mid{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+  .an-name{font-weight:600;font-size:13px}
+  .an-why{font-size:11.5px;color:var(--muted)}
+
+  .trend h2{margin-bottom:8px}
+  .legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin-top:6px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:5px}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  thead th{text-align:right;font-size:11px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+  thead th:hover{color:var(--accent)}
+  tbody td{padding:7px 8px;border-bottom:1px solid #f1f4f3;font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:#fafcfa}
+  .num{text-align:left;direction:ltr;font-variant-numeric:tabular-nums}
+  .bar{height:5px;border-radius:3px;background:#eef1f0;position:relative;min-width:60px;overflow:hidden}
+  .bar > i{position:absolute;inset-block:0;border-radius:3px}
+  .share{display:flex;align-items:center;gap:8px}
+  .muted{color:var(--muted)}
+  .pill{font-size:11px;border-radius:999px;padding:1px 8px;background:#f1f4f3;color:#41524f}
+
+  footer.note{margin-top:26px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
+  .empty{padding:18px;text-align:center;color:var(--muted);font-size:12.5px}
+  @media (max-width:960px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .grid2{grid-template-columns:1fr}
+    .chips{margin-inline-start:0;width:100%}
+  }
+  @media (max-width:520px){ .kpis{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="top">
+    <div class="brand">
+      <div class="mark">س</div>
+      <div>
+        <h1>تحلیل تغییر فودکست</h1>
+        <div class="sub">سمرون — نمای شعبه، تفکیک اثر قیمت و مصرف</div>
+      </div>
+    </div>
+    <div class="badge">دادهٔ آزمایشی — نمونهٔ اولیه</div>
+  </header>
+
+  <section class="filters" aria-label="فیلترها">
+    <div class="field">
+      <label for="branch">شعبه</label>
+      <select id="branch">
+        <option value="0">سمرون مرکزی</option>
+        <option value="1">شعبهٔ ونک</option>
+        <option value="2">شعبهٔ سعادت‌آباد</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="period">دورهٔ مقایسه</label>
+      <select id="period">
+        <option value="m">آذر نسبت به آبان</option>
+        <option value="q">آذر نسبت به میانگین سه‌ماهه</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="category">دستهٔ کالا</label>
+      <select id="category">
+        <option value="all">همهٔ دسته‌ها</option>
+        <option value="protein">پروتئین</option>
+        <option value="dairy">لبنیات</option>
+        <option value="dry">خشک و غلات</option>
+        <option value="produce">سبزی و میوه</option>
+        <option value="other">سایر</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid2">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>تفکیک تغییر</h2>
+          <div class="hint">از فودکست دورهٔ مبنا تا دورهٔ مقایسه؛ جمع سه اثر دقیقاً برابر تغییر کل است.</div>
+        </div>
+      </div>
+      <div id="waterfall"></div>
+    </div>
+
+    <div class="card">
+      <h2>هشدارهای رسپی و ضایعات</h2>
+      <div class="hint">مصرف بدون پشتوانهٔ فروش — کاندیدای اشتباه رسپی یا ضایعات.</div>
+      <div id="anomalies"></div>
+    </div>
+  </section>
+
+  <section class="card trend" style="margin-bottom:16px">
+    <h2>روند ۱۲ ماهه</h2>
+    <div class="hint">فودکست به ریال و سهم آن از فروش.</div>
+    <div id="trend"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:#0f766e"></i>سهم فودکست از فروش</span>
+      <span><i class="dot" style="background:#d97706"></i>میانگین سه ماه اخیر</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head" style="margin-bottom:6px">
+      <div>
+        <h2>مواد با بیشترین اثر در تغییر</h2>
+        <div class="hint">روی ستون‌ها بزنید تا مرتب شوند.</div>
+      </div>
+      <span class="pill" id="rowCount"></span>
+    </div>
+    <div style="overflow-x:auto">
+      <table id="table">
+        <thead>
+          <tr>
+            <th data-key="name">ماده</th>
+            <th data-key="qtyBase">مقدار مبنا</th>
+            <th data-key="qtyCur">مقدار مقایسه</th>
+            <th data-key="priceBase">قیمت مبنا</th>
+            <th data-key="priceCur">قیمت مقایسه</th>
+            <th data-key="effPrice">اثر قیمت</th>
+            <th data-key="effQty">اثر مصرف</th>
+            <th data-key="delta">تغییر کل</th>
+            <th data-key="share">سهم</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="note">
+    <span>نمونهٔ اولیه با دادهٔ ساختگی — نه محاسبهٔ واقعی. منطق واریانس در <code>docs/food-cost-analysis.md</code> توضیح داده شده.</span>
+    <span id="stamp"></span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- دادهٔ آزمایشی ----------
+  // قیمت‌ها به ریال، مقدارها بر حسب واحد مصرف (کیلوگرم/لیتر/عدد).
+  const DATA = {
+    0: {
+      name: "سمرون مرکزی",
+      sales: { base: 4_820_000_000, cur: 5_140_000_000 },
+      items: [
+        { name:"گوشت چرخ‌کرده", cat:"protein", qtyBase:412, qtyCur:438, priceBase:3_950_000, priceCur:4_680_000 },
+        { name:"مرغ بدون استخوان", cat:"protein", qtyBase:298, qtyCur:322, priceBase:2_140_000, priceCur:2_210_000 },
+        { name:"پنیر پیتزا", cat:"dairy", qtyBase:186, qtyCur:214, priceBase:1_820_000, priceCur:1_960_000 },
+        { name:"خامهٔ صبحانه", cat:"dairy", qtyBase:142, qtyCur:139, priceBase:1_240_000, priceCur:1_310_000 },
+        { name:"سیب‌زمینی", cat:"produce", qtyBase:640, qtyCur:812, priceBase:340_000, priceCur:355_000 },
+        { name:"پیاز", cat:"produce", qtyBase:388, qtyCur:404, priceBase:290_000, priceCur:352_000 },
+        { name:"گوجه‌فرنگی", cat:"produce", qtyBase:352, qtyCur:361, priceBase:318_000, priceCur:402_000 },
+        { name:"برنج ایرانی", cat:"dry", qtyBase:210, qtyCur:206, priceBase:2_480_000, priceCur:2_520_000 },
+        { name:"آرد سوخاری", cat:"dry", qtyBase:96, qtyCur:112, priceBase:640_000, priceCur:672_000 },
+        { name:"روغن سرخ‌کردنی", cat:"dry", qtyBase:178, qtyCur:205, priceBase:1_180_000, priceCur:1_290_000 },
+        { name:"سس مخصوص", cat:"other", qtyBase:64, qtyCur:58, priceBase:1_460_000, priceCur:1_480_000 },
+        { name:"نان برگر", cat:"dry", qtyBase:5_600, qtyCur:5_890, priceBase:38_000, priceCur:41_000 },
+        { name:"نوشیدنی گازدار", cat:"other", qtyBase:1_240, qtyCur:1_205, priceBase:72_000, priceCur:78_000 },
+        { name:"کاغذ بسته‌بندی", cat:"other", qtyBase:2_100, qtyCur:2_640, priceBase:21_000, priceCur:29_000 }
+      ]
+    },
+    1: {
+      name: "شعبهٔ ونک",
+      sales: { base: 3_140_000_000, cur: 3_260_000_000 },
+      items: [
+        { name:"گوشت چرخ‌کرده", cat:"protein", qtyBase:286, qtyCur:301, priceBase:3_950_000, priceCur:4_680_000 },
+        { name:"مرغ بدون استخوان", cat:"protein", qtyBase:204, qtyCur:198, priceBase:2_140_000, priceCur:2_210_000 },
+        { name:"پنیر پیتزا", cat:"dairy", qtyBase:128, qtyCur:146, priceBase:1_820_000, priceCur:1_960_000 },
+        { name:"خامهٔ صبحانه", cat:"dairy", qtyBase:96, qtyCur:91, priceBase:1_240_000, priceCur:1_310_000 },
+        { name:"سیب‌زمینی", cat:"produce", qtyBase:402, qtyCur:498, priceBase:340_000, priceCur:355_000 },
+        { name:"پیاز", cat:"produce", qtyBase:241, qtyCur:250, priceBase:290_000, priceCur:352_000 },
+        { name:"گوجه‌فرنگی", cat:"produce", qtyBase:219, qtyCur:224, priceBase:318_000, priceCur:402_000 },
+        { name:"برنج ایرانی", cat:"dry", qtyBase:138, qtyCur:140, priceBase:2_480_000, priceCur:2_520_000 },
+        { name:"آرد سوخاری", cat:"dry", qtyBase:62, qtyCur:71, priceBase:640_000, priceCur:672_000 },
+        { name:"روغن سرخ‌کردنی", cat:"dry", qtyBase:114, qtyCur:128, priceBase:1_180_000, priceCur:1_290_000 },
+        { name:"سس مخصوص", cat:"other", qtyBase:41, qtyCur:39, priceBase:1_460_000, priceCur:1_480_000 },
+        { name:"نان برگر", cat:"dry", qtyBase:3_880, qtyCur:3_940, priceBase:38_000, priceCur:41_000 },
+        { name:"نوشیدنی گازدار", cat:"other", qtyBase:860, qtyCur:845, priceBase:72_000, priceCur:78_000 },
+        { name:"کاغذ بسته‌بندی", cat:"other", qtyBase:1_420, qtyCur:1_690, priceBase:21_000, priceCur:29_000 }
+      ]
+    },
+    2: {
+      name: "شعبهٔ سعادت‌آباد",
+      sales: { base: 2_680_000_000, cur: 2_590_000_000 },
+      items: [
+        { name:"گوشت چرخ‌کرده", cat:"protein", qtyBase:244, qtyCur:231, priceBase:3_950_000, priceCur:4_680_000 },
+        { name:"مرغ بدون استخوان", cat:"protein", qtyBase:176, qtyCur:170, priceBase:2_140_000, priceCur:2_210_000 },
+        { name:"پنیر پیتزا", cat:"dairy", qtyBase:112, qtyCur:109, priceBase:1_820_000, priceCur:1_960_000 },
+        { name:"خامهٔ صبحانه", cat:"dairy", qtyBase:84, qtyCur:80, priceBase:1_240_000, priceCur:1_310_000 },
+        { name:"سیب‌زمینی", cat:"produce", qtyBase:352, qtyCur:371, priceBase:340_000, priceCur:355_000 },
+        { name:"پیاز", cat:"produce", qtyBase:208, qtyCur:214, priceBase:290_000, priceCur:352_000 },
+        { name:"گوجه‌فرنگی", cat:"produce", qtyBase:190, qtyCur:188, priceBase:318_000, priceCur:402_000 },
+        { name:"برنج ایرانی", cat:"dry", qtyBase:121, qtyCur:118, priceBase:2_480_000, priceCur:2_520_000 },
+        { name:"آرد سوخاری", cat:"dry", qtyBase:54, qtyCur:56, priceBase:640_000, priceCur:672_000 },
+        { name:"روغن سرخ‌کردنی", cat:"dry", qtyBase:98, qtyCur:101, priceBase:1_180_000, priceCur:1_290_000 },
+        { name:"سس مخصوص", cat:"other", qtyBase:36, qtyCur:34, priceBase:1_460_000, priceCur:1_480_000 },
+        { name:"نان برگر", cat:"dry", qtyBase:3_320, qtyCur:3_290, priceBase:38_000, priceCur:41_000 },
+        { name:"نوشیدنی گازدار", cat:"other", qtyBase:742, qtyCur:730, priceBase:72_000, priceCur:78_000 },
+        { name:"کاغذ بسته‌بندی", cat:"other", qtyBase:1_180, qtyCur:1_410, priceBase:21_000, priceCur:29_000 }
+      ]
+    }
+  };
+
+  const CAT_LABEL = { protein:"پروتئین", dairy:"لبنیات", dry:"خشک و غلات", produce:"سبزی و میوه", other:"سایر" };
+
+  // روند ساختگی ۱۲ ماه (درصد فودکست از فروش)
+  const TREND = [31.2,30.8,31.6,32.1,31.4,32.6,33.2,32.8,33.5,34.1,34.6,35.2];
+  const MONTHS = ["فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند"];
+
+  // ---------- ابزار ----------
+  const fa = n => Math.round(n).toLocaleString("fa-IR");
+  const fa1 = n => n.toLocaleString("fa-IR", { maximumFractionDigits:1, minimumFractionDigits:1 });
+  const pct = n => (n>=0?"+":"−") + fa1(Math.abs(n)) + "٪";
+  const rials = n => {
+    const a = Math.abs(n);
+    if (a >= 1e9) return fa1(a/1e9) + " میلیارد";
+    if (a >= 1e6) return fa1(a/1e6) + " میلیون";
+    if (a >= 1e3) return fa(a/1e3) + " هزار";
+    return fa(a);
+  };
+  const signedRials = n => (n>=0?"+":"−") + rials(n);
+  const el = (tag, cls, html) => { const e=document.createElement(tag); if(cls)e.className=cls; if(html!=null)e.innerHTML=html; return e; };
+  const tone = n => n>0 ? "up" : n<0 ? "down" : "flat";
+
+  // ---------- وضعیت ----------
+  const state = { branch:"0", period:"m", category:"all", metric:"cost", sortKey:"delta", sortDir:-1 };
+
+  // ---------- محاسبه ----------
+  function compute() {
+    const d = DATA[state.branch];
+    const factor = state.period === "q" ? 0.62 : 1; // دورهٔ سه‌ماهه: مقدارها مقیاس می‌شوند
+    const rows = d.items
+      .filter(it => state.category === "all" || it.cat === state.category)
+      .map(it => {
+        const qtyBase = it.qtyBase * factor;
+        const priceBase = it.priceBase;
+        // در مقایسهٔ سه‌ماهه، قیمت مبنا میانگین سه ماه قبل است (کمی پایین‌تر)
+        const priceCur = state.period === "q" ? Math.round(it.priceBase + (it.priceCur - it.priceBase) * 0.7) : it.priceCur;
+        const qtyCur = it.qtyCur * factor;
+        const costBase = qtyBase * priceBase;
+        const costCur  = qtyCur * priceCur;
+        const effPrice = (priceCur - priceBase) * qtyBase;
+        const effQty   = priceBase * (qtyCur - qtyBase);
+        const delta    = costCur - costBase;
+        const effInter = delta - effPrice - effQty; // اثر ترکیبی قیمت×مقدار
+        return { ...it, qtyBase, qtyCur, priceBase, priceCur, costBase, costCur, effPrice, effQty, delta, effInter };
+      });
+
+    const costBase = rows.reduce((s,r)=>s+r.costBase,0);
+    const costCur  = rows.reduce((s,r)=>s+r.costCur,0);
+    const effPrice = rows.reduce((s,r)=>s+r.effPrice,0);
+    const effQty   = rows.reduce((s,r)=>s+r.effQty,0);
+    const effInter = rows.reduce((s,r)=>s+r.effInter,0);
+    const delta    = costCur - costBase;
+    rows.forEach(r => r.share = delta !== 0 ? (r.delta / Math.abs(delta)) * 100 : 0);
+
+    return { d, rows, costBase, costCur, effPrice, effQty, effInter, delta, salesBase:d.sales.base*factor, salesCur:d.sales.cur*factor };
+  }
+
+  // ---------- KPI ----------
+  function renderKpis(m) {
+    const box = document.getElementById("kpis");
+    box.innerHTML = "";
+    const ratioBase = m.costBase / m.salesBase * 100;
+    const ratioCur  = m.costCur  / m.salesCur  * 100;
+    const deltaPct  = (m.delta / m.costBase) * 100;
+
+    const cards = [
+      { label:"فودکست دورهٔ مقایسه", value: rials(m.costCur), unit:"ریال", delta: pct(deltaPct), tone: tone(m.delta), foot:`${m.d.name} — ${state.period==="m"?"آذر":"سه‌ماهه"}` },
+      { label:"فودکست دورهٔ مبنا", value: rials(m.costBase), unit:"ریال", delta:`${m.rows.length} ردیف`, tone:"flat", foot: state.period==="m"?"آبان":"میانگین سه‌ماهه" },
+      { label:"سهم از فروش", value: fa1(ratioCur), unit:"٪", delta: (ratioCur-ratioBase>=0?"+":"−")+fa1(Math.abs(ratioCur-ratioBase))+" واحد", tone: tone(ratioCur-ratioBase), foot:"دورهٔ مبنا: "+fa1(ratioBase)+"٪" },
+      { label:"اثر قیمت", value: signedRials(m.effPrice), unit:"", delta: fa1(Math.abs(m.effPrice/m.delta*100))+"٪ از تغییر", tone:"up", foot:"اثر مصرف: "+signedRials(m.effQty) }
+    ];
+
+    cards.forEach(c => {
+      const card = el("div","card");
+      card.appendChild(el("div","k-label", c.label));
+      const v = el("div","k-value"); v.textContent = c.value; card.appendChild(v);
+      if (c.unit) v.appendChild(el("span","k-unit", c.unit));
+      const dl = el("div","k-delta "+c.tone); dl.textContent = c.delta; card.appendChild(dl);
+      card.appendChild(el("div","k-foot", c.foot));
+      box.appendChild(card);
+    });
+  }
+
+  // ---------- آبشار ----------
+  function renderWaterfall(m) {
+    const host = document.getElementById("waterfall");
+    host.innerHTML = "";
+    const steps = [
+      { label:"فودکست مبنا", value:m.costBase, type:"total" },
+      { label:"اثر قیمت", value:m.effPrice, type:"delta" },
+      { label:"اثر مصرف", value:m.effQty, type:"delta" },
+      { label:"اثر ترکیبی", value:m.effInter, type:"delta" },
+      { label:"فودکست مقایسه", value:m.costCur, type:"total" }
+    ];
+    const W = host.clientWidth || 720, H = 300, padL=10, padR=10, padT=22, padB=44;
+    const iw = W - padL - padR, ih = H - padT - padB;
+
+    // پله‌های تجمعی
+    let acc = m.costBase; const bars = [];
+    bars.push({ ...steps[0], start:0, end:m.costBase });
+    let running = m.costBase;
+    steps.slice(1,4).forEach(s => { const st=running, en=running+s.value; bars.push({ ...s, start:st, end:en }); running=en; });
+    bars.push({ ...steps[4], start:0, end:m.costCur });
+
+    const max = Math.max(...bars.map(b=>Math.max(b.start,b.end))) * 1.06;
+    const y = v => padT + ih - (v/max)*ih;
+    const bw = iw / bars.length;
+    const barW = Math.min(78, bw*0.54);
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS,"svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("width","100%"); svg.setAttribute("height", H);
+    svg.style.direction = "rtl";
+
+    // خطوط راهنما
+    for (let i=0;i<=3;i++){
+      const v = max*i/3;
+      const ln = document.createElementNS(svgNS,"line");
+      ln.setAttribute("x1",padL); ln.setAttribute("x2",W-padR);
+      ln.setAttribute("y1",y(v)); ln.setAttribute("y2",y(v));
+      ln.setAttribute("stroke","#eef1f0"); ln.setAttribute("stroke-width","1");
+      svg.appendChild(ln);
+    }
+
+    bars.forEach((b,i) => {
+      const xCenter = padL + i*bw + bw/2;
+      const x = xCenter - barW/2;
+      const top = y(Math.max(b.start,b.end));
+      const h = Math.max(2, Math.abs(y(b.start)-y(b.end)));
+      const color = b.type==="total" ? "#0f766e" : (b.value>=0 ? "#e11d48" : "#0d9488");
+
+      if (b.type==="delta" && i<bars.length-1){
+        // خط اتصال به پلهٔ بعد
+        const yTop = y(b.end);
+        const nx1 = x + barW, nx2 = padL + (i+1)*bw + bw/2 - barW/2;
+        const conn = document.createElementNS(svgNS,"line");
+        conn.setAttribute("x1",nx1); conn.setAttribute("x2",nx2);
+        conn.setAttribute("y1",yTop); conn.setAttribute("y2",yTop);
+        conn.setAttribute("stroke","#c9d3d1"); conn.setAttribute("stroke-dasharray","3 3");
+        svg.appendChild(conn);
+      }
+
+      const rect = document.createElementNS(svgNS,"rect");
+      rect.setAttribute("x",x); rect.setAttribute("y",top);
+      rect.setAttribute("width",barW); rect.setAttribute("height",h);
+      rect.setAttribute("rx","4"); rect.setAttribute("fill",color);
+      svg.appendChild(rect);
+
+      const val = document.createElementNS(svgNS,"text");
+      val.setAttribute("x",xCenter); val.setAttribute("y",top-6);
+      val.setAttribute("text-anchor","middle"); val.setAttribute("font-size","11.5");
+      val.setAttribute("fill","#41524f"); val.setAttribute("font-weight","600");
+      val.textContent = b.type==="total" ? rials(b.value) : signedRials(b.value);
+      svg.appendChild(val);
+
+      const lab = document.createElementNS(svgNS,"text");
+      lab.setAttribute("x",xCenter); lab.setAttribute("y",H-18);
+      lab.setAttribute("text-anchor","middle"); lab.setAttribute("font-size","11.5");
+      lab.setAttribute("fill","#6b7b78");
+      lab.textContent = b.label;
+      svg.appendChild(lab);
+    });
+
+    host.appendChild(svg);
+  }
+
+  // ---------- هشدارها ----------
+  function renderAnomalies(m) {
+    const host = document.getElementById("anomalies");
+    host.innerHTML = "";
+    const risky = m.rows
+      .filter(r => r.qtyCur > r.qtyBase * 1.06 || (r.qtyBase>0 && r.qtyCur/r.qtyBase > 1.08))
+      .sort((a,b) => (b.qtyCur/b.qtyBase) - (a.qtyCur/a.qtyBase))
+      .slice(0,5);
+    if (!risky.length){ host.appendChild(el("div","empty","موردی برای این فیلتر پیدا نشد.")); return; }
+    risky.forEach(r => {
+      const growth = (r.qtyCur/r.qtyBase - 1) * 100;
+      const level = growth > 20 ? "high" : "mid";
+      const row = el("div","anomaly");
+      row.appendChild(el("span","an-badge "+level, growth>20?"شدید":"قابل بررسی"));
+      const body = el("div");
+      body.appendChild(el("div","an-name", r.name));
+      body.appendChild(el("div","an-why",
+        `مصرف ${fa1(growth)}٪ زیاد شده در حالی که فروش شعبه ${fa1((m.salesCur/m.salesBase-1)*100)}٪ تغییر کرده — ${signedRials(r.delta)} ریال`));
+      row.appendChild(body);
+      host.appendChild(row);
+    });
+  }
+
+  // ---------- روند ----------
+  function renderTrend() {
+    const host = document.getElementById("trend");
+    host.innerHTML = "";
+    const W = host.clientWidth || 1100, H = 190, padL=44, padR=12, padT=12, padB=26;
+    const iw = W-padL-padR, ih = H-padT-padB;
+    const min = Math.min(...TREND)-1.2, max = Math.max(...TREND)+1.2;
+    const x = i => padL + i*(iw/(TREND.length-1));
+    const y = v => padT + ih - ((v-min)/(max-min))*ih;
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS,"svg");
+    svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("width","100%"); svg.setAttribute("height",H);
+    svg.style.direction="ltr";
+
+    for (let i=0;i<=3;i++){
+      const v = min + (max-min)*i/3;
+      const ln = document.createElementNS(svgNS,"line");
+      ln.setAttribute("x1",padL); ln.setAttribute("x2",W-padR);
+      ln.setAttribute("y1",y(v)); ln.setAttribute("y2",y(v));
+      ln.setAttribute("stroke","#f1f4f3");
+      svg.appendChild(ln);
+      const t = document.createElementNS(svgNS,"text");
+      t.setAttribute("x",padL-8); t.setAttribute("y",y(v)+4);
+      t.setAttribute("text-anchor","end"); t.setAttribute("font-size","10"); t.setAttribute("fill","#93a3a0");
+      t.textContent = fa1(v)+"٪";
+      svg.appendChild(t);
+    }
+
+    const avg3 = (TREND[9]+TREND[10]+TREND[11])/3;
+    const avg = document.createElementNS(svgNS,"line");
+    avg.setAttribute("x1",padL); avg.setAttribute("x2",W-padR);
+    avg.setAttribute("y1",y(avg3)); avg.setAttribute("y2",y(avg3));
+    avg.setAttribute("stroke","#d97706"); avg.setAttribute("stroke-dasharray","5 4"); avg.setAttribute("stroke-width","1.3");
+    svg.appendChild(avg);
+
+    const pts = TREND.map((v,i)=>`${x(i)},${y(v)}`).join(" ");
+    const area = document.createElementNS(svgNS,"path");
+    area.setAttribute("d", `M ${x(0)},${y(min)} L ${pts.split(" ").join(" L ")} L ${x(TREND.length-1)},${y(min)} Z`);
+    area.setAttribute("fill","rgba(15,118,110,.08)");
+    svg.appendChild(area);
+
+    const line = document.createElementNS(svgNS,"polyline");
+    line.setAttribute("points",pts);
+    line.setAttribute("fill","none"); line.setAttribute("stroke","#0f766e"); line.setAttribute("stroke-width","2.2");
+    line.setAttribute("stroke-linejoin","round");
+    svg.appendChild(line);
+
+    TREND.forEach((v,i)=>{
+      const c = document.createElementNS(svgNS,"circle");
+      c.setAttribute("cx",x(i)); c.setAttribute("cy",y(v)); c.setAttribute("r", i===TREND.length-1?4.5:3);
+      c.setAttribute("fill","#fff"); c.setAttribute("stroke","#0f766e"); c.setAttribute("stroke-width","2");
+      svg.appendChild(c);
+      const t = document.createElementNS(svgNS,"text");
+      t.setAttribute("x",x(i)); t.setAttribute("y",H-6);
+      t.setAttribute("text-anchor","middle"); t.setAttribute("font-size","10.5"); t.setAttribute("fill","#6b7b78");
+      t.textContent = MONTHS[i];
+      svg.appendChild(t);
+    });
+
+    host.appendChild(svg);
+  }
+
+  // ---------- جدول ----------
+  function renderTable(m) {
+    const tbody = document.querySelector("#table tbody");
+    tbody.innerHTML = "";
+    const rows = [...m.rows].sort((a,b)=>{
+      const k = state.sortKey;
+      const av = a[k], bv = b[k];
+      if (typeof av === "string") return av.localeCompare(bv,"fa") * state.sortDir;
+      return (av - bv) * state.sortDir;
+    });
+    const maxShare = Math.max(...rows.map(r=>Math.abs(r.share)), 1);
+
+    rows.forEach(r => {
+      const tr = document.createElement("tr");
+      const add = (txt, cls) => { const td = el("td", cls||""); td.textContent = txt; tr.appendChild(td); return td; };
+      add(r.name);
+      add(fa(r.qtyBase));
+      add(fa(r.qtyCur));
+      add(rials(r.priceBase));
+      add(rials(r.priceCur));
+      add(signedRials(r.effPrice), "num " + tone(r.effPrice));
+      add(signedRials(r.effQty), "num " + tone(r.effQty));
+      add(signedRials(r.delta), "num " + tone(r.delta));
+      const td = el("td");
+      const wrap = el("div","share");
+      const bar = el("div","bar");
+      const fill = el("i");
+      fill.style.width = Math.abs(r.share)/maxShare*100 + "%";
+      fill.style.background = r.share>=0 ? "#e11d48" : "#0d9488";
+      fill.style.right = "0";
+      bar.appendChild(fill);
+      wrap.appendChild(bar);
+      wrap.appendChild(el("span","muted", fa1(r.share)+"٪"));
+      td.appendChild(wrap); tr.appendChild(td);
+      tbody.appendChild(tr);
+    });
+    document.getElementById("rowCount").textContent = fa(rows.length) + " ماده";
+  }
+
+  // ---------- رندر کل ----------
+  function render() {
+    const m = compute();
+    renderKpis(m);
+    renderWaterfall(m);
+    renderAnomalies(m);
+    renderTrend();
+    renderTable(m);
+  }
+
+  // ---------- رویدادها ----------
+  document.getElementById("branch").addEventListener("change", e => { state.branch = e.target.value; render(); });
+  document.getElementById("period").addEventListener("change", e => { state.period = e.target.value; render(); });
+  document.getElementById("category").addEventListener("change", e => { state.category = e.target.value; render(); });
+
+  document.querySelectorAll("#table thead th").forEach(th => {
+    th.addEventListener("click", () => {
+      const k = th.dataset.key;
+      if (state.sortKey === k) state.sortDir *= -1; else { state.sortKey = k; state.sortDir = -1; }
+      renderTable(compute());
+    });
+  });
+
+  let rt;
+  window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+
+  document.getElementById("stamp").textContent = "ساخته‌شده برای بازبینی — " + new Date().toLocaleDateString("fa-IR");
+  render();
+})();
+</script>
+</body>
+</html>
