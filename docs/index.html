@@ -199,8 +199,8 @@
     </main>
   </div>
 </div>
-<script src="demo-stub.js"></script>
-<script src="shared/js/session.js"></script>
+<script src="demo-stub.js?v=5"></script>
+<script src="shared/js/session.js?v=5"></script>
 <script>
 /* ورود مشترک: «قیمت‌گذاری» با یوزرنیم، «شعبه» با دراپ‌داون شعبه ← کاربر (از /api/auth/branch-users، بدون ERP).
    توکن صادرشده فقط برای همان ماژول است؛ نبودِ دسترسی به ماژول (403) همین‌جا نشان داده می‌شود. */
@@ -222,7 +222,8 @@
   var f = document.getElementById('f'), err = document.getElementById('err'), btn = document.getElementById('go');
   var fac = document.getElementById('fac'), bu = document.getElementById('bu'), u = document.getElementById('u');
   var cards = Array.prototype.slice.call(document.querySelectorAll('.mod-card'));
-  var mod = Session.get(Session.LAST_MODULE) === 'branch' ? 'branch' : 'pricing';
+  /* نمای استاتیک: پیش‌فرض همیشه پنل مدیریت سامانه؛ حافظهٔ قبلی مرورگر نادیده گرفته می‌شود. */
+  var mod = 'pricing';
   var facRetry = document.getElementById('fac-retry');
   var branchData = null; // [{facilityId, facilityName, usernames[]}]؛ فقط پاسخ موفق اینجا کش می‌شود
   var branchLoading = null; // درخواست در جریان؛ کلیک‌های پشت‌سرهم fetch تکراری نمی‌سازند
@@ -304,7 +305,7 @@
       if (!res.ok) { err.textContent = (data && data.message) || 'ورود ناموفق بود.'; return; }
       Session.clear();
       Session.save(data);
-      location.href = data.redirect || Session.HOME[data.module] || '/';
+      location.href = data.redirect || 'pricing/index.html';
     } catch (x) {
       err.textContent = 'ارتباط با سرور برقرار نشد.';
     } finally { btn.disabled = false; }
