@@ -332,7 +332,12 @@
       'background:#78350f', 'color:#fef3c7', 'font:600 12px/1.8 Tahoma,sans-serif',
       'text-align:center', 'padding:4px 12px', 'direction:rtl'
     ].join(';'));
-    b.textContent = 'نمای استاتیک با دادهٔ نمونه — هیچ دادهٔ واقعی در کار نیست.';
+    b.innerHTML = '<span>نمای استاتیک با دادهٔ نمونه — هیچ دادهٔ واقعی در کار نیست.</span>' +
+      '<span style="margin-inline-start:14px;opacity:.95">' +
+      '<a href="pricing/index.html" style="color:#fde68a;text-decoration:underline;margin-inline:6px">پنل مرکزی</a>·' +
+      '<a href="branch/dashboard.html" style="color:#fde68a;text-decoration:underline;margin-inline:6px">داشبورد شعبه</a>·' +
+      '<a href="pages.html" style="color:#fde68a;text-decoration:underline;margin-inline:6px">همهٔ صفحات</a>' +
+      '</span>';
     document.body.appendChild(b);
   }
   if (document.readyState === 'loading') w.addEventListener('DOMContentLoaded', bar);
