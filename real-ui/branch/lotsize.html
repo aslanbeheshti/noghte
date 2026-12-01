@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>لات سایز کالاها | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+  .panel .card-head{margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .panel .card-head h2{border-bottom:0;padding-bottom:0;display:flex;align-items:center;gap:10px;margin:0}
+  .head-sub{margin:0 0 14px;font-size:13px;color:var(--ink-3)}
+  .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .tools .search{flex:1 1 240px}
+  .tools select{flex:0 1 190px;min-width:0;max-width:100%}
+  .tools .chipset{flex:0 0 auto}
+  .tbl-wrap td.name{white-space:normal;min-width:180px;max-width:380px}
+  .tbl-wrap td.code{color:var(--ink-3);font-variant-numeric:tabular-nums}
+  .tbl-wrap td.meta{white-space:normal;min-width:120px;max-width:220px}
+  #v-lot th.rn,#v-lot td.rn{width:44px;text-align:center;color:var(--ink-3);font-variant-numeric:tabular-nums}
+  #v-lot .tbl-wrap{max-height:none;overflow-y:visible;overflow-x:auto}
+  .meta-chip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-size:11.5px;line-height:1.7;padding:0 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);margin:1px 0 1px 4px;white-space:nowrap}
+  .meta-chip.type{background:var(--primary-tint);color:var(--ink)}
+  .meta-chip.none{opacity:.7}
+  .meta-chip.warn{background:#FFF3D6;color:var(--ink)}
+  .lot-cell{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+  .lot-input{width:110px;min-height:36px;padding:4px 10px;text-align:center;font-variant-numeric:tabular-nums;direction:ltr}
+  .lot-input[aria-invalid=true]{border-color:var(--danger);background:var(--danger-tint)}
+  .lot-input:disabled{background:var(--surface-2)}
+  tr.has-lot td{background:var(--primary-tint-2)}
+  .lot-x{border:0;background:transparent;cursor:pointer;color:var(--danger);font-size:16px;line-height:1;min-width:32px;min-height:32px;border-radius:8px}
+  .lot-x:hover{background:var(--danger-tint)}
+  .lot-x:focus-visible{outline:2px solid var(--primary)}
+  .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .pager .muted{font-size:13px}
+  .xl-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .xl-row input[type=file]{flex:1 1 240px;min-width:0;max-width:100%}
+  .imp-errors{margin:8px 0 0;padding-inline-start:18px;font-size:12.5px;max-height:220px;overflow:auto}
+  .state-box{padding:36px 16px}
+  @media (max-width:560px){
+    .tools .chipset{flex:1 1 100%}
+    .tools select{flex:1 1 calc(50% - 5px)}
+    #lotWrap{max-height:none;overflow:visible;border:0;background:transparent;border-radius:0}
+    #lotTable{min-width:0}
+    #lotTable thead{display:none}
+    #lotTable tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--white)}
+    #lotTable tbody tr.empty-row,#lotTable tbody tr.sk-row{display:block}
+    #lotTable td{display:block;padding:0;border:0;white-space:normal;background:transparent !important;min-width:0}
+    #lotTable td.rn{grid-column:1/-1;order:-4;width:auto;text-align:right;font-size:12px}
+    #lotTable td.rn::before{content:"ردیف "}
+    #lotTable td.name{grid-column:1/-1;order:-2;font-weight:700;max-width:none}
+    #lotTable td.code{grid-column:1/3;order:-1;font-size:12px}
+    #lotTable td.code.erp{grid-column:3/4;order:-1;font-size:12px;text-align:left}
+    #lotTable td.code.erp::before{content:"ERP ";font-size:10.5px}
+    #lotTable td.unit{grid-column:1/-1;font-size:12px}
+    #lotTable td.meta{grid-column:1/-1;max-width:none}
+    #lotTable td.lot{grid-column:1/-1}
+    #lotTable td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:3px}
+    #lotTable tr.has-lot{background:var(--primary-tint-2);border-color:var(--primary)}
+    .lot-input{flex:1 1 auto;width:auto;min-width:0}
+    .xl-row .btn{flex:1 1 auto}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-lot">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-packages"></i></span>
+            <div>
+              <h1>لات سایز کالاها</h1>
+              <p class="sub">انبار مرکزی بعضی کالاها را فقط در بسته‌های ثابت می‌فرستد؛ سفارش شعب برای این کالاها فقط مضرب لات ثبت می‌شود.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="accessDenied" class="error-box" hidden>فقط ادمین کل به این بخش دسترسی دارد.</div>
+
+        <div id="mainContent" hidden>
+          <div class="panel">
+            <div class="card-head">
+              <h2><span class="step-num">۱</span>کالاهای ERP و لات سایز</h2>
+              <button type="button" class="btn sm" id="refreshBtn"><i class="ti ti-refresh" aria-hidden="true"></i>خواندن دوباره از ERP</button>
+            </div>
+            <p class="head-sub">فهرست کالاها از ERP فقط خوانده می‌شود. لات به واحد سفارش کالاست و برای همه‌ی شعب یکی است؛ خالی کردن خانه، لات را برمی‌دارد. کالای بدون لات محدودیتی ندارد.</p>
+            <p class="head-sub" id="partialWarn" role="status" hidden style="color:var(--danger)"><i class="ti ti-alert-triangle" aria-hidden="true"></i> فهرست کالاها از ERP کامل خوانده نشد؛ ممکن است بعضی کالاها نباشند.</p>
+
+            <div class="tools">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="q" class="sr-only">جستجوی کالا</label><input id="q" type="search" placeholder="جستجوی نام یا کد کالا" autocomplete="off"></div>
+              <label for="typeFlt" class="sr-only">نوع کالا</label>
+              <select id="typeFlt"><option value="">همه‌ی نوع‌ها</option></select>
+              <label for="catFlt" class="sr-only">گروه کالا</label>
+              <select id="catFlt"><option value="">همه‌ی گروه‌ها</option></select>
+              <div class="chipset" role="group" aria-label="نمایش">
+                <button type="button" id="lotOnlyBtn" aria-pressed="false"><i class="ti ti-packages" aria-hidden="true"></i> فقط کالاهای دارای لات</button>
+              </div>
+            </div>
+
+            <div id="lotState"></div>
+            <div class="tbl-wrap" id="lotWrap">
+              <table id="lotTable">
+                <thead><tr><th scope="col" class="rn">ردیف</th><th scope="col">کد کالا</th><th scope="col">کد ERP</th><th scope="col">نام کالا</th><th scope="col">واحد</th><th scope="col">نوع / گروه</th><th scope="col">لات سایز</th></tr></thead>
+                <tbody id="lotBody"></tbody>
+              </table>
+            </div>
+            <div class="pager" id="lotPager" hidden>
+              <button type="button" class="btn sm" id="prevBtn"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>
+              <span id="pageInfo" class="muted" aria-live="polite"></span>
+              <button type="button" class="btn sm" id="nextBtn">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="card-head">
+              <h2><span class="step-num">۲</span>اکسل</h2>
+            </div>
+            <p class="head-sub">خروجی، همه‌ی کالاها را با لات فعلی دارد. ستون «لات سایز» را پر کنید و همان فایل را وارد کنید: ردیف‌های معتبر ذخیره می‌شوند و ردیف‌های نامعتبر جدا گزارش می‌شوند. خانه‌ی خالی لات را تغییر نمی‌دهد؛ برای برداشتن لات یک کالا کلمه‌ی «حذف» را در ستون لات بنویسید. اگر «کد کالا» خالی باشد ردیف با «کد ERP» تطبیق داده می‌شود؛ کالایی که در کاتالوگ ERP نیست ذخیره نمی‌شود. حداکثر حجم فایل ۵ مگابایت.</p>
+            <div class="xl-row">
+              <button type="button" class="btn soft" id="exportBtn"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+              <label for="xlFile" class="sr-only">فایل اکسل لات سایز</label>
+              <input type="file" id="xlFile" accept=".xlsx">
+              <button type="button" class="btn primary" id="importBtn"><i class="ti ti-upload" aria-hidden="true"></i>ورود اکسل</button>
+            </div>
+            <div id="importMsg" style="margin-top:10px;" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="../demo-stub.js"></script>
+<script src="../shared/js/session.js"></script>
+<script src="../shared/js/ui.js"></script>
+<script src="../shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script>
+    initShell();
+
+    var API = '/api/branch/ItemLotSize';
+    var PAGE_SIZE = 20;
+    var L = { items: [], view: [], page: 0, lotOnly: false, invalid: {}, saving: {}, loading: false };
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function fa(n) { return Number(n).toLocaleString('fa-IR', { maximumFractionDigits: 3 }); }
+    function faPlain(n) { return Number(n).toLocaleString('fa-IR', { maximumFractionDigits: 3, useGrouping: false }); }
+    function norm(s) {
+        return String(s == null ? '' : s).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+            .replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); })
+            .replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+            .replace(/[‌‏‎]/g, ' ').toLowerCase();
+    }
+    function tokens(q) { return norm(q).split(/\s+/).filter(Boolean); }
+    function match(key, t) { for (var i = 0; i < t.length; i++) if (key.indexOf(t[i]) < 0) return false; return true; }
+    /* '' → null (پاک کردن)؛ ارقام فارسی و «٫»؛ عدد مثبت → عدد؛ بقیه → undefined */
+    function parseLot(v) {
+        var s = norm(v).replace(/٫/g, '.').replace(/[,٬]/g, '').trim();
+        if (s === '') return null;
+        if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return undefined;
+        var n = Math.round(Number(s) * 1000) / 1000;
+        return isFinite(n) && n > 0 ? n : undefined;
+    }
+    var INVALID_LOT = 'لات سایز باید عدد مثبت باشد.';
+
+    /* ---------------- نوع / گروه ---------------- */
+    var NONE = '__none';
+    function typeKey(r) { return r.productType != null ? 't' + r.productType : ''; }
+    function typeLabel(r) { return r.productTypeTitle || (r.productType != null ? 'کد ' + faPlain(r.productType) : ''); }
+    function catKey(r) { return r.categoryId != null ? 'c' + r.categoryId : (r.categoryTitle ? 'n' + r.categoryTitle : ''); }
+    function catLabel(r) { return r.categoryTitle || (r.categoryId != null ? 'گروه ' + faPlain(r.categoryId) : ''); }
+    function metaHtml(r) {
+        if (!r.inCatalog) return '<span class="meta-chip warn" title="این کالا در فهرست خوانده‌شده‌ی ERP نیست">در کاتالوگ ERP نیست</span>';
+        var t = typeLabel(r), c = catLabel(r);
+        return '<span class="meta-chip type' + (t ? '' : ' none') + '" title="نوع کالا">' + esc(t || 'نوع نامشخص') + '</span>' +
+            '<span class="meta-chip' + (c ? '' : ' none') + '" title="گروه کالا">' + esc(c || 'گروه نامشخص') + '</span>';
+    }
+    function fillFilter(sel, list, keyFn, labelFn, allText, noneText, byCode) {
+        var cur = sel.value, seen = {}, opts = [], hasNone = false;
+        list.forEach(function (r) {
+            if (!r.inCatalog) return;
+            var k = keyFn(r);
+            if (!k) { hasNone = true; return; }
+            if (!seen[k]) { seen[k] = true; opts.push({ k: k, l: labelFn(r), c: r.productType }); }
+        });
+        opts.sort(byCode ? function (a, b) { return a.c - b.c; } : function (a, b) { return a.l.localeCompare(b.l, 'fa'); });
+        var html = '<option value="">' + allText + '</option>' + opts.map(function (o) { return '<option value="' + esc(o.k) + '">' + esc(o.l) + '</option>'; }).join('');
+        if (hasNone) html += '<option value="' + NONE + '">' + noneText + '</option>';
+        sel.innerHTML = html;
+        sel.value = (cur && (seen[cur] || (cur === NONE && hasNone))) ? cur : '';
+        sel.disabled = !opts.length && !hasNone;
+    }
+    function passMeta(r, tv, cv) {
+        if (tv && (tv === NONE ? typeKey(r) !== '' : typeKey(r) !== tv)) return false;
+        if (cv && (cv === NONE ? catKey(r) !== '' : catKey(r) !== cv)) return false;
+        return true;
+    }
+
+    /* ---------------- خواندن ---------------- */
+    async function load(refresh) {
+        if (L.loading) return;
+        L.loading = true;
+        $('refreshBtn').disabled = true;
+        $('lotState').innerHTML = '';
+        $('lotWrap').hidden = false;
+        UI.skeleton($('lotBody'), 6, 7);
+        var res = await apiGet(API + (refresh ? '?refresh=true' : ''));
+        L.loading = false;
+        $('refreshBtn').disabled = false;
+        $('lotBody').removeAttribute('aria-busy');
+        if (!res) return;
+        if (apiFailed(res)) {
+            $('lotWrap').hidden = true; $('lotPager').hidden = true;
+            $('lotState').innerHTML = '<div class="empty-st state-box"><span class="ei"><i class="ti ti-' + (res.code === 'no_erp_credentials' ? 'key-off' : 'cloud-off') + '" aria-hidden="true"></i></span><b>فهرست کالاها خوانده نشد</b><span>' +
+                esc(apiErrorMessage(res, 'دریافت کالاهای ERP ناموفق بود.')) + '</span><div class="btn-row"><button type="button" class="btn sm" onclick="load(true)"><i class="ti ti-refresh" aria-hidden="true"></i>تلاش دوباره</button></div></div>';
+            return;
+        }
+        L.items = (res.items || []).map(function (r) { r.key = norm(r.itemId + ' ' + (r.code || '') + ' ' + r.itemName); return r; });
+        L.invalid = {};
+        $('partialWarn').hidden = !res.partial;
+        fillFilter($('typeFlt'), L.items, typeKey, typeLabel, 'همه‌ی نوع‌ها', 'نوع نامشخص', true);
+        fillFilter($('catFlt'), L.items, catKey, catLabel, 'همه‌ی گروه‌ها', 'گروه نامشخص', false);
+        applyView(false);
+    }
+
+    function applyView(resetPage) {
+        var t = tokens($('q').value), tv = $('typeFlt').value, cv = $('catFlt').value;
+        $('lotOnlyBtn').setAttribute('aria-pressed', L.lotOnly ? 'true' : 'false');
+        L.view = L.items.filter(function (r) {
+            if (L.lotOnly && !(r.lotSize > 0) && L.invalid[r.itemId] == null) return false;
+            if (!passMeta(r, tv, cv)) return false;
+            return match(r.key, t);
+        });
+        if (resetPage) L.page = 0;
+        var pages = Math.max(1, Math.ceil(L.view.length / PAGE_SIZE));
+        if (L.page > pages - 1) L.page = pages - 1;
+        render();
+    }
+
+    function render() {
+        var body = $('lotBody');
+        if (!L.items.length) { body.innerHTML = UI.emptyRow(7, { icon: 'packages', title: 'کالایی از ERP خوانده نشد.' }); $('lotPager').hidden = true; return; }
+        if (!L.view.length) {
+            body.innerHTML = UI.emptyRow(7, { icon: 'search', title: L.lotOnly && !$('q').value && !$('typeFlt').value && !$('catFlt').value ? 'هنوز برای هیچ کالایی لات تعیین نشده.' : 'کالایی با این جستجو/فیلتر پیدا نشد.' });
+            $('lotPager').hidden = true; return;
+        }
+        var start = L.page * PAGE_SIZE;
+        body.innerHTML = L.view.slice(start, start + PAGE_SIZE).map(function (r, ix) { return rowHtml(r, start + ix); }).join('');
+        var pages = Math.max(1, Math.ceil(L.view.length / PAGE_SIZE));
+        $('lotPager').hidden = L.view.length <= PAGE_SIZE;
+        $('pageInfo').textContent = 'صفحه ' + fa(L.page + 1) + ' از ' + fa(pages) + ' — ' + fa(L.view.length) + ' کالا';
+        $('prevBtn').disabled = L.page === 0;
+        $('nextBtn').disabled = L.page >= pages - 1;
+    }
+
+    function rowHtml(r, n) {
+            var bad = L.invalid[r.itemId], has = r.lotSize > 0, busy = !!L.saving[r.itemId];
+            var val = bad != null ? bad : (has ? faPlain(r.lotSize) : '');
+            return '<tr data-row="' + r.itemId + '" data-n="' + n + '"' + (has ? ' class="has-lot"' : '') + '><td class="rn">' + fa(n + 1) + '</td><td class="code">' + esc(r.itemId) + '</td><td class="code erp">' + esc(r.code || '—') + '</td>' +
+                '<td class="name">' + esc(r.itemName || '—') + '</td><td class="unit">' + esc(r.unitTitle || '—') + '</td><td class="meta">' + metaHtml(r) + '</td>' +
+                '<td class="lot" data-label="لات سایز' + (r.unitTitle ? ' (' + esc(r.unitTitle) + ')' : '') + '"><span class="lot-cell"><input type="text" inputmode="decimal" class="lot-input" data-id="' + r.itemId + '" value="' + esc(val) + '" placeholder="بدون لات" aria-label="لات سایز ' + esc(r.itemName || r.itemId) + '"' +
+                (bad != null ? ' aria-invalid="true"' : '') + (busy ? ' disabled' : '') + '>' +
+                (has ? '<button type="button" class="lot-x" data-clear="' + r.itemId + '" title="برداشتن لات" aria-label="برداشتن لات ' + esc(r.itemName || r.itemId) + '"' + (busy ? ' disabled' : '') + '><i class="ti ti-x" aria-hidden="true"></i><span class="ifb">×</span></button>' : '') +
+                '</span></td></tr>';
+    }
+
+    /* فقط ردیف همان کالا دوباره ساخته می‌شود (ورودی ردیف‌های دیگر، مثلاً همانی که کاربر با Tab به آن رفته، دست نمی‌خورد) */
+    function paintRow(id) {
+        var tr = $('lotBody').querySelector('tr[data-row="' + id + '"]'), r = rowOf(id);
+        if (!tr || !r) return;
+        var tmp = document.createElement('tbody');
+        tmp.innerHTML = rowHtml(r, Number(tr.getAttribute('data-n')));
+        tr.replaceWith(tmp.firstElementChild);
+    }
+    /* حین ذخیره: ورودی و × همان ردیف در جا غیرفعال می‌شوند (بدون ساختن دوباره‌ی جدول) */
+    function setRowBusy(id, busy) {
+        var tr = $('lotBody').querySelector('tr[data-row="' + id + '"]');
+        if (!tr) return;
+        Array.prototype.forEach.call(tr.querySelectorAll('input,button'), function (el) { el.disabled = busy; });
+    }
+
+    function rowOf(id) { return L.items.filter(function (r) { return r.itemId === id; })[0]; }
+
+    /* ---------------- ذخیره‌ی تکی ---------------- */
+    async function saveLot(id, lot) {
+        var r = rowOf(id); if (!r || L.saving[id]) return;
+        if (lot === (r.lotSize > 0 ? r.lotSize : null)) { delete L.invalid[id]; paintRow(id); return; }
+        L.saving[id] = true; setRowBusy(id, true);
+        var res = await apiPost(API, { itemId: id, lotSize: lot });
+        delete L.saving[id];
+        if (!res) { setRowBusy(id, false); return; }
+        if (apiFailed(res)) {
+            notify(apiErrorMessage(res, 'ذخیره‌ی لات سایز ناموفق بود.'), true);
+            setRowBusy(id, false);
+            return;
+        }
+        delete L.invalid[id];
+        r.lotSize = res.lotSize;
+        notify((r.itemName || id) + ': ' + (res.lotSize ? 'لات ' + faPlain(res.lotSize) + ' ذخیره شد.' : 'لات برداشته شد.'));
+        paintRow(id);
+    }
+
+    function onLotCommit(inp) {
+        var id = Number(inp.getAttribute('data-id')), v = parseLot(inp.value);
+        if (v === undefined) {
+            L.invalid[id] = inp.value; inp.setAttribute('aria-invalid', 'true');
+            notify(INVALID_LOT, true);
+            return;
+        }
+        saveLot(id, v);
+    }
+
+    /* ---------------- اکسل ---------------- */
+    async function exportExcel() {
+        var b = $('exportBtn'); b.disabled = true;
+        try { await apiDownload(API + '/excel', 'item-lot-sizes.xlsx'); } finally { b.disabled = false; }
+    }
+
+    async function importExcel() {
+        var input = $('xlFile'), box = $('importMsg');
+        if (!input.files || !input.files.length) { box.innerHTML = '<div class="error-box">لطفاً یک فایل انتخاب کنید.</div>'; return; }
+        var b = $('importBtn'); b.disabled = true;
+        box.innerHTML = '<div class="loading">در حال پردازش فایل...</div>';
+        var fd = new FormData();
+        fd.append('file', input.files[0]);
+        var res = await apiUpload(API + '/import-excel', fd);
+        b.disabled = false;
+        if (!res) { box.innerHTML = ''; return; }
+        if (apiFailed(res) || res.success === false) {
+            box.innerHTML = '<div class="error-box">' + esc(apiErrorMessage(res, 'ورود فایل ناموفق بود.')) + '</div>';
+            return;
+        }
+        var errs = res.errors || [];
+        box.innerHTML = '<div class="' + (errs.length ? 'error-box' : 'success-box') + '">' + esc(res.message) + ' (از ' + esc(fa(res.totalRowsRead || 0)) + ' ردیف دارای لات)' +
+            (errs.length ? '<ul class="imp-errors">' + errs.map(function (e) { return '<li>ردیف ' + esc(fa(e.row)) + ': ' + esc(e.message) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+        input.value = '';
+        load(false);
+    }
+
+    /* ---------------- رویدادها ---------------- */
+    if (localStorage.getItem('role') !== 'SuperAdmin') {
+        $('accessDenied').hidden = false;
+    } else {
+        $('mainContent').hidden = false;
+        var qT = null;
+        $('q').addEventListener('input', function () { clearTimeout(qT); qT = setTimeout(function () { applyView(true); }, 150); });
+        $('typeFlt').addEventListener('change', function () { applyView(true); });
+        $('catFlt').addEventListener('change', function () { applyView(true); });
+        $('lotOnlyBtn').addEventListener('click', function () { L.lotOnly = !L.lotOnly; applyView(true); });
+        $('refreshBtn').addEventListener('click', function () { load(true); });
+        $('prevBtn').addEventListener('click', function () { if (L.page > 0) { L.page--; render(); } });
+        $('nextBtn').addEventListener('click', function () { if ((L.page + 1) * PAGE_SIZE < L.view.length) { L.page++; render(); } });
+        $('lotBody').addEventListener('input', function (e) {
+            if (!e.target.classList.contains('lot-input')) return;
+            if (parseLot(e.target.value) !== undefined) { delete L.invalid[Number(e.target.getAttribute('data-id'))]; e.target.removeAttribute('aria-invalid'); }
+        });
+        $('lotBody').addEventListener('change', function (e) { if (e.target.classList.contains('lot-input')) onLotCommit(e.target); });
+        $('lotBody').addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || !e.target.classList.contains('lot-input') || e.isComposing) return;
+            e.preventDefault();
+            e.target.blur(); // change → ذخیره
+        });
+        /* ×: روی mousedown (قبل از blur ورودی، تا change همان ورودی ذخیره‌ی دیگری راه نیندازد و کلیک گم نشود)؛
+           click فقط برای صفحه‌کلید (detail = 0) */
+        $('lotBody').addEventListener('mousedown', function (e) {
+            var b = e.target.closest('[data-clear]'); if (!b || b.disabled || e.button !== 0) return;
+            e.preventDefault();
+            saveLot(Number(b.getAttribute('data-clear')), null);
+        });
+        $('lotBody').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-clear]'); if (!b || e.detail > 0) return;
+            saveLot(Number(b.getAttribute('data-clear')), null);
+        });
+        $('exportBtn').addEventListener('click', exportExcel);
+        $('importBtn').addEventListener('click', importExcel);
+        load(false);
+    }
+</script>
+</body>
+</html>

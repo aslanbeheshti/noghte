@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>سفارش غذای پرسنلی | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+  .wk-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .wk-bar .range{font-weight:700;font-variant-numeric:tabular-nums}
+  .wk-bar .btns{display:flex;gap:6px;flex-wrap:wrap}
+  .wk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+  @media (min-width:1300px){.wk-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
+  .day{border:1px solid var(--line);border-radius:var(--r-md);background:var(--white);padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .day.today{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-tint)}
+  .day.past{background:var(--surface-2);opacity:.72}
+  .day.sel{box-shadow:0 0 0 2px var(--primary)}
+  .day-h{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .day-h b{font-size:14px}
+  .day-h .dt{font-size:12px;color:var(--ink-3);direction:ltr;font-variant-numeric:tabular-nums}
+  .dishes{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;list-style:none}
+  .dish{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--primary-tint-2, var(--surface-2));border-radius:10px;padding:4px 8px;font-size:12.5px}
+  .dish span{min-width:0;overflow-wrap:anywhere}
+  .dish .x{border:0;background:transparent;cursor:pointer;color:var(--danger);font-size:15px;line-height:1;min-width:28px;min-height:28px;border-radius:8px}
+  .dish .x:hover{background:var(--danger-tint)}
+  .dish .x:focus-visible{outline:2px solid var(--primary)}
+  .none{font-size:12px;color:var(--ink-3)}
+  .day-f{margin-top:auto;display:flex;flex-direction:column;gap:6px;font-size:12px}
+  .ref{display:inline-block;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;font-weight:700;overflow-wrap:anywhere}
+  .day-f .flag-ok,.day-f .flag-warn,.day-f .flag-short,.day-f .badge{white-space:normal;align-self:flex-start;max-width:100%}
+  .cnt{font-size:12px;color:var(--ink-2)}
+  .cnt details summary{cursor:pointer}
+  .cnt ul{margin:4px 0 0;padding-inline-start:16px}
+  .cnt li{margin-bottom:4px}
+  .res-acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+  .my-orders{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .my-orders li{border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:3px;min-width:0}
+  .my-orders .ord-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .my-orders .ord-h b{font-size:12px}
+  .cnt .br-orders{margin:2px 0 0;padding-inline-start:14px}
+  .sub-panel{margin-top:16px}
+  .sub-panel h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .search-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .search-row input{flex:1 1 260px}
+  .res{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:360px;overflow:auto}
+  .res li{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 10px;font-size:13px}
+  .res li .code{color:var(--ink-3);font-size:11.5px;font-variant-numeric:tabular-nums}
+  .qty-tbl{min-width:0}
+  .qty-tbl td,.qty-tbl th{padding:8px 10px}
+  .qty-tbl td.num{font-variant-numeric:tabular-nums;direction:ltr;text-align:center}
+  .qty-input{width:130px;min-height:36px;padding:4px 10px;text-align:center;direction:ltr;font-variant-numeric:tabular-nums}
+  .qty-input[aria-invalid=true]{border-color:var(--danger);background:var(--danger-tint)}
+  .actbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px}
+  .src-note{font-size:12.5px;color:var(--ink-3);margin:0}
+  .rep-row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+  .rep-row .field{flex:0 1 260px;min-width:0}
+  .rep-wk{font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;margin:6px 0 0}
+  .rep-res{margin:10px 0 0;font-size:13px}
+  @media (max-width:560px){
+    .rep-row .field{flex:1 1 100%}
+    .rep-row .btn{flex:1 1 auto}
+    .qty-input{width:100%}
+    .actbar .btn{flex:1 1 auto}
+    .wk-bar .btns{width:100%}
+    .wk-bar .btns .btn{flex:1 1 auto}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-staffmeal">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-tools-kitchen-2"></i></span>
+            <div>
+              <h1>سفارش غذای پرسنلی</h1>
+              <p class="sub" id="pageSub">غذای هر روز را ادمین کل تعیین می‌کند؛ هر شعبه برای امروز یا روزهای بعد مقدار لازم را ثبت می‌کند و یک حواله‌ی انتقال موقت از انبار غذای پرسنلی صادر می‌شود.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="wk-bar">
+            <div>
+              <div class="range" id="wkRange">—</div>
+              <p class="src-note" id="srcNote"></p>
+            </div>
+            <div class="btns">
+              <button type="button" class="btn sm" id="prevBtn"><i class="ti ti-chevron-right" aria-hidden="true"></i>هفته‌ی قبل</button>
+              <button type="button" class="btn sm" id="curBtn">هفته‌ی جاری</button>
+              <button type="button" class="btn sm" id="nextBtn">هفته‌ی بعد<i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+              <button type="button" class="btn sm soft" id="repeatBtn" hidden><i class="ti ti-repeat" aria-hidden="true"></i>تکرار منوی این هفته</button>
+            </div>
+          </div>
+          <div class="warns" id="cfgWarn" hidden></div>
+          <div class="wk-grid" id="grid" aria-live="polite"></div>
+        </div>
+
+        <!-- ادمین کل: تکرار منوی این هفته برای هفته‌های بعد -->
+        <div class="panel sub-panel" id="repeatPanel" hidden>
+          <h2><i class="ti ti-repeat" aria-hidden="true"></i><span id="repeatTitle">تکرار منوی این هفته</span></h2>
+          <p class="hint">غذای هر روز این هفته برای همان روزِ هفته‌های بعد (شنبه ← شنبه، …) کپی می‌شود. فقط روزهای خالی پر می‌شوند؛ روزهایی که غذا دارند، روزهای گذشته و سفارش‌های ثبت‌شده دست نمی‌خورند. بعد از تکرار، غذای هر روز را مثل همیشه می‌توان اضافه یا حذف کرد.</p>
+          <div class="rep-row">
+            <div class="field">
+              <label for="repeatUntil">تا هفته‌ی</label>
+              <input type="date" id="repeatUntil">
+            </div>
+            <button type="button" class="btn ghost" id="repeatClose">انصراف</button>
+            <button type="button" class="btn primary" id="repeatSubmit"><i class="ti ti-repeat" aria-hidden="true"></i>تکرار</button>
+          </div>
+          <p class="rep-wk" id="repeatWeekLabel"></p>
+          <p class="rep-res" id="repeatResult" hidden></p>
+        </div>
+
+        <!-- ادمین کل: افزودن غذا به روز انتخاب‌شده -->
+        <div class="panel sub-panel" id="addPanel" hidden>
+          <h2><i class="ti ti-plus" aria-hidden="true"></i><span id="addTitle">افزودن غذا</span></h2>
+          <div class="search-row">
+            <input type="search" id="q" placeholder="جست‌وجوی نام یا کد کالا در انبار غذای پرسنلی" aria-label="جست‌وجوی کالا">
+            <button type="button" class="btn sm ghost" id="addClose">بستن</button>
+          </div>
+          <p class="muted" id="resNote"></p>
+          <ul class="res" id="res"></ul>
+        </div>
+
+        <!-- کاربر شعبه: فرم مقدار روز انتخاب‌شده -->
+        <div class="panel sub-panel" id="orderPanel" hidden>
+          <h2><i class="ti ti-clipboard-list" aria-hidden="true"></i><span id="orderTitle">سفارش</span></h2>
+          <div class="tbl-wrap">
+            <table class="qty-tbl">
+              <thead id="qtyHead"><tr><th>غذا</th><th>واحد</th><th>مقدار</th></tr></thead>
+              <tbody id="qtyBody"></tbody>
+            </table>
+          </div>
+          <p class="hint">فقط غذاهای با مقدار بیشتر از صفر در حواله می‌آیند. هر سفارش یک حواله‌ی موقت جدا در ERP است؛ حواله‌ی صادرشده از این‌جا ویرایش نمی‌شود (اصلاح فقط روی حواله‌ی موقت در ERP). برای مقدار بیشتر، بعد از صدور «سفارش تکمیلی» ثبت کنید.</p>
+          <div class="actbar">
+            <button type="button" class="btn ghost" id="orderCancel">انصراف</button>
+            <button type="button" class="btn primary" id="orderSubmit"><i class="ti ti-send" aria-hidden="true"></i>ثبت و صدور حواله‌ی موقت</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="../demo-stub.js"></script>
+<script src="../shared/js/session.js"></script>
+<script src="../shared/js/ui.js"></script>
+<script src="../shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script src="js/jalali.js"></script>
+<script>
+    initShell();
+
+    var API = '/api/branch/StaffMeal';
+    var S = { week: null, start: null, addDay: null, orderDay: null, orderKnown: 0, busy: false, searchSeq: 0, loadSeq: 0 };
+    var STATUS_FLAG = { Issued: 'flag-ok', Unknown: 'flag-short', Pending: 'flag-warn' };
+
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function $(id) { return document.getElementById(id); }
+    function fmtQty(n) { var v = Number(n); return isFinite(v) ? String(Math.round(v * 1000) / 1000) : String(n); }
+    function dayOf(date) { return S.week ? S.week.days.find(function (d) { return d.date === date; }) : null; }
+    /** همه‌ی سفارش‌های شعبه در روز (myOrders؛ پاسخ قدیمی فقط myOrder داشت) */
+    function myOrdersOf(d) { return d.myOrders || (d.myOrder ? [d.myOrder] : []); }
+    /** «سفارش ۱» / «سفارش تکمیلی ۱» … (Seq از سرور؛ ۰/نامعلوم = ۱) */
+    function orderLabel(o) { var n = o.seq || 1; return n > 1 ? 'سفارش تکمیلی ' + (n - 1) : 'سفارش اول'; }
+
+    async function load(start) {
+        var url = API + '/week' + (start ? '?start=' + encodeURIComponent(start) : '');
+        // فقط پاسخ آخرین درخواست نمایش داده می‌شود (پاسخ دیررس هفته‌ی دیگر را نشان نمی‌دهد)
+        var seq = ++S.loadSeq;
+        var data = await apiGet(url);
+        if (seq !== S.loadSeq || data === null) return;
+        if (apiFailed(data)) { notify(apiErrorMessage(data, 'دریافت تقویم ناموفق بود.'), true); return; }
+        var weekChanged = S.start !== data.weekStart;
+        S.week = data;
+        S.start = data.weekStart;
+        // پنل تکرار مربوط به همان هفته است؛ با رفتن به هفته‌ی دیگر بسته می‌شود
+        if (weekChanged && !$('repeatPanel').hidden) closeRepeat();
+        // روز باز فرم‌ها اگر در این هفته نیست بسته می‌شود
+        if (S.addDay && !dayOf(S.addDay)) closeAdd();
+        if (S.orderDay && (!dayOf(S.orderDay) || !dayOf(S.orderDay).canOrder)) closeOrder();
+        render();
+    }
+
+    function render() {
+        var w = S.week;
+        $('wkRange').textContent = 'هفته‌ی ' + w.jalaliRange;
+        $('curBtn').disabled = w.weekStart === w.currentWeekStart;
+        $('repeatBtn').hidden = !w.isAdmin;
+        var weekHasDishes = w.days.some(function (d) { return d.dishes.length > 0; });
+        $('repeatBtn').disabled = !weekHasDishes;
+        $('repeatBtn').title = weekHasDishes ? '' : 'این هفته غذایی ندارد';
+        $('srcNote').textContent = w.staffMealConfigured
+            ? 'انبار مبدأ: ' + (w.staffMealFacilityTitle || '') + ' (' + w.staffMealFacilityId + ')' + (w.isAdmin ? '' : ' — شعبه: ' + (w.facilityName || ''))
+            : '';
+        var warn = $('cfgWarn');
+        warn.hidden = w.staffMealConfigured;
+        warn.textContent = w.staffMealConfigured ? '' : '«انبار غذای پرسنلی» در تنظیمات قیمت‌گذاری تعیین نشده است؛ تا تنظیم نشود، تعیین غذا و سفارش ممکن نیست.';
+        $('grid').innerHTML = w.days.map(w.isAdmin ? adminDay : branchDay).join('');
+    }
+
+    function dayHead(d) {
+        return '<div class="day-h"><b>' + esc(d.weekday) + (d.isToday ? ' <span class="badge">امروز</span>' : '') + '</b>' +
+            '<span class="dt">' + esc(d.jalaliDate) + '</span></div>';
+    }
+    function dayClass(d, selected) {
+        return 'day' + (d.isToday ? ' today' : '') + (d.isPast ? ' past' : '') + (selected ? ' sel' : '');
+    }
+
+    function adminDay(d) {
+        // ISO yyyy-MM-dd: مقایسه‌ی رشته‌ای = مقایسه‌ی تاریخ
+        var editable = !d.isPast && S.week.staffMealConfigured && d.date <= S.week.menuHorizon;
+        var dishes = d.dishes.length
+            ? '<ul class="dishes">' + d.dishes.map(function (m) {
+                return '<li class="dish"><span>' + esc(m.itemName) + '</span>' +
+                    (!d.isPast ? '<button type="button" class="x" data-remove="' + m.id + '" aria-label="حذف ' + esc(m.itemName) + '" title="حذف">✕</button>' : '') + '</li>';
+            }).join('') + '</ul>'
+            : '<span class="none">غذایی تعیین نشده</span>';
+        var orders = d.orders || [];
+        // گروه‌بندی به ازای شعبه (سرور به ترتیب شعبه و Seq می‌فرستد)؛ هر سفارش = یک حواله
+        var groups = [];
+        orders.forEach(function (o) {
+            var g = groups.length ? groups[groups.length - 1] : null;
+            if (!g || g.facilityId !== o.facilityId) { g = { facilityId: o.facilityId, facilityName: o.facilityName, list: [] }; groups.push(g); }
+            g.list.push(o);
+        });
+        var issuedCount = d.issuedOrderCount != null ? d.issuedOrderCount : orders.filter(function (o) { return o.status === 'Issued'; }).length;
+        var cnt = '<div class="cnt">' + (orders.length
+            ? '<details' + (d.unresolvedOrderCount ? ' open' : '') + '><summary>' + d.orderedBranchCount + ' شعبه سفارش داده · ' + issuedCount + ' حواله' +
+                (d.unresolvedOrderCount ? ' · <span class="flag-short">' + d.unresolvedOrderCount + ' نامشخص/در حال ثبت</span>' : '') + '</summary><ul>' + groups.map(function (g) {
+                return '<li>' + esc(g.facilityName) + (g.list.length > 1 ? ' (' + g.list.length + ' سفارش)' : '') + '<ul class="br-orders">' + g.list.map(function (o) {
+                    var unresolved = o.status === 'Unknown' || o.status === 'Pending';
+                    return '<li>' + orderLabel(o) + ' — <span class="' + (STATUS_FLAG[o.status] || 'badge') + '">' + esc(o.statusTitle) + '</span>' +
+                        (o.erpReferenceNo ? ' <span class="ref">' + esc(o.erpReferenceNo) + '</span>' : '') +
+                        (unresolved ? '<div class="res-acts"><button type="button" class="btn sm" data-resolve-issued="' + o.id + '">ثبت شماره حواله</button>' +
+                            '<button type="button" class="btn sm danger" data-resolve-release="' + o.id + '">آزادسازی</button></div>' : '') + '</li>';
+                }).join('') + '</ul></li>';
+            }).join('') + '</ul></details>'
+            : 'هنوز شعبه‌ای سفارش نداده') + '</div>';
+        var add = editable ? '<button type="button" class="btn sm soft" data-add="' + d.date + '"><i class="ti ti-plus" aria-hidden="true"></i>افزودن غذا</button>' : '';
+        return '<div class="' + dayClass(d, S.addDay === d.date) + '">' + dayHead(d) + dishes + '<div class="day-f">' + cnt + add + '</div></div>';
+    }
+
+    function branchDay(d) {
+        var dishes = d.dishes.length
+            ? '<ul class="dishes">' + d.dishes.map(function (m) { return '<li class="dish"><span>' + esc(m.itemName) + '</span></li>'; }).join('') + '</ul>'
+            : '<span class="none">غذایی تعیین نشده</span>';
+        var foot = '';
+        var mine = myOrdersOf(d);
+        if (mine.length) {
+            foot = '<ul class="my-orders">' + mine.map(function (o) {
+                return '<li><div class="ord-h"><b>' + orderLabel(o) + '</b><span class="' + (STATUS_FLAG[o.status] || 'badge') + '">' + esc(o.statusTitle) + '</span></div>' +
+                    (o.erpReferenceNo ? '<span>شماره حواله: <span class="ref">' + esc(o.erpReferenceNo) + '</span></span>' : '') +
+                    (o.lines.length ? '<span class="muted">' + o.lines.map(function (l) { return esc(l.itemName) + ': ' + fmtQty(l.qty); }).join('، ') + '</span>' : '') + '</li>';
+            }).join('') + '</ul>';
+        }
+        // دکمه و پیام فقط از تصمیم سرور (canOrder / canOrderMore / blockedByUnresolved؛ وضعیت مؤثر سفارش‌ها)
+        if (d.canOrder && S.week.staffMealConfigured) {
+            foot += d.canOrderMore
+                ? '<button type="button" class="btn sm soft" data-order="' + d.date + '"><i class="ti ti-clipboard-plus" aria-hidden="true"></i>سفارش تکمیلی</button>'
+                : '<button type="button" class="btn sm primary" data-order="' + d.date + '"><i class="ti ti-clipboard-plus" aria-hidden="true"></i>ثبت سفارش</button>';
+        } else if (d.isPast) {
+            foot += '<span class="none">فقط مشاهده</span>';
+        } else if (d.blockedByUnresolved) {
+            foot += '<span class="none">تا روشن شدن سفارش «در حال ثبت/نامشخص» این روز، سفارش تازه ممکن نیست.</span>';
+        } else if (d.dishes.length && d.date > S.week.orderHorizon) {
+            foot += '<span class="none">سفارش از ۶۰ روز قبل باز می‌شود</span>';
+        }
+        return '<div class="' + dayClass(d, S.orderDay === d.date) + '">' + dayHead(d) + dishes + '<div class="day-f">' + foot + '</div></div>';
+    }
+
+    // ------------------------------------------------------------------ ادمین کل: افزودن/حذف غذا
+
+    function openAdd(date) {
+        var d = dayOf(date); if (!d) return;
+        S.addDay = date;
+        $('addTitle').textContent = 'افزودن غذا به ' + d.weekday + ' ' + d.jalaliDate;
+        $('addPanel').hidden = false;
+        render();
+        $('q').focus();
+        search();
+    }
+    function closeAdd() { S.addDay = null; $('addPanel').hidden = true; if (S.week) render(); }
+
+    var searchTimer = null;
+    function scheduleSearch() { clearTimeout(searchTimer); searchTimer = setTimeout(search, 350); }
+
+    async function search() {
+        var seq = ++S.searchSeq;
+        $('resNote').textContent = 'در حال جست‌وجو…';
+        $('res').innerHTML = '';
+        var data = await apiGet(API + '/items?q=' + encodeURIComponent($('q').value.trim()));
+        if (seq !== S.searchSeq || data === null) return;
+        if (apiFailed(data)) { $('resNote').textContent = apiErrorMessage(data, 'جست‌وجو ناموفق بود.'); return; }
+        var d = dayOf(S.addDay);
+        var assigned = d ? d.dishes.map(function (m) { return m.itemId; }) : [];
+        $('resNote').textContent = data.total === 0 ? 'کالایی پیدا نشد.'
+            : (data.total > data.items.length ? data.items.length + ' از ' + data.total + ' نتیجه؛ برای محدود کردن، بیشتر تایپ کنید.' : data.total + ' نتیجه');
+        $('res').innerHTML = data.items.map(function (i) {
+            var has = assigned.indexOf(i.itemId) >= 0;
+            return '<li><span>' + esc(i.itemName) + ' <span class="code">(' + i.itemId + ' — ' + esc(i.unitTitle) + ')</span></span>' +
+                (has ? '<span class="badge">تعیین شده</span>' : '<button type="button" class="btn sm" data-pick="' + i.itemId + '">افزودن</button>') + '</li>';
+        }).join('');
+    }
+
+    async function addDish(itemId) {
+        if (S.busy || !S.addDay) return;
+        S.busy = true;
+        try {
+            var r = await apiPost(API + '/menu', { date: S.addDay, itemId: itemId });
+            if (r === null) return;
+            if (apiFailed(r)) { notify(apiErrorMessage(r, 'افزودن غذا ناموفق بود.'), true); return; }
+            notify('«' + r.itemName + '» اضافه شد.');
+            await load(S.start);
+            search();
+        } finally { S.busy = false; }
+    }
+
+    async function removeDish(id) {
+        var d = S.week.days.find(function (x) { return x.dishes.some(function (m) { return m.id === id; }); });
+        var m = d && d.dishes.find(function (x) { return x.id === id; });
+        if (!m || S.busy) return;
+        S.busy = true;
+        try {
+            var ok = await confirmDialog({ title: 'حذف غذا', message: '«' + m.itemName + '» از ' + d.weekday + ' ' + d.jalaliDate + ' حذف شود؟ سفارش‌های ثبت‌شده‌ی این روز تغییری نمی‌کنند.', confirmText: 'حذف', danger: true });
+            if (!ok) return;
+            var r = await apiDelete(API + '/menu/' + id);
+            if (r === null) return;
+            if (apiFailed(r)) { notify(apiErrorMessage(r, 'حذف ناموفق بود.'), true); await load(S.start); return; }
+            notify('حذف شد.');
+            await load(S.start);
+            if (S.addDay) search();
+        } finally { S.busy = false; }
+    }
+
+    // ------------------------------------------------------------------ ادمین کل: تکرار منوی این هفته
+
+    function isoAddDays(iso, n) {
+        var p = String(iso).split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+        return d.toISOString().slice(0, 10);
+    }
+    /** شنبه‌ی هفته‌ای که iso در آن است (مثل WeekStartOf سرور) */
+    function isoWeekStart(iso) {
+        var p = String(iso).split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+        return isoAddDays(iso, -((d.getUTCDay() + 1) % 7));
+    }
+    function jal(iso) { return JalaliDate.isoToJalaliDisplay(iso); }
+
+    function updateRepeatLabel() {
+        var v = $('repeatUntil').value, lbl = $('repeatWeekLabel');
+        if (!v || !S.week) { lbl.textContent = ''; return; }
+        var ws = isoWeekStart(v);
+        var weeks = Math.round((Date.parse(ws) - Date.parse(S.week.weekStart)) / (7 * 86400000));
+        lbl.textContent = weeks < 1
+            ? 'هفته‌ی پایان باید بعد از همین هفته باشد.'
+            : ws > S.week.menuHorizon
+            ? 'هفته‌ی پایان نمی‌تواند بعد از پایان سال شمسی آینده (' + jal(S.week.menuHorizon) + ') باشد.'
+            : 'هفته‌ی پایان: ' + jal(ws) + ' تا ' + jal(isoAddDays(ws, 6)) + ' — ' + weeks + ' هفته بعد از این هفته';
+    }
+
+    function openRepeat() {
+        if (!S.week || !S.week.isAdmin) return;
+        $('repeatTitle').textContent = 'تکرار منوی هفته‌ی ' + S.week.jalaliRange;
+        var inp = $('repeatUntil');
+        inp.max = S.week.menuHorizon;
+        inp.value = S.week.yearEndWeekStart;
+        inp.dispatchEvent(new Event('change'));   // نمایش شمسی و برچسب هفته‌ی پایان (updateRepeatLabel) تازه می‌شوند
+        $('repeatResult').hidden = true;
+        $('repeatPanel').hidden = false;
+        $('repeatPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    function closeRepeat() { $('repeatPanel').hidden = true; $('repeatResult').hidden = true; }
+
+    async function submitRepeat() {
+        if (S.busy || !S.week) return;
+        var until = $('repeatUntil').value;
+        if (!until) { notify('هفته‌ی پایان را انتخاب کنید.', true); return; }
+        var ws = isoWeekStart(until);
+        if (ws <= S.week.weekStart) { notify('هفته‌ی پایان باید بعد از همین هفته باشد.', true); return; }
+        if (ws > S.week.menuHorizon) { notify('هفته‌ی پایان نمی‌تواند بعد از پایان سال شمسی آینده باشد.', true); return; }
+        var source = S.week.weekStart;
+        S.busy = true;
+        $('repeatSubmit').disabled = true;
+        try {
+            var ok = await confirmDialog({ title: 'تکرار منوی این هفته',
+                message: 'غذای هفته‌ی ' + S.week.jalaliRange + ' برای روزهای خالیِ هفته‌های بعد تا هفته‌ی ' + jal(ws) + ' تا ' + jal(isoAddDays(ws, 6)) +
+                    ' کپی شود؟ روزهایی که غذا دارند و سفارش‌های ثبت‌شده تغییری نمی‌کنند.', confirmText: 'تکرار' });
+            if (!ok) return;
+            var r = await apiPost(API + '/menu/repeat-week', { weekStart: source, untilWeekStart: ws });
+            if (r === null) return;
+            if (apiFailed(r)) { notify(apiErrorMessage(r, 'تکرار منو ناموفق بود.'), true); return; }
+            notify(r.message);
+            var res = $('repeatResult');
+            res.textContent = r.message;
+            res.hidden = false;
+            await load(S.start);
+        } finally {
+            S.busy = false;
+            $('repeatSubmit').disabled = false;
+        }
+    }
+
+    // ------------------------------------------------------------------ ادمین کل: روشن کردن سفارش نامشخص
+
+    function findOrder(id) {
+        var found = null;
+        (S.week ? S.week.days : []).forEach(function (d) { (d.orders || []).forEach(function (o) { if (o.id === id) found = { day: d, order: o }; }); });
+        return found;
+    }
+
+    async function resolveOrder(id, action) {
+        var f = findOrder(id);
+        if (!f || S.busy) return;
+        var label = f.order.facilityName + ' — ' + orderLabel(f.order) + ' — ' + f.day.weekday + ' ' + f.day.jalaliDate;
+        var body;
+        S.busy = true;
+        try {
+            if (action === 'issued') {
+                var refNo = await UI.prompt({ title: 'ثبت شماره حواله', message: 'بعد از بررسی در ERP، شماره‌ی حواله‌ی موقت ' + label + ' را وارد کنید.',
+                    confirmText: 'ثبت', input: { label: 'شماره حواله‌ی ERP', maxlength: 500 } });
+                if (refNo == null) return;
+                if (!String(refNo).trim()) { notify('شماره‌ی حواله را وارد کنید.', true); return; }
+                body = { action: 'issued', erpReferenceNo: String(refNo).trim() };
+            } else {
+                var ok = await confirmDialog({ title: 'آزادسازی سفارش', message: 'فقط وقتی آزاد کنید که در ERP مطمئن شده‌اید حواله‌ای برای ' + label + ' ثبت نشده است؛ بعد از آزادسازی شعبه می‌تواند دوباره سفارش دهد.', confirmText: 'آزادسازی', danger: true });
+                if (!ok) return;
+                body = { action: 'release' };
+            }
+            var r = await apiPost(API + '/orders/' + id + '/resolve', body);
+            if (r === null) return;
+            if (apiFailed(r)) notify(apiErrorMessage(r, 'عملیات ناموفق بود.'), true);
+            else notify(r.message);
+            await load(S.start);
+        } finally { S.busy = false; }
+    }
+
+    // ------------------------------------------------------------------ کاربر شعبه: سفارش
+
+    function openOrder(date) {
+        var d = dayOf(date); if (!d || !d.canOrder) return;
+        S.orderDay = date;
+        // تعداد سفارش‌هایی که صفحه نشان می‌داد؛ سرور اگر روز در این فاصله عوض شده باشد stale_view می‌دهد (بدون حواله‌ی دوم ناخواسته)
+        S.orderKnown = myOrdersOf(d).length;
+        var extra = d.canOrderMore;
+        var issued = issuedTotals(d);
+        $('orderTitle').textContent = (extra ? 'سفارش تکمیلی ' : 'سفارش ') + d.weekday + ' ' + d.jalaliDate;
+        $('qtyHead').innerHTML = '<tr><th>غذا</th><th>واحد</th>' + (extra ? '<th>صادرشده تا حالا</th>' : '') + '<th>مقدار</th>' + (extra ? '<th>جمع بعد از این سفارش</th>' : '') + '</tr>';
+        $('qtyBody').innerHTML = d.dishes.map(function (m) {
+            var had = issued[m.itemId] || 0;
+            return '<tr><td>' + esc(m.itemName) + '</td><td>' + esc(m.unitTitle) + '</td>' +
+                (extra ? '<td class="num">' + fmtQty(had) + '</td>' : '') +
+                '<td><input type="text" inputmode="decimal" class="qty-input" data-item="' + m.itemId + '" aria-label="مقدار ' + esc(m.itemName) + '" placeholder="0"></td>' +
+                (extra ? '<td class="num" data-total="' + m.itemId + '">' + fmtQty(had) + '</td>' : '') + '</tr>';
+        }).join('');
+        $('orderPanel').hidden = false;
+        render();
+        var first = document.querySelector('#qtyBody .qty-input');
+        if (first) first.focus();
+        $('orderPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    function closeOrder() { S.orderDay = null; $('orderPanel').hidden = true; if (S.week) render(); }
+
+    /** جمع مقدار حواله‌های صادرشده‌ی (Issued) همین شعبه در این روز به ازای کالا */
+    function issuedTotals(d) {
+        var t = {};
+        myOrdersOf(d).forEach(function (o) {
+            if (o.status !== 'Issued') return;
+            o.lines.forEach(function (l) { t[l.itemId] = Math.round(((t[l.itemId] || 0) + Number(l.qty)) * 1000) / 1000; });
+        });
+        return t;
+    }
+    /** مقدار واردشده‌ی یک ردیف (نامعتبر/خالی = ۰) */
+    function qtyOf(inp) { var t = toLatin(inp.value), v = t === '' ? 0 : Number(t); return isFinite(v) && v > 0 ? Math.round(v * 1000) / 1000 : 0; }
+    function updateTotals() {
+        var d = dayOf(S.orderDay); if (!d) return;
+        var issued = issuedTotals(d);
+        document.querySelectorAll('#qtyBody .qty-input').forEach(function (inp) {
+            var id = inp.getAttribute('data-item'), cell = document.querySelector('#qtyBody [data-total="' + id + '"]');
+            if (cell) cell.textContent = fmtQty(Math.round(((issued[id] || 0) + qtyOf(inp)) * 1000) / 1000);
+        });
+    }
+
+    function toLatin(s) {
+        return String(s || '').replace(/[۰-۹]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c); })
+            .replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); }).replace(/[٫,]/g, '.').trim();
+    }
+
+    async function submitOrder() {
+        if (S.busy || !S.orderDay) return;
+        var d = dayOf(S.orderDay); if (!d) return;
+        var lines = [], bad = false;
+        document.querySelectorAll('#qtyBody .qty-input').forEach(function (inp) {
+            var t = toLatin(inp.value), v = t === '' ? 0 : Number(t);
+            var invalid = t !== '' && (!isFinite(v) || v < 0 || v > 10000);
+            inp.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+            // گرد کردن به ۳ رقم اعشار (مثل سرور)؛ ردیفی که صفر می‌شود نمی‌آید
+            v = Math.round(v * 1000) / 1000;
+            if (invalid) bad = true;
+            else if (v > 0) lines.push({ itemId: Number(inp.getAttribute('data-item')), qty: v });
+        });
+        if (bad) { notify('مقدار نامعتبر یا بیش از حد مجاز است.', true); return; }
+        if (!lines.length) { notify('حداقل یک غذا با مقدار وارد کنید.', true); return; }
+        var extra = S.orderKnown > 0;
+        var issued = issuedTotals(d);
+        var summary = lines.map(function (l) {
+            var m = d.dishes.find(function (x) { return x.itemId === l.itemId; });
+            var had = issued[l.itemId] || 0;
+            return (m ? m.itemName : l.itemId) + ': ' + fmtQty(l.qty) +
+                (extra ? ' (صادرشده تا حالا ' + fmtQty(had) + '، جمع بعد از این سفارش ' + fmtQty(Math.round((had + l.qty) * 1000) / 1000) + ')' : '');
+        }).join('، ');
+        var ok = await confirmDialog({ title: extra ? 'صدور حواله‌ی موقت تکمیلی' : 'صدور حواله‌ی موقت',
+            message: 'برای ' + d.weekday + ' ' + d.jalaliDate + ' یک حواله‌ی موقت' + (extra ? ' جدا (سفارش تکمیلی؛ حواله‌های قبلی تغییری نمی‌کنند)' : '') + ' در ERP صادر شود؟ (' + summary + ')',
+            confirmText: 'ثبت و صدور' });
+        if (!ok) return;
+        S.busy = true;
+        $('orderSubmit').disabled = true;
+        try {
+            var r = await apiPost(API + '/orders', { facilityId: S.week.facilityId, date: S.orderDay, knownOrderCount: S.orderKnown, lines: lines });
+            if (r === null) return;
+            if (apiFailed(r)) {
+                notify(apiErrorMessage(r, 'ثبت سفارش ناموفق بود.'), true);
+                // نتیجه‌ی نامعلوم/تکراری: تقویم دوباره خوانده می‌شود تا وضعیت روز (سفارش‌ها/نامشخص) نمایش داده شود
+                // (غذای حذف‌شده، قطع ارتباط و خطای سرور هم: وضعیت واقعی روز از سرور خوانده می‌شود)
+                // stale_view: روز در این فاصله عوض شده (مثلاً پاسخ قبلی گم شد ولی سفارش ثبت شده بود) → فهرست تازه، فرم بسته
+                if (r.status === 0 || r.status >= 500 || r.code === 'stale_view' || r.code === 'outcome_unknown' || r.code === 'in_progress'
+                    || r.code === 'sent_not_saved' || r.code === 'not_in_menu') {
+                    closeOrder();
+                    await load(S.start);
+                }
+                return;
+            }
+            notify(r.message);
+            closeOrder();
+            await load(S.start);
+        } finally {
+            S.busy = false;
+            $('orderSubmit').disabled = false;
+        }
+    }
+
+    // ------------------------------------------------------------------ رویدادها
+
+    $('prevBtn').onclick = function () { if (S.week) load(S.week.prevWeekStart); };
+    $('nextBtn').onclick = function () { if (S.week) load(S.week.nextWeekStart); };
+    $('curBtn').onclick = function () { load(null); };
+    $('addClose').onclick = closeAdd;
+    $('repeatBtn').onclick = function () { if ($('repeatPanel').hidden) openRepeat(); else closeRepeat(); };
+    $('repeatClose').onclick = closeRepeat;
+    $('repeatSubmit').onclick = submitRepeat;
+    $('repeatUntil').addEventListener('change', updateRepeatLabel);
+    JalaliDate.initJalaliDateInput('repeatUntil');
+    $('orderCancel').onclick = closeOrder;
+    $('orderSubmit').onclick = submitOrder;
+    $('qtyBody').addEventListener('input', updateTotals);
+    $('q').addEventListener('input', scheduleSearch);
+    $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(searchTimer); search(); } });
+    $('grid').addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b) return;
+        if (b.hasAttribute('data-add')) openAdd(b.getAttribute('data-add'));
+        else if (b.hasAttribute('data-remove')) removeDish(Number(b.getAttribute('data-remove')));
+        else if (b.hasAttribute('data-order')) openOrder(b.getAttribute('data-order'));
+        else if (b.hasAttribute('data-resolve-issued')) resolveOrder(Number(b.getAttribute('data-resolve-issued')), 'issued');
+        else if (b.hasAttribute('data-resolve-release')) resolveOrder(Number(b.getAttribute('data-resolve-release')), 'release');
+    });
+    // برگشت به تب: تعدادها و «امروز» تازه می‌شوند (فرم باز مقدار با بستن خودکار فقط وقتی روز دیگر سفارش‌پذیر نیست)
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && S.week && !S.busy) load(S.start);
+    });
+    $('res').addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-pick]');
+        if (b) addDish(Number(b.getAttribute('data-pick')));
+    });
+
+    load(null);
+</script>
+</body>
+</html>

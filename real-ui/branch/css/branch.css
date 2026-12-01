@@ -1,0 +1,112 @@
+/* =====================================================================
+   ماژول شعبه — لایه‌ی Davur روی صفحه‌های شعبه. بعد از /shared/css/davur.css لود می‌شود.
+   کلاس‌های قدیمی که JS صفحه‌ها هنوز در HTML می‌سازند (btn-primary، panel، error-box، badge، ...)
+   اینجا با توکن‌های Davur (#5B4CF0) تعریف می‌شوند؛ رنگ خام جدید ممنوع — فقط var(--...).
+   ===================================================================== */
+:root{
+  /* نام‌های قدیمی متغیرها (style.css سابق) → توکن‌های Davur؛ استایل درون‌خطی صفحه‌ها هنوز از این‌ها استفاده می‌کند */
+  --purple:var(--primary); --purple-deep:var(--primary-2); --purple-pale:var(--primary-tint-3); --purple-tint:var(--primary-tint);
+  --ink-soft:var(--ink-2); --muted:var(--ink-3); --paper:var(--surface); --paper-raised:var(--surface-2); --lilac-bg:var(--bg);
+  --leaf:var(--ok); --leaf-bg:var(--ok-tint); --brick:var(--danger); --brick-bg:var(--danger-tint);
+  --gold:var(--warn-chart); --gold-bg:var(--warn-tint);
+}
+
+/* ---------- محتوای صفحه ---------- */
+.container{width:100%}
+.view{display:block}
+.view > .page-head{margin-bottom:22px}
+.page-title{font-size:24px;font-weight:800;margin:0 0 4px;letter-spacing:-.4px}
+.back-link{display:inline-flex;align-items:center;gap:6px;margin-bottom:16px;color:var(--primary-ink);text-decoration:none;font-size:13px;font-weight:600}
+.back-link:hover{text-decoration:underline}
+
+/* پنل‌ها = کارت Davur */
+.panel,.slip{margin-bottom:22px}
+.panel h2{padding-bottom:12px;border-bottom:1px solid var(--line)}
+.panel-accent{box-shadow:inset -4px 0 0 var(--primary),var(--shadow)}
+.steps{position:relative}
+.steps .panel{position:relative}
+.step-num{width:30px;height:30px;border-radius:50%;background:var(--grad-deco);color:var(--white);font-size:13px;font-weight:800;display:inline-grid;place-items:center;flex:none;box-shadow:0 6px 14px rgba(91,76,240,.28)}
+
+/* فرم‌ها: برچسب بالای فیلد مثل قبل، با ظاهر Davur */
+.view label{display:block;text-align:right;font-size:12px;color:var(--ink-2);font-weight:600;margin:14px 0 6px}
+.view label:has(> input[type=checkbox]),.view label:has(> input[type=radio]){display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.view .field label{margin:0}
+.view input[type=text],.view input[type=password],.view input[type=number],.view input[type=date],.view input[type=search],.view input[type=file],.view select,.view textarea{width:100%}
+.view input.qty-input,.qty-input{width:96px;min-height:36px;padding:4px 10px;text-align:center;font-variant-numeric:tabular-nums}
+input[type=radio]{accent-color:var(--primary);width:17px;height:17px;min-height:auto}
+
+/* جدول‌های ساخته‌شده با JS (بدون .tbl-wrap): بدون حداقل عرض ۷۲۰، با اسکرول افقی در موبایل */
+.view table{min-width:0;font-size:13px}
+.view th{position:static}
+.view .tbl-wrap table{min-width:640px}
+.view .tbl-wrap th{position:sticky}
+
+/* ---------- دکمه‌های قدیمی → دکمه‌های Davur ---------- */
+.btn-primary,.btn-secondary,.btn-ghost,.btn-mini,.btn-mini-primary{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;transition:background-color .2s,border-color .2s,color .2s,box-shadow .25s,transform .2s;isolation:isolate}
+.btn-primary{background:var(--grad);border:1px solid transparent;color:var(--white);font-weight:700;border-radius:12px;padding:8px 20px;min-height:44px;box-shadow:0 8px 20px rgba(91,76,240,.28)}
+.btn-primary:hover{background:var(--primary-hover);box-shadow:0 12px 26px rgba(91,76,240,.36)}
+.btn-secondary{background:var(--white);border:1px solid var(--line-2);color:var(--ink);border-radius:12px;padding:8px 18px;min-height:42px}
+.btn-secondary:hover{border-color:var(--primary);color:var(--primary-ink)}
+.btn-ghost{background:transparent;border:1px solid transparent;color:var(--ink-2);border-radius:12px;padding:8px 14px;min-height:42px}
+.btn-ghost:hover{background:var(--primary-tint);color:var(--primary-ink)}
+.btn-mini{background:var(--white);border:1px solid var(--line-2);color:var(--ink);border-radius:10px;padding:3px 12px;min-height:32px;font-size:12px}
+.btn-mini:hover{border-color:var(--primary);color:var(--primary-ink)}
+.btn-mini-primary,.btn-mini.btn-mini-primary{background:var(--grad);border-color:transparent;color:var(--white);font-weight:700}
+.btn-mini-primary:hover,.btn-mini.btn-mini-primary:hover{background:var(--primary-hover);color:var(--white)}
+.btn-primary:active:not(:disabled),.btn-secondary:active:not(:disabled),.btn-mini:active:not(:disabled){transform:translateY(1px)}
+.btn-primary:disabled,.btn-secondary:disabled,.btn-ghost:disabled,.btn-mini:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn-primary:disabled:hover{background:var(--grad)}
+.btn-secondary:disabled:hover,.btn-mini:disabled:hover{border-color:var(--line-2);color:var(--ink)}
+.btn-primary .ripple{background:var(--white);opacity:.35}
+
+/* ---------- نشان‌ها ---------- */
+.badge,.flag-short,.flag-warn,.flag-ok,.flag-idle{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:1px 10px;border-radius:var(--r-pill);font-weight:600;line-height:1.85;white-space:nowrap;margin:0}
+.badge::before,.flag-short::before,.flag-warn::before,.flag-ok::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.badge{background:var(--primary-tint);color:var(--primary-ink)}
+.flag-short{background:var(--danger-tint);color:var(--danger)}
+.flag-warn{background:var(--warn-tint);color:var(--warn-ink)}
+.flag-ok{background:var(--ok-tint);color:var(--ok)}
+.flag-idle{background:var(--surface-3);color:var(--ink-3)}
+
+/* ---------- پیام‌ها ---------- */
+.error-box,.success-box{position:relative;padding:11px 44px 11px 14px;border-radius:var(--r-sm);margin-bottom:10px;font-size:13px;line-height:1.7;animation:fade-up .3s var(--ease) backwards;white-space:normal}
+.error-box::before,.success-box::before{content:"✓";position:absolute;right:12px;top:12px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;line-height:1;color:var(--white)}
+.error-box{background:var(--danger-tint);color:var(--danger);border:1px solid var(--danger-line)}
+.error-box::before{content:"✕";background:var(--danger)}
+.success-box{background:var(--ok-tint);color:var(--ok);border:1px solid var(--ok-tint)}
+.success-box::before{background:var(--ok)}
+.loading{display:flex;align-items:center;justify-content:center;gap:10px;padding:30px;color:var(--ink-3);font-size:13px}
+.loading::before{content:"";width:18px;height:18px;border-radius:50%;border:2px solid var(--primary-tint);border-top-color:var(--primary);animation:spin .7s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty-state{text-align:center;padding:36px 20px;color:var(--ink-3);font-size:13px}
+.empty-state svg{width:40px;height:40px;color:var(--primary);opacity:.6;margin-bottom:10px}
+
+/* ---------- تب‌ها = قرص‌های Davur ---------- */
+.tab-bar{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--surface);border-radius:var(--r-pill);margin-bottom:22px;box-shadow:var(--shadow);max-width:100%}
+.tab-btn{position:relative;overflow:hidden;border:0;background:transparent;border-radius:var(--r-pill);padding:6px 18px;font:inherit;font-size:13px;font-weight:700;color:var(--ink-2);cursor:pointer;min-height:36px;transition:background-color .25s,color .25s,box-shadow .25s}
+.tab-btn:hover{color:var(--primary-ink);background:var(--primary-tint-2)}
+.tab-btn.active{background:var(--grad);color:var(--white);box-shadow:0 6px 14px rgba(91,76,240,.25)}
+
+/* ---------- داشبورد شعبه: کارت فرایندها ---------- */
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:22px}
+.process-card{position:relative;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:22px 20px;cursor:pointer;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit;transition:transform .3s var(--ease),box-shadow .3s var(--ease);animation:fade-up .55s var(--ease) backwards;animation-delay:calc(var(--i,0) * 60ms + 80ms)}
+.process-card .icon{width:52px;height:52px;border-radius:16px;background:var(--primary-tint);color:var(--primary);display:grid;place-items:center;margin-bottom:6px}
+.process-card .icon .ti{font-size:25px}
+.process-card .icon svg{width:24px;height:24px}
+.process-card h3{margin:0;font-size:15px;font-weight:800;color:var(--ink)}
+.process-card p{margin:0;color:var(--ink-3);font-size:12.5px;line-height:1.7}
+.process-card .go{margin-top:auto;padding-top:8px;color:var(--primary-ink);font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px}
+.process-card:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+@media (hover:hover){.process-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-hover)}.process-card:hover .icon{background:var(--grad-deco);color:var(--white)}}
+
+/* نوار «ورود به‌جای کاربر» */
+.imp-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;padding:12px 16px;border-radius:var(--r-md);background:var(--warn-tint);color:var(--warn-ink);border:1px solid var(--warn-line);font-size:13px;font-weight:600}
+
+@media (max-width:860px){
+  .view table{display:block;overflow-x:auto;white-space:nowrap;max-width:100%}
+  .view .tbl-wrap table{display:table}
+  .panel h2{flex-wrap:wrap}
+  .tab-bar{display:flex;border-radius:var(--r-md)}
+  .tab-btn{flex:1 1 auto}
+  .page-title{font-size:20px}
+}

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>داشبورد | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+  /* داشبورد شعبه (۲۰۲۶-۱۱-۰۹): یک کارت «فروش در برابر مواد ارسالی از مرکز».
+     کارت‌های قبلی (روند فروش، مصرف مواد، نزدیک به اتمام، مقایسه‌ی شعب) از صفحه برداشته شده‌اند؛
+     endpointهای /api/branch/Dashboard و سرویس‌هایشان برای برگرداندن بعدی سر جایشان مانده‌اند. */
+  .card-head h2{display:flex;align-items:center;gap:10px;font-size:15.5px}
+  .ss-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:4px 0 6px}
+  .ss-ctl .pills{flex-wrap:wrap}
+  .ss-ctl .chk{min-height:36px}
+  .ss-fac{min-width:200px;margin:0}
+  .ss-range{margin:2px 0 12px;font-size:12.5px;color:var(--ink-3)}
+  #ssKpis{margin-bottom:14px}
+  #ssKpis:empty{display:none}
+  .ss-note{display:flex;gap:8px;align-items:flex-start;margin:0 2px 12px;font-size:12.5px;color:var(--ink-2);line-height:1.8}
+  .ss-note .ti{font-size:16px;flex:none;margin-top:3px}
+  .ss-note.warn{color:var(--warn-ink)}
+  .ss-notice{text-align:center;padding:30px 12px}
+  .chart-box{position:relative;min-height:260px}
+  .chart-box > .sk.blk{height:260px}
+  .ss-tbl{min-width:0}
+  .ss-tbl td,.ss-tbl th{white-space:nowrap}
+  .ss-tbl td.pend{color:var(--ink-3);font-style:normal}
+  .st-pend{display:inline-block;background:var(--warn-tint);color:var(--warn-ink);border-radius:var(--r-pill);padding:1px 10px;font-size:11.5px;font-weight:600}
+  .st-fut{display:inline-block;background:var(--surface-3);color:var(--ink-3);border-radius:var(--r-pill);padding:1px 10px;font-size:11.5px;font-weight:600}
+  .st-part{display:inline-block;background:var(--surface-3);color:var(--ink-2);border-radius:var(--r-pill);padding:1px 10px;font-size:11px;font-weight:600;margin-inline-start:6px}
+  .ss-hint{margin:10px 2px 0;font-size:12px;color:var(--ink-3);line-height:1.8}
+  .err-card{text-align:center;padding:36px 16px;margin-bottom:22px}
+  @media (max-width:560px){
+    .ss-ctl{gap:8px 12px}
+    .ss-ctl .pills button{padding:5px 11px}
+    .ss-fac{min-width:0;width:100%}
+    .ss-tbl td,.ss-tbl th{padding-inline:8px;font-size:12px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-dashboard">
+        <div id="adminReturnBanner" class="imp-bar" hidden>
+          <span><i class="ti ti-user-share" aria-hidden="true"></i> در حال کار به‌جای این شعبه هستید (ورود ادمین).</span>
+          <button type="button" class="btn sm" onclick="returnToAdmin()"><i class="ti ti-arrow-back-up" aria-hidden="true"></i>بازگشت به حساب ادمین</button>
+        </div>
+
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-layout-dashboard"></i></span>
+            <div>
+              <h1>داشبورد</h1>
+              <p class="sub" id="dashSub">فروش شعبه در برابر مواد ارسالی از مرکز.</p>
+            </div>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn ghost sm" id="dashRefresh"><i class="ti ti-refresh" aria-hidden="true"></i>تازه‌سازی</button>
+          </div>
+        </div>
+
+        <!-- «فروش در برابر مواد ارسالی از مرکز» — GET /api/branch/SalesShipped؛ فقط ماه‌های «تأیید نهایی»شده در پنل مرکزی عدد دارند -->
+        <div class="card" id="ssCard">
+          <div class="card-head">
+            <h2><i class="ti ti-chart-histogram" aria-hidden="true"></i>فروش در برابر مواد ارسالی از مرکز</h2>
+            <div class="field ss-fac" id="ssFacWrap" hidden><label for="ssFac" class="sr-only">شعبه</label><select id="ssFac"></select></div>
+          </div>
+          <div class="ss-ctl">
+            <div class="pills" role="tablist" aria-label="بازه‌ی گزارش" id="ssPer">
+              <button type="button" role="tab" data-p="week" aria-selected="false" tabindex="-1">هفته جاری</button>
+              <button type="button" role="tab" data-p="month" aria-selected="true">ماه جاری</button>
+              <button type="button" role="tab" data-p="year" aria-selected="false" tabindex="-1">سال جاری</button>
+              <button type="button" role="tab" data-p="all" aria-selected="false" tabindex="-1">سالانه</button>
+            </div>
+            <label class="chk"><input type="checkbox" id="ssCredit" checked> شامل فروش اعتباری</label>
+            <label class="chk"><input type="checkbox" id="ssMeal"> شامل غذای پرسنلی</label>
+          </div>
+          <p class="ss-range" id="ssRange"></p>
+          <div class="kpis" id="ssKpis"></div>
+          <div id="ssNotes"></div>
+          <div id="ssNotice"></div>
+          <div id="ssBody">
+            <div class="chart chart-box" id="ssChart"><span class="sk blk" aria-hidden="true"></span></div>
+            <div class="ch-legend" id="ssLegend"></div>
+            <div class="tbl-wrap" style="margin-top:14px"><table class="ss-tbl">
+              <thead><tr><th scope="col" id="ssTh">دوره</th><th scope="col" class="n">فروش</th><th scope="col" class="n">مواد ارسالی از مرکز</th><th scope="col" class="n">درصد</th></tr></thead>
+              <tbody id="ssTbody"></tbody>
+            </table></div>
+            <p class="ss-hint" id="ssHint"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="../demo-stub.js"></script>
+<script src="../shared/js/session.js"></script>
+<script src="../shared/js/ui.js"></script>
+<script src="../shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script>
+    initShell();
+
+    if (Session.isImpersonating()) {
+        document.getElementById('adminReturnBanner').hidden = false;
+    }
+
+    // نشست «به‌جای کاربر» در سرور باطل و توکن ادمین (adminToken) برمی‌گردد؛ اطلاعات ادمین از /api/auth/me
+    async function returnToAdmin() {
+        if (await Session.returnToAdmin()) {
+            window.location.href = 'dashboard.html';
+        }
+    }
+
+    /* ================= «فروش در برابر مواد ارسالی از مرکز» =================
+       GET /api/branch/SalesShipped?period=week|month|year|all&credit&meal[&facilityId] — همان فرمول گزارش مرکزی
+       (فروش خالص سپیدز در برابر فاکتورهای فعال ارسالی به شعبه). فقط ماه‌هایی که مرکز «تأیید نهایی» کرده عدد دارند؛
+       بقیه «در انتظار تأیید نهایی» بدون عدد. محور: هفته → روزها، ماه → هفته‌ها، سال → ماه‌ها، سالانه → سال‌ها. */
+    var SS = { per: 'month', data: null, seq: 0, fac: 0 };
+    var NAMES = ['فروش', 'مواد ارسالی از مرکز', 'درصد (مواد ÷ فروش)'], COLORS = ['--chart-1', '--chart-3', '--chart-2'];
+    var PENDING = 'در انتظار تأیید نهایی', PENDING_SHORT = 'در انتظار تأیید', FUTURE = 'هنوز نیامده';
+    /** دوره‌ی بی‌عدد: «در انتظار تأیید نهایی» یا «هنوز نیامده» (روزهای بعد از امروز)؛ وگرنه null */
+    function noNum(b) { return b.status === 'pending' ? PENDING : b.status === 'future' ? FUTURE : null; }
+
+    function $id(id) { return document.getElementById(id); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function ic(n) { return '<i class="ti ti-' + n + '" aria-hidden="true"></i>'; }
+    function faDigits(s) { return String(s == null ? '' : s).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); }
+    function storePref(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
+    function loadPref(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+    function cur() { return SS.data ? SS.data.currency || 'ریال' : 'ریال'; }
+    function inCur(v) { return v == null ? null : v / ((SS.data && SS.data.currencyDivisor) || 1); }
+    function money(v) { return v == null ? '—' : Math.round(inCur(v)).toLocaleString('fa-IR') + ' ' + cur(); }
+    function pctF(v) { return v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString('fa-IR') + '٪'; }
+    function jdate(iso) {
+        try { return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(iso + 'T12:00:00')); }
+        catch (e) { return iso; }
+    }
+    function emptyHtml(o) {
+        return '<div class="empty-st ss-notice"><span class="ei">' + ic(o.icon || 'inbox') + '</span><b>' + esc(o.title) + '</b>' +
+            (o.hint ? '<span>' + esc(o.hint) + '</span>' : '') + '</div>';
+    }
+
+    function query() {
+        var p = new URLSearchParams();
+        p.set('period', SS.per);
+        p.set('credit', $id('ssCredit').checked ? 'true' : 'false');
+        p.set('meal', $id('ssMeal').checked ? 'true' : 'false');
+        if (SS.fac > 0) p.set('facilityId', String(SS.fac));
+        return p.toString();
+    }
+
+    function showSkeleton() {
+        UI.kpis($id('ssKpis'), [
+            { label: 'جمع فروش', icon: 'cash', loading: true },
+            { label: 'جمع مواد ارسالی از مرکز', icon: 'truck-delivery', loading: true },
+            { label: 'درصد (مواد ÷ فروش)', icon: 'percentage', loading: true }
+        ]);
+        $id('ssNotes').innerHTML = ''; $id('ssNotice').innerHTML = '';
+        $id('ssBody').hidden = false;
+        $id('ssChart').innerHTML = '<span class="sk blk" aria-hidden="true"></span>';
+        $id('ssLegend').innerHTML = ''; $id('ssTbody').innerHTML = ''; $id('ssHint').textContent = '';
+    }
+
+    async function loadSS() {
+        var seq = ++SS.seq;
+        $id('ssCard').setAttribute('aria-busy', 'true');
+        showSkeleton();
+        var r = await apiGet('/api/branch/SalesShipped?' + query());
+        if (seq !== SS.seq || r == null) return; // null = 401 → صفحه‌ی ورود
+        $id('ssCard').removeAttribute('aria-busy');
+        if (apiFailed(r) && SS.fac > 0 && (r.status === 403 || r.status === 404)) {
+            // شعبه‌ی به‌خاطرسپرده‌ی این مرورگر دیگر مجاز نیست (کاربر دیگر/دسترسی تغییرکرده): بی‌انتخاب دوباره.
+            // خطای دیگر (شبکه، ۵xx) انتخاب را پاک نمی‌کند.
+            SS.fac = 0; storePref('ssFacility', null);
+            return loadSS();
+        }
+        if (apiFailed(r)) {
+            SS.data = null;
+            $id('ssKpis').innerHTML = ''; $id('ssBody').hidden = true; $id('ssRange').textContent = '';
+            $id('ssNotice').innerHTML = '<div class="err-card">' + emptyHtml({ icon: 'cloud-off', title: 'گزارش بارگذاری نشد', hint: apiErrorMessage(r, 'خطا در خواندن گزارش.') }) +
+                '<div class="btn-row" style="justify-content:center;margin-top:10px"><button type="button" class="btn soft sm" id="ssRetry">' + ic('refresh') + 'تلاش دوباره</button></div></div>';
+            $id('ssRetry').onclick = loadSS;
+            return;
+        }
+        SS.data = r;
+        render();
+    }
+
+    function facilityOptions(r) {
+        var wrap = $id('ssFacWrap'), sel = $id('ssFac'), list = r.facilities || [];
+        if (!list.length) { wrap.hidden = true; return; }
+        wrap.hidden = false;
+        sel.innerHTML = '<option value="0">انتخاب شعبه…</option>' + list.map(function (f) { return '<option value="' + f.facilityId + '">' + esc(f.title) + '</option>'; }).join('');
+        sel.value = String(r.facilityId || 0);
+    }
+
+    function render() {
+        var r = SS.data, d = r.data;
+        facilityOptions(r);
+        var who = d ? 'شعبه‌ی ' + d.branchTitle : (Session.get('facilityName') ? 'شعبه‌ی ' + Session.get('facilityName') : '');
+        $id('dashSub').textContent = (who ? who + ' · ' : '') + 'فروش در برابر مواد ارسالی از مرکز، فقط برای ماه‌های تأیید نهایی‌شده.';
+        $id('ssRange').textContent = d ? jdate(d.from) + ' تا ' + jdate(d.to) : '';
+
+        if (r.needsFacility) { stop({ icon: 'building-store', title: 'یک شعبه انتخاب کنید', hint: 'گزارش هر شعبه جداست؛ شعبه را از فهرست بالای کارت انتخاب کنید.' }); return; }
+        if (!r.hasBranch || !d) { stop({ icon: 'building-off', title: 'این شعبه در پنل مرکزی تعریف نشده', hint: 'فاکتورهای ارسالی مرکز به این شعبه هنوز به هیچ شعبه‌ای در «پنل مرکزی» وصل نیست؛ از مدیر سیستم بخواهید آن را اضافه کند.' }); return; }
+
+        if (!d.anyApproved) {
+            // هیچ دوره‌ی تأییدشده‌ای نیست: فقط همین پیام (بدون کاشی، یادداشت یا خط تاریخ)
+            $id('ssRange').textContent = '';
+            stop({ icon: 'hourglass', title: PENDING, hint: 'فاکتورهای این دوره هنوز در پنل مرکزی تأیید نهایی نشده‌اند؛ بعد از تأیید، فروش و مواد ارسالی اینجا دیده می‌شود.' });
+            return;
+        }
+
+        var t = d.totals || {};
+        var noSepidz = !d.hasSepidzMapping;
+        UI.kpis($id('ssKpis'), [
+            noSepidz
+                ? { label: 'جمع فروش', icon: 'cash', value: '—', hint: 'فروش سپیدز برای این شعبه وصل نیست', title: 'فروش سپیدز برای این شعبه وصل نیست' }
+                : { label: 'جمع فروش', icon: 'cash', accent: true, amount: inCur(t.netSales || 0), unit: cur(), hint: d.includeCredit ? 'فروش خالص سپیدز (شامل اعتباری)' : 'فروش خالص سپیدز (بدون اعتباری)' },
+            { label: 'جمع مواد ارسالی از مرکز', icon: 'truck-delivery', amount: inCur(t.shipped || 0), unit: cur(), hint: d.includeStaffMeal ? 'فاکتورهای فعال: کالا + غذای پرسنلی' : 'فاکتورهای فعال کالا' },
+            noSepidz
+                ? { label: 'درصد (مواد ÷ فروش)', icon: 'percentage', value: '—', hint: 'فروش سپیدز برای این شعبه وصل نیست', title: 'بدون فروش سپیدز درصد حساب نمی‌شود' }
+                : { label: 'درصد (مواد ÷ فروش)', icon: 'percentage', value: pctF(t.foodCostPct), hint: t.foodCostPct == null ? 'فروشی در دوره‌های تأییدشده نیست' : 'فقط ماه‌های تأیید نهایی‌شده' }
+        ]);
+
+        var notes = [];
+        if (noSepidz) notes.push('<p class="ss-note warn">' + ic('plug-off') + '<span>فروش سپیدز برای این شعبه وصل نیست؛ فقط مواد ارسالی نمایش داده می‌شود. از مدیر سیستم بخواهید نگاشت شعبه‌ی سپیدز را در «پنل مرکزی» تنظیم کند.</span></p>');
+        if (d.buckets.some(function (b) { return b.status === 'pending' || b.status === 'partial'; }))
+            notes.push('<p class="ss-note">' + ic('info-circle') + '<span>ماه‌های تأییدشده: ' + esc(faDigits(d.approvedMonths.join('، '))) + '. بقیه‌ی دوره‌ها «' + PENDING + '»اند و عددی ندارند.</span></p>');
+        if (d.earlierPending) notes.push('<p class="ss-note">' + ic('history') + '<span>قبل از آن: ' + PENDING_SHORT + '.</span></p>');
+        $id('ssNotes').innerHTML = notes.join('');
+
+        $id('ssNotice').innerHTML = '';
+        $id('ssBody').hidden = false;
+        chart(d);
+        table(d);
+    }
+
+    function stop(o) {
+        $id('ssKpis').innerHTML = ''; $id('ssNotes').innerHTML = ''; $id('ssBody').hidden = true;
+        $id('ssNotice').innerHTML = emptyHtml(o);
+    }
+
+    function bucketLabel(b) { return faDigits(b.label) + (b.status === 'partial' ? ' (بخشی تأییدشده)' : ''); }
+
+    function chart(d) {
+        var bs = d.buckets, host = $id('ssChart');
+        var axis = { daily: 'روزهای هفته', weekly: 'هفته‌های ماه', monthly: 'ماه‌های سال', yearly: 'سال‌ها' }[d.granularity] || '';
+        host.innerHTML = '';
+        UI.comboChart(host, {
+            labels: bs.map(function (b) { return faDigits(b.short) + (noNum(b) ? '…' : ''); }), unit: cur(), height: 280,
+            bars: [
+                { name: NAMES[0], color: 'var(' + COLORS[0] + ')', values: bs.map(function (b) { return inCur(b.netSales); }) },
+                { name: NAMES[1], color: 'var(' + COLORS[1] + ')', values: bs.map(function (b) { return inCur(b.shipped); }) }
+            ],
+            line: { name: NAMES[2], color: 'var(' + COLORS[2] + ')', values: bs.map(function (b) { return b.foodCostPct; }) },
+            lineLabels: bs.length <= 16,
+            tip: function (i) {
+                var b = bs[i];
+                if (noNum(b)) return '<div>' + esc(bucketLabel(b)) + '</div><div class="tip-sub">' + noNum(b) + '</div>';
+                return '<div>' + esc(bucketLabel(b)) + '</div>' +
+                    '<div><i style="background:var(--chart-1)"></i>فروش: <b>' + esc(money(b.netSales)) + '</b></div>' +
+                    '<div><i style="background:var(--chart-3)"></i>مواد ارسالی: <b>' + esc(money(b.shipped)) + '</b></div>' +
+                    '<div><i style="background:var(--chart-2)"></i>درصد: <b>' + esc(pctF(b.foodCostPct)) + '</b></div>';
+            },
+            ariaPoint: function (i) {
+                var b = bs[i];
+                return bucketLabel(b) + ': ' + (noNum(b) ? noNum(b) : 'فروش ' + money(b.netSales) + '، مواد ارسالی ' + money(b.shipped) + '، ' + pctF(b.foodCostPct));
+            },
+            ariaLabel: 'فروش و مواد ارسالی از مرکز به تفکیک ' + axis + '، با درصد مواد به فروش'
+        });
+        $id('ssLegend').innerHTML = NAMES.map(function (n, i) { return '<span style="--c:var(' + COLORS[i] + ')">' + esc(n) + (i === 2 ? ' — محور چپ' : '') + '</span>'; }).join('') +
+            (bs.some(noNum) ? '<span class="muted" style="--c:transparent">«…» = ' + [PENDING, FUTURE].filter(function (s) { return bs.some(function (b) { return noNum(b) === s; }); }).join(' یا ') + '</span>' : '');
+    }
+
+    function table(d) {
+        $id('ssTh').textContent = { daily: 'روز', weekly: 'هفته', monthly: 'ماه', yearly: 'سال' }[d.granularity] || 'دوره';
+        $id('ssTbody').innerHTML = d.buckets.map(function (b) {
+            var name = '<th scope="row">' + esc(faDigits(b.label)) + (b.status === 'partial' ? '<span class="st-part">بخشی تأییدشده</span>' : '') + '</th>';
+            if (noNum(b)) return '<tr>' + name + '<td class="pend" colspan="3"><span class="' + (b.status === 'future' ? 'st-fut' : 'st-pend') + '">' + noNum(b) + '</span></td></tr>';
+            return '<tr>' + name + '<td class="n">' + esc(money(b.netSales)) + '</td><td class="n">' + esc(money(b.shipped)) + '</td><td class="n">' + esc(pctF(b.foodCostPct)) + '</td></tr>';
+        }).join('');
+        $id('ssHint').textContent = 'مبالغ به ' + cur() + '. فروش = جمع قابل پرداخت − مالیات − کرایه + تخفیف (سپیدز)' + (d.includeCredit ? '' : '، بدون فروش اعتباری') +
+            '؛ مواد ارسالی = جمع فاکتورهای فعال ارسالی از مرکز' + (d.includeStaffMeal ? ' (کالا + غذای پرسنلی)' : ' (کالا)') +
+            '؛ درصد = مواد ÷ فروش × ۱۰۰. فقط ماه‌هایی که مرکز «تأیید نهایی» کرده عدد دارند.';
+    }
+
+    function selectPer(b) {
+        SS.per = b.getAttribute('data-p');
+        Array.prototype.forEach.call($id('ssPer').querySelectorAll('button'), function (x) {
+            x.setAttribute('aria-selected', String(x === b));
+            x.tabIndex = x === b ? 0 : -1;
+        });
+        storePref('ssPer', SS.per);
+        loadSS();
+    }
+    $id('ssPer').addEventListener('click', function (e) { var b = e.target.closest('button[data-p]'); if (b) selectPer(b); });
+    $id('ssPer').addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        var bs = this.querySelectorAll('button'), i = Array.prototype.indexOf.call(bs, document.activeElement);
+        if (i < 0) return;
+        var nx = bs[(i + (e.key === 'ArrowLeft' ? 1 : bs.length - 1)) % bs.length]; nx.focus(); selectPer(nx); e.preventDefault();
+    });
+    $id('ssCredit').addEventListener('change', loadSS);
+    $id('ssMeal').addEventListener('change', loadSS);
+    $id('ssFac').addEventListener('change', function () { SS.fac = +this.value || 0; storePref('ssFacility', SS.fac ? String(SS.fac) : null); loadSS(); });
+    $id('dashRefresh').addEventListener('click', loadSS);
+
+    // بازه و شعبه‌ی انتخابی (ادمین کل) فقط برای راحتی همین مرورگر به خاطر سپرده می‌شود
+    (function () {
+        var p = loadPref('ssPer'), b = p && $id('ssPer').querySelector('button[data-p="' + p + '"]');
+        if (b) {
+            SS.per = p;
+            Array.prototype.forEach.call($id('ssPer').querySelectorAll('button'), function (x) { x.setAttribute('aria-selected', String(x === b)); x.tabIndex = x === b ? 0 : -1; });
+        }
+        var f = +(loadPref('ssFacility') || 0);
+        if (f > 0) SS.fac = f;
+    })();
+    loadSS();
+</script>
+</body>
+</html>
