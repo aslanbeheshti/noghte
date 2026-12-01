@@ -4,7 +4,8 @@
 (function (w) {
   'use strict';
 
-  var MOD = w.location.pathname.indexOf('/pricing/') >= 0 ? 'pricing' : 'branch';
+  /* در نمای استاتیک، پیش‌فرض «پنل مرکزی» (مدیر سامانه) است؛ صفحه‌های /branch/ همچنان ماژول شعبه‌اند. */
+  var MOD = w.location.pathname.indexOf('/branch/') >= 0 ? 'branch' : 'pricing';
 
   try {
     localStorage.setItem('token', 'demo-token');
@@ -17,6 +18,8 @@
     localStorage.setItem('facilityName', 'شمرون مرکزی');
     localStorage.setItem('canEditReceipts', 'true');
     localStorage.setItem('canUseConsumptionVariance', 'true');
+    /* پیش‌فرض صفحهٔ ورود = پنل مدیریت سامانه (نه شعبه) */
+    localStorage.setItem('loginModule', 'pricing');
   } catch (e) { }
 
   var ME = {
@@ -334,8 +337,8 @@
     ].join(';'));
     b.innerHTML = '<span>نمای استاتیک با دادهٔ نمونه — هیچ دادهٔ واقعی در کار نیست.</span>' +
       '<span style="margin-inline-start:14px;opacity:.95">' +
-      '<a href="pricing/index.html" style="color:#fde68a;text-decoration:underline;margin-inline:6px">پنل مرکزی</a>·' +
-      '<a href="branch/dashboard.html" style="color:#fde68a;text-decoration:underline;margin-inline:6px">داشبورد شعبه</a>·' +
+      '<a href="pricing/index.html" style="color:#fde68a;text-decoration:underline;margin-inline:6px">پنل مدیریت سامانه</a>·' +
+      '<a href="branch/dashboard.html" style="color:#fde68a;text-decoration:underline;margin-inline:6px">پنل شعبه</a>·' +
       '<a href="pages.html" style="color:#fde68a;text-decoration:underline;margin-inline:6px">همهٔ صفحات</a>' +
       '</span>';
     document.body.appendChild(b);
