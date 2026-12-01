@@ -1,6 +1,6 @@
 # NSSemroonBranchApp
 
-سامانه‌ی شعبه/انبار سمرون — ASP.NET Core (net10.0) + EF Core (SQL Server) + ClosedXML.
+سامانه‌ی شعبه/انبار شمرون — ASP.NET Core (net10.0) + EF Core (SQL Server) + ClosedXML.
 یک API + فرانت استاتیک به‌هم‌ریخته که با ERP بیرونی (REST) کار می‌کند.
 
 ## وضعیت مخزن (مهم)
