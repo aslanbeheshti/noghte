@@ -13,10 +13,13 @@
 
 ## پیش‌نمایش زنده
 
-بعد از فعال‌سازی Pages، آدرس سایت:
-`https://<username>.github.io/<repo>/`
+آدرس فعلی (بدون نیاز به تنظیم، از CDN گیت‌هاب):
+`https://raw.githack.com/aslanbeheshti/Noghte/main/NSSemroonBranchApp/preview/index.html`
 
-با هر push روی `main` که `preview/` را تغییر دهد، سایت خودکار به‌روز می‌شود.
+با هر push روی `main` به‌روز می‌شود. اگر تغییر را فوری ندیدی، چند دقیقه صبر کن (کش CDN) یا `?v=2` به آخر لینک اضافه کن.
+
+اگر GitHub Pages را فعال کنی (Settings → Pages → Source: GitHub Actions)، آدرس ثابت
+`https://aslanbeheshti.github.io/Noghte/` هم اضافه می‌شود و workflow خودکار منتشر می‌کند.
 
 ## وضعیت سورس
 
