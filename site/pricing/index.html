@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>پنل مرکزی | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../shared/css/davur.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/assistant.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='pricing')location.replace('/');</script>
+<!-- منوی فقط‌آیکن (ui.nav.compact.<username>، با کلید قدیمی سراسری به‌عنوان پیش‌فرض) پیش از اولین رسم اعمال شود تا پرش نداشته باشد -->
+<script>try{var c=localStorage.getItem('ui.nav.compact.'+(localStorage.getItem('username')||'_'));if(c==null)c=localStorage.getItem('ui.nav.compact');if(c==='1')document.documentElement.classList.add('nav-compact');}catch(e){}</script>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side" aria-label="منوی اصلی">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><i class="ti ti-chef-hat"></i><span class="ifb">ن</span></span>
+      <div class="bt"><b id="brand-name">نگین سلامت شمرون</b><span>پنل مرکزی</span></div>
+      <button type="button" class="btn sm icon x-close" id="side-close" aria-label="بستن منو"><i class="ti ti-x" aria-hidden="true"></i><span class="ifb">×</span></button>
+    </div>
+    <nav id="nav">
+      <!-- گروه‌های تاشو (ui.nav.groups): باز/بسته‌ی هر گروه در همین مرورگر به خاطر سپرده می‌شود؛ «داده‌های پایه و تنظیمات» پیش‌فرض بسته.
+           data-v / data-roles و ترتیب ویژگی‌های دکمه‌ها همان قبلی است؛ فقط جای گروه‌ها عوض شد. -->
+      <div class="nav-group nav-top">
+        <button data-v="dashboard" data-roles="Admin,Finance,Warehouse,Viewer" hidden><i class="ti ti-layout-dashboard" aria-hidden="true"></i><span>داشبورد</span></button>
+      </div>
+      <div class="nav-group" data-ng="prices">
+        <button type="button" class="nav-label nav-gh" id="ng-prices-h" aria-expanded="true" aria-controls="ng-prices"><i class="ti ti-tag nav-gi" aria-hidden="true"></i><span class="nl-t">قیمت‌ها</span><i class="ti ti-chevron-down nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-items" id="ng-prices" role="group" aria-labelledby="ng-prices-h">
+          <button data-v="pricing" data-roles="Admin,Finance" hidden><i class="ti ti-calculator" aria-hidden="true"></i><span>قیمت‌گذاری روز</span></button>
+          <button data-v="hifo" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-stack-2" aria-hidden="true"></i><span>محاسبات بهای تمام‌شده</span></button>
+        </div>
+      </div>
+      <div class="nav-group" data-ng="invoices">
+        <button type="button" class="nav-label nav-gh" id="ng-invoices-h" aria-expanded="true" aria-controls="ng-invoices"><i class="ti ti-receipt nav-gi" aria-hidden="true"></i><span class="nl-t">فاکتور شعب</span><i class="ti ti-chevron-down nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-items" id="ng-invoices" role="group" aria-labelledby="ng-invoices-h">
+          <button data-v="transfers" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-truck-delivery" aria-hidden="true"></i><span>حواله انتقال و صدور فاکتور</span></button>
+          <button data-v="meals" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i><span>غذای پرسنلی</span></button>
+          <button data-v="invoice" data-roles="Admin,Warehouse" hidden><i class="ti ti-file-plus" aria-hidden="true"></i><span>فاکتور دستی</span></button>
+          <button data-v="invoices" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-file-invoice" aria-hidden="true"></i><span>فاکتورهای صادرشده</span></button>
+        </div>
+      </div>
+      <div class="nav-group" data-ng="reports">
+        <button type="button" class="nav-label nav-gh" id="ng-reports-h" aria-expanded="true" aria-controls="ng-reports"><i class="ti ti-chart-bar nav-gi" aria-hidden="true"></i><span class="nl-t">گزارش‌ها</span><i class="ti ti-chevron-down nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-items" id="ng-reports" role="group" aria-labelledby="ng-reports-h">
+          <button data-v="history" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-history" aria-hidden="true"></i><span>سابقه قیمت‌ها</span></button>
+          <button data-v="kardex" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-list-search" aria-hidden="true"></i><span>کاردکس قیمت کالا</span></button>
+          <button data-v="sales" data-roles="Admin,Finance" hidden><i class="ti ti-chart-arrows-vertical" aria-hidden="true"></i><span>مقایسه فروش و بهای ارسالی</span></button>
+          <button data-v="chsales" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-arrows-split-2" aria-hidden="true"></i><span>فروش کالا به تفکیک کانال</span></button>
+          <button data-v="erpstatus" data-roles="Admin,Finance,Viewer" hidden><i class="ti ti-report-analytics" aria-hidden="true"></i><span>گزارش وضعیت ERP</span></button>
+          <button data-v="purchase-variance" data-roles="Admin,Finance" hidden><i class="ti ti-chart-waterfall" aria-hidden="true"></i><span>علت تغییر هزینه خرید</span></button>
+        </div>
+      </div>
+      <div class="nav-group" data-ng="base">
+        <button type="button" class="nav-label nav-gh" id="ng-base-h" aria-expanded="false" aria-controls="ng-base"><i class="ti ti-database nav-gi" aria-hidden="true"></i><span class="nl-t">داده‌های پایه و تنظیمات</span><i class="ti ti-chevron-down nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-items" id="ng-base" role="group" aria-labelledby="ng-base-h" hidden>
+          <button data-v="openings" data-roles="Admin,Finance" hidden><i class="ti ti-clipboard-list" aria-hidden="true"></i><span>فی انبارگردانی</span></button>
+          <button data-v="manualprices" data-roles="Admin,Finance,Warehouse" hidden><i class="ti ti-edit-circle" aria-hidden="true"></i><span>قیمت دستی</span></button>
+          <button data-v="settings" data-roles="Admin" hidden><i class="ti ti-settings" aria-hidden="true"></i><span>تنظیمات و اتصال</span></button>
+          <button data-v="users" data-roles="Admin" hidden><i class="ti ti-users" aria-hidden="true"></i><span>کاربران</span></button>
+        </div>
+      </div>
+      <!-- «راهنما» از منوی کناری برداشته شد؛ دکمه‌ی «?» هدر هنوز آن را باز می‌کند (دکمه می‌ماند تا allowedViews آن را بشناسد) -->
+      <div class="nav-group" style="display:none">
+        <div class="nav-label">راهنما</div>
+        <button data-v="guide" data-roles="Admin,Finance,Warehouse,Viewer" hidden><i class="ti ti-help-circle" aria-hidden="true"></i><span>راهنمای استفاده</span></button>
+      </div>
+    </nav>
+    <div class="side-foot">
+      <button type="button" class="side-compact" id="side-compact" title="جمع کردن منو (فقط آیکن)"><i class="ti ti-layout-sidebar-right-collapse" aria-hidden="true"></i><span>جمع کردن منو</span></button>
+      <div class="conn" id="conn"><i></i><span>…</span></div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main>
+    <header class="topbar">
+      <button type="button" class="btn icon menu-btn" id="menu-btn" aria-label="باز کردن منو" aria-controls="side" aria-expanded="false"><i class="ti ti-menu-2" aria-hidden="true"></i><span class="ifb">☰</span></button>
+      <div class="tb-title">
+        <div class="crumbs" aria-label="مسیر"><span id="crumb-group">پنل مرکزی</span></div>
+        <b id="crumb"></b>
+      </div>
+      <span class="tb-date" id="tb-date"></span>
+      <div class="tb-search" role="search">
+        <i class="ti ti-search" aria-hidden="true"></i>
+        <label for="top-q" class="sr-only">رفتن به صفحه</label>
+        <input id="top-q" type="search" autocomplete="off" placeholder="جستجوی صفحه… (مثلاً فاکتور)" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="top-list">
+        <ul class="tb-list" id="top-list" role="listbox" aria-label="صفحه‌ها" hidden></ul>
+      </div>
+      <div class="tb-actions">
+        <button type="button" class="erp-chip checking" id="erp-chip" title="وضعیت اتصال ERP" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="erp-chip-t">در حال اتصال به ERP…</span></button>
+        <button type="button" class="ibtn hx-all" id="top-hints" aria-pressed="false" aria-label="نمایش همه‌ی راهنماها" title="نمایش همه‌ی راهنماها"><i class="ti ti-bulb" aria-hidden="true"></i><span class="ifb">؟</span></button>
+        <button type="button" class="ibtn" id="top-help" aria-label="راهنمای استفاده" title="راهنمای استفاده"><i class="ti ti-help" aria-hidden="true"></i><span class="ifb">?</span></button>
+        <button type="button" class="ibtn tone-p" id="top-bell" aria-label="هشدارها" title="هشدارها"><i class="ti ti-bell" aria-hidden="true"></i><span class="ifb">!</span><span class="cnt" id="top-bell-n" hidden></span></button>
+        <button type="button" class="ibtn tone-b" id="top-msg" aria-label="فاکتورهای امروز" title="فاکتورهای امروز" hidden><i class="ti ti-message-2" aria-hidden="true"></i><span class="ifb">✉</span><span class="cnt" id="top-msg-n" hidden></span></button>
+        <div class="tb-user">
+          <span class="avatar" id="who-av" aria-hidden="true"></span>
+          <div class="who"><b id="who"></b><span id="who-role"></span></div>
+          <span class="mod-badge" id="mod-badge"></span>
+          <button type="button" class="btn ghost icon" id="switch-mod" hidden><i class="ti ti-switch-horizontal" aria-hidden="true"></i><span class="ifb">⇄</span></button>
+          <button class="btn ghost icon" id="logout" title="خروج از حساب" aria-label="خروج از حساب"><i class="ti ti-logout" aria-hidden="true"></i><span class="ifb">خروج</span></button>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+    <!-- DASHBOARD (داشبورد) — فقط کارت‌های مجاز نقش؛ داده از api/dashboard (فقط دیتابیس اپ) -->
+    <section class="view dash" id="v-dashboard">
+      <!-- کارت خوشامد (عنوان «داشبورد» + تاریخ) به درخواست کاربر پنهان است؛ عنوان در هدر اصلی می‌آید. المان برای اسکریپت‌ها می‌ماند -->
+      <div class="hero" id="d-hero" hidden>
+        <span class="deco d1 px" data-depth="18" aria-hidden="true"></span><span class="deco d2 px" data-depth="-14" aria-hidden="true"></span>
+        <span class="deco d3 px" data-depth="24" aria-hidden="true"></span><span class="deco d4 px" data-depth="-20" aria-hidden="true"></span>
+        <div>
+          <h1 id="d-hello">داشبورد</h1>
+          <p id="d-hello-sub">خلاصه‌ی قیمت‌ها و فاکتورهای شعب در یک نگاه.</p>
+        </div>
+        <div class="hero-act" id="d-hero-act"></div>
+      </div>
+      <!-- سفارشی‌سازی داشبورد (ui.dash.<username>): نمایش/پنهان و ترتیب کارت‌ها برای هر کاربر؛ کارت پنهان داده‌اش را نمی‌خواند -->
+      <div class="dk-bar">
+        <button type="button" class="btn ghost sm" id="dk-open" aria-expanded="false" aria-controls="dk-panel"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>سفارشی‌سازی داشبورد</button>
+      </div>
+      <div class="card dk-panel" id="dk-panel" hidden>
+        <div class="card-head">
+          <h2 id="dk-title"><i class="ti ti-layout-grid" aria-hidden="true"></i>سفارشی‌سازی داشبورد</h2>
+          <div class="btn-row">
+            <button type="button" class="btn ghost sm" id="dk-reset"><i class="ti ti-restore" aria-hidden="true"></i>بازگشت به پیش‌فرض</button>
+            <button type="button" class="btn ghost sm icon" id="dk-close" aria-label="بستن سفارشی‌سازی"><i class="ti ti-x" aria-hidden="true"></i><span class="ifb">×</span></button>
+          </div>
+        </div>
+        <p class="muted dk-note">تیک هر کارت آن را نمایش می‌دهد و دکمه‌های بالا/پایین ترتیبش را عوض می‌کنند. تنظیمات فقط برای حساب شما و در همین مرورگر ذخیره می‌شود.</p>
+        <ul class="dk-list" id="dk-list" aria-labelledby="dk-title"></ul>
+      </div>
+      <!-- همه‌ی کارت‌های داشبورد فرزند مستقیم d-body با data-dk‌اند؛ ترتیب و نمایش از app.js (dkLayout) -->
+      <div id="d-body" class="dk-grid">
+      <div class="kpis" data-dk="kpis" id="d-kpis"></div>
+      <!-- فروش شعب (سپیدز) در برابر مواد ارسالی از مرکز — همان api/sales-comparison صفحه‌ی «مقایسه فروش و بهای ارسالی»؛ فقط نقش‌هایی که آن صفحه را می‌بینند -->
+      <div class="card ds-card" data-dk="sales" id="d-sales" hidden>
+        <div class="card-head">
+          <h2><i class="ti ti-chart-histogram" aria-hidden="true"></i>فروش شعب در برابر مواد ارسالی از مرکز</h2>
+          <div class="btn-row ds-act">
+            <button type="button" class="btn ghost sm" id="ds-xls" disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+            <button type="button" class="btn ghost sm" data-goto="sales">گزارش کامل<i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <div class="ds-ctl">
+          <div class="pills" role="tablist" aria-label="بازه‌ی گزارش فروش شعب" id="ds-per">
+            <button type="button" role="tab" data-dsp="today" aria-selected="false">امروز</button>
+            <button type="button" role="tab" data-dsp="week" aria-selected="false">هفته جاری</button>
+            <button type="button" role="tab" data-dsp="month" aria-selected="true">ماه جاری</button>
+            <button type="button" role="tab" data-dsp="year" aria-selected="false">سال جاری</button>
+            <button type="button" role="tab" data-dsp="custom" aria-selected="false">بازه دلخواه</button>
+          </div>
+          <div class="field ds-branch"><label for="ds-branch" class="sr-only">شعبه</label><select id="ds-branch"><option value="">همه‌ی شعب</option></select></div>
+          <label class="chk"><input type="checkbox" id="ds-credit" checked> شامل فروش اعتباری</label>
+          <label class="chk"><input type="checkbox" id="ds-meal"> شامل غذای پرسنلی</label>
+        </div>
+        <div class="filters ds-custom" id="ds-custom" hidden>
+          <div class="field"><label for="ds-from">از تاریخ</label><input id="ds-from" class="jdate" autocomplete="off"></div>
+          <div class="field"><label for="ds-to">تا تاریخ</label><input id="ds-to" class="jdate" autocomplete="off"></div>
+          <button type="button" class="btn primary" id="ds-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <p class="muted ds-range" id="ds-range"></p>
+        <div class="status" id="ds-status" role="status"></div>
+        <div class="ds-stats" id="ds-stats"></div>
+        <p class="hint ds-note" id="ds-note" hidden></p>
+        <div id="ds-empty"></div>
+        <div id="ds-body" hidden>
+          <div class="chart" id="ds-chart"></div>
+          <div class="ch-legend" id="ds-legend"></div>
+          <div class="tbl-wrap ds-tw"><table class="ds-tbl">
+            <thead><tr><th id="ds-th1">شعبه</th><th class="n">فروش</th><th class="n">مواد ارسالی از مرکز</th><th class="n">درصد</th></tr></thead>
+            <tbody id="ds-tbody"></tbody>
+            <tfoot id="ds-tfoot"></tfoot></table></div>
+          <p class="hint" id="ds-hint"></p>
+        </div>
+      </div>
+      <!-- بهای تمام‌شده و فودکاست — api/hifo/cost-trend (قیمت فروش، بهای HIFO واحد، فودکاست ٪ مدل اول و دوم)؛ Admin، Finance و Viewer (نه Warehouse) -->
+      <div class="card ds-card dc-card" data-dk="cost" id="d-cost" hidden>
+        <div class="card-head">
+          <h2><i class="ti ti-chart-dots-3" aria-hidden="true"></i>بهای تمام‌شده و فودکاست</h2>
+          <div class="btn-row ds-act">
+            <button type="button" class="btn ghost sm" data-goto="hifo">محاسبات بهای تمام‌شده<i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <div class="filters dc-ctl">
+          <div class="field dc-month"><label for="dc-month">ماه</label><select id="dc-month"></select></div>
+          <div class="field dc-d" id="dc-fromf"><label for="dc-from">از تاریخ</label><input id="dc-from" class="jdate" autocomplete="off"></div>
+          <div class="field dc-d" id="dc-tof"><label for="dc-to">تا تاریخ</label><input id="dc-to" class="jdate" autocomplete="off"></div>
+          <!-- غذا: جستجو + تیک (هیچ تیکی = همه‌ی غذاهای متصل، وزنی با فروش) -->
+          <details class="hf-ms dc-ms" id="dc-dish">
+            <summary aria-label="فیلتر غذا"><span id="dc-dish-sum">همه‌ی غذاها</span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+            <div class="hf-ms-list dc-ms-list" role="group" aria-label="غذا">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="dc-dq" class="sr-only">جستجوی غذا</label><input id="dc-dq" type="search" placeholder="جستجوی نام یا کد غذا" autocomplete="off"></div>
+              <div class="dc-opts" id="dc-dish-list"></div>
+              <button type="button" class="btn ghost sm" id="dc-dish-clear">همه‌ی غذاها</button>
+            </div>
+          </details>
+          <!-- شعبه: چندانتخابی با تیک (هیچ تیکی = همه‌ی شعب) -->
+          <details class="hf-ms dc-ms" id="dc-branch">
+            <summary aria-label="فیلتر شعبه"><span id="dc-branch-sum">همه‌ی شعب</span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+            <div class="hf-ms-list dc-ms-list" role="group" aria-label="شعبه">
+              <div class="dc-opts" id="dc-branch-list"></div>
+              <button type="button" class="btn ghost sm" id="dc-branch-clear">همه‌ی شعب</button>
+            </div>
+          </details>
+          <button type="button" class="btn primary" id="dc-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <div class="dc-chips" id="dc-chips"></div>
+        <p class="muted ds-range" id="dc-range"></p>
+        <div class="status" id="dc-status" role="status"></div>
+        <div class="ds-stats" id="dc-stats"></div>
+        <div class="dc-m2" id="dc-m2" hidden>
+          <p class="hint" id="dc-m2note"></p>
+          <div class="btn-row"><button type="button" class="btn soft sm" id="dc-m2run" hidden><i class="ti ti-calculator" aria-hidden="true"></i>محاسبه‌ی مدل دوم</button></div>
+          <div class="progress" id="dc-m2prog" hidden><b></b></div>
+          <div class="status" id="dc-m2status" role="status"></div>
+        </div>
+        <div id="dc-empty"></div>
+        <div id="dc-body" hidden>
+          <h3 class="dc-sub">قیمت و بهای واحد (ستون) با فودکاست ٪ (خط) — روز به روز</h3>
+          <div class="chart" id="dc-chart"></div>
+          <div class="ch-legend" id="dc-legend"></div>
+          <h3 class="dc-sub">روند</h3>
+          <div class="chart" id="dc-trend"></div>
+          <div class="ch-legend" id="dc-legend2"></div>
+          <p class="hint" id="dc-hint"></p>
+        </div>
+      </div>
+      <!-- تحلیل تغییر فودکست — api/hifo/food-cost-change؛ دو دوره از همان گزارش فودکاست ٪، شکسته به اثر حجم، نرخ، ترکیب منو -->
+      <div class="card ds-card fc-card" data-dk="fcchange" id="d-fcchange" hidden>
+        <div class="card-head">
+          <h2><i class="ti ti-chart-bar-popular" aria-hidden="true"></i>تحلیل تغییر فودکست</h2>
+          <div class="btn-row ds-act">
+            <button type="button" class="btn ghost sm" data-goto="hifo">فودکاست ٪ (سپیدز)<i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <div class="filters fc-ctl">
+          <div class="field"><label for="fc-month">دوره</label><select id="fc-month"></select></div>
+          <div class="field"><label for="fc-compare">مقایسه با</label><select id="fc-compare"></select></div>
+          <div class="field"><label for="fc-branch">شعبه</label><select id="fc-branch"><option value="">همه‌ی شعب</option></select></div>
+          <button type="button" class="btn primary" id="fc-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <div class="status" id="fc-status" role="status"></div>
+        <div class="ds-stats" id="fc-stats"></div>
+        <div id="fc-empty"></div>
+        <div id="fc-body" hidden>
+          <h3 class="dc-sub">پل تغییر هزینهٔ مواد</h3>
+          <div class="chart" id="fc-bridge"></div>
+          <div class="ch-legend" id="fc-legend"></div>
+          <h3 class="dc-sub">اثر هر غذا در تغییر</h3>
+          <div class="filters fc-search">
+            <div class="field"><label for="fc-q" class="sr-only">جستجوی غذا</label>
+              <input id="fc-q" type="search" placeholder="جستجوی نام یا کد غذا" autocomplete="off"></div>
+          </div>
+          <div class="tbl-wrap">
+            <table class="fc-tbl">
+              <thead><tr>
+                <th scope="col">غذا</th>
+                <th scope="col">مقدار دوره</th>
+                <th scope="col">مقدار مبنا</th>
+                <th scope="col">بهای واحد دوره</th>
+                <th scope="col">بهای واحد مبنا</th>
+                <th scope="col">اثر نرخ</th>
+                <th scope="col">اثر مقدار</th>
+                <th scope="col">تغییر هزینه</th>
+                <th scope="col">سهم</th>
+              </tr></thead>
+              <tbody id="fc-tbody"></tbody>
+            </table>
+          </div>
+          <p class="hint" id="fc-hint"></p>
+        </div>
+      </div>
+            </div><!-- /d-body -->
+      <!-- صحنه‌ی تزئینی: وانت فرش‌باکس از انبار مرکزی بار می‌گیرد و به شعبه باغ فردوس می‌برد (فقط صفحه‌های عریض) -->
+    </section>
+
+    <!-- PRICING -->
+    <section class="view" id="v-pricing">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-calculator"></i></span><div>
+          <h1>قیمت‌گذاری روز</h1>
+          <p class="sub">بهای تمام‌شده‌ی محصولات نیمه‌ساخته و نهایی، از روی BOM چندسطحی، با هر دو روش محاسبه می‌شود؛ مواد اولیه‌ی BOMها و انبار مبنا هم قیمت می‌گیرند.</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn ghost" id="p-xls" disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+          <button class="btn" id="p-save" disabled><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره قیمت‌های این روز</button>
+        </div>
+      </div>
+      <div class="kpis" id="p-kpis"></div>
+      <div class="view-charts" id="p-charts"><div class="card"><div class="card-head"><h2><i class="ti ti-chart-donut" aria-hidden="true"></i>ترکیب محصولات محاسبه‌شده</h2></div><div id="p-ch-kind"></div></div><div class="card"><div class="card-head"><h2><i class="ti ti-chart-bar" aria-hidden="true"></i>اختلاف میانگین متحرک با آخرین خرید</h2></div><div id="p-ch-delta"></div></div></div>
+      <div class="card">
+        <div class="pills pr-mode" role="tablist" aria-label="حالت قیمت‌گذاری" id="p-mode">
+          <button type="button" role="tab" data-pmode="day" aria-selected="true" aria-controls="p-single" id="p-mode-day">روز</button>
+          <button type="button" role="tab" data-pmode="range" aria-selected="false" aria-controls="p-range" id="p-mode-range">بازه</button>
+        </div>
+        <div id="p-single" role="tabpanel" aria-labelledby="p-mode-day">
+        <div class="row">
+          <div class="field"><label for="p-date">تاریخ مبنا</label><input id="p-date" class="jdate" placeholder="۱۴۰۵/۰۷/۱۱" autocomplete="off"></div>
+          <button class="btn primary" id="p-run"><i class="ti ti-player-play" aria-hidden="true"></i>محاسبه قیمت‌ها</button>
+        </div>
+        <div class="progress" id="p-prog" hidden><b></b></div>
+        <div class="status" id="p-status" role="status"></div>
+        <ul class="warns" id="p-runwarn" hidden></ul>
+        </div>
+        <div id="p-range" role="tabpanel" aria-labelledby="p-mode-range" hidden>
+          <p class="hint">قیمت هر روزِ بازه (حداکثر ۳۱ روز) به ترتیب، از قدیمی‌ترین روز، در پس‌زمینه محاسبه و ذخیره می‌شود؛ می‌توانید صفحه را ببندید و بعد برگردید.</p>
+          <div class="row">
+            <div class="field"><label for="pr-from">از تاریخ</label><input id="pr-from" class="jdate" placeholder="۱۴۰۵/۰۷/۰۱" autocomplete="off"></div>
+            <div class="field"><label for="pr-to">تا تاریخ</label><input id="pr-to" class="jdate" placeholder="۱۴۰۵/۰۷/۰۷" autocomplete="off"></div>
+            <label class="chk"><input type="checkbox" id="pr-recompute"> محاسبه‌ی دوباره‌ی روزهای ذخیره‌شده</label>
+            <button type="button" class="btn primary" id="pr-start"><i class="ti ti-player-play" aria-hidden="true"></i>شروع</button>
+            <button type="button" class="btn ghost" id="pr-stop" hidden><i class="ti ti-player-stop" aria-hidden="true"></i>توقف</button>
+            <button type="button" class="btn ghost" id="pr-xls" disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>اکسل کل بازه</button>
+          </div>
+          <p class="hint" id="pr-autosave"><i class="ti ti-device-floppy" aria-hidden="true"></i> روزهای بازه خودکار ذخیره می‌شوند؛ برای دیدن قیمت‌های هر روز در جدول پایین، روی همان روز در فهرست زیر بزنید.</p>
+          <div class="progress" id="pr-prog" hidden><b></b></div>
+          <div class="status" id="pr-status" role="status"></div>
+          <div class="progress pr-dayprog" id="pr-dayprog" hidden><b></b></div>
+          <ul class="pr-days" id="pr-days" aria-label="نتیجه‌ی روزها"></ul>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="tbl-tools">
+          <div class="left">
+            <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="p-q" class="sr-only">جستجو</label><input id="p-q" placeholder="جستجوی نام یا کد محصول" type="search"></div>
+            <label for="p-type" class="sr-only">نوع محصول</label>
+            <select id="p-type" class="chip-src" data-chips="نوع محصول"><option value="all">همه</option><option value="semi">نیمه‌ساخته</option><option value="final">نهایی</option><option value="raw">ماده اولیه</option></select>
+          </div>
+          <div class="legend"><span class="l1">آخرین قیمت خرید</span><span class="l2">میانگین متحرک (دوره، انبار مبنا)</span><span class="muted" id="p-cur"></span></div>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>کد</th><th>محصول</th><th>نوع</th><th>واحد</th><th class="n c-last">آخرین قیمت خرید</th><th class="n c-avg">میانگین متحرک</th><th class="n">اختلاف</th><th></th></tr></thead>
+          <tbody id="p-body"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- محاسبات بهای تمام‌شده (HIFO؛ شناسه‌ی view همان hifo) — ماژول جدا: api/hifo، جدول‌های خودش؛ قیمت‌گذاری روز و snapshot دست نمی‌خورند. منطق در js/hifo.js.
+         صفحه‌ی اول (#hifo) کارت‌های بخش‌هاست (#hf-home)؛ هر کارت تب خودش را باز می‌کند (#hifo/<tab>). -->
+    <section class="view" id="v-hifo">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-stack-2"></i></span><div>
+          <h1>محاسبات بهای تمام‌شده</h1>
+          <p class="sub hf-sub-home">قیمت مواد اولیه و بهای تمام‌شده‌ی محصولات به روش HIFO، و فودکاست ٪ غذاها، برندها و کانال‌های فروش. یک بخش را انتخاب کنید.</p>
+          <p class="sub hf-sub-tab">برای هر ماده اولیه سه قیمت در تاریخ مبنا محاسبه می‌شود: آخرین قیمت خرید، میانگین متحرک و میانگین وزنی ۳ خرید آخر؛ بیشترینِ آن‌ها «قیمت انتخابی HIFO» است. بهای نیمه‌ساخته‌ها و محصولات نهایی از همین قیمت‌ها، از روی BOM چندسطحی تا مواد اولیه ساخته می‌شود. فقط برای گزارش است و در فاکتورها استفاده نمی‌شود.</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn ghost" id="hf-xls" data-hfw disabled hidden><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+          <button class="btn" id="hf-save" data-hfw disabled hidden><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره</button>
+        </div>
+      </div>
+      <!-- نوار تب‌ها در بالای صفحه برای همه‌ی بخش‌ها (در صفحه‌ی کارت‌ها پنهان) -->
+      <div class="card hf-tabbar" id="hf-tabbar">
+        <div class="hf-head">
+          <div class="pills" role="tablist" aria-label="بخش‌های HIFO" id="hf-tabs">
+            <button type="button" role="tab" data-hftab="home" aria-selected="false" aria-controls="hf-home" id="hf-t-home" class="hf-tab-home"><i class="ti ti-layout-grid" aria-hidden="true"></i>همه‌ی بخش‌ها</button>
+            <button type="button" role="tab" data-hftab="raw" aria-selected="true" aria-controls="hf-p-raw" id="hf-t-raw">قیمت مواد اولیه</button>
+            <button type="button" role="tab" data-hftab="prod" aria-selected="false" aria-controls="hf-p-prod" id="hf-t-prod">بهای تمام‌شده محصولات</button>
+            <button type="button" role="tab" data-hftab="saved" aria-selected="false" aria-controls="hf-p-saved" id="hf-t-saved">اجراهای ذخیره‌شده</button>
+            <button type="button" role="tab" data-hftab="fc" aria-selected="false" aria-controls="hf-p-fc" id="hf-t-fc">فودکاست ٪ (سپیدز)</button>
+            <button type="button" role="tab" data-hftab="bm" aria-selected="false" aria-controls="hf-p-bm" id="hf-t-bm">برند و منو</button>
+            <button type="button" role="tab" data-hftab="m2" aria-selected="false" aria-controls="hf-p-m2" id="hf-t-m2" class="m2-tabbtn">فودکاست ٪ — مدل دوم</button>
+            <button type="button" role="tab" data-hftab="cf" aria-selected="false" aria-controls="hf-p-cf" id="hf-t-cf">فودکاست به تفکیک کانال</button>
+          </div>
+          <div class="muted" id="hf-src" role="status"></div>
+        </div>
+      </div>
+      <div class="kpis" id="hf-kpis"></div>
+      <div class="card" id="hf-runcard" data-hfw hidden>
+        <div class="pills pr-mode" role="tablist" aria-label="حالت محاسبه‌ی HIFO" id="hf-mode">
+          <button type="button" role="tab" data-hfmode="day" aria-selected="true" aria-controls="hf-single" id="hf-mode-day">روز</button>
+          <button type="button" role="tab" data-hfmode="range" aria-selected="false" aria-controls="hf-range" id="hf-mode-range">بازه</button>
+        </div>
+        <div id="hf-single" role="tabpanel" aria-labelledby="hf-mode-day">
+        <div class="row">
+          <div class="field"><label for="hf-date">تاریخ مبنا</label><input id="hf-date" class="jdate" placeholder="۱۴۰۵/۰۷/۱۱" autocomplete="off"></div>
+          <button class="btn primary" id="hf-run"><i class="ti ti-player-play" aria-hidden="true"></i>محاسبه</button>
+        </div>
+        <div class="progress" id="hf-prog" hidden><b></b></div>
+        <div class="status" id="hf-status" role="status"></div>
+        <ul class="warns" id="hf-runwarn" hidden></ul>
+        </div>
+        <div id="hf-range" role="tabpanel" aria-labelledby="hf-mode-range" hidden>
+          <p class="hint">HIFO هر روزِ بازه (حداکثر ۳۱ روز) جدا، به ترتیب از قدیمی‌ترین روز، در پس‌زمینه محاسبه و ذخیره می‌شود؛ می‌توانید صفحه را ببندید و بعد برگردید.</p>
+          <div class="row">
+            <div class="field"><label for="hfr-from">از تاریخ</label><input id="hfr-from" class="jdate" placeholder="۱۴۰۵/۰۸/۰۱" autocomplete="off"></div>
+            <div class="field"><label for="hfr-to">تا تاریخ</label><input id="hfr-to" class="jdate" placeholder="۱۴۰۵/۰۸/۰۷" autocomplete="off"></div>
+            <label class="chk"><input type="checkbox" id="hfr-recompute"> محاسبه‌ی مجدد روزهای ذخیره‌شده</label>
+            <button type="button" class="btn primary" id="hfr-start"><i class="ti ti-player-play" aria-hidden="true"></i>شروع</button>
+            <button type="button" class="btn ghost" id="hfr-stop" hidden><i class="ti ti-player-stop" aria-hidden="true"></i>توقف</button>
+          </div>
+          <p class="hint" id="hfr-autosave"><i class="ti ti-device-floppy" aria-hidden="true"></i> روزهای بازه خودکار ذخیره می‌شوند؛ برای دیدن قیمت‌های هر روز در «قیمت مواد اولیه»، روی همان روز در فهرست زیر بزنید.</p>
+          <div class="progress" id="hfr-prog" hidden><b></b></div>
+          <div class="status" id="hfr-status" role="status"></div>
+          <div class="progress pr-dayprog" id="hfr-dayprog" hidden><b></b></div>
+          <ul class="pr-days" id="hfr-days" aria-label="نتیجه‌ی روزها"></ul>
+        </div>
+      </div>
+      <!-- صفحه‌ی اول ماژول: دو ردیف «جریان» (راست به چپ) از گره‌های گرد، هر گره = یک تب، به ترتیب تب‌ها؛ پیکان بین گره‌ها ::before همان گره است
+           و فقط وقتی گره‌ی پیدای قبلی دارد کشیده می‌شود (app.css). کارتی که تبش برای نقش پنهان است پنهان می‌شود (hifo.js)، و گروهِ بی‌کارت با CSS. -->
+      <nav class="hf-home" id="hf-home" aria-label="بخش‌های محاسبات بهای تمام‌شده" hidden>
+        <section class="hf-sec" aria-labelledby="hf-sec-cost">
+          <h3 class="hf-sec-h" id="hf-sec-cost"><i class="ti ti-coins" aria-hidden="true"></i>قیمت و بهای تمام‌شده</h3>
+          <div class="hf-flow">
+            <button type="button" class="hf-card" data-hfcard="raw"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۱</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-leaf"></i></span><span class="hf-node-t"><b>قیمت مواد اولیه</b><span class="hf-card-d">سه قیمت هر ماده اولیه در تاریخ مبنا و قیمت انتخابی HIFO (بیشترینِ آن‌ها)؛ روز یا بازه</span></span></span></button>
+            <button type="button" class="hf-card" data-hfcard="prod"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۲</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-package"></i></span><span class="hf-node-t"><b>بهای تمام‌شده محصولات</b><span class="hf-card-d">بهای نیمه‌ساخته‌ها و محصولات نهایی از روی BOM چندسطحی تا مواد اولیه</span></span></span></button>
+            <button type="button" class="hf-card" data-hfcard="saved"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۳</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-history"></i></span><span class="hf-node-t"><b>اجراهای ذخیره‌شده</b><span class="hf-card-d">فهرست اجراهای HIFO ذخیره‌شده؛ باز کردن هر اجرا و خروجی اکسل</span></span></span></button>
+          </div>
+        </section>
+        <section class="hf-sec" aria-labelledby="hf-sec-fc">
+          <h3 class="hf-sec-h" id="hf-sec-fc"><i class="ti ti-chart-pie" aria-hidden="true"></i>فودکاست و فروش</h3>
+          <div class="hf-flow">
+            <button type="button" class="hf-card" data-hfcard="fc"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۴</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-percentage"></i></span><span class="hf-node-t"><b>فودکاست ٪ (سپیدز)</b><span class="hf-card-d">فودکاست ٪ هر غذا از بهای HIFO در برابر فروش خالص سپیدز</span></span></span></button>
+            <button type="button" class="hf-card" data-hfcard="bm"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۵</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-building-store"></i></span><span class="hf-node-t"><b>برند و منو</b><span class="hf-card-d">تعریف برند و منو، تخصیص غذاها و فودکاست ٪ هر منو و برند</span></span></span></button>
+            <button type="button" class="hf-card m2-card" data-hfcard="m2"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۶</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-chart-donut"></i></span><span class="hf-node-t"><b>فودکاست ٪ — مدل دوم</b><span class="hf-card-d">فودکاست ٪ با BOM روز فروش و قیمت HIFO یک روز ارزیابی</span></span></span></button>
+            <button type="button" class="hf-card" data-hfcard="cf"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۷</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-arrows-split"></i></span><span class="hf-node-t"><b>فودکاست به تفکیک کانال</b><span class="hf-card-d">فودکاست ٪ هر کانال فروش با مدل اول یا دوم</span></span></span></button>
+          </div>
+        </section>
+      </nav>
+      <div class="gap"></div>
+      <div class="card" id="hf-tabcard">
+
+        <div id="hf-p-raw" role="tabpanel" aria-labelledby="hf-t-raw">
+          <div class="tbl-tools">
+            <div class="left">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="hf-rq" class="sr-only">جستجو</label><input id="hf-rq" type="search" placeholder="جستجوی نام یا کد کالا"></div>
+              <!-- فیلتر برنده: چندانتخابی با تیک (هیچ تیکی = همه؛ چند تیک = هر کدام) -->
+              <details class="hf-ms" id="hf-rwin">
+                <summary aria-label="فیلتر برنده"><span id="hf-rwin-sum">همه‌ی برنده‌ها</span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+                <div class="hf-ms-list" role="group" aria-label="برنده">
+                  <label><input type="checkbox" value="last"> آخرین قیمت خرید</label>
+                  <label><input type="checkbox" value="avg"> میانگین متحرک</label>
+                  <label><input type="checkbox" value="last3"> میانگین ۳ خرید آخر</label>
+                  <label><input type="checkbox" value="none"> بدون قیمت</label>
+                  <label><input type="checkbox" value="warn"> دارای هشدار</label>
+                  <button type="button" class="btn ghost sm" id="hf-rwin-clear">همه‌ی برنده‌ها</button>
+                </div>
+              </details>
+            </div>
+            <div class="muted" id="hf-rcur"></div>
+          </div>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>کد</th><th>ماده اولیه</th><th>واحد</th><th class="n">آخرین قیمت خرید</th><th class="n">میانگین متحرک</th><th class="n">میانگین ۳ خرید آخر</th><th class="n">قیمت انتخابی HIFO</th><th>برنده</th></tr></thead>
+            <tbody id="hf-rbody"></tbody>
+          </table></div>
+          <div class="hf-pager" id="hf-rpager"></div>
+        </div>
+
+        <div id="hf-p-prod" role="tabpanel" aria-labelledby="hf-t-prod" hidden>
+          <div class="tbl-tools">
+            <div class="left">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="hf-pq" class="sr-only">جستجو</label><input id="hf-pq" type="search" placeholder="جستجوی نام یا کد محصول"></div>
+              <label for="hf-pkind" class="sr-only">نوع محصول</label>
+              <select id="hf-pkind"><option value="all">همه</option><option value="semi">نیمه‌ساخته</option><option value="final">نهایی</option><option value="incomplete">ناقص</option></select>
+            </div>
+            <div class="muted" id="hf-pcur"></div>
+          </div>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>کد</th><th>محصول</th><th>نوع</th><th>واحد</th><th class="n">بهای تمام‌شده HIFO</th><th class="n">آخرین قیمت خرید</th><th class="n">میانگین متحرک</th><th></th></tr></thead>
+            <tbody id="hf-pbody"></tbody>
+          </table></div>
+          <div class="hf-pager" id="hf-ppager"></div>
+        </div>
+
+        <div id="hf-p-saved" role="tabpanel" aria-labelledby="hf-t-saved" hidden>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>تاریخ مبنا</th><th>انبار مبنا</th><th class="n">مواد اولیه</th><th class="n">محصولات</th><th class="n">ناقص</th><th>ذخیره</th><th></th></tr></thead>
+            <tbody id="hf-sbody"></tbody>
+          </table></div>
+        </div>
+
+        <!-- فودکاست ٪ (سپیدز): بهای HIFO هر غذا ÷ میانگین قیمت فروش واقعی آن در سپیدز. منطق در js/hifo.js (بخش FC) -->
+        <div id="hf-p-fc" role="tabpanel" aria-labelledby="hf-t-fc" hidden>
+          <p class="hint">قیمت فروش هر غذا = فروش خالص (بدون مالیات، سرویس و کرایه؛ فاکتورهای باطل‌شده بیرون) ÷ مقدار فروخته‌شده، از گزارش «خلاصه فروش به تفکیک کالا» سپیدز و با وزن مقدار در همه‌ی شعب. HIFO هر روز از آخرین اجرای HIFO ذخیره‌شده در همان روز یا قبل از آن است. فودکاست ٪ = HIFO ÷ قیمت فروش × ۱۰۰؛ هر غذا با واحد خودش.</p>
+          <div class="row fc-filters">
+            <div class="field"><label for="fc-from">از تاریخ</label><input id="fc-from" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="fc-to">تا تاریخ</label><input id="fc-to" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="fc-branch">شعبه</label><select id="fc-branch"><option value="">همه‌ی شعب</option></select></div>
+            <button class="btn primary" id="fc-go"><i class="ti ti-search" aria-hidden="true"></i>نمایش</button>
+            <button class="btn" id="fc-fetch" data-fcw hidden><i class="ti ti-cloud-download" aria-hidden="true"></i>دریافت فروش کالا از سپیدز</button>
+            <button class="btn ghost" id="fc-xls" data-fcw hidden disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+          </div>
+          <div class="chips" data-from="fc-from" data-to="fc-to" data-go="fc-go"></div>
+          <div class="progress" id="fc-prog" hidden><b></b></div>
+          <div class="status" id="fc-status" role="status"></div>
+          <ul class="warns" id="fc-warns" hidden></ul>
+          <div class="kpis" id="fc-kpis"></div>
+
+          <div class="tbl-tools">
+            <div class="left">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="fc-q" class="sr-only">جستجو</label><input id="fc-q" type="search" placeholder="جستجوی نام یا کد غذا"></div>
+              <label for="fc-filter" class="sr-only">فیلتر</label>
+              <select id="fc-filter"><option value="all">همه‌ی غذاها</option><option value="ok">دارای فودکاست</option><option value="none">بدون فودکاست (—)</option><option value="inc">HIFO ناقص</option><option value="warn">دارای هشدار</option></select>
+            </div>
+            <div class="muted" id="fc-cur"></div>
+          </div>
+          <div class="tbl-wrap"><table class="fc-table">
+            <thead><tr><th>کد</th><th>غذا</th><th>واحد</th><th class="n">مقدار</th><th class="n">فروش خالص</th><th class="n">میانگین قیمت فروش</th><th class="n">HIFO</th><th class="n">فودکاست ٪</th><th>اجرای HIFO</th><th><span class="sr-only">جزئیات محاسبه</span></th></tr></thead>
+            <tbody id="fc-body"></tbody>
+          </table></div>
+          <div class="hf-pager" id="fc-pager"></div>
+
+          <div class="gap"></div>
+          <h2 class="fc-h"><i class="ti ti-unlink" aria-hidden="true"></i>کالاهای فروخته‌شده‌ی اتصال‌نشده</h2>
+          <p class="hint" id="fc-unhint">این کالاها در بازه فروش داشته‌اند ولی هنوز به کالای ERP متصل نشده‌اند و در فودکاست نمی‌آیند.</p>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>کد سپیدز</th><th>کالای سپیدز</th><th class="n">مقدار</th><th class="n">فروش خالص</th><th>پیشنهاد اتصال</th><th data-fca hidden></th></tr></thead>
+            <tbody id="fc-ubody"></tbody>
+          </table></div>
+          <div class="hf-pager" id="fc-upager"></div>
+
+          <div class="gap"></div>
+          <div id="fc-maps" data-fca hidden>
+            <h2 class="fc-h"><i class="ti ti-link" aria-hidden="true"></i>اتصال کالاهای سپیدز</h2>
+            <p class="hint">هر کالای سپیدز یک‌بار به کالای ERP (از آخرین اجرای HIFO ذخیره‌شده) متصل می‌شود و به خاطر سپرده می‌شود. پیشنهاد با کد کالای انبار سپیدز، کد سپیدز یا نام نرمال‌شده است؛ فقط اتصال تأییدشده در فودکاست می‌آید. «نادیده» یعنی این کالا (مثل کاتلری) در فودکاست نمی‌آید.</p>
+            <div class="tbl-tools">
+              <div class="left">
+                <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="fc-mq" class="sr-only">جستجو در اتصال‌ها</label><input id="fc-mq" type="search" placeholder="جستجوی کالای سپیدز یا ERP"></div>
+                <label for="fc-mf" class="sr-only">وضعیت اتصال</label>
+                <select id="fc-mf"><option value="open">تأییدنشده</option><option value="sugg">دارای پیشنهاد تأییدنشده</option><option value="ok">تأییدشده</option><option value="ign">نادیده</option><option value="all">همه</option></select>
+              </div>
+              <button type="button" class="btn soft sm" id="fc-mall"><i class="ti ti-checks" aria-hidden="true"></i>تأیید همه‌ی پیشنهادهای نمایش‌داده‌شده</button>
+            </div>
+            <datalist id="fc-cands"></datalist>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>کد سپیدز</th><th>کالای سپیدز</th><th>اتصال / پیشنهاد</th><th>وضعیت</th><th></th></tr></thead>
+              <tbody id="fc-mbody"></tbody>
+            </table></div>
+            <div class="hf-pager" id="fc-mpager"></div>
+          </div>
+        </div>
+
+        <!-- برند و منو: برند → منو → غذا با تاریخ اعتبار، و فودکاست ٪ هر منو و برند از همان ردیف‌های تب فودکاست. منطق در js/hifo.js (بخش BM) -->
+        <div id="hf-p-bm" role="tabpanel" aria-labelledby="hf-t-bm" hidden>
+          <p class="hint">هر برند چند منو دارد و هر غذا (محصول نهایی) در هر لحظه در یک منو است؛ برندش از منو می‌آید. جابه‌جایی از «تاریخ اعتبار» به بعد اعمال می‌شود و فروش روزهای قبل از آن در منوی قبلی می‌ماند. فودکاست ٪ منو و برند = Σ بهای HIFO ÷ Σ فروش خالص غذاهای آن (همان قاعده‌ی پوشش تب «فودکاست ٪ (سپیدز)»).</p>
+          <div class="bm-grid">
+            <div class="bm-col" id="bm-treebox">
+              <h2 class="fc-h"><i class="ti ti-building-store" aria-hidden="true"></i>برندها و منوها</h2>
+              <div class="bm-add" data-bmw hidden>
+                <label for="bm-newbrand" class="sr-only">عنوان برند تازه</label>
+                <input id="bm-newbrand" maxlength="200" placeholder="عنوان برند تازه" autocomplete="off">
+                <label for="bm-newredline" class="sr-only">ردلاین فودکاست ٪ (اختیاری)</label>
+                <input id="bm-newredline" inputmode="decimal" maxlength="6" placeholder="ردلاین فودکاست ٪" title="ردلاین فودکاست ٪ (اختیاری، بیشتر از ۰ تا ۱۰۰)" autocomplete="off">
+                <button type="button" class="btn soft sm" id="bm-addbrand"><i class="ti ti-plus" aria-hidden="true"></i>افزودن برند</button>
+              </div>
+              <button type="button" class="btn sm" id="bm-seed" data-bmw hidden><i class="ti ti-wand" aria-hidden="true"></i>ساخت برندها از شعب سپیدز</button>
+              <label class="bm-chk"><input type="checkbox" id="bm-inactive"> نمایش غیرفعال‌ها</label>
+              <div id="bm-tree" class="bm-tree" aria-live="polite"></div>
+            </div>
+            <div class="bm-col">
+              <h2 class="fc-h"><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i>غذاها</h2>
+              <div class="tbl-tools">
+                <div class="left">
+                  <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="bm-dq" class="sr-only">جستجوی غذا</label><input id="bm-dq" type="search" placeholder="جستجوی نام یا کد غذا"></div>
+                  <label for="bm-df" class="sr-only">فیلتر غذاها</label>
+                  <select id="bm-df"><option value="all">همه‌ی غذاها</option><option value="none">تخصیص‌نشده</option><option value="assigned">تخصیص‌یافته</option><option value="linked">متصل به سپیدز</option><option value="menu">منوی انتخاب‌شده در درخت</option></select>
+                </div>
+                <button type="button" class="btn soft sm" id="bm-bulk" data-bmw hidden disabled><i class="ti ti-arrows-exchange" aria-hidden="true"></i>جابه‌جایی انتخاب‌شده‌ها</button>
+              </div>
+              <div class="tbl-wrap"><table class="bm-dtable">
+                <thead><tr><th data-bmw hidden><label class="sr-only" for="bm-dall">انتخاب همه</label><input type="checkbox" id="bm-dall"></th><th>کد</th><th>غذا</th><th>منوی فعلی</th><th>از تاریخ</th><th></th></tr></thead>
+                <tbody id="bm-dbody"></tbody>
+              </table></div>
+              <div class="hf-pager" id="bm-dpager"></div>
+            </div>
+          </div>
+
+          <div class="gap"></div>
+          <h2 class="fc-h"><i class="ti ti-percentage" aria-hidden="true"></i>فودکاست ٪ برند و منو</h2>
+          <div class="row fc-filters">
+            <div class="field"><label for="bm-from">از تاریخ</label><input id="bm-from" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="bm-to">تا تاریخ</label><input id="bm-to" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="bm-branch">شعبه</label><select id="bm-branch"><option value="">همه‌ی شعب</option></select></div>
+            <button class="btn primary" id="bm-go"><i class="ti ti-search" aria-hidden="true"></i>نمایش</button>
+            <button class="btn ghost" id="bm-xls" data-bmw hidden disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+          </div>
+          <div class="chips" data-from="bm-from" data-to="bm-to" data-go="bm-go"></div>
+          <div class="status" id="bm-status" role="status"></div>
+          <ul class="warns" id="bm-warns" hidden></ul>
+          <div class="kpis" id="bm-kpis"></div>
+          <div class="tbl-tools">
+            <div class="left">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="bm-rq" class="sr-only">جستجو در گزارش</label><input id="bm-rq" type="search" placeholder="جستجوی برند، منو یا غذا"></div>
+              <button type="button" class="btn ghost sm" id="bm-expand"><i class="ti ti-arrows-maximize" aria-hidden="true"></i>باز کردن همه</button>
+            </div>
+            <div class="muted" id="bm-cur"></div>
+          </div>
+          <div class="bm-chart-wrap" id="bm-chartbox" hidden>
+            <h3 class="fc-h">فودکاست ٪ برندها</h3>
+            <div class="chart" id="bm-chart"></div>
+            <div class="ch-legend" id="bm-chlegend"></div>
+          </div>
+          <div class="tbl-wrap"><table class="fc-table bm-rtable">
+            <thead><tr><th>برند / منو / غذا</th><th class="n">فروش خالص</th><th class="n">فروش پوشش‌دار</th><th class="n">بهای HIFO</th><th class="n">فودکاست ٪</th><th class="n">غذاها</th><th>پوشش</th></tr></thead>
+            <tbody id="bm-rbody"></tbody>
+          </table></div>
+          <div class="hf-pager" id="bm-rpager"></div>
+        </div>
+
+        <!-- فودکاست ٪ — مدل دوم: BOM معتبر هر روز فروش × قیمت HIFO مواد اولیه‌ی اجرای ذخیره‌شده‌ی روز ارزیابی. منطق در js/hifo.js (بخش M2) -->
+        <div id="hf-p-m2" role="tabpanel" aria-labelledby="hf-t-m2" class="m2" hidden>
+          <p class="hint">بازه‌ی گذشته را با قیمت‌های «امروز» دوباره برآورد می‌کند: بهای هر روز فروش = BOM معتبر <b>همان روز</b> × قیمت HIFO مواد اولیه از اجرای ذخیره‌شده‌ی <b>تاریخ ارزیابی</b> (بدون بازگشت به اجرای قدیمی‌تر). فودکاست ٪ = Σ بهای روزها ÷ Σ فروش خالص همان روزها؛ فروش و اتصال‌ها همان تب «فودکاست ٪ (سپیدز)». ستون «مدل اول» همان فودکاست آن تب است برای مقایسه.</p>
+          <div class="row fc-filters">
+            <div class="field"><label for="m2-from">از تاریخ</label><input id="m2-from" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="m2-to">تا تاریخ</label><input id="m2-to" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="m2-eval">تاریخ ارزیابی (قیمت‌ها)</label><input id="m2-eval" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="m2-branch">شعبه</label><select id="m2-branch"><option value="">همه‌ی شعب</option></select></div>
+            <button class="btn primary" id="m2-run" data-m2w hidden><i class="ti ti-player-play" aria-hidden="true"></i>محاسبه</button>
+            <button class="btn" id="m2-show"><i class="ti ti-search" aria-hidden="true"></i>نمایش نتیجه‌ی محاسبه‌شده</button>
+            <button class="btn ghost" id="m2-xls" data-m2w hidden disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+          </div>
+          <p class="hint" id="m2-runs"></p>
+          <div class="progress" id="m2-prog" hidden><b></b></div>
+          <div class="status" id="m2-status" role="status"></div>
+          <div class="m2-norun" id="m2-norun" hidden></div>
+          <ul class="warns" id="m2-warns" hidden></ul>
+          <div class="kpis" id="m2-kpis"></div>
+
+          <div class="tbl-tools">
+            <div class="left">
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="m2-q" class="sr-only">جستجو</label><input id="m2-q" type="search" placeholder="جستجوی نام یا کد غذا"></div>
+              <label for="m2-filter" class="sr-only">فیلتر</label>
+              <select id="m2-filter"><option value="all">همه‌ی غذاها</option><option value="ok">دارای فودکاست</option><option value="none">بدون فودکاست (—)</option><option value="up">گران‌تر از مدل اول</option><option value="inc">ناقص</option></select>
+            </div>
+            <div class="muted" id="m2-cur"></div>
+          </div>
+          <div class="tbl-wrap"><table class="fc-table m2-table">
+            <thead><tr><th>کد</th><th>غذا</th><th>واحد</th><th class="n">مقدار</th><th class="n">فروش خالص</th><th class="n">میانگین قیمت فروش</th><th class="n">بهای واحد مدل دوم</th><th class="n">فودکاست ٪ مدل دوم</th><th class="n">فودکاست ٪ مدل اول</th><th class="n">اختلاف</th><th><span class="sr-only">جزئیات محاسبه</span></th></tr></thead>
+            <tbody id="m2-body"></tbody>
+          </table></div>
+          <div class="hf-pager" id="m2-pager"></div>
+
+          <div class="gap"></div>
+          <h2 class="fc-h"><i class="ti ti-building-store" aria-hidden="true"></i>برند و منو — مدل دوم</h2>
+          <p class="hint">همان تخصیص‌های تاریخ‌دار و قاعده‌ی وزنی تب «برند و منو»: هر روز فروش در منویی که آن روز معتبر بود؛ فودکاست ٪ = Σ بها ÷ Σ فروش خالص پوشش‌دار.</p>
+          <div class="bm-chart-wrap" id="m2-chartbox" hidden>
+            <h3 class="fc-h">فودکاست ٪ برندها</h3>
+            <div class="chart" id="m2-chart"></div>
+            <div class="ch-legend" id="m2-chlegend"></div>
+          </div>
+          <div class="tbl-wrap"><table class="fc-table bm-rtable">
+            <thead><tr><th>برند / منو / غذا</th><th class="n">فروش خالص</th><th class="n">فروش پوشش‌دار</th><th class="n">بهای مدل دوم</th><th class="n">فودکاست ٪</th><th class="n">غذاها</th></tr></thead>
+            <tbody id="m2-bbody"></tbody>
+          </table></div>
+        </div>
+
+        <!-- فودکاست به تفکیک کانال (هزینه‌ی کانال، فاز B): بهای غذا و بسته‌بندی هر کانال از BOM پکیج فروش. منطق در js/chfc.js -->
+        <div id="hf-p-cf" class="cf" role="tabpanel" aria-labelledby="hf-t-cf" hidden>
+          <!-- نوار فیلتر فشرده: هر تغییر خودکار گزارش را دوباره می‌گیرد (دکمه‌ی «نمایش» ندارد) -->
+          <div class="cf-bar" role="group" aria-label="فیلترهای گزارش">
+            <div class="cf-f cf-dates">
+              <span class="cf-lbl" aria-hidden="true">بازه</span>
+              <div class="cf-dr">
+                <label for="cf-from" class="sr-only">از تاریخ</label><input id="cf-from" class="jdate" autocomplete="off" placeholder="از">
+                <span class="cf-dash" aria-hidden="true">تا</span>
+                <label for="cf-to" class="sr-only">تا تاریخ</label><input id="cf-to" class="jdate" autocomplete="off" placeholder="تا">
+                <label for="cf-rng" class="sr-only">بازه‌ی سریع</label>
+                <select id="cf-rng" class="cf-rng" title="بازه‌ی سریع">
+                  <option value="">بازه‌ی سریع</option>
+                  <option value="today">امروز</option>
+                  <option value="month">این ماه</option>
+                  <option value="prev">ماه قبل</option>
+                  <option value="year">سال جاری</option>
+                </select>
+              </div>
+            </div>
+            <div class="cf-f" id="cf-evalbox" hidden><label for="cf-eval">تاریخ ارزیابی (مدل ۲)</label><input id="cf-eval" class="jdate" autocomplete="off"></div>
+            <div class="cf-f"><label for="cf-branch">شعبه</label><select id="cf-branch"><option value="">همه‌ی شعب</option></select></div>
+            <div class="cf-f"><label for="cf-channel">کانال</label><select id="cf-channel"><option value="">همه‌ی کانال‌ها</option></select></div>
+            <div class="cf-f"><label for="cf-brand">برند</label><select id="cf-brand"><option value="">همه‌ی برندها</option></select></div>
+            <div class="cf-f"><label for="cf-menu">منو</label><select id="cf-menu"><option value="">همه‌ی منوها</option></select></div>
+            <div class="cf-f cf-segs">
+              <span class="cf-lbl" aria-hidden="true">حالت</span>
+              <div class="cf-segrow">
+                <div class="pills cf-seg" role="group" aria-label="مدل قیمت" id="cf-model">
+                  <button type="button" data-cfmodel="1" aria-pressed="true">مدل ۱</button>
+                  <button type="button" data-cfmodel="2" aria-pressed="false">مدل ۲</button>
+                </div>
+                <div class="pills cf-seg" role="group" aria-label="بسته‌بندی در فودکاست" id="cf-pack">
+                  <button type="button" data-cfpack="0" aria-pressed="true">بدون بسته‌بندی</button>
+                  <button type="button" data-cfpack="1" aria-pressed="false">با بسته‌بندی</button>
+                </div>
+              </div>
+            </div>
+            <div class="cf-acts">
+              <button type="button" class="btn sm" id="cf-m2run" data-cfw hidden><i class="ti ti-player-play" aria-hidden="true"></i>محاسبه‌ی مدل ۲</button>
+              <button type="button" class="btn sm icon" id="cf-xls" data-cfw hidden disabled title="خروجی اکسل" aria-label="خروجی اکسل"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          <div class="progress" id="cf-prog" hidden><b></b></div>
+          <div class="status" id="cf-status" role="status"></div>
+
+          <div class="cf-meta">
+            <span class="muted" id="cf-cur"></span>
+            <button type="button" class="cf-wchip" id="cf-wchip" aria-expanded="false" aria-controls="cf-warns" hidden></button>
+            <details class="cf-about">
+              <summary>روش محاسبه</summary>
+              <p class="hint">فروش هر غذا به تفکیک روش فروش سپیدز (نگاشت روش فروش → کانال ERP در «فروش کالا به تفکیک کانال»). بهای هر کانال = ردیف‌های سطح اول BOM پکیج فروش که در <b>هر کدام</b> از کانال‌های آن روش فعال‌اند (کانال خالی = همه)؛ ردیف «بسته‌بندی» جدا به‌عنوان «هزینه بسته‌بندی». BOM غیر پکیج = همه‌ی ردیف‌ها غذا. فودکاست ٪ = بها ÷ فروش خالص روزهای پوشش‌دار؛ روش‌های «بدون کانال» جدا و بیرون از جمع کانال‌ها.</p>
+            </details>
+          </div>
+          <ul class="warns cf-warns" id="cf-warns" hidden></ul>
+
+          <!-- نوار خلاصه: فودکاست ٪ کل، سه مبلغ فشرده و سهم بها از فروش -->
+          <div class="cf-sum" id="cf-kpis"></div>
+
+          <div class="cf-chgrid">
+            <section class="cf-panel" aria-labelledby="cf-cards-h">
+              <div class="cf-ph">
+                <h2 class="fc-h" id="cf-cards-h"><i class="ti ti-arrows-split-2" aria-hidden="true"></i>کانال‌ها</h2>
+                <button type="button" class="cf-allchip" id="cf-all" aria-pressed="true">همه</button>
+              </div>
+              <div class="cf-cards" id="cf-cards"></div>
+            </section>
+            <section class="cf-panel" aria-labelledby="cf-cmp-h">
+              <div class="cf-ph"><h2 class="fc-h" id="cf-cmp-h"><i class="ti ti-chart-bar" aria-hidden="true"></i>مقایسه‌ی فودکاست ٪</h2></div>
+              <div id="cf-chart"></div>
+            </section>
+          </div>
+
+          <section class="cf-panel cf-dishes" aria-labelledby="cf-dish-h">
+            <div class="tbl-tools">
+              <div class="left">
+                <h2 class="fc-h" id="cf-dish-h"><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i>غذاها</h2>
+                <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="cf-q" class="sr-only">جستجو</label><input id="cf-q" type="search" placeholder="جستجوی نام یا کد غذا"></div>
+              </div>
+              <span class="muted" id="cf-count"></span>
+            </div>
+            <div class="tbl-wrap"><table class="fc-table cf-dt">
+              <thead><tr>
+                <th data-cfcol="title"><button type="button" class="cf-sort" data-cfsort="title">غذا</button></th>
+                <th data-cfcol="ch" class="cf-c-ch"><button type="button" class="cf-sort" data-cfsort="ch">کانال</button></th>
+                <th data-cfcol="net" class="n"><button type="button" class="cf-sort" data-cfsort="net">فروش خالص</button></th>
+                <th data-cfcol="pct" class="n"><button type="button" class="cf-sort" data-cfsort="pct">فودکاست ٪</button></th>
+              </tr></thead>
+              <tbody id="cf-body"></tbody>
+            </table></div>
+            <div class="hf-pager" id="cf-pager"></div>
+          </section>
+
+          <details class="cf-panel cf-nobox" id="cf-nobox" hidden>
+            <summary><i class="ti ti-help-circle" aria-hidden="true"></i>روش‌های فروش بدون کانال <span class="cf-cnt" id="cf-ncount"></span><span class="muted">جدا؛ در جمع نیست</span></summary>
+            <p class="hint">روش‌هایی که به کانال ERP نگاشت نشده‌اند؛ در جمع کانال‌ها نیستند. بها با همه‌ی ردیف‌های BOM حساب شده است.</p>
+            <div class="tbl-wrap"><table class="fc-table cf-dt">
+              <thead><tr><th>غذا</th><th class="cf-c-ch">روش‌های فروش</th><th class="n">فروش خالص</th><th class="n">فودکاست ٪</th></tr></thead>
+              <tbody id="cf-nbody"></tbody>
+            </table></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- OPENING BALANCES (فی اولین انبارگردانی) -->
+    <section class="view" id="v-openings">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-clipboard-list"></i></span><div>
+          <h1>فی اولین انبارگردانی</h1>
+          <p class="sub">در «محاسبه داخل اپ»، میانگین متحرک هر ماده اولیه از گردش قلم موجودی انبار مبنا ساخته می‌شود. ورودِ «انبارگردانی» (موجودی ابتدای کار) با فی همین صفحه ارزش‌گذاری می‌شود؛ مقدارش را ERP می‌دهد. اگر برای کالایی فی وارد نشود، فی اولین خرید تأییدشده بعد از انبارگردانی مبنا می‌شود (با هشدار). نیمه‌ساخته‌ها (و هر کالای BOM‌دارِ موجود در انبار مبنا) هم میانگین خودشان را دارند: موجودی ابتدای کار با فی همین صفحه، و اگر فی وارد نشود با بهای BOM همان روز (با هشدار).</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="o-tpl"><i class="ti ti-download" aria-hidden="true"></i>دانلود قالب اکسل</button>
+        </div>
+      </div>
+      <div class="kpis" id="o-kpis"></div>
+      <div class="view-charts"><div class="card"><div class="card-head"><h2><i class="ti ti-chart-donut" aria-hidden="true"></i>وضعیت فی‌های ایمپورت‌شده</h2></div><div id="o-ch-status"></div></div></div>
+      <div class="card">
+        <h2><i class="ti ti-upload" aria-hidden="true"></i>ایمپورت فایل</h2>
+        <div class="row">
+          <div class="field" style="flex:1"><label for="o-file">فایل پرشده (xlsx)</label><input id="o-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>
+          <button class="btn primary" id="o-up"><i class="ti ti-upload" aria-hidden="true"></i>بارگذاری و ایمپورت</button>
+        </div>
+        <p class="hint">ستون‌ها: کد کالا | نام کالا | فی انبارگردانی (ریال، به ازای واحد پایه‌ی کالا). قالب، مواد اولیه‌ی انبار مبنا را دارد که اولین گردششان انبارگردانی است و هنوز فی ندارند، به‌علاوه‌ی کالاهای BOM‌دارِ (نیمه‌ساخته‌ی) انبار مبنا که هنوز فی ندارند. ایمپورت همه‌یا‌هیچ است؛ ایمپورت دوباره‌ی یک کالا ردیف قبلی را جایگزین می‌کند.</p>
+        <div class="status" id="o-status" role="status"></div>
+        <ul class="warns" id="o-errors" hidden></ul>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="tbl-tools">
+          <div class="left">
+            <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="o-q" class="sr-only">جستجو در فی‌ها</label><input id="o-q" type="search" placeholder="جستجوی نام یا کد کالا" data-filter="o-body"></div>
+          </div>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>کد کالا</th><th>نام کالا</th><th class="n">فی انبارگردانی (ریال)</th><th>وضعیت</th><th>ایمپورت</th><th></th></tr></thead>
+          <tbody id="o-body"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- MANUAL ITEM PRICES (قیمت دستی کالا) -->
+    <section class="view" id="v-manualprices">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-edit-circle"></i></span><div>
+          <h1>قیمت دستی</h1>
+          <p class="sub">بهای واحد پایه‌ی یک کالا (ریال به ازای واحد پایه‌ی کالا) از تاریخ اجرا به بعد. در همه‌ی فاکتورهای بعدی (حواله‌ی کالا، غذای پرسنلی، مصرف مرکز، فاکتور دستی و صدور خودکار شبانه) به‌جای قیمت روز استفاده می‌شود؛ ٪ افزایش مثل قبل روی آن اعمال می‌شود. فاکتورهای صادرشده تغییر نمی‌کنند. تغییر قیمت ردیف جدید می‌سازد و حذف فقط غیرفعال می‌کند (سابقه می‌ماند). وارد قیمت‌گذاری روز، کاردکس یا ERP نمی‌شود.</p></div>
+        </div>
+      </div>
+      <div class="kpis" id="mp-kpis"></div>
+      <div class="card">
+        <h2><i class="ti ti-plus" aria-hidden="true"></i>ثبت قیمت دستی</h2>
+        <div class="row">
+          <div class="field grow mpick" id="mp-pick" style="flex:2;min-width:240px;position:relative">
+            <label for="mp-q">کالا</label>
+            <input id="mp-q" type="search" role="combobox" aria-expanded="false" aria-controls="mp-list" aria-autocomplete="list" autocomplete="off" placeholder="جستجوی نام یا کد کالا">
+            <ul class="kp-list" id="mp-list" role="listbox" hidden></ul>
+          </div>
+          <div class="field" style="flex:1;min-width:150px"><label for="mp-price">بهای واحد پایه (ریال)</label><input id="mp-price" inputmode="decimal" dir="ltr" autocomplete="off"></div>
+          <div class="field"><label for="mp-from">از تاریخ</label><input id="mp-from" class="jdate" autocomplete="off" placeholder="۱۴۰۵/۰۸/۰۱"></div>
+          <div class="field" style="flex:1;min-width:160px"><label for="mp-note">توضیح (اختیاری)</label><input id="mp-note" maxlength="500" autocomplete="off"></div>
+          <button class="btn primary" id="mp-add"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره</button>
+        </div>
+        <p class="hint" id="mp-sel" data-nohint>کالایی انتخاب نشده.</p>
+        <div class="status" id="mp-status" role="status"></div>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="tbl-tools">
+          <div class="left">
+            <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="mp-fq" class="sr-only">جستجو در قیمت‌های دستی</label><input id="mp-fq" type="search" placeholder="جستجوی نام یا کد کالا" data-filter="mp-body"></div>
+            <label class="chk"><input type="checkbox" id="mp-inactive"> نمایش حذف‌شده‌ها</label>
+          </div>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>کد</th><th>کالا</th><th>واحد</th><th class="n">بهای واحد پایه</th><th>از تاریخ</th><th>وضعیت</th><th>ثبت</th><th>توضیح</th><th></th></tr></thead>
+          <tbody id="mp-body"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- INVOICE -->
+    <section class="view" id="v-invoice">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-file-plus"></i></span><div>
+          <h1>فاکتور دستی</h1>
+          <p class="sub">موارد استثنا؛ فاکتور شعبه بدون حواله‌ی انتقال. فاکتور حواله‌ها از «حواله انتقال و صدور فاکتور» صادر می‌شود.</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="i-clear"><i class="ti ti-plus" aria-hidden="true"></i>فاکتور جدید</button>
+        </div>
+      </div>
+      <div class="status" style="margin:0 0 14px">فاکتور دستی فقط برای موارد استثناست (کالایی که با حواله‌ی انتقال ERP ارسال نشده). اقلام از موجودی انبار مرکزی در تاریخ ارسال انتخاب می‌شوند و بهای واحد از قیمت‌های ذخیره‌شده‌ی روز مبنا و روش انتخابی برداشته می‌شود. <button type="button" class="btn ghost sm" data-goto="transfers"><i class="ti ti-truck-delivery" aria-hidden="true"></i>حواله‌های انتقال</button></div>
+      <div class="kpis" id="i-kpis"></div>
+      <div class="grid2">
+        <div class="card">
+          <h2><i class="ti ti-list-details" aria-hidden="true"></i>مشخصات فاکتور</h2>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="i-branch">شعبه گیرنده</label><select id="i-branch"></select></div>
+            <div class="field"><label for="i-kind">نوع فاکتور</label><select id="i-kind"><option value="goods">کالا</option><option value="staff_meal">غذای پرسنلی</option></select></div>
+            <div class="field"><label for="i-send">تاریخ ارسال</label><input id="i-send" class="jdate" autocomplete="off"></div>
+          </div>
+          <div class="gap"></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="i-pdate">روز مبنای قیمت</label><select id="i-pdate"></select></div>
+            <div class="field" style="flex:1"><label for="i-method">روش قیمت‌گذاری</label>
+              <select id="i-method"><option value="last">آخرین قیمت خرید</option><option value="avg">میانگین متحرک</option></select></div>
+          </div>
+          <div class="gap"></div>
+          <div class="field"><label for="i-note">توضیحات</label><textarea id="i-note" maxlength="1000"></textarea></div>
+        </div>
+        <div class="card">
+          <h2><i class="ti ti-receipt" aria-hidden="true"></i>خلاصه</h2>
+          <div class="kv" id="i-sum"></div>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="card-head">
+          <h2><i class="ti ti-building-warehouse" aria-hidden="true"></i>موجودی انبار مرکزی</h2>
+          <div class="search"><i class="ti ti-search" aria-hidden="true"></i><input id="i-pq" type="search" placeholder="جستجوی نام یا کد کالا" aria-label="جستجوی کالا"></div>
+        </div>
+        <div class="status" id="i-pstatus" role="status" style="margin:0 0 10px"></div>
+        <div class="tbl-wrap picker"><table>
+          <thead><tr><th>کد</th><th>کالا</th><th>نوع</th><th class="n">موجودی</th><th>واحد</th><th class="n">بهای واحد</th><th></th></tr></thead>
+          <tbody id="i-picker"></tbody></table></div>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <h2><i class="ti ti-package" aria-hidden="true"></i>اقلام فاکتور</h2>
+        <div class="mk-bar" id="i-mk-bar" hidden>
+          <div class="field"><label for="i-mk-all">٪ افزایش همه‌ی اقلام</label><input id="i-mk-all" class="mk-in" type="number" min="0" max="1000" step="0.01" inputmode="decimal" dir="ltr"></div>
+          <button type="button" class="btn sm" id="i-mk-apply"><i class="ti ti-percentage" aria-hidden="true"></i>اعمال به همه</button>
+          <p class="hint">داخلی: فاکتور شعبه و چاپ A5 فقط بهای واحد نهایی را نشان می‌دهند.</p>
+        </div>
+        <div class="tbl-wrap"><table class="lines">
+          <thead><tr><th>#</th><th>کد</th><th>کالا</th><th>واحد</th><th class="n">موجودی</th><th class="n">مقدار</th><th class="n" id="i-mk-th" hidden>٪ افزایش</th><th class="n">بهای واحد</th><th class="n">بهای کل</th><th></th></tr></thead>
+          <tbody id="i-lines"></tbody>
+          <tfoot><tr><td colspan="7" id="i-total-lbl" style="font-weight:700">جمع کل</td><td class="n" id="i-total" style="font-weight:800">۰</td><td></td></tr></tfoot>
+        </table></div>
+        <p class="hint">مقدار بیشتر از موجودی مجاز است و فقط با رنگ مشخص می‌شود. قیمت و جمع نهایی هنگام ذخیره روی سرور محاسبه می‌شود.</p>
+        <div class="btn-row">
+          <button class="btn ghost" id="i-preview"><i class="ti ti-eye" aria-hidden="true"></i>پیش‌نمایش چاپ</button>
+          <select class="paper-sel" data-paper aria-label="اندازه‌ی کاغذ چاپ"><option value="A5">A5</option><option value="A4">A4</option></select>
+          <button class="btn" id="i-saveprint"><i class="ti ti-printer" aria-hidden="true"></i>ذخیره و چاپ <span data-paper-lbl>A5</span></button>
+          <button class="btn primary" id="i-save"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره فاکتور</button>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <div id="i-inv-preview"></div>
+    </section>
+
+    <!-- TRANSFERS (حواله‌های انتقال ERP) -->
+    <section class="view" id="v-transfers">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-truck-delivery"></i></span><div>
+          <h1>حواله انتقال و صدور فاکتور</h1>
+          <p class="sub">حواله‌های انتقالِ تأییدشده‌ی انبار مرکزی در ERP به انبار شعب. هر حواله دقیقاً یک فاکتور شعبه می‌شود، با قیمت ذخیره‌شده‌ی روز حواله و روش انتخابی. از ERP فقط خوانده می‌شود.</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="t-issue" disabled><i class="ti ti-checks" aria-hidden="true"></i>صدور انتخاب‌شده‌ها</button>
+          <button class="btn primary" id="t-issueall" disabled><i class="ti ti-file-invoice" aria-hidden="true"></i>صدور همه</button>
+        </div>
+      </div>
+      <div class="kpis" id="t-kpis"></div>
+      <div class="view-charts"><div class="card"><div class="card-head"><h2><i class="ti ti-chart-donut" aria-hidden="true"></i>وضعیت حواله‌ها</h2></div><div id="t-ch-state"></div></div><div class="card"><div class="card-head"><h2><i class="ti ti-chart-bar" aria-hidden="true"></i>حواله‌های در انتظار به تفکیک مقصد</h2></div><div id="t-ch-branch"></div></div></div>
+      <div class="card">
+        <div class="filters">
+          <div class="field"><label for="t-from">از تاریخ حواله</label><input id="t-from" class="jdate" autocomplete="off"></div>
+          <div class="field"><label for="t-to">تا تاریخ حواله</label><input id="t-to" class="jdate" autocomplete="off"></div>
+          <div class="field grow"><label for="t-method">روش قیمت فاکتور</label>
+            <select id="t-method"><option value="avg">میانگین متحرک</option><option value="last">آخرین قیمت خرید</option></select></div>
+          <button class="btn" id="t-go"><i class="ti ti-refresh" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <div class="chips" data-from="t-from" data-to="t-to" data-go="t-go"></div>
+        <div class="status" id="t-status" role="status"></div>
+        <ul class="warns" id="t-result" hidden></ul>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="tbl-tools">
+          <div class="left">
+            <label for="t-state" class="sr-only">وضعیت حواله</label>
+            <select id="t-state" class="chip-src" data-chips="وضعیت حواله"><option value="">همه</option><option value="pending">در انتظار</option><option value="blocked">مسدود</option><option value="issued">صادرشده</option><option value="internal">داخلی</option><option value="cancelled">باطل‌شده</option></select>
+            <label for="t-branch" class="sr-only">شعبه / مقصد</label>
+            <select id="t-branch" class="tb-select"><option value="">همه شعب</option></select>
+            <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="t-q" class="sr-only">جستجوی شماره حواله</label><input id="t-q" type="search" placeholder="شماره حواله" data-filter="t-body" data-filter-cell="td[data-ref]" inputmode="numeric"></div>
+          </div>
+          <div class="muted" id="t-status-txt" role="status"></div>
+        </div>
+        <div class="tbl-wrap"><table class="transfers">
+          <thead><tr><th class="ck"><input type="checkbox" id="t-all" aria-label="انتخاب همه‌ی حواله‌های در انتظار"></th><th>شماره حواله</th><th>تاریخ</th><th>مقصد</th><th class="n">اقلام</th><th class="n">جمع (پیش‌نمایش)</th><th>وضعیت</th><th>توضیح</th><th></th></tr></thead>
+          <tbody id="t-body"></tbody></table></div>
+        <p class="hint">قیمت‌ها از قیمت ذخیره‌شده‌ی روز حواله برداشته می‌شوند (اگر نباشد، آخرین روز قبل از آن، با هشدار). حواله‌ی «مسدود» تا رفع دلیل صادر نمی‌شود و در انتظار می‌ماند.</p>
+      </div>
+    </section>
+
+    <!-- STAFF MEALS (غذای پرسنلی): ارسال به شعب، مصرف پرسنلی مرکز، اسناد صادرشده -->
+    <section class="view" id="v-meals">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-tools-kitchen-2"></i></span><div>
+          <h1>غذای پرسنلی</h1>
+          <p class="sub" id="m-sub">غذای پرسنلی از «انبار غذای پرسنلی» در ERP: ارسال به شعب با فاکتور جدا از فاکتور کالا، و مصرف پرسنلی مرکز با برآورد ریالی. قیمت هر غذا بهای BOM در قیمت ذخیره‌شده‌ی روز حواله است. از ERP فقط خوانده می‌شود.</p></div>
+        </div>
+      </div>
+      <div class="pills meal-tabs" role="tablist" aria-label="بخش‌های غذای پرسنلی">
+        <button type="button" role="tab" id="m-tab-sm" data-mtab="sm" aria-controls="m-pane-sm" aria-selected="true">ارسال به شعب</button>
+        <button type="button" role="tab" id="m-tab-cc" data-mtab="cc" aria-controls="m-pane-cc" aria-selected="false">مصرف پرسنلی مرکز</button>
+        <button type="button" role="tab" id="m-tab-sd" data-mtab="sd" aria-controls="m-pane-sd" aria-selected="false">اسناد صادرشده</button>
+      </div>
+
+      <!-- تب ۱: حواله‌های انتقال «انبار غذای پرسنلی» به شعب -->
+      <div class="meal-pane" id="m-pane-sm" role="tabpanel" aria-labelledby="m-tab-sm">
+        <div class="btn-row" style="margin:0 0 14px">
+          <button class="btn" id="sm-xls" disabled title="همان حواله‌های نمایش‌داده‌شده (بازه، روش، شعبه، وضعیت و جستجو) با ریز اقلام"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+          <button class="btn" id="sm-issue" disabled><i class="ti ti-checks" aria-hidden="true"></i>صدور انتخاب‌شده‌ها</button>
+          <button class="btn primary" id="sm-issueall" disabled><i class="ti ti-file-invoice" aria-hidden="true"></i>صدور همه</button>
+        </div>
+        <div class="kpis" id="sm-kpis"></div>
+        <div class="view-charts"><div class="card"><div class="card-head"><h2><i class="ti ti-chart-donut" aria-hidden="true"></i>وضعیت حواله‌های غذای پرسنلی</h2></div><div id="sm-ch-state"></div></div><div class="card"><div class="card-head"><h2><i class="ti ti-chart-bar" aria-hidden="true"></i>در انتظار به تفکیک شعبه</h2></div><div id="sm-ch-branch"></div></div></div>
+        <div class="card">
+          <div class="filters">
+            <div class="field"><label for="sm-from">از تاریخ حواله</label><input id="sm-from" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="sm-to">تا تاریخ حواله</label><input id="sm-to" class="jdate" autocomplete="off"></div>
+            <div class="field grow"><label for="sm-method">روش قیمت فاکتور</label>
+              <select id="sm-method"><option value="avg">میانگین متحرک</option><option value="last">آخرین قیمت خرید</option></select></div>
+            <button class="btn" id="sm-go"><i class="ti ti-refresh" aria-hidden="true"></i>نمایش</button>
+          </div>
+          <div class="chips" data-from="sm-from" data-to="sm-to" data-go="sm-go"></div>
+          <div class="status" id="sm-status" role="status"></div>
+          <ul class="warns" id="sm-result" hidden></ul>
+        </div>
+        <div class="gap"></div>
+        <!-- «٪ افزایش» یک‌جا روی حواله‌های انتخاب‌شده + فهرست قبل/بعد و پیش‌نمایش موقت (داخلی؛ فقط مدیر و مالی — app.js mkbRender) -->
+        <div class="card mkb" id="sm-mkb" hidden>
+          <div class="card-head"><h2><i class="ti ti-percentage" aria-hidden="true"></i>٪ افزایش قیمت فاکتورهای انتخاب‌شده</h2><span class="muted" id="sm-mkb-count" role="status"></span></div>
+          <div class="mk-bar">
+            <div class="field"><label for="sm-mkb-pct">٪ افزایش همه‌ی اقلام</label><input id="sm-mkb-pct" class="mk-in" type="number" min="0" max="1000" step="0.01" inputmode="decimal" dir="ltr" placeholder="0"></div>
+            <button type="button" class="btn sm primary" id="sm-mkb-apply" disabled><i class="ti ti-percentage" aria-hidden="true"></i>اعمال به انتخاب‌شده‌ها</button>
+            <button type="button" class="btn sm" id="sm-mkb-clear" disabled title="درصد این انتخاب‌ها به درصد پیش‌فرض تنظیمات برمی‌گردد"><i class="ti ti-arrow-back-up" aria-hidden="true"></i>بازگشت به پیش‌فرض</button>
+            <button type="button" class="btn sm ghost" id="sm-mkb-prev" disabled><i class="ti ti-eye" aria-hidden="true"></i>پیش‌نمایش موقت</button>
+            <button type="button" class="btn sm ghost" id="sm-mkb-xls" disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>اکسل قبل/بعد</button>
+            <p class="hint">داخلی — فقط مدیریت و مالی. درصد روی تک‌تک اقلام هر حواله‌ی تیک‌خورده اعمال می‌شود و با «صدور انتخاب‌شده‌ها» یا «صدور» همان ردیف صادر می‌شود («صدور همه» درصد پیش‌فرض را می‌گیرد). فاکتور شعبه، چاپ A5 و اکسل شعبه فقط بهای واحد نهایی را دارند.</p>
+          </div>
+          <div id="sm-mkb-list"></div>
+        </div>
+        <div class="gap mkb-gap"></div>
+        <div class="card">
+          <div class="tbl-tools">
+            <div class="left">
+              <label for="sm-state" class="sr-only">وضعیت حواله</label>
+              <select id="sm-state" class="chip-src" data-chips="وضعیت حواله"><option value="">همه</option><option value="pending">در انتظار</option><option value="blocked">مسدود</option><option value="issued">صادرشده</option><option value="internal">داخلی</option><option value="cancelled">باطل‌شده</option></select>
+              <label for="sm-branch" class="sr-only">شعبه / مقصد</label>
+              <select id="sm-branch" class="tb-select"><option value="">همه شعب</option></select>
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="sm-q" class="sr-only">جستجوی شماره حواله</label><input id="sm-q" type="search" placeholder="شماره حواله" data-filter="sm-body" data-filter-cell="td[data-ref]" inputmode="numeric"></div>
+            </div>
+            <div class="muted" id="sm-status-txt" role="status"></div>
+          </div>
+          <div class="tbl-wrap"><table class="transfers">
+            <thead><tr><th class="ck"><input type="checkbox" id="sm-all" aria-label="انتخاب همه‌ی حواله‌های در انتظار"></th><th>شماره حواله</th><th>تاریخ</th><th>مقصد</th><th class="n">اقلام</th><th class="n">جمع (پیش‌نمایش)</th><th>وضعیت</th><th>توضیح</th><th></th></tr></thead>
+            <tbody id="sm-body"></tbody></table></div>
+          <p class="hint">هر حواله‌ی انتقالِ تأییدشده از انبار غذای پرسنلی به یک شعبه = یک «فاکتور غذای پرسنلی ارسالی به شعبه» (شماره SM-…)، جدا از فاکتور کالا. غذایی که BOM ندارد در قیمت‌های ذخیره‌شده نیست و حواله‌اش «مسدود» می‌ماند. حواله به انبار غیرشعبه «داخلی» است و فاکتور نمی‌شود.</p>
+        </div>
+      </div>
+
+      <!-- تب ۲: حواله‌های «ملزومات مصرفی» همان انبار = مصرف پرسنلی مرکز -->
+      <div class="meal-pane" id="m-pane-cc" role="tabpanel" aria-labelledby="m-tab-cc" hidden>
+        <div class="btn-row" style="margin:0 0 14px">
+          <button class="btn" id="cc-xls" disabled title="همان حواله‌های نمایش‌داده‌شده (بازه، روش، وضعیت و جستجو) با ریز اقلام"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+          <button class="btn" id="cc-issue" disabled><i class="ti ti-checks" aria-hidden="true"></i>ثبت برآورد انتخاب‌شده‌ها</button>
+          <button class="btn primary" id="cc-issueall" disabled><i class="ti ti-calculator" aria-hidden="true"></i>ثبت برآورد همه</button>
+        </div>
+        <div class="kpis" id="cc-kpis"></div>
+        <div class="view-charts"><div class="card"><div class="card-head"><h2><i class="ti ti-chart-bar" aria-hidden="true"></i>جمع ریالی ماهانه‌ی مصرف پرسنلی مرکز</h2><span class="muted">برآوردهای ثبت‌شده‌ی فعال، سال جاری</span></div><div id="cc-ch-month"></div></div><div class="card"><div class="card-head"><h2><i class="ti ti-chart-donut" aria-hidden="true"></i>وضعیت حواله‌های مصرف مرکز</h2></div><div id="cc-ch-state"></div></div></div>
+        <div class="card">
+          <div class="filters">
+            <div class="field"><label for="cc-from">از تاریخ حواله</label><input id="cc-from" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="cc-to">تا تاریخ حواله</label><input id="cc-to" class="jdate" autocomplete="off"></div>
+            <div class="field grow"><label for="cc-method">روش قیمت برآورد</label>
+              <select id="cc-method"><option value="avg">میانگین متحرک</option><option value="last">آخرین قیمت خرید</option></select></div>
+            <button class="btn" id="cc-go"><i class="ti ti-refresh" aria-hidden="true"></i>نمایش</button>
+          </div>
+          <div class="chips" data-from="cc-from" data-to="cc-to" data-go="cc-go"></div>
+          <div class="status" id="cc-status" role="status"></div>
+          <ul class="warns" id="cc-result" hidden></ul>
+        </div>
+        <div class="gap"></div>
+        <div class="card">
+          <div class="tbl-tools">
+            <div class="left">
+              <label for="cc-state" class="sr-only">وضعیت حواله</label>
+              <select id="cc-state" class="chip-src" data-chips="وضعیت حواله"><option value="">همه</option><option value="pending">در انتظار</option><option value="blocked">مسدود</option><option value="issued">ثبت‌شده</option><option value="cancelled">باطل‌شده</option></select>
+              <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="cc-q" class="sr-only">جستجوی شماره حواله</label><input id="cc-q" type="search" placeholder="شماره حواله" data-filter="cc-body" data-filter-cell="td[data-ref]" inputmode="numeric"></div>
+            </div>
+            <div class="muted" id="cc-status-txt" role="status"></div>
+          </div>
+          <div class="tbl-wrap"><table class="transfers">
+            <thead><tr><th class="ck"><input type="checkbox" id="cc-all" aria-label="انتخاب همه‌ی حواله‌های در انتظار"></th><th>شماره حواله</th><th>تاریخ</th><th>گیرنده</th><th class="n">اقلام</th><th class="n">برآورد ریالی</th><th>وضعیت</th><th>توضیح</th><th></th></tr></thead>
+            <tbody id="cc-body"></tbody></table></div>
+          <p class="hint">هر حواله‌ی تأییدشده‌ی «ملزومات مصرفی» از انبار غذای پرسنلی = یک سند «برآورد ریالی مصرف پرسنلی مرکز» (شماره CC-…، گیرنده «مرکز»). فاکتور شعبه نیست و ٪ افزایش ندارد. هدف حواله در «تنظیمات و اتصال» تعیین می‌شود.</p>
+        </div>
+      </div>
+
+      <!-- تب ۳: اسناد صادرشده‌ی غذای پرسنلی و مصرف مرکز -->
+      <div class="meal-pane" id="m-pane-sd" role="tabpanel" aria-labelledby="m-tab-sd" hidden>
+        <div class="btn-row" style="margin:0 0 14px">
+          <button class="btn" id="sd-xls" title="اسناد همین فیلترها (نوع، وضعیت، شعبه، بازه): ریز فاکتورها، خلاصه و اقلام"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+        </div>
+        <div class="kpis" id="sd-kpis"></div>
+        <div class="view-charts"><div class="card"><div class="card-head"><h2><i class="ti ti-chart-bar" aria-hidden="true"></i>جمع اسناد فعال هر گیرنده</h2></div><div id="sd-ch-branch"></div></div><div class="card"><div class="card-head"><h2><i class="ti ti-chart-donut" aria-hidden="true"></i>نوع اسناد</h2></div><div id="sd-ch-src"></div></div></div>
+        <div class="card">
+          <div class="filters">
+            <div class="field"><label for="sd-from">از تاریخ ارسال</label><input id="sd-from" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="sd-to">تا تاریخ ارسال</label><input id="sd-to" class="jdate" autocomplete="off"></div>
+            <div class="field grow"><label for="sd-branch">شعبه</label><select id="sd-branch"><option value="">همه شعب</option></select></div>
+            <button class="btn primary" id="sd-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+          </div>
+          <div class="chips" data-from="sd-from" data-to="sd-to" data-go="sd-go"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card">
+          <div class="tbl-tools">
+            <div class="left">
+              <label for="sd-kind" class="sr-only">نوع سند</label>
+              <select id="sd-kind" class="chip-src" data-chips="نوع سند"><option value="">همه</option><option value="staff_meal">غذای پرسنلی</option><option value="center_consumption">مصرف مرکز</option></select>
+              <label for="sd-status" class="sr-only">وضعیت</label>
+              <select id="sd-status" class="chip-src" data-chips="وضعیت"><option value="">همه</option><option value="Active">فعال</option><option value="Cancelled">باطل شده</option></select>
+            </div>
+            <div class="muted" id="sd-status-txt" role="status"></div>
+          </div>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>شماره</th><th>تاریخ صدور</th><th>تاریخ ارسال</th><th>گیرنده</th><th>نوع</th><th>روش</th><th>منبع</th><th class="n">تعداد اقلام</th><th class="n">مبلغ کل</th><th>وضعیت</th><th></th></tr></thead>
+            <tbody id="sd-body"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INVOICES -->
+    <section class="view" id="v-invoices">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-file-invoice"></i></span><div>
+          <h1>فاکتورهای صادرشده</h1>
+          <p class="sub">مشاهده، چاپ دوباره، ابطال و خروجی اکسل فاکتورهای شعب. فاکتور ذخیره‌شده ویرایش نمی‌شود؛ برای اصلاح، باطل و دوباره صادر کنید.</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn primary" id="l-cj" type="button"><i class="ti ti-files" aria-hidden="true"></i>فاکتور تجمیعی</button>
+          <button class="btn" id="l-xls"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+        </div>
+      </div>
+      <div class="kpis" id="l-kpis"></div>
+      <div class="view-charts"><div class="card"><div class="card-head"><h2><i class="ti ti-chart-bar" aria-hidden="true"></i>جمع فاکتورهای فعال هر شعبه</h2></div><div id="l-ch-branch"></div></div><div class="card"><div class="card-head"><h2><i class="ti ti-chart-donut" aria-hidden="true"></i>نوع و منبع فاکتورها</h2></div><div id="l-ch-src"></div></div></div>
+      <div class="card">
+        <div class="filters">
+          <div class="field"><label for="l-from">از تاریخ ارسال</label><input id="l-from" class="jdate" autocomplete="off"></div>
+          <div class="field"><label for="l-to">تا تاریخ ارسال</label><input id="l-to" class="jdate" autocomplete="off"></div>
+          <div class="field grow"><label for="l-branch">شعبه</label><select id="l-branch"><option value="">همه شعب</option></select></div>
+          <button class="btn primary" id="l-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <div class="chips" data-from="l-from" data-to="l-to" data-go="l-go"></div>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="tbl-tools">
+          <div class="left">
+            <label for="l-status" class="sr-only">وضعیت</label>
+            <select id="l-status" class="chip-src" data-chips="وضعیت"><option value="">همه</option><option value="Active">فعال</option><option value="Cancelled">باطل شده</option></select>
+            <label for="l-kind" class="sr-only">نوع فاکتور</label>
+            <select id="l-kind" class="chip-src" data-chips="نوع"><option value="">همه</option><option value="goods">کالا</option><option value="staff_meal">غذای پرسنلی</option><option value="center_consumption">مصرف مرکز</option></select>
+          </div>
+          <div class="muted" id="l-status-txt" role="status"></div>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>شماره</th><th>تاریخ صدور</th><th>تاریخ ارسال</th><th>شعبه / گیرنده</th><th>نوع</th><th>روش</th><th>منبع</th><th class="n">تعداد اقلام</th><th class="n">مبلغ کل</th><th>وضعیت</th><th></th></tr></thead>
+          <tbody id="l-body"></tbody></table></div>
+      </div>
+      <div class="gap"></div>
+      <!-- «فاکتورهای تجمیعی»: سند جدا؛ فاکتورهای بالا تغییر نمی‌کنند و گزارش‌ها فقط آن‌ها را می‌شمارند -->
+      <div class="card" id="cj-card">
+        <div class="card-head"><h2><i class="ti ti-files" aria-hidden="true"></i>فاکتورهای تجمیعی</h2><div class="muted" id="cj-status-txt" role="status"></div></div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>شماره</th><th>تاریخ صدور</th><th>دوره</th><th>شعبه</th><th>نوع</th><th class="n">تعداد فاکتور</th><th class="n">مبلغ کل</th><th>وضعیت</th><th></th></tr></thead>
+          <tbody id="cj-body"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="view" id="v-history">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-history"></i></span><div>
+          <h1>سابقه قیمت‌ها</h1>
+          <p class="sub">قیمت ذخیره‌شده‌ی هر نیمه‌ساخته، محصول نهایی و ماده اولیه، روز به روز.</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="h-xls"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+        </div>
+      </div>
+      <div class="kpis" id="h-kpis"></div>
+      <div class="view-charts"><div class="card"><div class="card-head"><h2><i class="ti ti-chart-line" aria-hidden="true"></i>روند قیمت محصول جستجوشده</h2></div><div id="h-ch-trend"></div></div></div>
+      <div class="card">
+        <div class="filters">
+          <div class="field"><label for="h-from">از تاریخ</label><input id="h-from" class="jdate" autocomplete="off"></div>
+          <div class="field"><label for="h-to">تا تاریخ</label><input id="h-to" class="jdate" autocomplete="off"></div>
+          <div class="field grow"><label for="h-q">محصول</label><input id="h-q" type="search" placeholder="همه محصولات (نام یا کد)"></div>
+          <button class="btn primary" id="h-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <div class="chips" data-from="h-from" data-to="h-to" data-go="h-go"></div>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="tbl-tools">
+          <div class="left">
+            <label for="h-type" class="sr-only">نوع محصول</label>
+            <select id="h-type" class="chip-src" data-chips="نوع محصول"><option value="all">همه</option><option value="semi">نیمه‌ساخته</option><option value="final">نهایی</option><option value="raw">ماده اولیه</option></select>
+          </div>
+          <div class="muted" id="h-status" role="status"></div>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>تاریخ</th><th>کد</th><th>محصول</th><th>نوع</th><th>واحد</th><th class="n c-last">آخرین قیمت خرید</th><th class="n c-avg">میانگین متحرک</th></tr></thead>
+          <tbody id="h-body"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- KARDEX (کاردکس قیمت کالا) -->
+    <section class="view" id="v-kardex">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-list-search"></i></span><div>
+          <h1>کاردکس قیمت کالا</h1>
+          <p class="sub">قیمت یک کالا چطور ساخته شده: برای ماده‌ی اولیه، هر ورود و خروج انبار مبنا با فی و منبع فی و میانگین متحرک جاری (همان محاسبه‌ی قیمت‌گذاری روز)؛ برای نیمه‌ساخته و نهایی‌ای که در انبار مبنا گردش دارد، همان ریز اسناد با «بهای BOM روز» برای تولید/انتقال؛ و در نمای «روزهای ذخیره‌شده (BOM)»، قیمت ذخیره‌شده‌ی هر روز با درخت BOM همان روز.</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="k-xls" disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+        </div>
+      </div>
+      <div class="kpis" id="k-kpis"></div>
+      <div class="view-charts"><div class="card"><div class="card-head"><h2><i class="ti ti-chart-line" aria-hidden="true"></i>روند میانگین متحرک</h2></div><div id="k-ch"></div></div></div>
+      <div class="card">
+        <div class="filters">
+          <div class="field grow kpick">
+            <label for="k-q">کالا</label>
+            <input id="k-q" type="search" autocomplete="off" placeholder="جستجوی نام یا کد کالا" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="k-list">
+            <ul class="kp-list" id="k-list" role="listbox" aria-label="کالاها" hidden></ul>
+          </div>
+          <div class="field"><label for="k-from">از تاریخ</label><input id="k-from" class="jdate" autocomplete="off"></div>
+          <div class="field"><label for="k-to">تا تاریخ</label><input id="k-to" class="jdate" autocomplete="off"></div>
+          <button class="btn primary" id="k-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <div class="chips" data-from="k-from" data-to="k-to" data-go="k-go"></div>
+        <div class="status" id="k-status" role="status"></div>
+        <ul class="warns" id="k-warn" hidden></ul>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="tbl-tools">
+          <div class="left" id="k-viewbox">
+            <label for="k-view" class="sr-only">نمای کاردکس</label>
+            <select id="k-view" class="chip-src" data-chips="نمای کاردکس"><option value="details">ریز اسناد</option><option value="daily">خلاصه‌ی روزانه</option></select>
+          </div>
+          <div class="muted" id="k-cur"></div>
+        </div>
+        <div class="tbl-wrap"><table class="kardex">
+          <thead id="k-head"></thead>
+          <tbody id="k-body"></tbody></table></div>
+        <p class="hint" id="k-hint"></p>
+      </div>
+    </section>
+
+    <!-- «فروش کالا به تفکیک کانال» (فاز A هزینه‌ی کانال) — فقط از api/sepidz-channel-sales (دیتابیس اپ). منطق در js/chsales.js.
+         داده با همان «دریافت فروش کالا از سپیدز» (تب «فودکاست ٪ (سپیدز)» و دریافت شبانه) پر می‌شود. -->
+    <section class="view" id="v-chsales">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-arrows-split-2"></i></span><div>
+          <h1>فروش کالا به تفکیک کانال</h1>
+          <p class="sub">فروش هر کالای سپیدز به تفکیک «روش فروش» فاکتور (گزارش «مرور فروش» سپیدز، فاکتورهای باطل‌شده بیرون) و کانال ERP نگاشت‌شده‌ی آن. فروش خالص = ناخالص − تخفیف (بدون مالیات، سرویس و کرایه)، همان قاعده‌ی «فودکاست ٪ (سپیدز)». فقط برای بررسی؛ هیچ عددی از فودکاست فعلی را تغییر نمی‌دهد.</p></div>
+        </div>
+      </div>
+      <div class="kpis" id="cs-kpis"></div>
+      <div class="card">
+        <div class="filters">
+          <div class="field"><label for="cs-from">از تاریخ</label><input id="cs-from" class="jdate" autocomplete="off"></div>
+          <div class="field"><label for="cs-to">تا تاریخ</label><input id="cs-to" class="jdate" autocomplete="off"></div>
+          <div class="field grow"><label for="cs-branch">شعبه</label><select id="cs-branch"><option value="">همه‌ی شعب</option></select></div>
+          <button class="btn primary" id="cs-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <div class="chips" data-from="cs-from" data-to="cs-to" data-go="cs-go"></div>
+        <p class="hint">داده با «دریافت فروش کالا از سپیدز» (تب «فودکاست ٪ (سپیدز)» صفحه‌ی «محاسبات بهای تمام‌شده») و دریافت شبانه پر می‌شود. «نامشخص» = ردیف کالایی که فاکتورش در همان روز و شعبه پیدا نشد. «بدون کانال» در هزینه‌ی کانال نمی‌آید.</p>
+        <div class="status" id="cs-status" role="status"></div>
+        <ul class="warns" id="cs-warn" hidden></ul>
+      </div>
+      <div class="gap"></div>
+      <div id="cs-body" hidden>
+        <div class="card">
+          <div class="card-head"><h2><i class="ti ti-chart-pie" aria-hidden="true"></i>جمع به تفکیک کانال ERP</h2></div>
+          <div class="tbl-wrap"><table class="cs-tbl">
+            <thead><tr><th>کانال ERP</th><th>روش‌های فروش سپیدز</th><th class="n">مقدار</th><th class="n">فروش خالص</th><th class="n">سهم ٪</th></tr></thead>
+            <tbody id="cs-groups"></tbody></table></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card">
+          <div class="card-head"><h2><i class="ti ti-list-details" aria-hidden="true"></i>روش‌های فروش سپیدز</h2></div>
+          <div class="tbl-wrap"><table class="cs-tbl">
+            <thead><tr><th>روش فروش</th><th>کانال ERP</th><th class="n">مقدار</th><th class="n">ناخالص</th><th class="n">تخفیف</th><th class="n">فروش خالص</th></tr></thead>
+            <tbody id="cs-methods"></tbody></table></div>
+          <p class="hint">برای دیدن کالاهای یک روش فروش، روی ردیف آن بزنید.</p>
+        </div>
+        <div class="gap"></div>
+        <div class="card" id="cs-items-card" hidden>
+          <div class="card-head"><h2 id="cs-items-h">کالاها</h2></div>
+          <div class="tbl-wrap"><table class="cs-tbl">
+            <thead><tr><th>کد سپیدز</th><th>کالا</th><th class="n">مقدار</th><th class="n">ناخالص</th><th class="n">تخفیف</th><th class="n">فروش خالص</th></tr></thead>
+            <tbody id="cs-items"></tbody></table></div>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="card-head"><h2><i class="ti ti-arrows-exchange" aria-hidden="true"></i>نگاشت روش فروش سپیدز به کانال ERP</h2></div>
+        <p class="hint">هر روش فروش سپیدز به یک یا چند کانال ERP (کانال‌های ردیف‌های BOM پکیج فروش). روش بدون کانال («بدون کانال») ذخیره می‌شود ولی در هزینه‌ی کانال نمی‌آید. روش فروش تازه‌ای که در داده دیده شود تا نگاشت نشود «بدون کانال» است.</p>
+        <div class="status" id="cs-map-status" role="status"></div>
+        <div class="tbl-wrap"><table class="cs-tbl cs-map">
+          <thead><tr><th>روش فروش سپیدز</th><th>کانال‌های ERP</th><th>آخرین فروش</th></tr></thead>
+          <tbody id="cs-map"></tbody></table></div>
+        <div class="btn-row" data-csw hidden><button class="btn primary" id="cs-map-save"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره‌ی نگاشت کانال‌ها</button></div>
+      </div>
+    </section>
+
+    <!-- SALES vs SHIPPED (مقایسه فروش و بهای ارسالی) — فروش از سپیدز (ذخیره‌شده در اپ)، بهای ارسالی از فاکتورهای فعال شعب -->
+    <section class="view" id="v-sales">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-chart-arrows-vertical"></i></span><div>
+          <h1>مقایسه فروش و بهای ارسالی</h1>
+          <p class="sub">فروش خالص هر شعبه از سپیدز (جمع قابل پرداخت منهای مالیات و کرایه، به‌علاوه‌ی جمع تخفیف) در برابر جمع فاکتورهای فعال ارسالی از انبار مرکزی به همان شعبه (بر اساس تاریخ ارسال)، و «بهای ارسالی به فروش ٪».</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="sa-xls" disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+          <button class="btn" id="sa-fetch-open" aria-expanded="false" aria-controls="sa-fetchbox"><i class="ti ti-cloud-download" aria-hidden="true"></i>دریافت فروش</button>
+        </div>
+      </div>
+      <div class="kpis" id="sa-kpis"></div>
+      <div class="card">
+        <div class="filters">
+          <div class="field"><label for="sa-from">از تاریخ</label><input id="sa-from" class="jdate" autocomplete="off"></div>
+          <div class="field"><label for="sa-to">تا تاریخ</label><input id="sa-to" class="jdate" autocomplete="off"></div>
+          <div class="field grow"><label for="sa-branch">شعبه</label><select id="sa-branch"><option value="">همه‌ی شعب</option></select></div>
+          <button class="btn primary" id="sa-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+        </div>
+        <div class="chips" data-from="sa-from" data-to="sa-to" data-go="sa-go"></div>
+        <div class="sa-opts">
+          <div class="field"><label for="sa-gran">دوره‌ی نمودار</label>
+            <select id="sa-gran" class="chip-src" data-chips="دوره‌ی نمودار"><option value="daily">روزانه</option><option value="weekly">هفتگی</option><option value="monthly">ماهانه</option></select></div>
+          <label class="chk"><input type="checkbox" id="sa-meal"> شامل غذای پرسنلی</label>
+          <label class="chk"><input type="checkbox" id="sa-credit" checked> شامل فروش اعتباری (بدهکاری)</label>
+        </div>
+        <div class="sa-fetch" id="sa-fetchbox" hidden>
+          <h3><i class="ti ti-cloud-download" aria-hidden="true"></i>دریافت فروش از سپیدز</h3>
+          <div class="filters">
+            <div class="field"><label for="sa-ffrom">از تاریخ</label><input id="sa-ffrom" class="jdate" autocomplete="off"></div>
+            <div class="field"><label for="sa-fto">تا تاریخ</label><input id="sa-fto" class="jdate" autocomplete="off"></div>
+            <button class="btn primary" id="sa-fstart"><i class="ti ti-player-play" aria-hidden="true"></i>شروع دریافت</button>
+          </div>
+          <p class="hint">هر روز یک درخواست فقط‌خواندنی به سپیدز؛ بازه‌ی بلندتر از ۹۳ روز خودکار در بخش‌های پیاپی ۹۳ روزه دریافت می‌شود. دریافت دوباره‌ی یک روز، فروش همان روز را به‌روز می‌کند و تکراری نمی‌سازد. فروش دیروز هر شب خودکار دریافت می‌شود.</p>
+          <div class="progress" id="sa-fprog" hidden><b></b></div>
+          <div class="status" id="sa-fstatus" role="status"></div>
+        </div>
+        <div class="status" id="sa-status" role="status"></div>
+        <ul class="warns" id="sa-warn" hidden></ul>
+      </div>
+      <div class="gap"></div>
+      <div id="sa-empty"></div>
+      <div id="sa-body" hidden>
+        <div class="card sa-main">
+          <div class="card-head">
+            <h2><i class="ti ti-chart-area-line" aria-hidden="true"></i>فروش خالص و بهای ارسالی</h2>
+            <div class="field sa-chb"><label for="sa-chb" class="sr-only">شعبه‌ی نمودار</label><select id="sa-chb"></select></div>
+          </div>
+          <div id="sa-ch-main"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="view-charts">
+          <div class="card"><div class="card-head"><h2><i class="ti ti-percentage" aria-hidden="true"></i>بهای ارسالی به فروش ٪ <small class="muted" id="sa-pct-who"></small></h2></div><div id="sa-ch-pct"></div></div>
+          <div class="card"><div class="card-head"><h2><i class="ti ti-chart-bar" aria-hidden="true"></i>بهای ارسالی به فروش ٪ هر شعبه در بازه</h2></div><div id="sa-ch-bars"></div></div>
+        </div>
+        <div class="card">
+          <div class="tbl-tools">
+            <div class="left"><h2 style="margin:0"><i class="ti ti-table" aria-hidden="true"></i>مقایسه‌ی شعب</h2></div>
+            <div class="muted" id="sa-cur"></div>
+          </div>
+          <div class="tbl-wrap"><table class="sa-tbl">
+            <thead><tr><th>شعبه</th><th>شعبه در سپیدز</th><th class="n">فروش خالص</th><th class="n">اعتباری (بدهکاری)</th><th class="n">بهای ارسالی</th><th class="n">بهای ارسالی به فروش ٪</th><th class="n">روزهای فروش</th></tr></thead>
+            <tbody id="sa-tbody"></tbody>
+            <tfoot id="sa-tfoot"></tfoot></table></div>
+          <p class="hint">برای دیدن نمودار یک شعبه، روی ردیف آن بزنید. فاکتورهای باطل‌شده و «برآورد مصرف پرسنلی مرکز» هرگز در بهای ارسالی نیستند.</p>
+        </div>
+      </div>
+      <!-- «تأیید نهایی فاکتورها» — api/invoice-period-approvals (Admin و Finance): شعبه × ماه شمسی؛ داشبورد شعبه فقط ماه‌های تأییدشده را می‌بیند -->
+      <div class="gap"></div>
+      <div class="card" id="ap-card" hidden>
+        <div class="card-head">
+          <h2><i class="ti ti-rosette-discount-check" aria-hidden="true"></i>تأیید نهایی فاکتورها</h2>
+          <div class="field ap-year"><label for="ap-year" class="sr-only">سال</label><select id="ap-year"></select></div>
+        </div>
+        <p class="hint">با تأیید نهایی یک ماه برای یک شعبه، آن شعبه در داشبورد خودش «فروش در برابر مواد ارسالی از مرکز» همان ماه را می‌بیند. ماه‌های تأییدنشده برای شعبه «در انتظار تأیید نهایی»اند. با «لغو تأیید» ماه دوباره از دید شعبه پنهان می‌شود.</p>
+        <div class="status" id="ap-status" role="status"></div>
+        <div class="tbl-wrap"><table class="ap-tbl" id="ap-grid">
+          <thead id="ap-thead"></thead>
+          <tbody id="ap-tbody"></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="view pcv" id="v-purchase-variance">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-chart-waterfall"></i></span>
+          <div><h1>علت تغییر هزینه خرید</h1>
+            <p class="sub">فاکتورهای خرید تأییدشده پس از تخفیف، پیش از مالیات و برگشتی</p>
+          </div>
+        </div>
+      </div>
+      <div class="card pcv-inputs">
+        <form class="filters" id="pcv-search-form">
+          <div class="field pcv-search">
+            <label for="pcv-search">نام یا کد کالا</label>
+            <input id="pcv-search" type="search" value="مرغ" maxlength="80" autocomplete="off">
+          </div>
+          <button class="btn" type="submit"><i class="ti ti-search" aria-hidden="true"></i>جست‌وجو</button>
+        </form>
+        <p id="pcv-search-status" class="muted" role="status"></p>
+        <details class="pcv-picker" id="pcv-picker">
+          <summary class="btn" id="pcv-picker-trigger"><span id="pcv-picker-label">انتخاب کالا</span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+          <ul id="pcv-items" class="pcv-items" aria-label="کالاهای پیدا شده"></ul>
+        </details>
+        <div id="pcv-selected" class="pcv-selected" aria-label="کالاهای انتخاب‌شده"></div>
+        <form class="filters" id="pcv-run-form">
+          <div class="field"><label for="pcv-month">ماه گزارش</label><select id="pcv-month"></select></div>
+          <button class="btn primary" type="submit" id="pcv-run" disabled><i class="ti ti-calculator" aria-hidden="true"></i>مقایسه با ماه قبل</button>
+        </form>
+        <p id="pcv-status" class="muted" role="status"></p>
+      </div>
+      <div id="pcv-result" hidden></div>
+    </section>
+
+    <!-- «گزارش وضعیت ERP» — api/erp-status-report: گزارش ذخیره‌شده‌ی هر ماه شمسی / بازه (Admin، Finance، Viewer بدون مبالغ)؛ «محاسبه» فقط Admin و Finance (GET از ERP) -->
+    <section class="view" id="v-erpstatus">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-report-analytics"></i></span><div>
+          <h1>گزارش وضعیت ERP</h1>
+          <p class="sub">استفاده از ERP در هر دوره: اسناد به تفکیک نوع، هدف و وضعیت، انبارها و شعب، داده‌های پایه و موجودی. اعداد مستقیم از API سیستم خوانده و برای هر دوره ذخیره می‌شوند؛ باز کردن گزارش ذخیره‌شده فوری است.</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="es-print" disabled><i class="ti ti-printer" aria-hidden="true"></i>چاپ</button>
+          <button class="btn" id="es-xls" disabled><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
+        </div>
+      </div>
+      <div class="card es-ctrl">
+        <div class="filters">
+          <div class="field"><label for="es-type">نوع دوره</label>
+            <select id="es-type" class="chip-src" data-chips="نوع دوره"><option value="month">ماه شمسی</option><option value="range">بازه‌ی دلخواه</option></select></div>
+          <div class="field" id="es-month-f"><label for="es-month">ماه</label><select id="es-month"></select></div>
+          <div class="field" id="es-from-f" hidden><label for="es-from">از تاریخ</label><input id="es-from" class="jdate" autocomplete="off"></div>
+          <div class="field" id="es-to-f" hidden><label for="es-to">تا تاریخ</label><input id="es-to" class="jdate" autocomplete="off"></div>
+          <button class="btn" id="es-go"><i class="ti ti-eye" aria-hidden="true"></i>نمایش</button>
+          <button class="btn primary" id="es-run" hidden><i class="ti ti-player-play" aria-hidden="true"></i><span>محاسبه</span></button>
+        </div>
+        <div class="progress" id="es-prog" hidden><b></b></div>
+        <div class="status" id="es-status" role="status"></div>
+        <div class="es-saved" id="es-saved" hidden></div>
+        <div class="es-banner es-running" id="es-running" role="status" hidden><span>در حال محاسبه… گزارش این دوره در حال خواندن از ERP است.</span> <button type="button" class="btn ghost sm" id="es-reload"><i class="ti ti-refresh" aria-hidden="true"></i>بارگذاری دوباره</button></div>
+      </div>
+      <div class="gap"></div>
+      <div id="es-empty"></div>
+      <div id="es-body" hidden>
+        <div class="es-banner" id="es-cur" role="note" hidden></div>
+        <div class="es-fail" id="es-fail" role="alert" hidden></div>
+        <div class="card es-head">
+          <div class="es-meta" id="es-meta"></div>
+          <div class="es-cmp" id="es-cmp-box" hidden>
+            <label for="es-cmp">مبنای Δ کاشی‌ها</label>
+            <select id="es-cmp"><option value="period">دوره‌ی قبل</option><option value="run">محاسبه‌ی قبلی همین دوره</option></select>
+          </div>
+          <div class="es-tiles" id="es-tiles"></div>
+          <p class="hint" id="es-cmp-note" hidden></p>
+        </div>
+        <ul class="warns" id="es-warn" hidden></ul>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s1">
+          <h2><i class="ti ti-link" aria-hidden="true"></i>۱. پیوند اسناد و درصد گپ</h2>
+          <p class="hint">هر ردیف نشان می‌دهد چند درصد از اسناد تأییدشده (یا ردیف‌های کالا) به سند بعدی وصل‌اند. نوار سبز = وصل‌شده، نوار قرمز = گپ. «تخمینی» = پیوندی که ERP شناسه‌اش را ندارد و با قاعده‌ی هم‌روز، هم‌انبار و هم‌کالا پیدا شده است.</p>
+          <div id="es-links"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s2">
+          <h2><i class="ti ti-arrows-split" aria-hidden="true"></i>۲. فلو تراکنش‌های به‌هم‌پیوسته</h2>
+          <p class="hint">هر جعبه یک نوع سند با تعدادش در دوره است. خط ممتد = پیوند ثبت‌شده در ERP (شناسه)، خط‌چین = ارتباط منطقی یا مصرف داده.</p>
+          <div id="es-diagram"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s3">
+          <h2><i class="ti ti-building-warehouse" aria-hidden="true"></i>۳. روابط انبارها و شعب</h2>
+          <div id="es-branches"></div>
+          <h3>حواله‌های انتقال بین انبارها <small class="muted">هر خانه: تأییدشده از کل؛ سطر = مبدأ، ستون = مقصد</small></h3>
+          <div id="es-matrix"></div>
+          <h3>ورودی‌ها (رسید تأییدشده) و خروجی‌های (حواله تأییدشده) هر انبار به تفکیک هدف</h3>
+          <div id="es-flows"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s4">
+          <h2><i class="ti ti-route" aria-hidden="true"></i>۴. فلو برنامه تولید تا انتقال به شعب</h2>
+          <div id="es-planflow"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s5">
+          <h2><i class="ti ti-target-arrow" aria-hidden="true"></i>۵. وضعیت فلوهای هدف</h2>
+          <p class="hint">هر مرحله با وضعیت فعلی داده‌ها مقایسه شده است: «کامل» = طبق مسیر ثبت می‌شود، «نیمه‌کاره» = بخشی انجام شده یا با مسیر هدف فرق دارد، «شروع نشده» = هنوز داده‌ای نیست. این بخش فلوهای شمرون بورانی و سازمانی (به‌اضافه‌ی MRP تأمین) را نشان می‌دهد؛ فلوهای ایرانی و مرکزی در قاعده‌ی «انبار رسید فلو» (بخش ۱۴) و ماتریس بخش ۴ به کار می‌روند.</p>
+          <div id="es-targets"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s6">
+          <h2><i class="ti ti-shopping-cart" aria-hidden="true"></i>۶. ماژول فروش</h2>
+          <div id="es-sales"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s7">
+          <h2><i class="ti ti-calendar-stats" aria-hidden="true"></i>۷. تحلیل گپ فرایندها <small class="muted" id="es-gap-n"></small></h2>
+          <p class="hint">هر خانه تعداد اسناد تأییدشده‌ی آن روز است (برنامه تولید: همه‌ی برنامه‌ها). «گپ» = تعداد روزهای ابتدای بازه که فرایند هنوز شروع نشده بود. ردیف‌های «رویدادی» اتفاقی ثبت می‌شوند و گپ ندارند.</p>
+          <div id="es-gaps"></div>
+        </div>
+        <div class="gap"></div>
+        <div class="es-grid">
+          <div class="card es-sec" id="es-s8"><h2><i class="ti ti-database" aria-hidden="true"></i>۸. داده‌های پایه</h2><p class="hint" id="es-asof"></p><div id="es-master"></div></div>
+          <div class="card es-sec" id="es-s9"><h2><i class="ti ti-hierarchy-2" aria-hidden="true"></i>۹. BOM</h2><div id="es-bom"></div></div>
+        </div>
+        <div class="gap"></div>
+        <div class="es-grid">
+          <div class="card es-sec" id="es-s10"><h2><i class="ti ti-package-import" aria-hidden="true"></i>۱۰. رسیدها <small class="muted" id="es-rc-n"></small></h2><div id="es-receipts"></div></div>
+          <div class="card es-sec" id="es-s11"><h2><i class="ti ti-package-export" aria-hidden="true"></i>۱۱. حواله‌ها <small class="muted" id="es-is-n"></small></h2><div id="es-issuances"></div><div id="es-dest"></div></div>
+        </div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s12"><h2><i class="ti ti-files" aria-hidden="true"></i>۱۲. صورتحساب، تولید، برنامه و سایر اسناد</h2><div id="es-other"></div></div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s13"><h2><i class="ti ti-box" aria-hidden="true"></i>۱۳. موجودی انبارها</h2><p class="hint" id="es-stock-asof"></p><div id="es-stock"></div></div>
+        <div class="gap"></div>
+        <div class="card es-sec" id="es-s14"><h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>۱۴. نکات قابل بررسی</h2><div id="es-notes"></div></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="v-settings">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-settings"></i></span><div>
+          <h1>تنظیمات و اتصال</h1>
+          <p class="sub">اتصال سرور به ERP اسنپ‌کیچن و پارامترهای محاسبه. رمز ERP فقط روی سرور و رمزنگاری‌شده نگه‌داری می‌شود.</p></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn primary" id="s-save"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره تنظیمات</button>
+        </div>
+      </div>
+      <div class="kpis" id="s-kpis"></div>
+      <div class="grid2">
+        <div class="card">
+          <h2><i class="ti ti-plug-connected" aria-hidden="true"></i>اتصال به ERP</h2>
+          <div class="field"><label for="s-base">آدرس پایه API</label><input id="s-base" dir="ltr" autocomplete="off"><p class="hint" id="s-basenote"></p></div>
+          <div class="gap"></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="s-user">نام کاربری ERP</label><input id="s-user" dir="ltr" autocomplete="off"></div>
+            <div class="field" style="flex:1"><label for="s-pass">رمز عبور ERP</label><input id="s-pass" type="password" dir="ltr" autocomplete="new-password"></div>
+          </div>
+          <div class="gap"></div>
+          <div class="row">
+            <div class="field" style="min-width:110px"><label for="s-ver">api-version</label><input id="s-ver" dir="ltr" style="width:110px"></div>
+            <button class="btn" id="s-test"><i class="ti ti-refresh" aria-hidden="true"></i>تست اتصال</button>
+          </div>
+          <label class="chk" style="margin-top:10px"><input type="checkbox" id="s-proxy"> اتصال به ERP از طریق پراکسی/VPN ویندوز</label>
+          <p class="hint">پیش‌فرض خاموش است: اپ مستقیم به ERP (سرور داخلی) وصل می‌شود و روشن یا خاموش بودن VPN روی آن اثری ندارد.</p>
+          <p class="hint" id="s-passnote"></p>
+          <div class="log" id="log"></div>
+        </div>
+        <div class="card">
+          <h2><i class="ti ti-calculator" aria-hidden="true"></i>پارامترهای محاسبه</h2>
+          <div class="field"><label for="s-source">منبع قیمت</label>
+            <select id="s-source"><option value="app">محاسبه داخل اپ (فاکتورهای خرید تأییدشده و گردش انبار مبنا)</option><option value="erp">ERP (آخرین قیمت خرید و کاردکس مالی ERP)</option></select></div>
+          <p class="hint">«دوره مالی کاردکس» فقط در منبع ERP به کار می‌رود.</p>
+          <div class="gap"></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="s-period">دوره مالی کاردکس</label><select id="s-period"></select></div>
+            <div class="field" style="flex:1"><label for="s-fac">انبار مبنای میانگین متحرک</label><select id="s-fac"></select></div>
+          </div>
+          <p class="hint">برای پر شدن فهرست دوره‌ها و انبارها «تست اتصال» را بزنید.</p>
+          <div class="gap"></div>
+          <div class="row">
+            <div class="field" style="min-width:90px"><label for="s-traw">کد نوع مواد اولیه</label><input id="s-traw" style="width:90px" dir="ltr"></div>
+            <div class="field" style="min-width:90px"><label for="s-tsemi">کد نوع نیمه‌ساخته</label><input id="s-tsemi" style="width:90px" dir="ltr"></div>
+            <div class="field" style="min-width:90px"><label for="s-tfin">کد نوع نهایی</label><input id="s-tfin" style="width:90px" dir="ltr"></div>
+          </div>
+          <div class="gap"></div>
+          <div class="field"><label for="s-multi">وقتی یک ماده چند واریانت (برند) با قیمت متفاوت دارد</label>
+            <select id="s-multi"><option value="avg">میانگین قیمت واریانت‌ها</option><option value="max">بیشترین قیمت</option><option value="first">اولین واریانت ثبت‌شده در BOM</option></select></div>
+          <div class="gap"></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="s-co">نام شرکت</label><input id="s-co"></div>
+            <div class="field"><label for="s-cur">واحد پول</label><select id="s-cur"><option>ریال</option><option>تومان</option></select></div>
+          </div>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <div class="grid2">
+        <div class="card">
+          <h2><i class="ti ti-calendar" aria-hidden="true"></i>ذخیره‌ی خودکار شبانه</h2>
+          <div class="row">
+            <label class="chk"><input type="checkbox" id="s-night-on"> فعال</label>
+            <div class="field"><label for="s-night">ساعت اجرا (وقت تهران)</label><input id="s-night" type="time" dir="ltr" style="width:130px"></div>
+          </div>
+          <p class="hint">اگر برای امروز هنوز قیمتی ذخیره نشده باشد، در این ساعت محاسبه و با منبع «شبانه» ذخیره می‌شود.</p>
+          <div class="gap"></div>
+          <div class="row">
+            <label class="chk"><input type="checkbox" id="s-tr-auto"> صدور خودکار فاکتور حواله</label>
+            <div class="field"><label for="s-tr-method">روش قیمت فاکتور حواله</label>
+              <select id="s-tr-method"><option value="avg">میانگین متحرک</option><option value="last">آخرین قیمت خرید</option></select></div>
+            <div class="field"><label for="s-tr-from">صدور خودکار از تاریخ</label><input id="s-tr-from" class="jdate" autocomplete="off" placeholder="خالی = بدون صدور خودکار"></div>
+          </div>
+          <p class="hint">در ساعت اجرای شبانه (حتی اگر ذخیره‌ی قیمت شبانه خاموش باشد)، حواله‌های انتقالِ تأییدشده از «صدور خودکار از تاریخ» تا دیروز به شعب با کاربر «system» فاکتور می‌شوند. تاریخ خالی یعنی صدور خودکار نداریم. حواله‌ی مسدود یا با فاکتور باطل‌شده خودکار صادر نمی‌شود.</p>
+          <div class="gap"></div>
+          <div class="row">
+            <div class="field"><label for="s-markup">درصد افزایش پیش‌فرض</label><input id="s-markup" type="number" min="0" max="1000" step="0.01" inputmode="decimal" dir="ltr" style="width:130px"></div>
+          </div>
+          <p class="hint">قیمت هر قلم فاکتور شعبه هنگام صدور به این درصد افزایش می‌یابد (۰ تا ۱۰۰۰؛ ۰ = بدون افزایش). در صدور دستی، پیش‌فرض ورودی «٪ افزایش» هر قلم است؛ صدور خودکار شبانه و «صدور همه» همین درصد را اعمال می‌کنند. فاکتور شعبه و چاپ A5 فقط بهای نهایی را نشان می‌دهند؛ درصد و بهای پایه فقط برای مدیر و مالی دیده می‌شود.</p>
+          <div class="gap"></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="s-meal">انبار غذای پرسنلی</label><select id="s-meal"></select></div>
+          </div>
+          <p class="hint">حواله‌های انتقال تأییدشده‌ی «انبار غذای پرسنلی» (پیش‌فرض ۴۵ «انبار تولید غذای ایرانی») به شعب، «فاکتور غذای پرسنلی» جدا می‌گیرند و حواله‌های «ملزومات مصرفی» (کد ۱۰ در ERP، ثابت) همان انبار «برآورد ریالی مصرف پرسنلی مرکز» (صفحه‌ی «غذای پرسنلی»). «خاموش» = بدون این اسناد. فهرست انبارها با «تست اتصال» از ERP خوانده می‌شود.</p>
+        </div>
+        <div class="card">
+          <h2><i class="ti ti-box" aria-hidden="true"></i>اجزای هزینه</h2>
+          <div id="s-cc"></div>
+          <p class="hint">در این مرحله اجزای هزینه غیرفعال‌اند و مقدارشان در قیمت‌ها صفر است.</p>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <div class="grid2">
+        <div class="card" id="s-zc-card">
+          <h2><i class="ti ti-droplet" aria-hidden="true"></i>کالاهای بی‌هزینه</h2>
+          <p class="hint" style="margin:0 0 12px">کالاهایی مثل «آب شرب» یا «یخ» که خرید و گردش انبار ندارند. قیمت این کالاها در همه‌ی روش‌ها (آخرین قیمت خرید، میانگین متحرک، HIFO و فودکاست مدل دوم) <b>۰ و کامل</b> حساب می‌شود، حتی اگر قیمت خرید داشته باشند؛ پس غذای شامل آن‌ها به خاطر این کالاها «ناقص» نمی‌شود.</p>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="s-zc-code">کد کالا یا کد واریانت (PFA)</label><input id="s-zc-code" dir="ltr" autocomplete="off" placeholder="مثلاً 1001234"></div>
+            <button class="btn" id="s-zc-add" type="button"><i class="ti ti-plus" aria-hidden="true"></i>افزودن</button>
+          </div>
+          <div class="gap"></div>
+          <div id="s-zc-list" class="zc-list" aria-live="polite"></div>
+          <p class="hint">عنوان‌ها از آخرین روز قیمت ذخیره‌شده خوانده می‌شوند؛ کدی که در آن نیست با «(در اسنپ‌شات نیست)» نشان داده می‌شود ولی ذخیره می‌ماند. تغییرات با «ذخیره تنظیمات» ثبت می‌شوند و فقط محاسبه‌های بعدی (و روزهایی که دوباره ذخیره شوند) را عوض می‌کنند؛ قیمت‌های ذخیره‌شده‌ی قبلی دست نمی‌خورند.</p>
+          <h2 id="s-bx-h" style="margin-top:20px"><i class="ti ti-filter-off" aria-hidden="true"></i>کالاهای حذف‌شده از BOM</h2>
+          <p class="hint" style="margin:0 0 12px">ردیف BOM وقتی در <b>هر لایه</b> کنار گذاشته می‌شود که <b>کد کالای</b> آن در این فهرست باشد، یا کد <b>همه‌ی</b> واریانت‌های (PFA) آن ردیف در فهرست باشد (اگر فقط بعضی واریانت‌ها در فهرست باشند، ردیف می‌ماند). جاهایی که اعمال می‌شود: بهای تمام‌شده و HIFO و کاردکس، «محاسبه مصرف» و کاردکس شعبه، «انحراف مصرف روزانه» (و حواله‌ی فروش آن) و نیازمندی/MRP شعبه. پیش‌فرض: 1012001 (آب شرب). فهرست خالی = هیچ ردیفی حذف نمی‌شود.</p>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="s-bx-code">کد کالا یا کد واریانت (PFA)</label><input id="s-bx-code" dir="ltr" autocomplete="off" placeholder="مثلاً 1012001"></div>
+            <button class="btn" id="s-bx-add" type="button"><i class="ti ti-plus" aria-hidden="true"></i>افزودن</button>
+          </div>
+          <div class="gap"></div>
+          <div id="s-bx-list" class="zc-list" aria-live="polite" aria-labelledby="s-bx-h"></div>
+          <p class="hint">با «ذخیره تنظیمات» ثبت می‌شود و فقط محاسبه‌های بعدی را عوض می‌کند؛ نتایج و حواله‌های ثبت‌شده‌ی قبلی دست نمی‌خورند.</p>
+        </div>
+        <div class="card" id="s-es-card">
+          <h2><i class="ti ti-report-analytics" aria-hidden="true"></i>گزارش وضعیت ERP</h2>
+          <div class="row">
+            <div class="field"><label for="s-es-late">آستانه‌ی دیرکرد حواله‌ی انتقال (روز)</label><input id="s-es-late" type="number" min="0" max="60" step="1" inputmode="numeric" dir="ltr" style="width:130px"></div>
+          </div>
+          <p class="hint">حواله‌ی انتقال تأییدشده‌ای که رسید ندارد و بیش از این تعداد روز تقویمی از صدورش گذشته، در «گزارش وضعیت ERP» «دیرکرد» شمرده می‌شود (۰ تا ۶۰؛ پیش‌فرض ۲). فقط محاسبه‌های بعدی گزارش را عوض می‌کند.</p>
+          <h3 class="esf-h">فلوهای گزارش وضعیت ERP</h3>
+          <p class="es-defnote" id="s-esf-def" hidden>تعریف فلوها پیش‌فرض است؛ با «ذخیره تنظیمات» همین مقادیر ذخیره می‌شوند.</p>
+          <div id="s-esf"></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="s-esf-test">خطوط آزمایشی (فقط در ماتریس)</label><input id="s-esf-test" dir="ltr" autocomplete="off" placeholder="2, 8"></div>
+            <div class="field" style="flex:1"><label for="s-esf-excl">انبارهای «سایر» (نه تولید)</label><input id="s-esf-excl" dir="ltr" autocomplete="off" placeholder="1043"></div>
+          </div>
+          <div class="field"><label for="s-esf-ch">کانال‌های فروش (جدا با ویرگول)</label><input id="s-esf-ch" autocomplete="off" placeholder="مثلاً اسنپ‌فود، سازمانی، آفلاین، حضوری"></div>
+          <p class="hint">هر فلو = خطوط تولید + انبار هدف. برنامه‌ی هر خط به فلوی همان خط وصل می‌شود و رسید محصولش باید در انبار آن فلو ثبت شود. بخش «وضعیت فلوهای هدف» فلوهای شمرون بورانی و سازمانی (به‌اضافه‌ی MRP) را نشان می‌دهد؛ فلوهای ایرانی و مرکزی برای قاعده‌ی «انبار رسید فلو» در نکات قابل بررسی و ماتریس برنامه‌ها به کار می‌روند. کدهای خط از آخرین گزارش وضعیت ERP پیشنهاد می‌شوند؛ کد دیگر را هم می‌توانید بنویسید. فهرست انبارها از آخرین گزارش است (اگر گزارشی نیست، از «تست اتصال»). فقط محاسبه‌های بعدی را عوض می‌کند.</p>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <div class="grid2">
+        <div class="card">
+          <h2><i class="ti ti-building-store" aria-hidden="true"></i>شعب گیرنده‌ی فاکتور</h2>
+          <p class="hint" style="margin:0 0 12px">شعبه حذف نمی‌شود؛ برای کنار گذاشتن، غیرفعالش کنید. فاکتورهای قبلی نام شعبه را جدا نگه می‌دارند. تغییرات هر شعبه با دکمه‌ی «ذخیره» همان ردیف ثبت می‌شود.</p>
+          <div class="row"><div class="field" style="flex:1"><label for="s-bname">شعبه‌ی دستی (خارج از ERP)</label><input id="s-bname" maxlength="200"></div><button class="btn" id="s-badd"><i class="ti ti-plus" aria-hidden="true"></i>افزودن</button></div>
+          <div class="gap"></div>
+          <div class="tbl-wrap"><table class="users">
+            <thead><tr><th>نام شعبه</th><th>منبع</th><th>فعال</th><th></th></tr></thead>
+            <tbody id="s-blist"></tbody></table></div>
+        </div>
+        <div class="card">
+          <h2><i class="ti ti-building-warehouse" aria-hidden="true"></i>افزودن شعبه از انبارهای ERP</h2>
+          <p class="hint" style="margin:0 0 12px">انبارهای ERP را بخوانید و انبارهایی را که شعبه هستند انتخاب کنید.</p>
+          <button class="btn" id="s-bfac"><i class="ti ti-refresh" aria-hidden="true"></i>خواندن انبارهای ERP</button>
+          <div id="s-bfaclist" class="fac-list"></div>
+          <button class="btn" id="s-bimport" hidden><i class="ti ti-plus" aria-hidden="true"></i>افزودن انتخاب‌شده‌ها</button>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <div class="grid2">
+        <div class="card" id="sz-card">
+          <h2><i class="ti ti-plug" aria-hidden="true"></i>اتصال سپیدز</h2>
+          <p class="hint" style="margin:0 0 12px">فروش روزانه‌ی شعب از گزارش «مقایسه فروش شعب» سپیدز، فقط‌خواندنی. یک کاربر <b>اختصاصی و فقط گزارش</b> در سپیدز بسازید: سپیدز برای هر کاربر یک نشست دارد و ورود اپ نشست دیگرِ همان کاربر را می‌بندد.</p>
+          <div class="field"><label for="sz-base">آدرس سپیدز</label><input id="sz-base" dir="ltr" autocomplete="off" placeholder="http://…:44800"></div>
+          <div class="gap"></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="sz-user">نام کاربری سپیدز</label><input id="sz-user" dir="ltr" autocomplete="off"></div>
+            <div class="field" style="flex:1"><label for="sz-pass">رمز عبور سپیدز</label><input id="sz-pass" type="password" dir="ltr" autocomplete="new-password"></div>
+          </div>
+          <p class="hint" id="sz-passnote"></p>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="sz-branch">شعبه‌ی ورود (فرم ورود سپیدز)</label><select id="sz-branch"></select></div>
+          </div>
+          <div class="gap"></div>
+          <div class="row">
+            <label class="chk"><input type="checkbox" id="sz-night-on"> دریافت شبانه‌ی فروش دیروز</label>
+            <div class="field"><label for="sz-night">ساعت (وقت تهران)</label><input id="sz-night" type="time" dir="ltr" style="width:130px"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="sz-test"><i class="ti ti-refresh" aria-hidden="true"></i>تست اتصال</button>
+            <button class="btn primary" id="sz-save"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره اتصال سپیدز</button>
+          </div>
+          <div class="status" id="sz-status" role="status"></div>
+        </div>
+        <div class="card">
+          <h2><i class="ti ti-arrows-exchange" aria-hidden="true"></i>نگاشت شعب سپیدز</h2>
+          <p class="hint" style="margin:0 0 12px">هر شعبه‌ی سپیدز به یک شعبه‌ی ERP یا «نادیده». پیشنهاد خودکار از روی نام است (مثل «جم سنتر» ≈ «جمسنتر»)؛ «قائم» = تجریش (تأییدشده). فهرست با «تست اتصال» یا اولین «دریافت فروش» پر می‌شود. ذخیره، فروش‌های قبلی همان شعبه را هم جابه‌جا می‌کند.</p>
+          <div class="tbl-wrap"><table class="users sz-maps">
+            <thead><tr><th>شعبه در سپیدز</th><th>شعبه‌ی ERP</th><th>منبع</th></tr></thead>
+            <tbody id="sz-maps"></tbody></table></div>
+          <div class="btn-row"><button class="btn primary" id="sz-msave" disabled><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره نگاشت</button></div>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <div class="grid2">
+        <div class="card" id="as-card">
+          <h2><i class="ti ti-robot" aria-hidden="true"></i>دستیار هوشمند (Gemini)</h2>
+          <p class="hint" style="margin:0 0 12px">دستیار گفتگو (گربه‌ی رباتی پایین صفحه) به سؤال‌های نحوه‌ی کار و داده‌های پنل مرکزی جواب می‌دهد؛ فقط‌خواندنی است و هر کاربر فقط داده‌های مجاز نقش خودش را می‌بیند. کلید رایگان را از Google AI Studio بگیرید؛ کلید فقط روی سرور و رمزنگاری‌شده نگه‌داری می‌شود.</p>
+          <p class="hint" style="margin:0 0 12px"><b>توجه:</b> سؤال‌ها و نتیجه‌ی ابزارها (داده‌های شعب، فاکتورها و قیمت‌ها) برای پاسخ به Google Gemini فرستاده می‌شوند؛ در سطح رایگان، Google ممکن است از درخواست‌ها برای بهبود سرویس‌هایش استفاده کند.</p>
+          <label class="chk"><input type="checkbox" id="as-on"> دستیار روشن باشد</label>
+          <div class="gap"></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="as-model">مدل</label><input id="as-model" dir="ltr" autocomplete="off" placeholder="gemini-2.5-flash"></div>
+            <div class="field" style="flex:1"><label for="as-key">کلید API</label><input id="as-key" type="password" dir="ltr" autocomplete="new-password"></div>
+          </div>
+          <p class="hint" id="as-keynote"></p>
+          <label class="chk"><input type="checkbox" id="as-proxy"> اتصال از طریق پراکسی/VPN ویندوز</label>
+          <div class="btn-row">
+            <button class="btn" id="as-test"><i class="ti ti-refresh" aria-hidden="true"></i>تست اتصال</button>
+            <button class="btn" id="as-clear" hidden><i class="ti ti-key-off" aria-hidden="true"></i>حذف کلید</button>
+            <button class="btn primary" id="as-save"><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره دستیار</button>
+          </div>
+          <div class="status" id="as-status" role="status"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GUIDE (راهنمای استفاده) — محتوای ثابت، بدون API -->
+    <section class="view" id="v-guide">
+      <div class="page-head">
+        <div class="ph-text">
+          <span class="ph-ic" aria-hidden="true"><i class="ti ti-help-circle"></i></span><div>
+          <h1>راهنمای استفاده</h1>
+          <p class="sub">مسیر کار از راه‌اندازی تا فاکتور شعب و گزارش‌ها. روی هر مرحله‌ی نمودار بزنید تا جزئیاتش باز شود؛ مرحله‌هایی که نقش شما به آن‌ها دسترسی ندارد کم‌رنگ و قفل‌دار هستند.</p></div>
+        </div>
+      </div>
+      <div class="card flow-card">
+        <div class="card-head"><h2><i class="ti ti-route" aria-hidden="true"></i>نمودار جریان کار</h2></div>
+        <div class="flow" id="g-flow"></div>
+        <div class="flow-legend"><span><i class="l" aria-hidden="true"></i>مسیر اصلی</span><span><i class="l alt" aria-hidden="true"></i>برگشت در صورت هشدار یا مسدود بودن</span><span><i class="ti ti-lock" aria-hidden="true"></i>بدون دسترسی برای نقش شما</span></div>
+      </div>
+      <div class="gap"></div>
+      <div class="steps" id="g-steps"></div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="card-head"><h2><i class="ti ti-sun" aria-hidden="true"></i>کار روزانه</h2></div>
+        <ol class="routine" id="g-routine"></ol>
+      </div>
+      <div class="gap"></div>
+      <div class="card">
+        <div class="card-head"><h2><i class="ti ti-shield-lock" aria-hidden="true"></i>نقش‌ها و دسترسی‌ها</h2></div>
+        <div class="tbl-wrap"><table class="roles"><thead id="g-roles-h"></thead><tbody id="g-roles"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- USERS -->
+    </div>
+  </main>
+</div>
+
+<div class="drawer" id="drawer"><div class="in" id="drawer-in" role="dialog" aria-modal="true" aria-labelledby="d-title"></div></div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+<div id="print-area"></div>
+
+<script src="../demo-stub.js"></script>
+<script src="../shared/js/session.js"></script>
+<script src="js/common.js"></script>
+<script src="js/jalali.js"></script>
+<script src="../shared/js/ui.js"></script>
+<script src="js/hifo.js"></script>
+<script src="js/erpstatus.js"></script>
+<script src="js/chsales.js"></script>
+<script src="js/chfc.js"></script>
+<script src="js/purchase-variance.js"></script>
+<script src="js/fc-change.js"></script>
+<script src="js/app.js"></script>
+<script src="js/assistant.js"></script>
+</body>
+</html>

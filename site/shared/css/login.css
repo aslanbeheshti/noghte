@@ -1,0 +1,158 @@
+/* صفحه‌ی ورود مشترک (/) — صحنه‌ی مانیتور و انتخاب ماژول. بعد از /shared/css/davur.css لود می‌شود. */
+/* =====================================================================
+   login — monitor composition (login.html)
+   ===================================================================== */
+.login-page{position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 16px;background:var(--bg);overflow:hidden;isolation:isolate}
+.lg-scene{position:relative;width:min(1100px,100%);min-height:640px;display:grid;place-items:center;padding:30px 0 10px}
+.lg-art{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;overflow:visible}
+.lg-art .blob{fill:var(--blob)}
+.lg-art .blob2{fill:var(--blob-2)}
+.lg-art .sway{transform-box:fill-box;transform-origin:50% 100%;animation:sway 6s ease-in-out infinite}
+.lg-art .sway.b{animation-duration:7.5s;animation-delay:-2s}
+.lg-art .sway.c{animation-duration:5.4s;animation-delay:-1s}
+.lg-art .float{transform-box:fill-box;transform-origin:center;animation:floaty 4.6s ease-in-out infinite}
+.lg-art .float.b{animation-duration:5.6s;animation-delay:-1.4s}
+.lg-art .float.c{animation-duration:4s;animation-delay:-2.2s}
+.lg-art .steam path{fill:none;stroke:var(--steam);stroke-width:5;stroke-linecap:round;opacity:0;animation:steam 3.2s ease-in-out infinite}
+.lg-art .steam path:nth-child(2){animation-delay:1s}
+.lg-art .steam path:nth-child(3){animation-delay:2s}
+@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes steam{0%{opacity:0;transform:translateY(10px)}30%{opacity:.85}100%{opacity:0;transform:translateY(-34px)}}
+.lg-art .px{transition:translate .6s var(--ease)}
+.monitor{position:relative;width:min(560px,100%);animation:mon-in .8s var(--ease) backwards}
+@keyframes mon-in{from{opacity:0;transform:translateY(18px) scale(.95)}}
+.monitor .bezel{background:var(--white);border-radius:26px;padding:16px 16px 34px;box-shadow:0 2px 4px rgba(29,27,50,.05),0 30px 70px rgba(67,52,201,.18);position:relative}
+.monitor .bezel::after{content:"";position:absolute;bottom:12px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--line-2)}
+.monitor .screen{background:linear-gradient(160deg,var(--screen-1) 0%,var(--screen-2) 100%);border-radius:16px;padding:26px 30px 18px;border:1px solid var(--line)}
+.monitor .neck{width:96px;height:58px;margin:0 auto;background:linear-gradient(var(--stand-2),var(--stand));clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+.monitor .foot{width:220px;height:14px;margin:0 auto;border-radius:10px 10px 6px 6px;background:var(--stand);box-shadow:0 14px 26px rgba(67,52,201,.16)}
+.login{position:relative;width:100%;color:var(--ink)}
+.login .brand{padding:0;margin:0 0 18px;justify-content:center}
+.login h1{font-size:21px;text-align:center}
+.login .sub{margin-bottom:18px;text-align:center}
+.login .field{margin-bottom:14px}
+.login .field input{width:100%;background:var(--white)}
+.login .btn{width:100%;min-height:46px}
+.login .err{color:var(--danger);font-size:12.5px;min-height:22px;margin-bottom:6px}
+.login .stg{animation:fade-up .55s var(--ease) backwards;animation-delay:calc(var(--i,0) * 80ms + 350ms)}
+.lg-brands{display:block;margin:14px auto 0;width:min(260px,80%);height:auto;opacity:.9;mix-blend-mode:multiply}
+.lg-copy{font-size:11px;color:var(--ink-3);text-align:center;margin-top:6px}
+@media (max-width:600px){
+  .monitor .bezel{padding:0;border-radius:22px;background:transparent;box-shadow:none}
+  .monitor .bezel::after,.monitor .neck,.monitor .foot{display:none}
+  .monitor .screen{background:var(--white);border:0;border-radius:22px;padding:24px 20px 18px;box-shadow:0 2px 4px rgba(29,27,50,.05),0 24px 50px rgba(67,52,201,.16)}
+  .lg-scene{min-height:0;padding:190px 0 30px}
+  .lg-art{inset:-10px -8% auto -8%;width:116%;height:300px}
+}
+/* ورود مشترک: انتخاب ماژول (قیمت‌گذاری / شعبه) */
+.mod-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.mod-card{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border:1.5px solid var(--line-2);border-radius:var(--r-sm);background:var(--white);cursor:pointer;text-align:center;transition:border-color .2s,box-shadow .2s,background-color .2s}
+.mod-card .ti{font-size:22px;color:var(--ink-3)}
+.mod-card b{font-size:14px}
+.mod-card span{font-size:11px;color:var(--ink-3)}
+.mod-card:hover{border-color:var(--line-hover)}
+.mod-card[aria-checked=true]{border-color:var(--primary);background:var(--primary-tint);box-shadow:var(--ring)}
+.mod-card[aria-checked=true] .ti{color:var(--primary)}
+.mod-card:focus-visible{outline:none;box-shadow:var(--ring)}
+.login .field select{width:100%;background:var(--white)}
+/* «تلاش دوباره» زیر دراپ‌داون شعبه وقتی فهرست بارگذاری نشد */
+.login .fac-retry{display:inline-block;margin-top:6px;padding:0;border:0;background:none;color:var(--primary);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline}
+.login .fac-retry[hidden]{display:none}
+
+/* ---------- صحنه‌ی متحرک پایین صفحه‌ی ورود: ارسال از انبار مرکزی به شعبه، کل صحنه از راست به چپ حرکت می‌کند ---------- */
+.login-scene{position:absolute;left:0;right:0;bottom:0;height:196px;pointer-events:none;z-index:-1;--wh:150px;--shop:150px;--tw:104px}
+.login-scene svg{display:block;overflow:visible}
+.login-scene g{transform-box:fill-box;transform-origin:center}
+.login-scene .sc-t{font-family:var(--f);font-weight:800;text-anchor:middle}
+.ls-defs{position:absolute;width:0;height:0}
+.ls-hills{position:absolute;left:0;right:0;bottom:40px;width:100%;height:70px}
+/* خیابان سرتاسری با خط‌چین وسط */
+.ls-road{position:absolute;left:0;right:0;bottom:0;height:42px;background:#3A3650}
+.ls-road::after{content:"";position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;opacity:.75;background:repeating-linear-gradient(90deg,#fff 0 16px,transparent 16px 30px)}
+/* انبار مرکزی ثابت سمت راست، شعبه ثابت سمت چپ */
+.ls-wh{position:absolute;right:8px;bottom:40px;width:var(--wh);height:auto}
+.ls-shop{position:absolute;left:8px;bottom:40px;width:var(--shop);height:auto}
+/* وانت: از جلوی انبار (راست) تا جلوی شعبه (چپ)، تخلیه، خروج از چپ و برگشت از راست */
+.ls-truck{position:absolute;left:0;bottom:4px;width:var(--tw);animation:ls-truck 20s infinite}
+.ls-truck svg{width:100%;height:auto}
+@keyframes ls-truck{
+  0%,22%{transform:translateX(calc(100vw - var(--wh) - var(--tw) + 24px));animation-timing-function:ease-in-out}
+  45%,65%{transform:translateX(calc(var(--shop) - 18px));animation-timing-function:ease-in}
+  78%{transform:translateX(calc(-1 * var(--tw) - 30px))}
+  78.01%{transform:translateX(calc(100vw + 30px));animation-timing-function:ease-out}
+  100%{transform:translateX(calc(100vw - var(--wh) - var(--tw) + 24px))}
+}
+.login-scene .sc-wh{animation:ls-wheel 20s infinite}
+@keyframes ls-wheel{0%,22%{transform:rotate(0);animation-timing-function:ease-in-out}45%,65%{transform:rotate(-4320deg);animation-timing-function:ease-in}78%,78.01%{transform:rotate(-5400deg);animation-timing-function:ease-out}100%{transform:rotate(-6480deg)}}
+.login-scene .sc-c,.login-scene .sc-shutter,.login-scene .sc-shelf,.login-scene .sc-done,.login-scene .sc-cash g{animation-duration:20s}
+@media (max-width:600px),(max-height:720px){.login-scene{height:150px;--wh:108px;--shop:108px;--tw:78px}.ls-hills{height:50px}.ls-road{height:34px}.ls-hills,.ls-wh,.ls-shop{bottom:32px}}
+@media (prefers-reduced-motion:reduce){.ls-truck{animation:none;transform:translateX(calc(100vw - var(--wh) - var(--tw) + 24px))}}
+.scene{display:block;width:100%;height:auto;border-radius:var(--r-md);overflow:hidden}
+.scene .sc-t{font-family:var(--f);font-weight:800;text-anchor:middle}
+.scene g{transform-box:fill-box;transform-origin:center}
+.sc-rays{animation:sc-spin 24s linear infinite}
+.sc-gear{animation:sc-spin 4s linear infinite}
+.sc-cloud.c1{animation:sc-drift 18s ease-in-out infinite alternate}
+.sc-cloud.c2{animation:sc-drift 24s ease-in-out infinite alternate-reverse}
+.sc-birds{animation:sc-birds 14s ease-in-out infinite alternate}
+.sc-smoke circle{fill:#DAD6F2;transform-box:fill-box;transform-origin:center;animation:sc-smoke 3s ease-out infinite}
+.sc-smoke circle:nth-child(2){animation-delay:1s}
+.sc-smoke circle:nth-child(3){animation-delay:2s}
+.sc-win rect{fill:#FFE29A;animation:sc-blink 2.4s ease-in-out infinite}
+.sc-win rect:nth-child(2){animation-delay:.8s}
+.sc-win rect:nth-child(3){animation-delay:1.6s}
+.sc-plant{transform-origin:bottom center;animation:sc-sway 3s ease-in-out infinite alternate}
+/* چرخه‌ی ۱۴ ثانیه‌ای: بارگیری (۰–۲۲٪) ← حرکت به شعبه (۲۲–۴۵٪) ← تخلیه (۴۵–۶۵٪) ← خروج و بازگشت (۶۵–۱۰۰٪) */
+.sc-truck{transform:translate(282px,228px);animation:sc-truck 14s infinite}
+.sc-bob{animation:sc-bob .35s ease-in-out infinite alternate}
+.sc-wh{animation:sc-wheel 14s infinite}
+.sc-c{opacity:0}
+.sc-c.c1{animation:sc-c1 14s infinite}
+.sc-c.c2{animation:sc-c2 14s infinite}
+.sc-c.c3{animation:sc-c3 14s infinite}
+.sc-shutter{transform-origin:top center;animation:sc-shutter 14s infinite}
+.sc-shelf{opacity:0}
+.sc-shelf.s1{animation:sc-shelf1 14s infinite}
+.sc-shelf.s2{animation:sc-shelf2 14s infinite}
+.sc-done{opacity:0;animation:sc-done 14s infinite}
+.sc-fl{animation:sc-float 4s ease-in-out infinite alternate}
+.sc-fl.f2{animation-duration:5s;animation-delay:-1.5s}
+.sc-fl.f3{animation-duration:3.6s;animation-delay:-2.4s}
+.sc-fl.f4{animation-duration:4.6s;animation-delay:-.8s}
+.sc-flip{animation:sc-flip 1.4s linear infinite}
+.sc-cash g{opacity:0;animation:sc-cash 14s infinite}
+.sc-cash .k2{animation-delay:.35s}
+.sc-cash .k3{animation-delay:.7s}
+@keyframes sc-spin{to{transform:rotate(360deg)}}
+@keyframes sc-drift{from{transform:translateX(-24px)}to{transform:translateX(34px)}}
+@keyframes sc-birds{from{transform:translate(-30px,6px)}to{transform:translate(70px,-8px)}}
+@keyframes sc-smoke{from{opacity:.9;transform:translate(0,0) scale(.6)}to{opacity:0;transform:translate(-16px,-50px) scale(2.3)}}
+@keyframes sc-blink{50%{fill:#FFF6D6}}
+@keyframes sc-float{from{transform:translateY(-4px) rotate(-8deg)}to{transform:translateY(4px) rotate(8deg)}}
+@keyframes sc-flip{50%{transform:scaleX(.15)}}
+@keyframes sc-cash{0%,60%{opacity:0;transform:none}64%{opacity:1}84%,100%{opacity:0;transform:translateY(-46px)}}
+@keyframes sc-sway{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+@keyframes sc-bob{to{transform:translateY(-1.2px)}}
+@keyframes sc-truck{
+  0%,22%{transform:translate(282px,228px);animation-timing-function:ease-in-out}
+  45%,65%{transform:translate(30px,228px);animation-timing-function:ease-in}
+  78%{transform:translate(-130px,228px)}
+  78.01%{transform:translate(500px,228px);animation-timing-function:ease-out}
+  100%{transform:translate(282px,228px)}
+}
+@keyframes sc-wheel{
+  0%,22%{transform:rotate(0);animation-timing-function:ease-in-out}
+  45%,65%{transform:rotate(-1080deg);animation-timing-function:ease-in}
+  78%,78.01%{transform:rotate(-1980deg);animation-timing-function:ease-out}
+  100%{transform:rotate(-2880deg)}
+}
+@keyframes sc-c1{0%,5%{opacity:0;transform:translate(30px,-28px)}9%,57%{opacity:1;transform:none}61%,100%{opacity:0;transform:translate(-34px,-22px)}}
+@keyframes sc-c2{0%,9%{opacity:0;transform:translate(30px,-28px)}13%,53%{opacity:1;transform:none}57%,100%{opacity:0;transform:translate(-34px,-22px)}}
+@keyframes sc-c3{0%,13%{opacity:0;transform:translate(30px,-28px)}17%,49%{opacity:1;transform:none}53%,100%{opacity:0;transform:translate(-34px,-22px)}}
+@keyframes sc-shutter{0%{transform:scaleY(1)}4%,20%{transform:scaleY(.12)}25%,100%{transform:scaleY(1)}}
+@keyframes sc-shelf1{0%,57%{opacity:0}61%,94%{opacity:1}98%,100%{opacity:0}}
+@keyframes sc-shelf2{0%,61%{opacity:0}65%,94%{opacity:1}98%,100%{opacity:0}}
+@keyframes sc-done{0%,56%{opacity:0;transform:translateY(8px) scale(.6)}60%,82%{opacity:1;transform:none}86%,100%{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){
+  .sc-c{opacity:1}
+}

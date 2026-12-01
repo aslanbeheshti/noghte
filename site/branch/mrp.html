@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5B4CF0">
+<title>درخواست بار خشک (MRP) | نگین سلامت شمرون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.48.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../shared/css/davur.css">
+<link rel="stylesheet" href="css/branch.css">
+<script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='branch')location.replace('/');</script>
+<style>
+  /* جدول کالاهای انبار شعبه با Safety Stock قابل ویرایش */
+  .panel .card-head{margin-bottom:6px}
+  .panel .card-head h2{border-bottom:0;padding-bottom:0;display:flex;align-items:center;gap:10px}
+  .head-sub{margin:0 0 14px;font-size:13px;color:var(--ink-3)}
+  .mi-tools{margin-top:4px}
+  #miTable th.sortable{padding:0}
+  #miTable th.sortable button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:4px;width:100%;padding:12px 14px;cursor:pointer;color:inherit;font:inherit}
+  #miTable th.sortable button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;border-radius:6px}
+  #miTable td.name{white-space:normal;min-width:180px;max-width:360px}
+  #miTable td.code{color:var(--ink-3);font-variant-numeric:tabular-nums}
+  #miTable td.unit{color:var(--ink-2)}
+  #miTable tr.dirty td:first-child{box-shadow:inset -3px 0 0 var(--warn-chart)}
+  #miTable tr.dirty td{background:var(--warn-tint)}
+  #miTable tr.dirty:hover td{background:var(--warn-tint)}
+  .dirty-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn-chart);margin-inline-start:6px;vertical-align:middle}
+  .ss-input{width:110px;min-height:36px;padding:4px 10px;text-align:center;font-variant-numeric:tabular-nums;direction:ltr}
+  .ss-input[aria-invalid=true]{border-color:var(--danger);background:var(--danger-tint)}
+  .short{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--danger);background:var(--danger-tint);padding:1px 10px;border-radius:var(--r-pill);font-variant-numeric:tabular-nums}
+  .zero{color:var(--ink-3)}
+  .tag.gone{background:var(--surface-3);color:var(--ink-3);margin-inline-start:6px}
+  .savebar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px -22px -22px;padding:12px 22px;background:var(--surface);border-top:1px solid var(--line);border-radius:0 0 var(--r) var(--r)}
+  .savebar.has-dirty{background:var(--warn-tint)}
+  .savebar .state{font-size:13px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+  .savebar .state b{color:var(--warn-ink)}
+  .savebar .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .pager .muted{font-size:13px}
+  .state-box{padding:36px 16px}
+  details.xl summary{cursor:pointer;font-weight:700;font-size:15px;display:flex;align-items:center;gap:10px;list-style:none}
+  details.xl summary::-webkit-details-marker{display:none}
+  details.xl summary .chev{margin-inline-start:auto;transition:transform .2s}
+  details.xl[open] summary .chev{transform:rotate(180deg)}
+  details.xl summary:focus-visible{outline:2px solid var(--primary);outline-offset:4px;border-radius:8px}
+  .xl-body{margin-top:14px}
+  .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;align-items:end}
+  .run-row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+  .date-field{flex:0 1 260px;min-width:0}
+  .mrp-msg{margin:0 0 12px;font-size:13.5px}
+  .mode-title{margin:16px 0 10px;font-size:13.5px;color:var(--ink-3)}
+  #mrpResult label.mode-opt{display:flex;align-items:flex-start;gap:12px;margin:0 0 10px;padding:12px 14px;border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--surface);cursor:pointer;font-size:13px;transition:border-color .2s,background-color .2s}
+  #mrpResult label.mode-opt:hover{border-color:var(--primary)}
+  #mrpResult label.mode-opt:has(input:checked){border-color:var(--primary);background:var(--primary-tint)}
+  #mrpResult label.mode-opt input{margin-top:3px;flex:none}
+  .mode-opt strong{font-size:14px;color:var(--ink)}
+  .mode-opt .mode-hint{font-size:12.5px;color:var(--ink-3);margin-top:2px}
+  .mode-opt .rec-tag{display:inline-block;margin-bottom:6px;padding:2px 10px;border-radius:var(--r-pill);background:var(--primary);color:var(--white);font-size:11px;font-weight:600}
+  #mrpResult label.mode-opt.rec{border-width:2px}
+  @media (max-width:560px){
+    /* موبایل: هر کالا یک کارت؛ ورودی Safety بدون اسکرول افقی در دسترس است */
+    #miWrap{max-height:none;overflow:visible;border:0;background:transparent;border-radius:0}
+    #miTable{min-width:0}
+    #miTable thead{display:none}
+    #miTable tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--white)}
+    #miTable tbody tr.empty-row,#miTable tbody tr.sk-row{display:block}
+    #miTable td{display:block;padding:0;border:0;white-space:normal;background:transparent !important;min-width:0}
+    #miTable td.name{grid-column:1/-1;order:-2;font-weight:700;max-width:none;min-width:0}
+    #miTable td.code{grid-column:1/3;order:-1;font-size:12px}
+    #miTable td.unit{order:-1;font-size:12px;text-align:left}
+    #miTable td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:3px}
+    #miTable td.n{text-align:right}
+    #miTable tr.dirty{background:var(--warn-tint);border-color:var(--warn-chart)}
+    #miTable tr.dirty td:first-child{box-shadow:none}
+    .ss-input{width:100%}
+    .savebar{margin:14px -16px -16px;padding:12px 16px}
+    .savebar .btns{width:100%}
+    .savebar .btns .btn{flex:1 1 auto}
+    .date-field{flex:1 1 100%}
+    .run-row .btn{flex:1 1 auto}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <main>
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+      <section class="view on" id="v-mrp">
+        <div class="page-head">
+          <div class="ph-text">
+            <span class="ph-ic" aria-hidden="true"><i class="ti ti-package"></i></span>
+            <div>
+              <h1>درخواست بار خشک (MRP)</h1>
+              <p class="sub">کالاهای انبار شعبه و موجودی‌شان از ERP خوانده می‌شود؛ Safety Stock هر کالا را یک بار تنظیم کنید — تا تغییر بعدی در سیستم می‌ماند.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="noFacility" class="panel" hidden>
+          <div class="empty-st state-box">
+            <span class="ei"><i class="ti ti-building-warehouse" aria-hidden="true"></i></span>
+            <b>برای کار با MRP به‌جای یک شعبه وارد شوید</b>
+            <span>ادمین کل انبار ندارد. از «مدیریت کاربران» با «ورود به‌جای کاربر» وارد یک شعبه شوید.</span>
+          </div>
+        </div>
+
+        <div id="mrpMain">
+          <div class="kpis" id="mrpKpis"></div>
+
+          <div class="steps">
+            <div class="panel" id="itemsPanel">
+              <div class="card-head">
+                <h2><span class="step-num">۱</span>کالاهای انبار شعبه</h2>
+                <button type="button" class="btn sm" id="reloadBtn"><i class="ti ti-refresh" aria-hidden="true"></i>دریافت دوباره از ERP</button>
+              </div>
+              <p class="head-sub" id="itemsSub">موجودی فعلی از ERP؛ ستون Safety Stock را پر کنید و «ذخیره‌ی Safety Stock» را بزنید. خالی = تنظیم نشده.</p>
+
+              <div class="tbl-tools mi-tools">
+                <div class="left">
+                  <div class="search"><i class="ti ti-search" aria-hidden="true"></i><label for="miQ" class="sr-only">جستجوی کالا</label><input id="miQ" type="search" placeholder="جستجوی نام یا کد کالا (چند کلمه)" autocomplete="off"></div>
+                  <label for="miFilter" class="sr-only">فیلتر کالاها</label>
+                  <select id="miFilter" class="chip-src" data-chips="فیلتر کالاها">
+                    <option value="all">همه</option>
+                    <option value="set">دارای Safety</option>
+                    <option value="short">دارای کسری</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="itemsState"></div>
+              <div class="tbl-wrap" id="miWrap">
+                <table id="miTable">
+                  <thead>
+                    <tr>
+                      <th scope="col">کد کالا (PFA)</th>
+                      <th scope="col" class="sortable" id="thName" aria-sort="ascending"><button type="button" id="sortBtn">نام کالا <i class="ti ti-arrow-down" aria-hidden="true" id="sortIc"></i></button></th>
+                      <th scope="col">واحد</th>
+                      <th scope="col" class="n">موجودی فعلی</th>
+                      <th scope="col">Safety Stock</th>
+                      <th scope="col" class="n">کسری</th>
+                    </tr>
+                  </thead>
+                  <tbody id="miBody"></tbody>
+                </table>
+              </div>
+              <div class="pager" id="miPager" hidden>
+                <button type="button" class="btn sm" id="miPrev"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>
+                <span id="miPageInfo" class="muted" aria-live="polite"></span>
+                <button type="button" class="btn sm" id="miNext">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+              </div>
+
+              <div class="savebar" id="saveBar">
+                <span class="state" id="dirtyState" aria-live="polite">تغییری ذخیره‌نشده‌ای نیست.</span>
+                <div class="btns">
+                  <button type="button" class="btn" id="discardBtn" disabled><i class="ti ti-arrow-back-up" aria-hidden="true"></i>لغو تغییرات</button>
+                  <button type="button" class="btn primary" id="saveBtn" disabled><i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره‌ی Safety Stock</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <details class="xl" id="xlBox">
+                <summary><span class="step-num">۲</span>ورود گروهی با اکسل (اختیاری)<i class="ti ti-chevron-down chev" aria-hidden="true"></i></summary>
+                <div class="xl-body">
+                  <p class="muted" style="margin:0 0 14px;font-size:13px;">قالب همان کالاهای جدول بالا را با Safety Stock ذخیره‌شده‌ی فعلی دارد. ستون «حداقل موجودی» را تغییر دهید و دوباره آپلود کنید (ردیف خالی تغییری نمی‌دهد).</p>
+                  <button type="button" class="btn" id="tplBtn"><i class="ti ti-file-download" aria-hidden="true"></i>دانلود قالب اکسل</button>
+                  <div class="form-grid" style="margin-top:16px;">
+                    <div class="field">
+                      <label for="stockExcelFile">فایل اکسل Safety Stock</label>
+                      <input type="file" id="stockExcelFile" accept=".xlsx">
+                    </div>
+                    <div>
+                      <button type="button" class="btn primary" id="uploadBtn"><i class="ti ti-upload" aria-hidden="true"></i>آپلود و ثبت</button>
+                    </div>
+                  </div>
+                  <div id="stockExcelMsg" style="margin-top:10px;"></div>
+                </div>
+              </details>
+            </div>
+
+            <div class="panel panel-accent">
+              <h2><span class="step-num">۳</span>اجرای MRP</h2>
+              <p class="muted" style="margin:0 0 4px;font-size:13.5px;">Safety Stock ذخیره‌شده را با موجودی زنده‌ی ERP مقایسه می‌کند و کسری‌ها را به‌عنوان پیش‌نویس نشان می‌دهد.</p>
+              <div class="run-row">
+                <div class="field date-field">
+                  <label for="workingDate">تاریخ</label>
+                  <input type="date" id="workingDate">
+                </div>
+                <button type="button" class="btn primary" id="runBtn"><i class="ti ti-player-play" aria-hidden="true"></i>اجرای MRP</button>
+              </div>
+              <div id="mrpResult" style="margin-top:20px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toast" aria-live="polite"></div>
+
+<script src="../demo-stub.js"></script>
+<script src="../shared/js/session.js"></script>
+<script src="../shared/js/ui.js"></script>
+<script src="../shared/js/shell.js"></script>
+<script src="js/common.js"></script>
+<script src="js/jalali.js"></script>
+<script>
+    initShell();
+
+    var PAGE_SIZE = 25;
+    var M = {
+        loaded: false, failed: false, facilityId: null,
+        rows: [],          // {itemId, itemName, unitTitle, onHandQty, saved:number|null, inErp, key}
+        byId: {},
+        edits: {},         // itemId → number|null (فقط وقتی با مقدار ذخیره‌شده فرق دارد)
+        invalid: {},       // itemId → true (ورودی نامعتبر)
+        view: [], page: 0, sortDir: 1, saving: false
+    };
+
+    var currentMrpCalculationId = null;
+    var mrpShortageItems = [];
+    var currentMrpShortagePage = 0;
+    var MRP_SHORTAGE_PAGE_SIZE = 10;
+
+    function $(id) { return document.getElementById(id); }
+    function escHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function fa(n) { return Number(n).toLocaleString('fa-IR', { maximumFractionDigits: 3 }); }
+    /* مقدار قابل ویرایش: ارقام فارسی بدون جداکننده‌ی هزارگان (parseQty همان را دوباره می‌خواند) */
+    function faPlain(n) { return Number(n).toLocaleString('fa-IR', { maximumFractionDigits: 3, useGrouping: false }); }
+
+    /* جستجوی ERP-مانند: همه‌ی کلمه‌ها (AND)، ی/ک عربی، ارقام فارسی/عربی، نیم‌فاصله */
+    function norm(s) {
+        return String(s == null ? '' : s).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+            .replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); })
+            .replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+            .replace(/[‌‏‎]/g, ' ').toLowerCase();
+    }
+    function tokens(q) { return norm(q).split(/\s+/).filter(Boolean); }
+
+    /* مقدار ورودی Safety: '' → null؛ ارقام فارسی و «٫» پذیرفته می‌شوند؛ NaN/منفی → undefined (نامعتبر) */
+    function parseQty(v) {
+        var s = norm(v).replace(/٫/g, '.').replace(/[,٬]/g, '').trim();
+        if (s === '') return null;
+        if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return undefined;
+        var n = Number(s);
+        return isFinite(n) && n >= 0 ? Math.round(n * 1000) / 1000 : undefined;
+    }
+
+    function effSafety(r) { return Object.prototype.hasOwnProperty.call(M.edits, r.itemId) ? M.edits[r.itemId] : r.saved; }
+    function shortageOf(r) { var s = effSafety(r); return s == null ? 0 : Math.max(0, Math.round((s - r.onHandQty) * 1000) / 1000); }
+    function dirtyCount() { return Object.keys(M.edits).length; }
+    function invalidCount() { return Object.keys(M.invalid).length; }
+
+    /* ---------------- KPI ---------------- */
+    var kpiT = null;
+    function renderKpis() {
+        var withSafety = 0, short = 0;
+        M.rows.forEach(function (r) { if (effSafety(r) != null) withSafety++; if (shortageOf(r) > 0) short++; });
+        var loading = !M.loaded && !M.failed;
+        UI.kpis($('mrpKpis'), [
+            { label: 'کالاهای انبار شعبه', value: M.failed ? '—' : M.loaded ? fa(M.rows.length) : null, loading: loading, icon: 'packages', accent: true },
+            { label: 'دارای Safety Stock', value: M.failed ? '—' : M.loaded ? fa(withSafety) : null, loading: loading, icon: 'shield-check', hint: dirtyCount() ? 'شامل تغییرات ذخیره‌نشده' : '' },
+            { label: 'دارای کسری', value: M.failed ? '—' : M.loaded ? fa(short) : null, loading: loading, icon: 'alert-triangle', hint: M.loaded ? 'Safety بیشتر از موجودی فعلی' : '' }
+        ]);
+    }
+    function renderKpisSoon() { clearTimeout(kpiT); kpiT = setTimeout(renderKpis, 250); }
+
+    /* ---------------- بارگذاری ---------------- */
+    function showState(html) { $('itemsState').innerHTML = html || ''; }
+
+    async function loadItems() {
+        M.loaded = false; M.failed = false;
+        renderKpis();
+        showState('');
+        $('miWrap').hidden = false;
+        UI.skeleton($('miBody'), 6, 8);
+        $('miPager').hidden = true;
+        $('reloadBtn').disabled = true;
+
+        var res = await apiGet('/api/branch/Mrp/items');
+        $('reloadBtn').disabled = false;
+        $('miBody').removeAttribute('aria-busy');
+        if (!res) return; // 401 → صفحه‌ی ورود
+
+        if (apiFailed(res)) {
+            M.failed = true;
+            renderKpis();
+            if (res.code === 'no_facility') { showNoFacility(); return; }
+            $('miWrap').hidden = true;
+            $('miBody').innerHTML = '';
+            setTableChrome(false);
+            var icon = res.code === 'no_erp_credentials' ? 'key-off' : 'cloud-off';
+            var title = res.code === 'no_erp_credentials' ? 'اکانت ERP تنظیم نشده است' : 'کالاهای انبار از ERP خوانده نشد';
+            showState('<div class="empty-st state-box"><span class="ei"><i class="ti ti-' + icon + '" aria-hidden="true"></i></span><b>' + escHtml(title) + '</b><span>' +
+                escHtml(apiErrorMessage(res, 'دریافت کالاها ناموفق بود.')) + '</span>' +
+                (res.code === 'no_erp_credentials' ? '' : '<div class="btn-row"><button type="button" class="btn sm" onclick="loadItems()"><i class="ti ti-refresh" aria-hidden="true"></i>تلاش دوباره</button></div>') +
+                '</div>');
+            updateSaveBar();
+            return;
+        }
+
+        setTableChrome(true);
+        M.facilityId = res.facilityId;
+        M.rows = (res.items || []).map(function (i) {
+            return {
+                itemId: i.itemId, itemName: i.itemName || '', unitTitle: i.unitTitle || '',
+                onHandQty: Number(i.onHandQty) || 0,
+                saved: i.safetyStockQty == null ? null : Number(i.safetyStockQty),
+                inErp: i.inErp !== false,
+                key: norm(i.itemId + ' ' + (i.itemName || '') + ' ' + (i.unitTitle || ''))
+            };
+        });
+        M.byId = {};
+        M.rows.forEach(function (r) { M.byId[r.itemId] = r; });
+        // ویرایش‌های قبلی که هنوز معنی دارند می‌مانند (دریافت دوباره از ERP)
+        Object.keys(M.edits).forEach(function (id) {
+            var r = M.byId[id];
+            if (!r || M.edits[id] === r.saved) delete M.edits[id];
+        });
+        Object.keys(M.invalid).forEach(function (id) { if (!M.byId[id]) delete M.invalid[id]; });
+        M.loaded = true;
+
+        var gone = M.rows.filter(function (r) { return !r.inErp; }).length;
+        $('itemsSub').textContent = (res.facilityName ? 'شعبه‌ی ' + res.facilityName + ' — ' : '') + fa(res.erpItemCount) + ' کالا در انبار ERP' +
+            (gone ? '؛ ' + fa(gone) + ' کالای دارای Safety دیگر در انبار ERP نیست' : '') + '. خالی = تنظیم نشده.';
+        applyView(true);
+        renderKpis();
+    }
+
+    /* ابزار جستجو و نوار ذخیره فقط وقتی لیست کالاها خوانده شده معنی دارند */
+    function setTableChrome(on) {
+        document.querySelector('.mi-tools').style.display = on ? '' : 'none';
+        $('saveBar').style.display = on ? '' : 'none';
+    }
+
+    function showNoFacility() {
+        $('mrpMain').hidden = true;
+        $('noFacility').hidden = false;
+    }
+
+    /* ---------------- فیلتر، جستجو، مرتب‌سازی، صفحه‌بندی ---------------- */
+    var collator = (window.Intl && Intl.Collator) ? new Intl.Collator('fa') : null;
+    function cmpName(a, b) {
+        var c = collator ? collator.compare(a.itemName, b.itemName) : (a.itemName < b.itemName ? -1 : a.itemName > b.itemName ? 1 : 0);
+        return (c || (a.itemId - b.itemId)) * M.sortDir;
+    }
+
+    function applyView(resetPage) {
+        var t = tokens($('miQ').value), f = $('miFilter').value;
+        M.view = M.rows.filter(function (r) {
+            for (var i = 0; i < t.length; i++) if (r.key.indexOf(t[i]) < 0) return false;
+            if (f === 'set') return effSafety(r) != null;
+            if (f === 'short') return shortageOf(r) > 0;
+            return true;
+        }).sort(cmpName);
+        if (resetPage) M.page = 0;
+        var pages = Math.max(1, Math.ceil(M.view.length / PAGE_SIZE));
+        if (M.page > pages - 1) M.page = pages - 1;
+        renderTable();
+    }
+
+    function rowHtml(r) {
+        var eff = effSafety(r), dirty = Object.prototype.hasOwnProperty.call(M.edits, r.itemId), bad = !!M.invalid[r.itemId];
+        var inputVal = bad ? (M.invalid[r.itemId].raw || '') : (eff == null ? '' : faPlain(eff));
+        var sh = shortageOf(r);
+        return '<tr data-id="' + r.itemId + '"' + (dirty || bad ? ' class="dirty"' : '') + '>' +
+            '<td class="code">' + escHtml(r.itemId) + '</td>' +
+            '<td class="name">' + escHtml(r.itemName || '—') + (r.inErp ? '' : '<span class="tag gone" title="Safety ذخیره شده ولی این کالا در لیست انبار ERP نیست؛ موجودی ۰ فرض می‌شود.">در انبار ERP نیست</span>') +
+                (dirty || bad ? '<span class="dirty-dot" title="تغییر ذخیره‌نشده"></span><span class="sr-only">تغییر ذخیره‌نشده</span>' : '') + '</td>' +
+            '<td class="unit">' + escHtml(r.unitTitle || '—') + '</td>' +
+            '<td class="n" data-label="موجودی فعلی">' + (r.inErp ? fa(r.onHandQty) : '<span class="zero">۰</span>') + '</td>' +
+            '<td data-label="Safety Stock"><input type="text" inputmode="decimal" class="ss-input" data-id="' + r.itemId + '" value="' + escHtml(inputVal) + '" placeholder="—" aria-label="Safety Stock ' + escHtml(r.itemName) + '"' + (bad ? ' aria-invalid="true"' : '') + '></td>' +
+            '<td class="n sh" data-label="کسری">' + shortHtml(sh) + '</td>' +
+            '</tr>';
+    }
+    function shortHtml(sh) { return sh > 0 ? '<span class="short"><i class="ti ti-alert-triangle" aria-hidden="true"></i>' + fa(sh) + '</span>' : '<span class="zero">—</span>'; }
+
+    function renderTable() {
+        var body = $('miBody');
+        if (!M.rows.length) {
+            body.innerHTML = UI.emptyRow(6, { icon: 'packages', title: 'کالایی در انبار این شعبه در ERP نیست.' });
+            $('miPager').hidden = true;
+            updateSaveBar();
+            return;
+        }
+        if (!M.view.length) {
+            body.innerHTML = UI.emptyRow(6, { icon: 'search', title: 'کالایی با این جستجو/فیلتر پیدا نشد.' });
+            $('miPager').hidden = true;
+            updateSaveBar();
+            return;
+        }
+        var start = M.page * PAGE_SIZE;
+        body.innerHTML = M.view.slice(start, start + PAGE_SIZE).map(rowHtml).join('');
+        var pages = Math.ceil(M.view.length / PAGE_SIZE);
+        $('miPager').hidden = false;
+        $('miPageInfo').textContent = 'صفحه ' + fa(M.page + 1) + ' از ' + fa(pages) + ' — ' + fa(M.view.length) + ' کالا';
+        $('miPrev').disabled = M.page === 0;
+        $('miNext').disabled = M.page >= pages - 1;
+        updateSaveBar();
+    }
+
+    function onSafetyInput(inp) {
+        var id = inp.getAttribute('data-id'), r = M.byId[id];
+        if (!r) return;
+        var v = parseQty(inp.value);
+        if (v === undefined) {
+            M.invalid[id] = { raw: inp.value };
+            delete M.edits[id];
+            inp.setAttribute('aria-invalid', 'true');
+        } else {
+            delete M.invalid[id];
+            inp.removeAttribute('aria-invalid');
+            if (v === r.saved) delete M.edits[id]; else M.edits[id] = v;
+        }
+        var tr = inp.closest('tr');
+        var dirty = Object.prototype.hasOwnProperty.call(M.edits, id) || !!M.invalid[id];
+        tr.classList.toggle('dirty', dirty);
+        var nameCell = tr.querySelector('td.name');
+        var dot = nameCell.querySelector('.dirty-dot');
+        if (dirty && !dot) nameCell.insertAdjacentHTML('beforeend', '<span class="dirty-dot" title="تغییر ذخیره‌نشده"></span><span class="sr-only">تغییر ذخیره‌نشده</span>');
+        if (!dirty && dot) { dot.nextSibling && dot.nextSibling.remove(); dot.remove(); }
+        tr.querySelector('td.sh').innerHTML = shortHtml(shortageOf(r));
+        updateSaveBar();
+        renderKpisSoon();
+    }
+
+    function updateSaveBar() {
+        var n = dirtyCount(), bad = invalidCount();
+        var bar = $('saveBar');
+        bar.classList.toggle('has-dirty', n + bad > 0);
+        var txt;
+        if (bad) txt = '<i class="ti ti-alert-circle" aria-hidden="true"></i><b>' + fa(bad) + ' ورودی نامعتبر</b> (فقط عدد ۰ یا بیشتر)' + (n ? ' — ' + fa(n) + ' تغییر ذخیره‌نشده' : '');
+        else if (n) txt = '<i class="ti ti-pencil" aria-hidden="true"></i><b>' + fa(n) + ' تغییر ذخیره‌نشده</b>';
+        else txt = '<i class="ti ti-circle-check" aria-hidden="true"></i>همه‌ی Safety Stockها ذخیره شده‌اند.';
+        $('dirtyState').innerHTML = txt;
+        $('saveBtn').disabled = M.saving || !n || bad > 0;
+        $('discardBtn').disabled = M.saving || (n + bad) === 0;
+    }
+
+    /* ---------------- ذخیره ---------------- */
+    async function saveSafety() {
+        if (M.saving) return false;
+        if (invalidCount()) { notify('ابتدا ورودی‌های نامعتبر را اصلاح کنید.', true); return false; }
+        var ids = Object.keys(M.edits);
+        if (!ids.length) return true;
+        var items = ids.map(function (id) {
+            var r = M.byId[id];
+            return { itemId: Number(id), itemName: r ? r.itemName : '', minimumQty: M.edits[id] };
+        });
+        M.saving = true; updateSaveBar();
+        $('saveBtn').innerHTML = '<i class="ti ti-loader-2" aria-hidden="true"></i>در حال ذخیره…';
+        var res = await apiPost('/api/branch/SafetyStock/bulk', { facilityId: M.facilityId, items: items });
+        M.saving = false;
+        $('saveBtn').innerHTML = '<i class="ti ti-device-floppy" aria-hidden="true"></i>ذخیره‌ی Safety Stock';
+        if (!res) { updateSaveBar(); return false; }
+        if (apiFailed(res)) {
+            updateSaveBar();
+            notify(apiErrorMessage(res, 'ذخیره‌ی Safety Stock ناموفق بود.'), true);
+            return false;
+        }
+        ids.forEach(function (id) {
+            var r = M.byId[id];
+            if (r) r.saved = M.edits[id];
+            delete M.edits[id];
+        });
+        // کالای خارج از ERP که Safety آن پاک شد دیگر در جدول نمی‌ماند
+        M.rows = M.rows.filter(function (r) { return r.inErp || r.saved != null; });
+        M.byId = {}; M.rows.forEach(function (r) { M.byId[r.itemId] = r; });
+        applyView(false);
+        renderKpis();
+        notify(res.message || 'Safety Stock ذخیره شد.');
+        return true;
+    }
+
+    async function discardEdits() {
+        if (!dirtyCount() && !invalidCount()) return;
+        var ok = await confirmDialog({ title: 'لغو تغییرات', message: 'همه‌ی تغییرات ذخیره‌نشده‌ی Safety Stock کنار گذاشته شوند؟', confirmText: 'لغو تغییرات', danger: true });
+        if (!ok) return;
+        M.edits = {}; M.invalid = {};
+        applyView(false);
+        renderKpis();
+    }
+
+    window.addEventListener('beforeunload', function (e) {
+        if (dirtyCount() || invalidCount()) { e.preventDefault(); e.returnValue = ''; return ''; }
+    });
+
+    /* ---------------- اکسل (اختیاری) ---------------- */
+    async function downloadTemplate() {
+        if (dirtyCount()) notify('قالب فقط مقادیر ذخیره‌شده را دارد؛ تغییرات ذخیره‌نشده در آن نیست.');
+        await apiDownload('/api/branch/SafetyStock/template', 'safety-stock-template.xlsx');
+    }
+
+    async function uploadStockExcel() {
+        var fileInput = $('stockExcelFile');
+        var msgBox = $('stockExcelMsg');
+        if (!fileInput.files || fileInput.files.length === 0) {
+            msgBox.innerHTML = '<div class="error-box">لطفاً یک فایل انتخاب کنید.</div>';
+            return;
+        }
+        if (dirtyCount() || invalidCount()) {
+            var ok = await confirmDialog({ title: 'تغییرات ذخیره‌نشده', message: 'بعد از آپلود، جدول دوباره از سرور خوانده می‌شود و تغییرات ذخیره‌نشده‌ی جدول از بین می‌رود. ادامه می‌دهید؟', confirmText: 'آپلود', danger: true });
+            if (!ok) return;
+        }
+        msgBox.innerHTML = '<div class="loading">در حال پردازش فایل...</div>';
+        var formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        var result = await apiUpload('/api/branch/SafetyStock/import-excel', formData);
+        if (!result) { msgBox.innerHTML = ''; return; }
+        if (apiFailed(result) || result.success === false) {
+            msgBox.innerHTML = '<div class="error-box">' + escHtml(apiErrorMessage(result, 'خطا در آپلود فایل.')) + '</div>';
+            return;
+        }
+        msgBox.innerHTML = '<div class="success-box">' + escHtml(result.message) + ' (از ' + escHtml(fa(result.totalRowsRead || 0)) + ' ردیف خوانده‌شده)</div>';
+        fileInput.value = '';
+        M.edits = {}; M.invalid = {};
+        loadItems();
+    }
+
+    /* ---------------- اجرای MRP ---------------- */
+    async function runMrp() {
+        if (invalidCount()) { notify('ابتدا ورودی‌های نامعتبر Safety Stock را اصلاح کنید.', true); return; }
+        if (dirtyCount()) {
+            var ok = await confirmDialog({ title: 'تغییرات ذخیره‌نشده', message: fa(dirtyCount()) + ' تغییر Safety Stock هنوز ذخیره نشده است. MRP فقط مقادیر ذخیره‌شده را می‌بیند. اول ذخیره شود و بعد MRP اجرا شود؟', confirmText: 'ذخیره و اجرا' });
+            if (!ok) return;
+            if (!(await saveSafety())) return;
+        }
+        var resultBox = $('mrpResult');
+        var workingDate = $('workingDate').value;
+        if (!workingDate) { notify('تاریخ اجرا را انتخاب کنید.', true); return; }
+        resultBox.innerHTML = '<div class="loading">در حال اجرای MRP، ممکن است چند ثانیه طول بکشد...</div>';
+        $('runBtn').disabled = true;
+        var result = await apiPost('/api/branch/Mrp/run?workingDate=' + encodeURIComponent(workingDate), {});
+        $('runBtn').disabled = false;
+        if (!result) { resultBox.innerHTML = ''; return; }
+        if (apiFailed(result)) {
+            if (result.code === 'no_facility') { showNoFacility(); return; }
+            resultBox.innerHTML = '<div class="error-box">' + escHtml(apiErrorMessage(result, 'اجرای MRP ناموفق بود.')) + '</div>';
+            return;
+        }
+
+        currentMrpCalculationId = result.calculationId || null;
+        mrpShortageItems = Array.isArray(result.shortageItems) ? result.shortageItems : [];
+        currentMrpShortagePage = 0;
+
+        var html = '<p class="mrp-msg">' + escHtml(result.message) + '</p>';
+        if (mrpShortageItems.length > 0) {
+            html += '<div class="tbl-wrap"><table><thead><tr><th>کد کالا</th><th>کالا</th><th class="n">Safety Stock</th><th class="n">موجودی</th><th class="n">کسری</th></tr></thead><tbody id="mrpShortageTableBody"></tbody></table></div>';
+            html += '<div class="pager">' +
+                    '<button type="button" class="btn sm" id="mrpShortagePrevBtn" onclick="goMrpShortagePrevPage()"><i class="ti ti-chevron-right" aria-hidden="true"></i>قبلی</button>' +
+                    '<span id="mrpShortagePageInfo" class="muted"></span>' +
+                    '<button type="button" class="btn sm" id="mrpShortageNextBtn" onclick="goMrpShortageNextPage()">بعدی<i class="ti ti-chevron-left" aria-hidden="true"></i></button>' +
+                    '</div>';
+            // تسویه‌ی کسری فقط با حواله‌ی انتقال از انبار مرکزی (رسید داخلی حذف شد)
+            html += '<p class="mode-title">روش تسویه‌ی کسری: <strong>حواله انتقال از انبار مرکزی</strong> — نیاز به تأیید دریافت جداگانه در شعبه دارد.</p>' +
+                    '<input type="radio" name="mrpIssuanceMode" value="Issuance" checked hidden>';
+            // تگ اختیاری «سفارش‌گذاری بار خشک» → «توضیحات» حواله‌ی انتقال در ERP (پیش‌فرض خاموش)
+            html += '<label class="chk" style="flex-wrap:wrap"><input type="checkbox" id="mrpDryGoods" onchange="refreshMrpDryGoodsHint()"> سفارش‌گذاری بار خشک' +
+                    '<span class="muted" id="mrpDryGoodsHint" hidden>توضیحات حواله در ERP: سفارش گذاری بار خشک</span></label>';
+            html += '<div class="btn-row" style="justify-content:flex-start;">';
+            html += '<button type="button" class="btn primary" id="issueBtn" onclick="issueMrp()"><i class="ti ti-check" aria-hidden="true"></i>ثبت</button>';
+            html += '<button type="button" class="btn" onclick="exportMrpExcel()"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>';
+            html += '</div>';
+        }
+        resultBox.innerHTML = html;
+        if (mrpShortageItems.length > 0) renderMrpShortageTable();
+    }
+
+    function renderMrpShortageTable() {
+        var body = $('mrpShortageTableBody');
+        var start = currentMrpShortagePage * MRP_SHORTAGE_PAGE_SIZE;
+        body.innerHTML = mrpShortageItems.slice(start, start + MRP_SHORTAGE_PAGE_SIZE).map(function (item) {
+            return '<tr><td class="code">' + escHtml(item.itemId) + '</td><td>' + escHtml(item.itemName) + '</td><td class="n">' + escHtml(fa(item.safetyStockQty)) +
+                '</td><td class="n">' + escHtml(fa(item.onHandQty)) + '</td><td class="n"><span class="short">' + escHtml(fa(item.shortageQty)) + '</span></td></tr>';
+        }).join('');
+        var totalPages = Math.max(1, Math.ceil(mrpShortageItems.length / MRP_SHORTAGE_PAGE_SIZE));
+        $('mrpShortagePageInfo').textContent = 'صفحه ' + fa(currentMrpShortagePage + 1) + ' از ' + fa(totalPages);
+        $('mrpShortagePrevBtn').disabled = currentMrpShortagePage === 0;
+        $('mrpShortageNextBtn').disabled = currentMrpShortagePage >= totalPages - 1;
+    }
+    function goMrpShortageNextPage() {
+        if (currentMrpShortagePage < Math.ceil(mrpShortageItems.length / MRP_SHORTAGE_PAGE_SIZE) - 1) { currentMrpShortagePage++; renderMrpShortageTable(); }
+    }
+    function goMrpShortagePrevPage() {
+        if (currentMrpShortagePage > 0) { currentMrpShortagePage--; renderMrpShortageTable(); }
+    }
+
+    async function issueMrp() {
+        if (!currentMrpCalculationId) return;
+        var modeInput = document.querySelector('input[name="mrpIssuanceMode"]:checked');
+        var mode = modeInput ? modeInput.value : 'Issuance';
+        var btn = $('issueBtn');
+        if (btn) btn.disabled = true;
+        var dryGoodsInput = $('mrpDryGoods');
+        var dryGoods = !!(dryGoodsInput && dryGoodsInput.checked);
+        if (dryGoodsInput) dryGoodsInput.disabled = true;
+        var result = await apiPost('/api/branch/Mrp/' + currentMrpCalculationId + '/issue?mode=' + encodeURIComponent(mode), { dryGoods: dryGoods });
+        if (btn) btn.disabled = false;
+        if (dryGoodsInput) dryGoodsInput.disabled = false;
+        if (!result) return;
+        // تگ بعد از ارسال موفق به حالت پیش‌فرض (خاموش) برمی‌گردد
+        if (!apiFailed(result) && result.success && dryGoodsInput) { dryGoodsInput.checked = false; refreshMrpDryGoodsHint(); }
+        var msgHtml = (!apiFailed(result) && result.success)
+            ? '<div class="success-box">' + escHtml(result.message) + ' — شماره سند: ' + escHtml(result.issuanceReferenceNo) + '</div>'
+            : '<div class="error-box">' + escHtml(apiErrorMessage(result, 'ثبت ناموفق بود.')) + '</div>';
+        // insertAdjacentHTML تا انتخاب روش تسویه و جدول بازسازی نشوند
+        $('mrpResult').insertAdjacentHTML('beforeend', msgHtml);
+    }
+
+    /** خط راهنمای تگ بار خشک فقط وقتی تیک خورده دیده می‌شود. */
+    function refreshMrpDryGoodsHint() {
+        var input = $('mrpDryGoods'), hint = $('mrpDryGoodsHint');
+        if (input && hint) hint.hidden = !input.checked;
+    }
+
+    async function exportMrpExcel() {
+        if (!currentMrpCalculationId) return;
+        await apiDownload('/api/branch/Mrp/' + currentMrpCalculationId + '/export', 'mrp-shortage.xlsx');
+    }
+
+    /* ---------------- رویدادها ---------------- */
+    var qT = null;
+    $('miQ').addEventListener('input', function () { clearTimeout(qT); qT = setTimeout(function () { applyView(true); }, 150); });
+    $('miFilter').addEventListener('change', function () { applyView(true); });
+    $('sortBtn').addEventListener('click', function () {
+        M.sortDir = -M.sortDir;
+        $('thName').setAttribute('aria-sort', M.sortDir > 0 ? 'ascending' : 'descending');
+        $('sortIc').className = 'ti ti-arrow-' + (M.sortDir > 0 ? 'down' : 'up');
+        applyView(false);
+    });
+    $('miPrev').addEventListener('click', function () { if (M.page > 0) { M.page--; renderTable(); $('miWrap').scrollTop = 0; } });
+    $('miNext').addEventListener('click', function () { if ((M.page + 1) * PAGE_SIZE < M.view.length) { M.page++; renderTable(); $('miWrap').scrollTop = 0; } });
+    $('miBody').addEventListener('input', function (e) { if (e.target.classList.contains('ss-input')) onSafetyInput(e.target); });
+    $('miBody').addEventListener('keydown', function (e) {
+        // Enter: رفتن به ورودی ردیف بعد (ورود سریع پشت‌سرهم)
+        if (e.key !== 'Enter' || !e.target.classList.contains('ss-input')) return;
+        e.preventDefault();
+        var all = Array.prototype.slice.call($('miBody').querySelectorAll('.ss-input'));
+        var next = all[all.indexOf(e.target) + (e.shiftKey ? -1 : 1)];
+        if (next) { next.focus(); next.select(); }
+    });
+    $('saveBtn').addEventListener('click', saveSafety);
+    $('discardBtn').addEventListener('click', discardEdits);
+    $('reloadBtn').addEventListener('click', async function () {
+        if (dirtyCount()) notify('تغییرات ذخیره‌نشده حفظ می‌شوند؛ فقط موجودی از ERP به‌روز می‌شود.');
+        loadItems();
+    });
+    $('tplBtn').addEventListener('click', downloadTemplate);
+    $('uploadBtn').addEventListener('click', uploadStockExcel);
+    $('runBtn').addEventListener('click', runMrp);
+    document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S') && !$('mrpMain').hidden) { e.preventDefault(); if (!$('saveBtn').disabled) saveSafety(); }
+    });
+
+    $('workingDate').value = new Date().toISOString().split('T')[0];
+    JalaliDate.initJalaliDateInput('workingDate');
+
+    // ادمین کل (شعبه‌ی ۰) انبار ندارد: بدون تماس با ERP پیام روشن
+    if (Session.get('facilityId') === '0') {
+        showNoFacility();
+    } else {
+        renderKpis();
+        updateSaveBar();
+        loadItems();
+    }
+</script>
+</body>
+</html>
