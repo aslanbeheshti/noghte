@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+_deploy/
+deploy/publish/
+*.user
+local-test-login.txt
