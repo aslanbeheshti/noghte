@@ -224,7 +224,16 @@
       },
       rows: rows, warnings: [], newRows: 0, removedRows: 0, excludedRows: 0,
       channelOptions: CHANNELS,
-      branchOptions: BRANCHES.map(function (b) { return { key: String(b.id), title: b.title }; })
+      branchOptions: BRANCHES.map(function (b) { return { key: String(b.id), title: b.title }; }),
+      brandOptions: [
+        { id: 1, title: 'نگین سلامت شمرون' },
+        { id: 2, title: 'فست‌فود شمرون' }
+      ],
+      menuOptions: [
+        { id: 1, brandId: 1, title: 'منوی اصلی' },
+        { id: 2, brandId: 1, title: 'منوی کافه' },
+        { id: 3, brandId: 2, title: 'منوی فست‌فود' }
+      ]
     };
   }
 
@@ -319,7 +328,7 @@
       'background:#78350f', 'color:#fef3c7', 'font:600 12px/1.8 Tahoma,sans-serif',
       'text-align:center', 'padding:4px 12px', 'direction:rtl'
     ].join(';'));
-    b.innerHTML = '<span>نمای استاتیک <b>v7</b> با دادهٔ نمونه — هیچ دادهٔ واقعی در کار نیست.</span>' +
+    b.innerHTML = '<span>نمای استاتیک <b>v8</b> با دادهٔ نمونه — هیچ دادهٔ واقعی در کار نیست.</span>' +
       '<span style="margin-inline-start:14px">' +
       '<a href="pricing/index.html" style="color:#fde68a;margin-inline:6px">پنل مدیریت سامانه</a>·' +
       '<a href="branch/dashboard.html" style="color:#fde68a;margin-inline:6px">پنل شعبه</a>' +
