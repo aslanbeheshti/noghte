@@ -319,10 +319,11 @@
       'background:#78350f', 'color:#fef3c7', 'font:600 12px/1.8 Tahoma,sans-serif',
       'text-align:center', 'padding:4px 12px', 'direction:rtl'
     ].join(';'));
-    b.innerHTML = '<span>نمای استاتیک <b>v6</b> با دادهٔ نمونه — هیچ دادهٔ واقعی در کار نیست.</span>' +
+    b.innerHTML = '<span>نمای استاتیک <b>v7</b> با دادهٔ نمونه — هیچ دادهٔ واقعی در کار نیست.</span>' +
       '<span style="margin-inline-start:14px">' +
       '<a href="pricing/index.html" style="color:#fde68a;margin-inline:6px">پنل مدیریت سامانه</a>·' +
       '<a href="branch/dashboard.html" style="color:#fde68a;margin-inline:6px">پنل شعبه</a>' +
+      '<a href="pricing/index.html#hifo/fcc" style="color:#fde68a;margin-inline:6px">تحلیل تغییر فودکست</a>' +
       '</span>';
     document.body.appendChild(b);
   }
