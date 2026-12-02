@@ -72,6 +72,7 @@
     if (v === 'chsales' && window.ChannelSalesView) window.ChannelSalesView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran() });
     if (v === 'erpstatus' && window.ErpStatusView) window.ErpStatusView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran() });
     if (v === 'purchase-variance' && window.PurchaseVarianceView) window.PurchaseVarianceView.open({ currency: cur(), today: PUB.todayTehran || J.todayTehran() });
+    if (v === 'foodcost-analysis' && window.FoodCostAnalysisView) window.FoodCostAnalysisView.open({ currency: cur(), today: PUB.todayTehran || J.todayTehran(), username: ME.username });
     if (v === 'openings') { obErrors(null); loadOpenings(); }
     if (v === 'manualprices') openManualPrices();
     if (v === 'hifo' && window.HifoView) window.HifoView.open({ role: ME.role, currency: cur(), today: PUB.todayTehran || J.todayTehran(), tab: sub || null });
@@ -4286,7 +4287,7 @@
   function uiUserSet(base, v) { uiSet(base + '.' + uiUser(), v); }
 
   /* ---------- منوی کناری: گروه‌های تاشو و حالت فقط‌آیکن ---------- */
-  var NAV_DEF = { prices: true, invoices: true, reports: true, base: false };
+  var NAV_DEF = { dashboards: true, prices: true, invoices: true, reports: true, base: false };
   var NAV = { open: {} };
   // نام گروه‌های قبلی منو تا جستجوی بالا با همان واژه‌ها هم صفحه را پیدا کند
   var NAV_ALIAS = { dashboard: 'نمای کلی', settings: 'مدیریت', users: 'مدیریت', history: 'گزارش', kardex: 'گزارش', sales: 'گزارش', openings: 'قیمت‌ها', manualprices: 'قیمت‌ها' };

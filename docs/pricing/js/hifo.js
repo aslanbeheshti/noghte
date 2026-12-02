@@ -126,7 +126,7 @@
 
   /* ---------- تب‌ها ---------- */
   // ترتیب تب‌ها = ترتیب کارت‌های صفحه‌ی اول؛ 'home' = صفحه‌ی اول (کارت بخش‌ها)
-  var TABS = ['raw', 'prod', 'saved', 'fc', 'bm', 'm2', 'cf', 'fcc'];
+  var TABS = ['raw', 'prod', 'saved', 'fc', 'bm', 'm2', 'cf'];
   /** تبی که وجود دارد و برای این نقش پنهان نیست */
   function tabOk(tab) { var b = TABS.indexOf(tab) >= 0 && $('#hf-t-' + tab); return !!b && !b.hidden; }
   /** نشانی #hifo یا #hifo/<tab> تا تازه‌سازی روی همان بخش بماند (فقط وقتی همین صفحه باز است؛ بدون ردیف تازه در تاریخچه) */
@@ -155,9 +155,8 @@
     $('#hf-p-bm').hidden = tab !== 'bm';
     $('#hf-p-m2').hidden = tab !== 'm2';
     $('#hf-p-cf').hidden = tab !== 'cf';
-    $('#hf-p-fcc').hidden = tab !== 'fcc';
     // تب‌های فودکاست، برند و منو، مدل دوم و کانال از اجرای جاری مستقل‌اند: کارت محاسبه، KPIها و دکمه‌های ذخیره/اکسل اجرا پنهان
-    $('#v-hifo').classList.toggle('fc-mode', tab === 'fc' || tab === 'bm' || tab === 'm2' || tab === 'cf' || tab === 'fcc');
+    $('#v-hifo').classList.toggle('fc-mode', tab === 'fc' || tab === 'bm' || tab === 'm2' || tab === 'cf');
     if (tab === 'saved') loadSaved();
     if (tab === 'fc') FC.open();
     if (tab === 'bm') BM.open();
@@ -165,9 +164,6 @@
     // فودکاست به تفکیک کانال (js/chfc.js)
     if (tab === 'cf' && w.ChannelFoodCostView) { applyRole(); w.ChannelFoodCostView.open({ role: H.role, currency: H.currency, today: H.today }); }
     else if (w.ChannelFoodCostView) w.ChannelFoodCostView.leave();
-    // تحلیل تغییر فودکست (js/fc-change.js)
-    if (tab === 'fcc' && w.FoodCostChangeView) w.FoodCostChangeView.open({ role: H.role, currency: H.currency, today: H.today });
-    else if (w.FoodCostChangeView) w.FoodCostChangeView.leave();
   }
 
   /* ---------- KPI و جدول‌ها ---------- */
