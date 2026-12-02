@@ -1202,17 +1202,19 @@ th.cf-sorted{color:var(--primary-ink)}
 @media(max-width:850px){.pcv-panels{grid-template-columns:1fr}}
 @media(max-width:590px){.pcv-summary,.pcv-pair{grid-template-columns:1fr}}
 
-/* کارت داشبورد «تحلیل تغییر فودکست» */
-.fc-card .fc-ctl{align-items:flex-end}
-.fc-card .fc-search{margin:2px 0 10px;background:transparent;border:0;box-shadow:none;padding:0}
-.fc-card .fc-search input{min-width:240px}
-.fc-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
-.fc-tbl th{text-align:right;font-size:11px;color:var(--ink-3,#6b7b78);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line,#e2e8e7);white-space:nowrap}
-.fc-tbl td{padding:7px 8px;border-bottom:1px solid #f1f4f3;font-variant-numeric:tabular-nums}
-.fc-tbl tbody tr:hover{background:#fafcfa}
-.fc-tbl .is-up{color:#c2410c}
-.fc-tbl .is-down{color:#0f766e}
-.fc-meter{display:inline-block;height:5px;width:70px;border-radius:3px;background:#eef1f0;overflow:hidden;vertical-align:middle;margin-inline-end:6px}
-.fc-meter > i{display:block;height:100%;border-radius:3px}
-.fc-card .ds-stats .is-up{color:#c2410c}
-.fc-card .ds-stats .is-down{color:#0f766e}
+/* ---------- تب «تحلیل تغییر فودکست» (#hf-p-fcc) ---------- */
+.fcc .fcc-bar{margin-bottom:10px}
+.fcc #fcc-kpis{margin:4px 0 12px}
+.fcc .fcc-bridge{margin-bottom:12px}
+.fcc-q{min-height:34px;padding:4px 10px;font-size:12.5px;border-radius:10px;
+  border:1px solid var(--line-2);background:var(--surface);min-width:220px}
+.fcc-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.fcc-tbl th{text-align:right;font-size:11px;color:var(--ink-3);font-weight:600;
+  padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.fcc-tbl td{padding:7px 8px;border-bottom:1px solid var(--surface-3);font-variant-numeric:tabular-nums}
+.fcc-tbl tbody tr:hover{background:var(--surface-2)}
+.fcc-tbl .is-up{color:var(--danger)}
+.fcc-tbl .is-down{color:var(--ok)}
+.fcc-meter{display:inline-block;height:5px;width:64px;border-radius:3px;
+  background:var(--surface-3);overflow:hidden;vertical-align:middle;margin-inline-end:6px}
+.fcc-meter > i{display:block;height:100%;border-radius:3px}

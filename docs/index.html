@@ -199,8 +199,8 @@
     </main>
   </div>
 </div>
-<script src="demo-stub.js?v=5"></script>
-<script src="shared/js/session.js?v=5"></script>
+<script src="demo-stub.js?v=6"></script>
+<script src="shared/js/session.js"></script>
 <script>
 /* ورود مشترک: «قیمت‌گذاری» با یوزرنیم، «شعبه» با دراپ‌داون شعبه ← کاربر (از /api/auth/branch-users، بدون ERP).
    توکن صادرشده فقط برای همان ماژول است؛ نبودِ دسترسی به ماژول (403) همین‌جا نشان داده می‌شود. */
@@ -222,7 +222,7 @@
   var f = document.getElementById('f'), err = document.getElementById('err'), btn = document.getElementById('go');
   var fac = document.getElementById('fac'), bu = document.getElementById('bu'), u = document.getElementById('u');
   var cards = Array.prototype.slice.call(document.querySelectorAll('.mod-card'));
-  /* نمای استاتیک: پیش‌فرض همیشه پنل مدیریت سامانه؛ حافظهٔ قبلی مرورگر نادیده گرفته می‌شود. */
+  /* نمای استاتیک: پیش‌فرض همیشه پنل مدیریت سامانه */
   var mod = 'pricing';
   var facRetry = document.getElementById('fac-retry');
   var branchData = null; // [{facilityId, facilityName, usernames[]}]؛ فقط پاسخ موفق اینجا کش می‌شود

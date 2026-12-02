@@ -53,7 +53,7 @@ function apiErrorMessage(data, fallback) {
     return (data && data.message) || fallback || 'عملیات ناموفق بود.';
 }
 
-async function apiRequest(method, path, body, onResponse) {
+async function apiRequest(method, path, body) {
     var res;
     try {
         res = await fetch(path, {
@@ -68,12 +68,11 @@ async function apiRequest(method, path, body, onResponse) {
         Session.toLogin();
         return null;
     }
-    if (onResponse) onResponse(res);
     return readApiResponse(res);
 }
 
-async function apiGet(path, onResponse) {
-    return apiRequest('GET', path, undefined, onResponse);
+async function apiGet(path) {
+    return apiRequest('GET', path);
 }
 
 async function apiPost(path, body) {

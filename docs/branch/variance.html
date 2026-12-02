@@ -66,7 +66,7 @@
             <span class="ph-ic" aria-hidden="true"><i class="ti ti-scale"></i></span>
             <div>
               <h1>انحراف مصرف روزانه</h1>
-              <p class="sub">بعد از بستن صندوق: دریافت فروش سپیدز ← حواله‌ی فروش (لایه‌ی ۱ BOM) ← شمارش انبار ← محاسبه‌ی انحراف ← بستن روز.</p>
+              <p class="sub">بعد از بستن صندوق: دریافت فروش سپیدز ← حواله‌ی فروش (لایه‌ی ۱ BOM) ← شمارش انبار (اختیاری) ← محاسبه‌ی انحراف ← بستن روز.</p>
             </div>
           </div>
         </div>
@@ -116,9 +116,9 @@
 
           <!-- ۴ -->
           <div class="panel" id="step-3" tabindex="-1">
-            <div class="cv-step-h"><h2><span class="step-num">۳</span>شمارش انبار</h2></div>
+            <div class="cv-step-h"><h2><span class="step-num">۳</span>شمارش انبار <span class="muted">(اختیاری)</span></h2></div>
             <div class="cv-status" id="s4Status"></div>
-            <p class="cv-note">مبنای محاسبهٔ انحراف، موجودی ERP در لحظهٔ محاسبه است. تأیید شمارش پایان روز، تصحیح موجودی را در ERP ثبت می‌کند و مقدار شمارش‌شده در گزارش نمایش داده می‌شود.</p>
+            <p class="cv-note">اختیاری: انحراف با موجودی ERP لحظه‌ی محاسبه حساب می‌شود و به شمارش نیازی ندارد. اگر شمارش پایان روز را در صفحه‌ی «شمارش انبار» ثبت و تأیید کنید، فقط در ستون «شمارش‌شده (اختیاری)» نمایش داده می‌شود (همان تأیید، تصحیح موجودی ERP را ثبت می‌کند).</p>
           </div>
 
           <!-- ۵ -->
@@ -150,18 +150,8 @@
 </div>
 <div class="toasts" id="toast" aria-live="polite"></div>
 
-<script src="../demo-stub.js?v=5"></script>
-<script src="../shared/js/session.js?v=5"></script>
-<script>
-/* تور ایمنی نمای استاتیک: هیچ صفحه‌ای نباید به ریشهٔ دامنه (صفحهٔ ورود واقعی) بپرد. */
-(function(){ var n=0; var t=setInterval(function(){
-  if (window.Session && window.Session.toLogin) {
-    window.Session.toLogin = function(){ /* بی‌اثر در نمای استاتیک */ };
-    clearInterval(t);
-  }
-  if (++n > 40) clearInterval(t);
-}, 50); })();
-</script>
+<script src="../demo-stub.js?v=6"></script>
+<script src="../shared/js/session.js"></script>
 <script src="../shared/js/ui.js"></script>
 <script src="../shared/js/shell.js"></script>
 <script src="js/common.js"></script>
@@ -295,14 +285,14 @@
         // ۴
         $('s4Status').innerHTML = (st.countConfirmed
             ? '<span class="flag-ok">شمارش تأییدشده دارد</span><span>' + n(st.countedItemCount) + ' کالا</span>'
-            : '<span class="flag-idle">شمارش تأییدشده ندارد</span>') +
+            : '<span class="flag-idle">شمارش تأییدشده ندارد (اختیاری)</span>') +
             (st.isAdmin && st.facilityId !== Number(localStorage.getItem('facilityId') || 0) ? '' : ' <a class="btn sm soft" href="' + esc(st.countUrl) + '"><i class="ti ti-clipboard-check" aria-hidden="true"></i>رفتن به شمارش انبار</a>');
 
         // ۵
         var s5 = st.computedAt
             ? '<span class="flag-ok">محاسبه شده</span><span class="muted">' + esc(when(st.computedAt)) + (st.computedBy ? ' (' + esc(st.computedBy) + ')' : '') + '</span>' +
               (st.erpStockReadAt ? '<span class="muted">موجودی ERP: ' + esc(when(st.erpStockReadAt)) + '</span>' : '') +
-              (st.countedExists ? '' : '<span class="flag-idle">بدون شمارش (انحراف با موجودی ERP)</span>')
+              (st.countedExists ? '' : '<span class="flag-idle">بدون شمارش (اختیاری؛ انحراف با موجودی ERP)</span>')
             : '<span class="flag-idle">هنوز محاسبه نشده</span>';
         if (st.totalVarianceAmount != null) s5 += '<span>جمع مبلغ انحراف: <b>' + n0(st.totalVarianceAmount) + '</b> ریال</span>';
         if (st.computedAt && st.notIssuedItemCount > 0) s5 += '<span class="flag-short">' + n0(st.notIssuedItemCount) + ' کالا بدون حواله یا ناقص</span>';

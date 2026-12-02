@@ -45,7 +45,7 @@
   /** صفحه‌ی ماژول m: بدون توکن → ورود؛ توکن ماژول دیگر → صفحه‌ی همان ماژول. خروجی: آیا ادامه بدهد. */
   function requireModule(m) {
     /* نسخهٔ استاتیک: هیچ صفحه‌ای به ماژول دیگر یا صفحهٔ ورود نمی‌پرد. */
-    if (w.__DEMO_STATIC__ !== false) return true;
+    return true;
     if (!token() || !module()) { toLogin(); return false; }
     if (module() !== m) { w.location.replace(HOME[module()] || '/'); return false; }
     return true;

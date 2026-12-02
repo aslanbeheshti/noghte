@@ -26,6 +26,8 @@
   .sv-flow{--gap:52px;display:flex;justify-content:center;align-items:flex-start;gap:var(--gap);min-width:0;flex-wrap:nowrap}
   /* رنگ هر گره: --ac متن/مرز، --ac-2 انتهای گرادیان، --ac-rgb سایه، --ac-prev رنگ گره‌ی قبلی برای پیکان */
   .sv-card{--ac:#5B4CF0;--ac-2:#8B7CF6;--ac-tint:#EEEBFF;--ac-rgb:91,76,240;--ac-prev:var(--ac)}
+  .sv-card[data-svcard="consumption"]{--ac:#6D28D9;--ac-2:#A78BFA;--ac-tint:#F1EAFE;--ac-rgb:109,40,217;--ac-prev:#5B4CF0}
+  .sv-card[data-svcard="ledger"]{--ac:#0369A1;--ac-2:#38BDF8;--ac-tint:#E3F3FC;--ac-rgb:3,105,161;--ac-prev:#6D28D9}
   .sv-card[data-svcard="preview"]{--ac:#BE185D;--ac-2:#F472B6;--ac-tint:#FDEAF3;--ac-rgb:190,24,93;--ac-prev:#BE185D}
   .sv-card[data-svcard="post"]{--ac:#B45309;--ac-2:#FBBF24;--ac-tint:#FFF3E2;--ac-rgb:217,119,6;--ac-prev:#BE185D}
   .sv-card[data-svcard="count"]{--ac:#0F766E;--ac-2:#2DD4BF;--ac-tint:#E3F6F3;--ac-rgb:15,118,110;--ac-prev:#B45309}
@@ -116,25 +118,32 @@
             <span class="ph-ic" aria-hidden="true"><i class="ti ti-route"></i></span>
             <div>
               <h1>محاسبات فروش و انحراف مصرف</h1>
-              <p class="sub">مراحل از پیش‌نمایش حوالهٔ فروش تا محاسبهٔ انحراف و بستن روز.</p>
+              <p class="sub">مراحل به ترتیب: فروش واقعی و مصرف مواد از BOM، سپس حواله‌ی فروش در ERP، شمارش انبار (اختیاری)، محاسبه‌ی انحراف و بستن روز.</p>
             </div>
           </div>
         </div>
 
         <nav class="sv-home" id="svHome" aria-label="مراحل محاسبات فروش و انحراف مصرف">
+          <section class="sv-sec" aria-labelledby="svSecSales">
+            <h2 class="sv-sec-h" id="svSecSales"><i class="ti ti-chart-line" aria-hidden="true"></i>فروش و مصرف مواد</h2>
+            <div class="sv-flow">
+              <a class="sv-card" data-svcard="sales" data-href="../branch/saleschanges.html#sales" href="../branch/saleschanges.html#sales"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۱</span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-receipt"></i></span><span class="sv-node-t"><b>فروش واقعی</b><span class="sv-card-d">فروش روز از سپیدز یا با آپلود اکسل</span></span></span></a>
+              <a class="sv-card" data-svcard="consumption" data-href="../branch/saleschanges.html#consumption" href="../branch/saleschanges.html#consumption"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۲</span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-tools-kitchen-2"></i></span><span class="sv-node-t"><b>مصرف مواد (BOM)</b><span class="sv-card-d">شکست فروش روز به مواد اولیه از روی BOM</span></span></span></a>
+              <a class="sv-card" data-svcard="ledger" data-href="../branch/saleschanges.html#ledger" href="../branch/saleschanges.html#ledger"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۳</span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-list-details"></i></span><span class="sv-node-t"><b>کاردکس روزانه</b><span class="sv-card-d">موجودی هر کالا: ابتدا، ورود، مصرف و پایان روز</span></span></span></a>
+            </div>
+          </section>
+
           <section class="sv-sec" aria-labelledby="svSecVariance">
             <h2 class="sv-sec-h" id="svSecVariance"><i class="ti ti-scale" aria-hidden="true"></i>حواله‌ی فروش و انحراف</h2>
             <p class="sv-lock-note" id="svLockNote" hidden><i class="ti ti-lock" aria-hidden="true"></i>مراحل قفل‌شده به «دسترسی انحراف مصرف» نیاز دارند؛ از ادمین کل بخواهید آن را برایتان فعال کند.</p>
             <div class="sv-flow">
-              <a class="sv-card" data-svcard="preview" data-svlock="1" data-href="../branch/variance.html#step-1" href="../branch/variance.html#step-1"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۱</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-cloud-download"></i></span><span class="sv-node-t"><b>دریافت فروش و پیش‌نمایش حواله</b><span class="sv-card-d">فروش سپیدز روز و پیش‌نمایش حواله‌ی فروش (لایه‌ی ۱ BOM)</span></span></span></a>
-              <a class="sv-card" data-svcard="post" data-svlock="1" data-href="../branch/variance.html#step-2" href="../branch/variance.html#step-2"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۲</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-send"></i></span><span class="sv-node-t"><b>ثبت حواله‌ی فروش در ERP</b><span class="sv-card-d">ثبت و تأیید نهایی حواله‌ی فروش روز در ERP</span></span></span></a>
-              <a class="sv-card" data-svcard="count" data-href="../branch/count.html" href="../branch/count.html"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۳</span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-clipboard-check"></i></span><span class="sv-node-t"><b>شمارش انبار</b><span class="sv-card-d">شمارش پایان روز و تأیید نهایی (تصحیح موجودی ERP)</span></span></span></a>
-              <a class="sv-card" data-svcard="compute" data-svlock="1" data-href="../branch/variance.html#step-4" href="../branch/variance.html#step-4"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۴</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-calculator"></i></span><span class="sv-node-t"><b>محاسبه‌ی انحراف</b><span class="sv-card-d">مقایسه‌ی موجودی محاسبه‌شده با موجودی ERP و خروجی اکسل</span></span></span></a>
-              <a class="sv-card" data-svcard="close" data-svlock="1" data-href="../branch/variance.html#step-5" href="../branch/variance.html#step-5"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۵</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-lock-check"></i></span><span class="sv-node-t"><b>بستن روز</b><span class="sv-card-d">قطعی شدن انحراف روز (مبنای موجودی ERP)</span></span></span></a>
+              <a class="sv-card" data-svcard="preview" data-svlock="1" data-href="../branch/variance.html#step-1" href="../branch/variance.html#step-1"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۴</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-cloud-download"></i></span><span class="sv-node-t"><b>دریافت فروش و پیش‌نمایش حواله</b><span class="sv-card-d">فروش سپیدز روز و پیش‌نمایش حواله‌ی فروش (لایه‌ی ۱ BOM)</span></span></span></a>
+              <a class="sv-card" data-svcard="post" data-svlock="1" data-href="../branch/variance.html#step-2" href="../branch/variance.html#step-2"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۵</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-send"></i></span><span class="sv-node-t"><b>ثبت حواله‌ی فروش در ERP</b><span class="sv-card-d">ثبت و تأیید نهایی حواله‌ی فروش روز در ERP</span></span></span></a>
+              <a class="sv-card" data-svcard="count" data-href="../branch/count.html" href="../branch/count.html"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۶</span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-clipboard-check"></i></span><span class="sv-node-t"><b>شمارش انبار (اختیاری)</b><span class="sv-card-d">شمارش پایان روز و تأیید نهایی (تصحیح موجودی ERP)</span></span></span></a>
+              <a class="sv-card" data-svcard="compute" data-svlock="1" data-href="../branch/variance.html#step-4" href="../branch/variance.html#step-4"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۷</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-calculator"></i></span><span class="sv-node-t"><b>محاسبه‌ی انحراف</b><span class="sv-card-d">مقایسه‌ی موجودی محاسبه‌شده با موجودی ERP و خروجی اکسل</span></span></span></a>
+              <a class="sv-card" data-svcard="close" data-svlock="1" data-href="../branch/variance.html#step-5" href="../branch/variance.html#step-5"><span class="sv-node"><span class="sv-card-n" aria-hidden="true">۸</span><span class="sv-lock" aria-hidden="true"><i class="ti ti-lock"></i></span><span class="sv-card-ic" aria-hidden="true"><i class="ti ti-lock-check"></i></span><span class="sv-node-t"><b>بستن روز</b><span class="sv-card-d">قطعی شدن انحراف روز (مبنای موجودی ERP)</span></span></span></a>
             </div>
           </section>
-
-          <div><a class="btn sm" id="svSecSales" href="../branch/saleschanges.html#sales">فروش واقعی، مصرف مواد و کاردکس روزانه</a></div>
 
           <section class="sv-sec" id="svAdmin" aria-labelledby="svSecAdmin" hidden>
             <h2 class="sv-sec-h" id="svSecAdmin"><i class="ti ti-shield-check" aria-hidden="true"></i>ادمین کل</h2>
@@ -150,18 +159,8 @@
 </div>
 <div class="toasts" id="toast" aria-live="polite"></div>
 
-<script src="../demo-stub.js?v=5"></script>
-<script src="../shared/js/session.js?v=5"></script>
-<script>
-/* تور ایمنی نمای استاتیک: هیچ صفحه‌ای نباید به ریشهٔ دامنه (صفحهٔ ورود واقعی) بپرد. */
-(function(){ var n=0; var t=setInterval(function(){
-  if (window.Session && window.Session.toLogin) {
-    window.Session.toLogin = function(){ /* بی‌اثر در نمای استاتیک */ };
-    clearInterval(t);
-  }
-  if (++n > 40) clearInterval(t);
-}, 50); })();
-</script>
+<script src="../demo-stub.js?v=6"></script>
+<script src="../shared/js/session.js"></script>
 <script src="../shared/js/ui.js"></script>
 <script src="../shared/js/shell.js"></script>
 <script src="js/common.js"></script>
@@ -171,7 +170,7 @@
     (function () {
         var LOCK_MSG = 'این مرحله به «دسترسی انحراف مصرف» نیاز دارد؛ از ادمین کل بخواهید آن را برایتان فعال کند.';
 
-        /** قفل مراحل ۱، ۲، ۴ و ۵ (همان قاعده‌ی منوی قدیم «انحراف مصرف روزانه»): ادمین کل همیشه باز؛
+        /** قفل مراحل ۴، ۵، ۷ و ۸ (همان قاعده‌ی منوی قدیم «انحراف مصرف روزانه»): ادمین کل همیشه باز؛
             بقیه طبق canUseConsumptionVariance. فقط نمایش است؛ سرور همچنان دسترسی را بررسی می‌کند. */
         function applyAccess(role, canVariance) {
             var isAdmin = role === 'SuperAdmin';

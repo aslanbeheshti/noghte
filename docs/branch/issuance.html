@@ -13,10 +13,6 @@
 <style>
   /* فرم‌ها: در موبایل تک‌ستونی */
   .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px 20px}
-  #facilityCostCenterSettings .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;align-items:end;margin-top:14px}
-  #facilityCostCenterSettings .field{min-width:0}
-  #facilityCostCenterSettings select{box-sizing:border-box;min-width:0}
-  @media (max-width:640px){#facilityCostCenterSettings .form-grid{grid-template-columns:minmax(0,1fr)}}
   .add-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:14px;align-items:end}
   .add-grid .add-name{grid-column:span 2}
   @media (max-width:520px){.add-grid .add-name{grid-column:auto}}
@@ -60,33 +56,6 @@
 
         <div class="kpis" id="issuanceKpis"></div>
 
-        <details class="panel" id="wasteReasonSettings" hidden>
-          <summary>تنظیم ریزعلت‌های ضایعات شعب</summary>
-          <p class="muted">ریزعلت‌هایی را انتخاب کنید که در حوالهٔ ضایعات برای همهٔ شعب نمایش داده شوند.</p>
-          <div id="wasteReasonChoices" class="form-grid"></div>
-          <div class="btn-row">
-            <button type="button" class="btn" id="clearWasteReasonSettings" disabled>پاک کردن انتخاب‌ها</button>
-            <button type="button" class="btn primary" id="saveWasteReasonSettings" disabled>ذخیرهٔ ریزعلت‌های مجاز</button>
-          </div>
-          <p id="wasteReasonSettingsStatus" class="status" role="status"></p>
-        </details>
-
-        <details class="panel" id="facilityCostCenterSettings" hidden>
-          <summary>تنظیم مرکز هزینهٔ شعب</summary>
-          <div class="form-grid">
-            <div class="field">
-              <label for="costCenterFacility">شعبه</label>
-              <select id="costCenterFacility" disabled></select>
-            </div>
-            <div class="field">
-              <label for="assignedCostCenter">مرکز هزینهٔ حوالهٔ پرسنلی و ملزومات مصرفی</label>
-              <select id="assignedCostCenter" disabled></select>
-            </div>
-          </div>
-          <div class="btn-row"><button type="button" class="btn primary" id="saveFacilityCostCenter" disabled>ذخیرهٔ مرکز هزینهٔ شعبه</button></div>
-          <p id="facilityCostCenterStatus" class="status" role="status"></p>
-        </details>
-
         <div class="steps">
           <div class="panel">
             <h2><span class="step-num">۱</span>اطلاعات حواله</h2>
@@ -106,7 +75,6 @@
               <div class="field" id="wasteReasonCell" style="display:none;">
                 <label for="wasteReason">ریزعلت ضایعات</label>
                 <select id="wasteReason"></select>
-                <p id="wasteReasonStatus" class="status" role="status"></p>
               </div>
               <div class="field" id="costCenterCell" style="display:none;">
                 <label for="costCenter">مرکز هزینه <span class="muted">(الزامی)</span></label>
@@ -195,18 +163,8 @@
 </div>
 <div class="toasts" id="toast" aria-live="polite"></div>
 
-<script src="../demo-stub.js?v=5"></script>
-<script src="../shared/js/session.js?v=5"></script>
-<script>
-/* تور ایمنی نمای استاتیک: هیچ صفحه‌ای نباید به ریشهٔ دامنه (صفحهٔ ورود واقعی) بپرد. */
-(function(){ var n=0; var t=setInterval(function(){
-  if (window.Session && window.Session.toLogin) {
-    window.Session.toLogin = function(){ /* بی‌اثر در نمای استاتیک */ };
-    clearInterval(t);
-  }
-  if (++n > 40) clearInterval(t);
-}, 50); })();
-</script>
+<script src="../demo-stub.js?v=6"></script>
+<script src="../shared/js/session.js"></script>
 <script src="../shared/js/ui.js"></script>
 <script src="../shared/js/shell.js"></script>
 <script src="js/common.js"></script>
@@ -221,9 +179,6 @@
     var WASTE_PURPOSE_CODE = 2;
     var COST_CENTER_PURPOSE_CODES = [4, 10]; // پرسنلی، ملزومات مصرفی (/enums/ISSUANCE-PURPOSE-TYPE)
     var costCentersLoaded = false;
-    var branchCostCenter = '';
-    var wasteReasonsReady = false;
-    var wasteReasonsRequest = 0;
     function requiresCostCenter(purpose) { return COST_CENTER_PURPOSE_CODES.indexOf(purpose) !== -1; }
     var currentIssuancesData = [];
     var isAdmin = localStorage.getItem('role') === 'SuperAdmin';
@@ -299,25 +254,12 @@
     }
 
     async function loadWasteReasons() {
-        var requestId = ++wasteReasonsRequest;
         var select = document.getElementById('wasteReason');
-        var status = document.getElementById('wasteReasonStatus');
-        var previous = select.value;
-        wasteReasonsReady = false;
-        select.disabled = true;
-        UI.status(status, 'در حال دریافت ریزعلت‌ها…');
-        updateSubmitBlock();
         var reasons = await apiGet('/api/branch/Issuance/waste-reasons');
-        if (requestId !== wasteReasonsRequest) return;
 
         if (apiFailed(reasons) || !Array.isArray(reasons)) {
             select.innerHTML = '<option value="">لیست ریزعلت‌ها دریافت نشد</option>';
-            if (reasons) UI.status(status, apiErrorMessage(reasons, 'دریافت ریزعلت‌های ضایعات ناموفق بود.'), 'err');
-            return;
-        }
-        if (!reasons.length) {
-            select.innerHTML = '<option value="">ریزعلت فعالی در دسترس نیست</option>';
-            UI.status(status, 'فهرست ریزعلت‌های مجاز را با ادمین کل بررسی کنید.', 'err');
+            if (reasons) notify(apiErrorMessage(reasons, 'دریافت ریزعلت‌های ضایعات ناموفق بود.'), true);
             return;
         }
 
@@ -328,79 +270,7 @@
             opt.textContent = r.title;
             select.appendChild(opt);
         });
-        if (reasons.some(function (reason) { return String(reason.code) === previous; })) select.value = previous;
-        select.disabled = false;
-        wasteReasonsReady = true;
-        UI.status(status, '');
-        updateSubmitBlock();
     }
-
-    var wasteSettingsPanel = document.getElementById('wasteReasonSettings');
-    var wasteSettingsStatus = document.getElementById('wasteReasonSettingsStatus');
-    var wasteChoices = document.getElementById('wasteReasonChoices');
-    var saveWasteSettings = document.getElementById('saveWasteReasonSettings');
-    var clearWasteSettings = document.getElementById('clearWasteReasonSettings');
-    var wasteSettingsBusy = false;
-    wasteSettingsPanel.hidden = !isAdmin || Session.isImpersonating();
-
-    function renderWasteSettings(settings) {
-        var allowed = settings.allowedCodes == null ? null : new Set(settings.allowedCodes);
-        wasteChoices.replaceChildren();
-        settings.options.forEach(function (reason) {
-            var label = document.createElement('label');
-            var box = document.createElement('input');
-            box.type = 'checkbox';
-            box.value = reason.code;
-            box.checked = allowed === null || allowed.has(reason.code);
-            label.append(box, ' ' + reason.title);
-            wasteChoices.append(label);
-        });
-        if (allowed === null) UI.status(wasteSettingsStatus, 'تا نخستین ذخیره، همهٔ ریزعلت‌های فعال ERP نمایش داده می‌شوند.');
-        else UI.status(wasteSettingsStatus, '');
-    }
-
-    function setWasteSettingsBusy(busy) {
-        wasteSettingsBusy = busy;
-        saveWasteSettings.disabled = clearWasteSettings.disabled = busy || !wasteChoices.childElementCount;
-        wasteChoices.querySelectorAll('input').forEach(function (box) { box.disabled = busy; });
-    }
-
-    wasteSettingsPanel.addEventListener('toggle', async function () {
-        if (!wasteSettingsPanel.open || wasteSettingsPanel.hidden || wasteSettingsBusy) return;
-        setWasteSettingsBusy(true);
-        UI.status(wasteSettingsStatus, 'در حال دریافت فهرست ERP…');
-        try {
-            var result = await apiGet('/api/branch/Issuance/waste-reason-settings');
-            if (apiFailed(result) || !Array.isArray(result.options)) {
-                UI.status(wasteSettingsStatus, apiErrorMessage(result, 'دریافت تنظیمات ناموفق بود. پنل را دوباره باز کنید.'), 'err');
-                return;
-            }
-            renderWasteSettings(result);
-        } finally { setWasteSettingsBusy(false); }
-    });
-
-    clearWasteSettings.addEventListener('click', function () {
-        wasteChoices.querySelectorAll('input').forEach(function (box) { box.checked = false; });
-    });
-
-    saveWasteSettings.addEventListener('click', async function () {
-        if (wasteSettingsBusy || wasteSettingsPanel.hidden) return;
-        var allowedCodes = Array.from(wasteChoices.querySelectorAll('input:checked'), function (box) { return Number(box.value); });
-        if (!allowedCodes.length) {
-            UI.status(wasteSettingsStatus, 'حداقل یک ریزعلت را انتخاب کنید.', 'err');
-            return;
-        }
-        setWasteSettingsBusy(true);
-        try {
-            var result = await apiPut('/api/branch/Issuance/waste-reason-settings', { allowedCodes: allowedCodes });
-            if (apiFailed(result) || !Array.isArray(result.options)) {
-                UI.status(wasteSettingsStatus, apiErrorMessage(result, 'ذخیرهٔ تنظیمات ناموفق بود.'), 'err');
-                return;
-            }
-            renderWasteSettings(result);
-            UI.status(wasteSettingsStatus, 'ریزعلت‌های مجاز شعب ذخیره شدند.', 'ok');
-        } finally { setWasteSettingsBusy(false); }
-    });
 
     // مراکز هزینه فقط از ERP (enums/COST-CENTER، فعال‌ها به ترتیب ERP)؛ کاربر فقط از همین فهرست انتخاب می‌کند.
     async function loadCostCenters() {
@@ -408,7 +278,6 @@
         var errorEl = document.getElementById('costCenterError');
 
         costCentersLoaded = false;
-        branchCostCenter = '';
         select.disabled = true;
         select.innerHTML = '<option value="">در حال دریافت مراکز هزینه…</option>';
         errorEl.style.display = 'none';
@@ -421,7 +290,7 @@
         if (apiFailed(centers) || !Array.isArray(centers)) {
             problem = apiErrorMessage(centers, 'دریافت مراکز هزینه از ERP ناموفق بود؛ دوباره تلاش کنید.');
         } else if (centers.length === 0) {
-            problem = isAdmin ? 'در ERP هیچ مرکز هزینهٔ فعالی تعریف نشده است.' : 'مرکز هزینهٔ فعال برای شعبهٔ شما مشخص نشده است. با ادمین کل هماهنگ کنید.';
+            problem = 'در ERP هیچ مرکز هزینه‌ی فعالی تعریف نشده است.';
         }
 
         if (problem) {
@@ -436,81 +305,15 @@
         costCentersLoaded = true;
         select.disabled = false;
         errorEl.style.display = 'none';
-        select.innerHTML = !isAdmin && centers.length === 1 ? '' : '<option value="">انتخاب مرکز هزینه...</option>';
+        select.innerHTML = '<option value="">انتخاب مرکز هزینه...</option>';
         centers.forEach(function (c) {
             var opt = document.createElement('option');
             opt.value = c.code;
             opt.textContent = c.title;
             select.appendChild(opt);
         });
-        if (!isAdmin && centers.length === 1) {
-            branchCostCenter = String(centers[0].code);
-            select.value = branchCostCenter;
-        }
         updateSubmitBlock();
     }
-
-    var facilityCostCenterPanel = document.getElementById('facilityCostCenterSettings');
-    var costCenterFacility = document.getElementById('costCenterFacility');
-    var assignedCostCenter = document.getElementById('assignedCostCenter');
-    var saveFacilityCostCenter = document.getElementById('saveFacilityCostCenter');
-    var facilityCostCenterStatus = document.getElementById('facilityCostCenterStatus');
-    facilityCostCenterPanel.hidden = !isAdmin || Session.isImpersonating();
-
-    facilityCostCenterPanel.addEventListener('toggle', async function () {
-        if (!facilityCostCenterPanel.open || facilityCostCenterPanel.hidden || costCenterFacility.options.length) return;
-        costCenterFacility.replaceChildren(new Option('در حال دریافت شعب…', ''));
-        var facilities = await apiGet('/api/branch/BranchOrder/facilities');
-        costCenterFacility.replaceChildren();
-        if (!Array.isArray(facilities) || !facilities.length) {
-            UI.status(facilityCostCenterStatus, apiErrorMessage(facilities, 'شعبه‌ای برای تنظیم مرکز هزینه در دسترس نیست.'), 'err');
-            return;
-        }
-        costCenterFacility.append(new Option('انتخاب شعبه…', ''));
-        facilities.forEach(function (facility) { costCenterFacility.append(new Option(facility.name, facility.id)); });
-        costCenterFacility.disabled = false;
-        UI.status(facilityCostCenterStatus, '');
-    });
-
-    function renderFacilityCostCenter(settings) {
-        var automatic = settings.options.find(function (option) { return option.code === settings.automaticCode; });
-        var automaticLabel = automatic ? 'خودکار — ' + automatic.title : 'خودکار — مرکز هم‌نام پیدا نشد';
-        assignedCostCenter.replaceChildren(new Option(automaticLabel, ''));
-        settings.options.forEach(function (center) { assignedCostCenter.append(new Option(center.title, center.code)); });
-        var invalid = settings.assignedCode != null && !settings.options.some(function (center) { return center.code === settings.assignedCode; });
-        if (invalid) assignedCostCenter.append(new Option('مرکز فعلی در ERP غیرفعال است', settings.assignedCode));
-        assignedCostCenter.value = settings.assignedCode == null ? '' : String(settings.assignedCode);
-        UI.status(facilityCostCenterStatus, invalid ? 'یک مرکز هزینهٔ فعال برای شعبه انتخاب کنید.' : '', invalid ? 'err' : '');
-    }
-
-    async function changeFacilityCostCenter(save) {
-        var facility = costCenterFacility.value;
-        assignedCostCenter.disabled = saveFacilityCostCenter.disabled = true;
-        if (!facility) {
-            assignedCostCenter.replaceChildren();
-            UI.status(facilityCostCenterStatus, '');
-            return;
-        }
-        costCenterFacility.disabled = true;
-        if (!save) assignedCostCenter.replaceChildren();
-        UI.status(facilityCostCenterStatus, save ? 'در حال ذخیره…' : 'در حال دریافت مراکز هزینه…');
-        try {
-            var url = '/api/branch/Issuance/cost-center-settings?facilityId=' + encodeURIComponent(facility);
-            var result = save ? await apiPut(url, { costCenter: assignedCostCenter.value ? Number(assignedCostCenter.value) : null }) : await apiGet(url);
-            if (apiFailed(result) || !Array.isArray(result.options)) {
-                UI.status(facilityCostCenterStatus, apiErrorMessage(result, 'دریافت یا ذخیرهٔ مرکز هزینه ناموفق بود.'), 'err');
-                return;
-            }
-            renderFacilityCostCenter(result);
-            if (save) UI.status(facilityCostCenterStatus, 'مرکز هزینهٔ شعبه ذخیره شد.', 'ok');
-        } finally {
-            costCenterFacility.disabled = false;
-            assignedCostCenter.disabled = saveFacilityCostCenter.disabled = !assignedCostCenter.options.length;
-        }
-    }
-
-    costCenterFacility.addEventListener('change', function () { changeFacilityCostCenter(false); });
-    saveFacilityCostCenter.addEventListener('click', function () { changeFacilityCostCenter(true); });
 
     async function loadStatuses() {
         var filterSelect = document.getElementById('filterStatus');
@@ -533,10 +336,9 @@
         var purpose = parseInt(document.getElementById('purpose').value);
         document.getElementById('destinationCell').style.display = (purpose === TRANSFER_PURPOSE_CODE) ? '' : 'none';
         document.getElementById('wasteReasonCell').style.display = (purpose === WASTE_PURPOSE_CODE) ? '' : 'none';
-        if (purpose === WASTE_PURPOSE_CODE) loadWasteReasons();
         var needsCostCenter = requiresCostCenter(purpose);
         document.getElementById('costCenterCell').style.display = needsCostCenter ? '' : 'none';
-        if (!needsCostCenter || !isAdmin) document.getElementById('costCenter').value = needsCostCenter ? branchCostCenter : '';
+        if (!needsCostCenter) document.getElementById('costCenter').value = '';
         updateSubmitBlock();
     }
 
@@ -545,8 +347,7 @@
     var isSubmitting = false;
     function updateSubmitBlock() {
         var purpose = parseInt(document.getElementById('purpose').value);
-        document.getElementById('submitIssuanceBtn').disabled = isSubmitting || (requiresCostCenter(purpose) && !costCentersLoaded) ||
-            (purpose === WASTE_PURPOSE_CODE && !wasteReasonsReady);
+        document.getElementById('submitIssuanceBtn').disabled = isSubmitting || (requiresCostCenter(purpose) && !costCentersLoaded);
     }
 
     document.getElementById('itemSearchBox').addEventListener('input', function () {
@@ -728,8 +529,6 @@
             loadMyIssuances();
         } else {
             msgBox.innerHTML = '<div class="error-box">' + esc(apiErrorMessage(result, 'ثبت حواله ناموفق بود.')) + '</div>';
-            if (isWaste) loadWasteReasons();
-            if (needsCostCenter) loadCostCenters();
         }
     }
 
@@ -884,6 +683,7 @@
 
     loadFacilities();
     loadPurposes();
+    loadWasteReasons();
     loadCostCenters();
     loadStatuses();
     loadMyIssuances();
