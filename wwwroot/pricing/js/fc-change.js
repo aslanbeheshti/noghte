@@ -73,6 +73,14 @@
     $('#fcc-base').addEventListener('change', function () { pref('base', this.value); });
     $('#fcc-branch').addEventListener('change', function () { pref('branch', this.value); load(); });
     $('#fcc-channel').addEventListener('change', function () { pref('channel', this.value); load(); });
+    $('#fcc-brand').addEventListener('change', function () {
+      pref('brand', this.value);
+      // منو از برند پیروی می‌کند: با عوض شدن برند، منوی قبلی پاک می‌شود
+      pref('menu', null);
+      fillMenus(this.value);
+      load();
+    });
+    $('#fcc-menu').addEventListener('change', function () { pref('menu', this.value); load(); });
     $('#fcc-q').addEventListener('input', function () {
       C.query = this.value.trim();
       pref('q', C.query);
@@ -95,8 +103,11 @@
     var base = monthRange($('#fcc-base').value);
     var qs = '?from=' + cur.from + '&to=' + cur.to + '&compareFrom=' + base.from + '&compareTo=' + base.to;
     var b = $('#fcc-branch').value, ch = $('#fcc-channel').value;
+    var br = $('#fcc-brand').value, mn = $('#fcc-menu').value;
     if (b) qs += '&branchId=' + encodeURIComponent(b);
     if (ch) qs += '&channel=' + encodeURIComponent(ch);
+    if (br) qs += '&brandId=' + encodeURIComponent(br);
+    if (mn) qs += '&menuId=' + encodeURIComponent(mn);
     return qs;
   }
 
@@ -130,6 +141,15 @@
       }).join('');
       bSel.value = keep;
     }
+    var brSel = $('#fcc-brand');
+    if (brSel.options.length <= 1 && (d.brandOptions || []).length) {
+      brSel.innerHTML = '<option value="">همه‌ی برندها</option>' + d.brandOptions.map(function (o) {
+        return '<option value="' + o.id + '">' + esc(o.title) + '</option>';
+      }).join('');
+      brSel.value = pref('brand') || '';
+    }
+    C.menus = d.menuOptions || [];
+    fillMenus(brSel.value);
     var cSel = $('#fcc-channel');
     if (cSel.options.length <= 1 && (d.channelOptions || []).length) {
       var keepC = pref('channel') || '';
@@ -138,6 +158,17 @@
       }).join('');
       cSel.value = keepC;
     }
+  }
+
+  /** فهرست منو فقط منوهای برند انتخاب‌شده را نشان می‌دهد؛ بدون برند، همه‌ی منوها */
+  function fillMenus(brandId) {
+    var sel = $('#fcc-menu');
+    var list = (C.menus || []).filter(function (m) { return !brandId || String(m.brandId) === String(brandId); });
+    sel.innerHTML = '<option value="">همه‌ی منوها</option>' + list.map(function (m) {
+      return '<option value="' + m.id + '">' + esc(m.title) + '</option>';
+    }).join('');
+    sel.value = pref('menu') || '';
+    if (!sel.value) pref('menu', null);
   }
 
   /* ---------- نمایش ---------- */

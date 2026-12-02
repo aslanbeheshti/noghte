@@ -125,6 +125,23 @@ namespace NSShemroonPricingApp.Application.Hifo
         public int ExcludedRows { get; set; }
         public List<FoodCostChangeOption> ChannelOptions { get; set; } = new();
         public List<FoodCostChangeOption> BranchOptions { get; set; } = new();
+        public List<FoodCostChangeBrandOption> BrandOptions { get; set; } = new();
+        public List<FoodCostChangeMenuOption> MenuOptions { get; set; } = new();
+    }
+
+    /// <summary>گزینه‌ی فیلتر برند (از تب «برند و منو»)</summary>
+    public sealed class FoodCostChangeBrandOption
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+    }
+
+    /// <summary>گزینه‌ی فیلتر منو؛ <see cref="BrandId"/> تعیین می‌کند با کدام برند نمایش داده شود</summary>
+    public sealed class FoodCostChangeMenuOption
+    {
+        public int Id { get; set; }
+        public int BrandId { get; set; }
+        public string Title { get; set; } = string.Empty;
     }
 
     public sealed class FoodCostChangeOption
@@ -185,6 +202,14 @@ namespace NSShemroonPricingApp.Application.Hifo
                 .ToList();
             result.ChannelOptions = (curRes.ChannelOptions ?? baseRes.ChannelOptions ?? new())
                 .Select(c => new FoodCostChangeOption { Key = c.ChannelKey, Title = c.ChannelLabel })
+                .ToList();
+            result.BrandOptions = (curRes.BrandOptions ?? baseRes.BrandOptions ?? new())
+                .Select(b => new FoodCostChangeBrandOption { Id = b.Id, Title = b.Title })
+                .OrderBy(b => b.Title)
+                .ToList();
+            result.MenuOptions = (curRes.MenuOptions ?? baseRes.MenuOptions ?? new())
+                .Select(m => new FoodCostChangeMenuOption { Id = m.Id, BrandId = m.BrandId, Title = m.Title })
+                .OrderBy(m => m.Title)
                 .ToList();
             return (result, null);
         }
