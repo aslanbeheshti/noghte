@@ -98,6 +98,8 @@ namespace NSShemroonPricingApp.Application.Hifo
         /// <summary>افزودنی (هزینه‌ی کانال، فاز B): گروه‌های بهای واحد همان روز (فقط پوشش‌دار)؛ در JSON نمی‌آید</summary>
         [JsonIgnore]
         public List<ChannelCostGroup>? ChannelGroups { get; set; }
+        [JsonIgnore]
+        public IReadOnlyList<ChannelIngredient>? ChannelIngredients { get; set; }
     }
 
     /// <summary>یک غذا در کل بازه با مدل دوم، به‌همراه فودکاست مدل اول برای مقایسه.</summary>
@@ -510,6 +512,7 @@ namespace NSShemroonPricingApp.Application.Hifo
                         unit = row.HifoPrice.Value;
                         dayIncomplete = row.IncompleteHifo;
                         day.ChannelGroups = row.ChannelGroups;
+                        day.ChannelIngredients = row.Detail?.ChannelIngredients;
                     }
                     if (unit != null)
                     {

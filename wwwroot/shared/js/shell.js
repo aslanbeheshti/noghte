@@ -40,7 +40,9 @@
   ];
   // هم‌خوان با nav در /pricing/index.html (data-roles)
   var PRICING_NAV = [
-    { label: 'نمای کلی', items: [{ v: 'dashboard', roles: 'Admin,Finance,Warehouse,Viewer', icon: 'layout-dashboard', text: 'داشبورد' }] },
+    { label: 'داشبوردها', items: [
+      { v: 'dashboard', roles: 'Admin,Finance,Warehouse,Viewer', icon: 'layout-dashboard', text: 'داشبورد' },
+      { v: 'foodcost-analysis', roles: 'Admin,Finance', icon: 'chart-dots-3', text: 'تحلیل تغییر فودکاست' }] },
     { label: 'قیمت‌ها', items: [
       { v: 'pricing', roles: 'Admin,Finance', icon: 'calculator', text: 'قیمت‌گذاری روز' },
       { v: 'openings', roles: 'Admin,Finance', icon: 'clipboard-list', text: 'فی انبارگردانی' }] },

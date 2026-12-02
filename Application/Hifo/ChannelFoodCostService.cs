@@ -12,6 +12,11 @@ namespace NSShemroonPricingApp.Application.Hifo
 {
     // ======================================================================= ورودی و خروجی
 
+    /// <summary>مشاهدهٔ محاسبه‌شدهٔ فروش و بهای روز برای داشبورد مقایسه.</summary>
+    public sealed record ChannelFoodCostFact(DateOnly Date, int PfaId, string Title, string ChannelKey, string ChannelLabel,
+        int ChannelMask, int? RunId, bool Covered, bool Incomplete, decimal Quantity, decimal NetSales,
+        decimal UnitFood, decimal UnitPackaging, IReadOnlyList<ChannelIngredient>? Ingredients = null);
+
     /// <summary>ورودی «فودکاست به تفکیک کانال» (هزینه‌ی کانال، فاز B).</summary>
     public sealed class ChannelFoodCostQuery
     {
@@ -29,6 +34,10 @@ namespace NSShemroonPricingApp.Application.Hifo
         public int? BrandId { get; init; }
         /// <summary>منو (HifoMenus)؛ اگر برند هم داده شده باید متعلق به همان باشد. null = همه</summary>
         public int? MenuId { get; init; }
+        public IReadOnlyList<int> BranchIds { get; init; } = [];
+        public IReadOnlyList<string> ChannelKeys { get; init; } = [];
+        public IReadOnlyList<int> BrandIds { get; init; } = [];
+        public IReadOnlyList<int> MenuIds { get; init; } = [];
     }
 
     /// <summary>گزینه‌ی فیلتر برند</summary>
@@ -123,6 +132,7 @@ namespace NSShemroonPricingApp.Application.Hifo
         /// <summary>جمع همه‌ی کانال‌ها (بدون «بدون کانال»)</summary>
         public ChannelFoodCostTotal Total { get; set; } = new();
         public ChannelFoodCostTotal? NoChannelTotal { get; set; }
+        internal bool IncludeNoChannel { get; init; }
         /// <summary>روزهایی که اجرای HIFO به‌کاررفته‌شان داده‌ی کانال ندارد (پیش از این قابلیت ذخیره شده) — yyyy-MM-dd</summary>
         public List<string> RecomputeDays { get; set; } = new();
         /// <summary>روزهایی که فروش کالا دارند ولی فروش به تفکیک کانال ندارند (yyyy-MM-dd)</summary>
@@ -221,6 +231,8 @@ namespace NSShemroonPricingApp.Application.Hifo
             public string? Reason;
             public List<ChannelCostGroup>? Groups;
             public bool Incomplete;
+            public int? RunId;
+            public IReadOnlyList<ChannelIngredient>? Ingredients;
         }
 
         private sealed class RunItem
@@ -237,23 +249,36 @@ namespace NSShemroonPricingApp.Application.Hifo
         }
 
         /// <param name="model2">مدل ۲: نتیجه‌ی کش‌شده‌ی همان بازه، شعبه و تاریخ ارزیابی (فراخواننده پیدا می‌کند)</param>
-        public async Task<(ChannelFoodCostResult? Result, string? Error)> BuildAsync(ChannelFoodCostQuery q, Model2Result? model2 = null, CancellationToken ct = default)
+        public async Task<(ChannelFoodCostResult? Result, string? Error)> BuildAsync(ChannelFoodCostQuery q, Model2Result? model2 = null,
+            CancellationToken ct = default, Action<ChannelFoodCostFact>? observe = null, bool includeAllBrandMenuOptions = false)
         {
             if (q.From > q.To) return (null, "«از تاریخ» بعد از «تا تاریخ» است.");
             if (q.To.DayNumber - q.From.DayNumber + 1 > MaxRangeDays) return (null, "حداکثر " + MaxRangeDays + " روز در هر گزارش.");
             if (q.Model is not (1 or 2)) return (null, "مدل باید ۱ یا ۲ باشد.");
             if (q.Model == 2 && model2 == null) return (null, "نتیجه‌ی مدل دوم برای این بازه پیدا نشد.");
             if (!TryFilter(q.Channel, out var filter)) return (null, InvalidChannelMessage);
-            var bmError = await CheckBrandMenuAsync(q.BrandId, q.MenuId, ct);
-            if (bmError != null) return (null, bmError);
+            var channelKeys = new HashSet<string>(StringComparer.Ordinal);
+            if (filter != null) channelKeys.Add(filter);
+            foreach (var channel in q.ChannelKeys)
+            {
+                if (!TryFilter(channel, out var key) || key == null) return (null, InvalidChannelMessage);
+                channelKeys.Add(key);
+            }
+            var branchIds = SelectedIds(q.BranchIds, q.BranchId);
 
             // ---- برند و منو: یک بار در هر درخواست؛ منوی هر (غذا، روز) = آخرین تخصیص با EffectiveFrom ≤ روز (همان قاعده‌ی تب «برند و منو») ----
             var brands = await _db.HifoBrands.AsNoTracking().ToListAsync(ct);
             var menus = await _db.HifoMenus.AsNoTracking().ToListAsync(ct);
+            var brandIds = SelectedIds(q.BrandIds, q.BrandId);
+            var menuIds = SelectedIds(q.MenuIds, q.MenuId);
+            if (brandIds.Except(brands.Select(b => b.Id)).Any()) return (null, InvalidBrandMessage);
+            var selectedMenus = menus.Where(m => menuIds.Contains(m.Id)).ToList();
+            if (selectedMenus.Count != menuIds.Count) return (null, InvalidMenuMessage);
+            if (brandIds.Count > 0 && selectedMenus.Any(m => !brandIds.Contains(m.BrandId))) return (null, MenuBrandMismatchMessage);
             var assignments = (await _db.HifoMenuAssignments.AsNoTracking().Select(a => new { a.PfaId, a.MenuId, a.EffectiveFrom }).ToListAsync(ct))
                 .GroupBy(a => a.PfaId).ToDictionary(g => g.Key, g => g.OrderBy(a => a.EffectiveFrom).Select(a => (a.EffectiveFrom, a.MenuId)).ToList());
-            HashSet<int>? allowedMenus = q.MenuId != null ? new HashSet<int> { q.MenuId.Value }
-                : q.BrandId != null ? menus.Where(m => m.BrandId == q.BrandId).Select(m => m.Id).ToHashSet()
+            HashSet<int>? allowedMenus = menuIds.Count > 0 ? menuIds
+                : brandIds.Count > 0 ? menus.Where(m => brandIds.Contains(m.BrandId)).Select(m => m.Id).ToHashSet()
                 : null;
             int? MenuOn(int pfa, DateOnly day)
             {
@@ -267,7 +292,7 @@ namespace NSShemroonPricingApp.Application.Hifo
                 .Where(m => !m.Ignored && m.BranchId != null)
                 .ToDictionaryAsync(m => m.SepidzBranchId, m => m.BranchId!.Value, ct);
             var appBranches = await _db.Branches.AsNoTracking().ToDictionaryAsync(b => b.Id, b => b.Title, ct);
-            var sepidzIds = branchMap.Where(kv => q.BranchId == null || kv.Value == q.BranchId).Select(kv => kv.Key).ToList();
+            var sepidzIds = branchMap.Where(kv => branchIds.Count == 0 || branchIds.Contains(kv.Value)).Select(kv => kv.Key).ToList();
 
             // جمع در SQL: روز × کالا × روش فروش (شعبه پس از فیلتر مهم نیست)
             var sales = await _db.SepidzItemChannelSales.AsNoTracking()
@@ -301,10 +326,11 @@ namespace NSShemroonPricingApp.Application.Hifo
                     .Select(r => new { r.Id, r.RunDate }).ToListAsync(ct);
                 var runs = (before == null ? inside : inside.Append(before)).OrderBy(r => r.RunDate).ThenBy(r => r.Id).ToList();
                 var k = -1;
-                for (var d = q.From; d <= q.To; d = d.AddDays(1))
+                for (var d = q.From; ; d = d.AddDays(1))
                 {
                     while (k + 1 < runs.Count && runs[k + 1].RunDate <= d) k++;
                     runFor[d] = k < 0 ? null : (runs[k].Id, runs[k].RunDate);
+                    if (d == q.To) break;
                 }
                 var used = runFor.Values.Where(v => v != null).Select(v => v!.Value.Id).Distinct().ToList();
                 runItems = (await _db.HifoRunItems.AsNoTracking()
@@ -337,7 +363,7 @@ namespace NSShemroonPricingApp.Application.Hifo
                     if (!dr.Covered || dr.UnitCost == null) return new DayCost { Status = St.NoPrice, Reason = dr.Reason ?? HifoModel2Service.ReasonNoPrice };
                     // بدون گروه کانال (مثلاً نتیجه‌ی کش‌شده‌ی پیش از این قابلیت): بیرون از اعداد کانال، مثل «دوباره محاسبه» مدل ۱
                     if (dr.ChannelGroups == null) { m2NoChannel = true; return new DayCost { Status = St.Recompute, Reason = ReasonModel2NoChannel }; }
-                    return new DayCost { Status = St.Ok, Incomplete = dr.Incomplete, Groups = dr.ChannelGroups };
+                    return new DayCost { Status = St.Ok, Incomplete = dr.Incomplete, Groups = dr.ChannelGroups, Ingredients = dr.ChannelIngredients };
                 }
                 var run = runFor[day];
                 if (run == null) return new DayCost { Status = St.NoRun, Reason = HifoFoodCostService.ReasonNoRun };
@@ -359,7 +385,8 @@ namespace NSShemroonPricingApp.Application.Hifo
                         return new DayCost { Status = St.Recompute, Reason = ReasonRecompute };
                     }
                 }
-                return new DayCost { Status = St.Ok, Groups = groups, Incomplete = item.Incomplete };
+                return new DayCost { Status = St.Ok, Groups = groups, Incomplete = item.Incomplete,
+                    RunId = item.HifoSource == HifoSources.Bom ? run.Value.Id : null };
             }
 
             var accs = new Dictionary<(int Pfa, string Key), Acc>();
@@ -378,19 +405,24 @@ namespace NSShemroonPricingApp.Application.Hifo
                 if (!methodsByKey.TryGetValue(key, out var ms)) methodsByKey[key] = ms = new SortedSet<string>(StringComparer.Ordinal);
                 ms.Add(s.SaleMethodTitle);
                 // فیلتر کانال پیش از بها: روزهای «دوباره محاسبه» فقط از ردیف‌های نمایش‌داده‌شده
-                if (filter != null && key != filter) continue;
+                if (channelKeys.Count != 0 && !channelKeys.Contains(key)) continue;
 
                 var c = CostOf(pfa, s.SaleDate);
                 if (!meta.ContainsKey(pfa)) meta[pfa] = (map.PfaCode, map.PfaTitle, NoUnit, DateOnly.MinValue);
                 if (!accs.TryGetValue((pfa, key), out var acc)) accs[(pfa, key)] = acc = new Acc { Channels = channels };
                 acc.Methods.Add(s.SaleMethodTitle);
                 var mask = channels.Count == 0 ? AllChannelsMask : ChannelCostGroup.MaskOf(channels);
-                acc.Add(s.SaleDate, s.Quantity, s.NetSales, c, mask);
+                var (food, pack) = acc.Add(s.SaleDate, s.Quantity, s.NetSales, c, mask);
+                if (observe != null)
+                    observe(new ChannelFoodCostFact(s.SaleDate, pfa, meta[pfa].Title, key.Length == 0 ? NoChannelKey : key,
+                        ErpSalesChannels.Label(channels), mask, c.RunId, c.Status == St.Ok, c.Incomplete,
+                        s.Quantity, s.NetSales, food, pack, c.Ingredients));
             }
 
             var result = new ChannelFoodCostResult
             {
                 From = Iso(q.From), To = Iso(q.To), BranchId = q.BranchId, Channel = filter == null ? null : filter.Length == 0 ? NoChannelKey : filter,
+                IncludeNoChannel = channelKeys.Contains(string.Empty),
                 Model = q.Model, EvalDate = q.Model == 2 ? model2?.EvalDate : null,
                 BrandId = q.BrandId, MenuId = q.MenuId,
                 UnlinkedNetSales = unlinkedNet,
@@ -419,8 +451,9 @@ namespace NSShemroonPricingApp.Application.Hifo
                 for (var i = 0; i < list.Count; i++)
                     if (list[i].EffectiveFrom <= q.To && (i + 1 == list.Count || list[i + 1].EffectiveFrom > q.From)) menusInRange.Add(list[i].MenuId);
             var brandById = brands.ToDictionary(b => b.Id);
-            var shownMenus = menus.Where(m => m.Id == q.MenuId || menusInRange.Contains(m.Id) || (m.IsActive && brandById.TryGetValue(m.BrandId, out var mb) && mb.IsActive)).ToList();
-            var shownBrands = brands.Where(b => b.Id == q.BrandId || b.IsActive || shownMenus.Any(m => m.BrandId == b.Id && menusInRange.Contains(m.Id))
+            var shownMenus = menus.Where(m => includeAllBrandMenuOptions || m.Id == q.MenuId || menusInRange.Contains(m.Id)
+                                            || (m.IsActive && brandById.TryGetValue(m.BrandId, out var mb) && mb.IsActive)).ToList();
+            var shownBrands = brands.Where(b => includeAllBrandMenuOptions || b.Id == q.BrandId || b.IsActive || shownMenus.Any(m => m.BrandId == b.Id && menusInRange.Contains(m.Id))
                                                 || (q.MenuId != null && shownMenus.Any(m => m.Id == q.MenuId && m.BrandId == b.Id)))
                 .OrderBy(b => b.SortOrder).ThenBy(b => b.Title, StringComparer.Ordinal).ToList();
             var brandOrder = shownBrands.Select((b, i) => (b.Id, i)).ToDictionary(x => x.Id, x => x.i);
@@ -432,7 +465,6 @@ namespace NSShemroonPricingApp.Application.Hifo
 
             foreach (var ((pfa, key), acc) in accs)
             {
-                if (filter != null && key != filter) continue;
                 var line = acc.ToLine(q.Model);
                 var (code, title, unit, _) = meta[pfa];
                 line.PfaId = pfa; line.Code = code; line.Title = title; line.Unit = unit;
@@ -478,8 +510,15 @@ namespace NSShemroonPricingApp.Application.Hifo
                 .Select(x => int.TryParse(x, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0)
                 .Where(n => n > 0).Distinct().OrderBy(n => n).ToList();
 
+        private static HashSet<int> SelectedIds(IReadOnlyList<int> ids, int? singleId)
+        {
+            var selection = ids.ToHashSet();
+            if (singleId.HasValue) selection.Add(singleId.Value);
+            return selection;
+        }
+
         /// <summary>جمع ردیف‌ها: مقدار و فروش همه؛ بها و فروش پوشش‌دار فقط غذاهای دارای فودکاست (مثل جمع کل تب فودکاست)</summary>
-        private static ChannelFoodCostTotal TotalOf(IEnumerable<ChannelFoodCostLine> lines, List<int> channels, List<string> methods)
+        internal static ChannelFoodCostTotal TotalOf(IEnumerable<ChannelFoodCostLine> lines, List<int> channels, List<string> methods)
         {
             var t = new ChannelFoodCostTotal
             {
@@ -511,7 +550,7 @@ namespace NSShemroonPricingApp.Application.Hifo
             public readonly HashSet<DateOnly> Days = new(), CovDays = new();
             public readonly Dictionary<string, HashSet<DateOnly>> Uncovered = new(StringComparer.Ordinal);
 
-            public void Add(DateOnly day, decimal qty, decimal net, DayCost c, int saleMask)
+            public (decimal Food, decimal Pack) Add(DateOnly day, decimal qty, decimal net, DayCost c, int saleMask)
             {
                 Qty += qty; Net += net; Days.Add(day);
                 if (c.Status != St.Ok)
@@ -519,12 +558,13 @@ namespace NSShemroonPricingApp.Application.Hifo
                     var r = c.Reason ?? HifoFoodCostService.ReasonNoRun;
                     if (!Uncovered.TryGetValue(r, out var set)) Uncovered[r] = set = new HashSet<DateOnly>();
                     set.Add(day);
-                    return;
+                    return (0m, 0m);
                 }
                 var (food, pack) = ChannelCostGroup.For(c.Groups!, saleMask);
                 QtyCov += qty; NetCov += net; Food += qty * food; Pack += qty * pack;
                 CovDays.Add(day);
                 if (c.Incomplete) Incomplete = true;
+                return (food, pack);
             }
 
             public ChannelFoodCostLine ToLine(int model)

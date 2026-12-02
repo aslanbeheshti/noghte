@@ -577,6 +577,18 @@ public class EndpointTableTests
     }
 
     [Fact]
+    public void ChannelFoodCostAnalysis_IsReadOnlyAndRestrictedToAdminFinance()
+    {
+        var endpoint = Assert.Single(Table.Value, e => e.Controller == typeof(ChannelFoodCostAnalysisController).FullName);
+        Assert.Equal("GET", endpoint.Verb);
+        Assert.Equal("/api/dashboard/channel-food-cost-analysis", Normalize(endpoint.Route));
+        var authorization = Assert.Single(endpoint.Descriptor.EndpointMetadata.OfType<RoleAuthorizeAttribute>());
+        var field = typeof(RoleAuthorizeAttribute).GetField("_roles",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Assert.Equal(new[] { "Admin", "Finance" }, (string[])field.GetValue(authorization)!);
+    }
+
+    [Fact]
     public void HifoCostTrend_Routes_ViewAllThree_StartModel2AdminFinance_NoWarehouse()
     {
         var routes = Table.Value.Where(e => e.Controller == typeof(HifoCostTrendController).FullName)

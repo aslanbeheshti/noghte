@@ -17,6 +17,7 @@ namespace NSShemroonPricingApp.Controllers
         /// <summary>yyyy-MM-dd؛ خالی = امروز</summary>
         public string? EvalDate { get; set; }
         public int? BranchId { get; set; }
+        public int[]? BranchIds { get; set; }
     }
 
     /// <summary>
@@ -79,6 +80,17 @@ namespace NSShemroonPricingApp.Controllers
         {
             if (!TryQuery(request?.From, request?.To, request?.EvalDate, request?.BranchId, out var q))
                 return BadRequest(new { message = "بازه یا تاریخ ارزیابی معتبر نیست." });
+            if (request?.BranchIds is { Length: > 0 } branches)
+            {
+                if (branches.Any(id => id <= 0)) return BadRequest(new { message = "شناسهٔ شعبه معتبر نیست." });
+                var selection = branches.Append(q.BranchId ?? branches[0]).Distinct().Order().ToArray();
+                q = new Model2Query
+                {
+                    From = q.From, To = q.To, EvalDate = q.EvalDate,
+                    BranchId = selection.Length == 1 ? selection[0] : null,
+                    BranchIds = selection.Length > 1 ? selection : null
+                };
+            }
             var check = await Svc().CheckAsync(q, ct);
             if (!check.Ok) return CheckError(check);
             try

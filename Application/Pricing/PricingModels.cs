@@ -219,6 +219,12 @@ namespace NSShemroonPricingApp.Application.Pricing
     /// </summary>
     public class CostNode
     {
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public List<ChannelIngredient>? ChannelIngredients { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        internal bool HasKnownQuantity { get; set; } = true;
+
         public int ProductId { get; set; }
         public int? PfaId { get; set; }
         public string Code { get; set; } = string.Empty;
@@ -259,6 +265,10 @@ namespace NSShemroonPricingApp.Application.Pricing
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         public bool AvgFromOwnWalk { get; set; }
     }
+
+    /// <summary>Historical ingredient quantities and rates per base unit of the sold product.</summary>
+    public sealed record ChannelIngredient(int ProductId, string Code, string Title, string Unit, int Mask,
+        bool Packaging, decimal Norm, decimal Rate);
 
     /// <summary>منبع «قیمت انتخابی HIFO» یک ردیف/گره.</summary>
     public static class HifoSources

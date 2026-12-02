@@ -418,6 +418,7 @@ public sealed class HifoTests
             var jsonOff = JsonSerializer.Serialize(a.Detail, SnapshotService.DetailJsonOptions);
             Assert.DoesNotContain("hifo", jsonOff, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("last3", jsonOff, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("channelIngredients", jsonOff, StringComparison.Ordinal);
 
             // روشن: درخت همان درخت است به‌علاوه‌ی فیلدهای HIFO
             var jsonOn = JsonNode.Parse(JsonSerializer.Serialize(b.Detail, SnapshotService.DetailJsonOptions))!;
@@ -431,7 +432,7 @@ public sealed class HifoTests
     {
         if (node is JsonObject o)
         {
-            foreach (var k in new[] { "unitLast3", "unitHifo", "lineHifo", "hifoSource", "incompleteHifo", "hifoWarnings" }) o.Remove(k);
+            foreach (var k in new[] { "unitLast3", "unitHifo", "lineHifo", "hifoSource", "incompleteHifo", "hifoWarnings", "channelIngredients" }) o.Remove(k);
             foreach (var kv in o.ToList()) if (kv.Value != null) StripHifo(kv.Value);
         }
         else if (node is JsonArray a)

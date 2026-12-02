@@ -556,13 +556,14 @@ public class HifoModel2Tests : IDisposable
 
     // ======================= کنترلر، کش و نقش‌ها =======================
 
-    private sealed class StubRuns : IHifoModel2RunService
+    internal sealed class StubRuns : IHifoModel2RunService
     {
         public Model2Result? Result;
         public Exception? StartError;
+        public Func<Model2Query, Model2Result?>? Lookup;
         public Model2Job Start(Model2Query q, int runId, string stamp, string startedBy) => throw (StartError ?? new InvalidOperationException("نباید شروع شود"));
         public Model2Job? Get(Guid id) => null;
-        public Model2Result? Cached(Model2Query q, int runId, string stamp) => Result;
+        public Model2Result? Cached(Model2Query q, int runId, string stamp) => Lookup == null ? Result : Lookup(q);
     }
 
     private static HifoModel2Controller Controller(AppDbContext db, IHifoModel2RunService runs)
@@ -630,7 +631,7 @@ public class HifoModel2Tests : IDisposable
         public IErpReader CreateReader(ErpConnection connection) => _reader;
     }
 
-    private sealed class Model2Settings : ISettingsService
+    internal sealed class Model2Settings : ISettingsService
     {
         public Task<PricingSettings> GetAsync(CancellationToken ct = default) => Task.FromResult(new PricingSettings());
         public Task<SettingsDto> GetForUiAsync(CancellationToken ct = default) => throw new NotSupportedException();

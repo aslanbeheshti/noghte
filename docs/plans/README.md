@@ -48,3 +48,4 @@
 | 2026-11-28 | قیمت واحد خالص صورتحساب خرید ERP | `plan-ns-shemroon-net-purchase-unit-price.md` |
 | 2026-11-28 | قیمت فروش استاندارد، بهای واحد و فودکاست واحد در جزئیات غذا | `plan-ns-shemroon-channel-food-cost-unit-detail.md` |
 | 2026-11-28 | علت تغییر هزینه خرید و اولین فاکتور گران‌تر | `plan-ns-shemroon-purchase-cost-variance.md` |
+| 2026-11-30 | داشبورد تحلیل تغییر فودکاست به تفکیک کانال و سهم تغییر نُرم و نرخ مواد | `plan-ns-shemroon-channel-food-cost-drivers-dashboard.md` |

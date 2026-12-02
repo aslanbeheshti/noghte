@@ -627,8 +627,10 @@ namespace NSShemroonPricingApp.Application.Pricing
                 row.Detail.HifoSource = row.HifoSource;
                 row.Detail.IncompleteHifo = row.IncompleteHifo;
                 row.Detail.HifoWarnings = row.HifoWarnings;
-                var (groups, channelWarnings) = ChannelGroupsOf(pfaId, sum.Lines, factor);
+                List<ChannelIngredient>? ingredients = row.IncompleteHifo || !HasKnownQuantities(sum.Lines) ? null : new();
+                var (groups, channelWarnings) = ChannelGroupsOf(pfaId, sum.Lines, factor, ingredients);
                 row.ChannelGroups = groups;
+                if (groups != null) row.Detail.ChannelIngredients = ingredients;
                 foreach (var w in channelWarnings) if (!row.HifoWarnings!.Contains(w)) row.HifoWarnings.Add(w);
             }
             return row;
@@ -642,11 +644,31 @@ namespace NSShemroonPricingApp.Application.Pricing
         /// مجموعه‌ی کانال؛ [] یا null = همه، شناسه‌های همه نامعتبر = هیچ کانال با هشدار). هر گروه = UnitBasis(Σ LineHifo, unitFactor)،
         /// همان ریاضی HifoPrice. BOM غیر پکیج فروش = یک گروه «غذا، همه‌ی کانال‌ها». بازگشت، memo و HifoPrice دست نمی‌خورند.
         /// </summary>
-        private (List<ChannelCostGroup>? Groups, List<string> Warnings) ChannelGroupsOf(int pfaId, List<CostNode> lines, decimal factor)
-            => GroupLines(_boms[pfaId], Ingredients(pfaId), lines, factor);
+        private (List<ChannelCostGroup>? Groups, List<string> Warnings) ChannelGroupsOf(int pfaId, List<CostNode> lines, decimal factor,
+            List<ChannelIngredient>? ingredients)
+            => GroupLines(_boms[pfaId], Ingredients(pfaId), lines, factor,
+                ingredients == null ? null : (line, packaging, mask) =>
+                    CollectChannelIngredients(line, UnitBasis(line.Qty, factor), packaging, mask, ingredients));
+
+        private void CollectChannelIngredients(CostNode line, decimal quantity, bool packaging, int mask, List<ChannelIngredient> target)
+        {
+            if (line.HifoSource == HifoSources.Bom && line.PfaId is int bomPfa)
+            {
+                var multiplier = UnitBasis(quantity, FactorOf(bomPfa));
+                foreach (var child in line.Children)
+                    CollectChannelIngredients(child, multiplier * child.Qty, packaging, mask, target);
+                return;
+            }
+            if (line.ProductId > 0 && line.UnitHifo is decimal rate)
+                target.Add(new ChannelIngredient(line.ProductId, line.Code, line.Title, line.UnitTitle, mask, packaging, quantity, rate));
+        }
+
+        private static bool HasKnownQuantities(IEnumerable<CostNode> lines)
+            => lines.All(line => line.HasKnownQuantity && HasKnownQuantities(line.Children));
 
         /// <summary>هسته‌ی <see cref="ChannelGroupsOf"/> (بدون حالت موتور؛ برای آزمون).</summary>
-        internal static (List<ChannelCostGroup>? Groups, List<string> Warnings) GroupLines(ErpBom bom, List<ErpIngredient> ings, List<CostNode> lines, decimal factor)
+        internal static (List<ChannelCostGroup>? Groups, List<string> Warnings) GroupLines(ErpBom bom, List<ErpIngredient> ings, List<CostNode> lines, decimal factor,
+            Action<CostNode, bool, int>? capture = null)
         {
             var warnings = new List<string>();
             if (ings.Count != lines.Count || ings.Where((ing, i) => ing.ProductId != lines[i].ProductId).Any())
@@ -670,6 +692,7 @@ namespace NSShemroonPricingApp.Application.Pricing
                                      (key.Item2 == ChannelCostGroup.NoChannelMask ? "؛ این ردیف در هیچ کانالی حساب نمی‌شود." : "؛ نادیده گرفته شد."));
                 }
                 if (!sums.ContainsKey(key)) { sums[key] = 0; order.Add(key); }
+                capture?.Invoke(lines[i], key.Item1, key.Item2);
                 sums[key] += lines[i].LineHifo ?? 0m;
             }
             if (order.Count == 0) return (new List<ChannelCostGroup> { new() { Packaging = false, Mask = 0, Cost = 0 } }, warnings);
@@ -784,6 +807,7 @@ namespace NSShemroonPricingApp.Application.Pricing
             IncompleteAvg = false,
             Warnings = n.Warnings,
             Children = WithoutAverages(n.Children),
+            HasKnownQuantity = n.HasKnownQuantity,
             // مسیر HIFO به میانگین گردش خود کالا ربطی ندارد؛ دست‌نخورده کپی می‌شود (خاموش = null)
             UnitLast3 = n.UnitLast3,
             UnitHifo = n.UnitHifo,
@@ -838,10 +862,15 @@ namespace NSShemroonPricingApp.Application.Pricing
 
                 var childUnit = ProductUnit(ing.ProductId, ing);
                 var rate = 1m;
+                var hasKnownQuantity = cp != null && ing.UnitId > 0 && childUnit > 0;
                 if (ing.UnitId > 0 && childUnit > 0 && ing.UnitId != childUnit)
                 {
                     if (_conversions.TryGetValue((ing.UnitId, childUnit), out var r) && r is > 0) rate = r.Value;
-                    else lineWarnings.Add(PricingWarnings.MissingConversion(UnitName(ing.UnitId), UnitName(childUnit)));
+                    else
+                    {
+                        hasKnownQuantity = false;
+                        lineWarnings.Add(PricingWarnings.MissingConversion(UnitName(ing.UnitId), UnitName(childUnit)));
+                    }
                 }
 
                 var qb = ing.Qty * rate;
@@ -875,6 +904,7 @@ namespace NSShemroonPricingApp.Application.Pricing
                     Title = cp?.Title ?? ing.ProductTitle ?? ("#" + ing.ProductId),
                     Kind = child.Kind,
                     Qty = qb,
+                    HasKnownQuantity = hasKnownQuantity,
                     UnitTitle = cp?.UnitTitle ?? ing.UnitTitle ?? string.Empty,
                     UnitLast = child.UnitLast,
                     UnitAvg = child.UnitAvg,
