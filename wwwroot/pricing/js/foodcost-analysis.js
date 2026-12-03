@@ -311,7 +311,7 @@
     function label(i) {
       return chartSeries.map(function (line) { return line.name + ' ' + format(line.values[i]); }).join('، ');
     }
-    UI.areaChart(host, { labels: labels, series: chartSeries, height: 218, unit: unit, yLeft: true,
+    UI.areaChart(host, { labels: labels, series: chartSeries, height: 218, unit: unit, yLeft: true, xLtr: true,
       ariaLabel: title, fmtX: function (i) { return date(labels[i]).split('/').slice(1).join('/'); },
       ariaPoint: function (i) { return date(labels[i]) + '، ' + label(i); },
       tip: function (i) { return '<b>' + esc(date(labels[i])) + '</b>' + chartSeries.map(function (line) {
@@ -515,10 +515,10 @@
     state.currency = options.currency || 'ریال';
     if (state.initialized) { if (state.result) render(state.result); return; }
     state.initialized = true;
-    var end = shift(options.today || J.todayTehran(), -1), month = J.jParts(end);
-    var start = J.jIso(month[0], month[1], 1), baseEnd = shift(start, -1);
-    J.setJ($('#fca-from'), start); J.setJ($('#fca-to'), end);
-    J.setJ($('#fca-base-from'), shift(baseEnd, 1 - dayCount(start, end))); J.setJ($('#fca-base-to'), baseEnd);
+    // پیش‌فرض: دورهٔ گزارش روی هفتهٔ آخر (شنبه تا جمعه) و مبنا روی هفتهٔ قبل.
+    var lastWeek = w.FcaDateRange.lastWeek(options.today || J.todayTehran());
+    J.setJ($('#fca-from'), lastWeek.from); J.setJ($('#fca-to'), lastWeek.to);
+    J.setJ($('#fca-base-from'), lastWeek.baseFrom); J.setJ($('#fca-base-to'), lastWeek.baseTo);
     J.setJ($('#fca-eval'), options.today || J.todayTehran());
     $('#fca-filters').addEventListener('submit', function (e) { e.preventDefault(); run(); });
     // فیلترها خودکار اعمال می‌شوند؛ دکمهٔ «به‌روزرسانی» فقط اجباری‌کردنِ همین کار است.
@@ -542,6 +542,10 @@
     $('#fca-filters').addEventListener('change', function (e) {
       if (e.target.matches('input[type=checkbox], #fca-model, #fca-eval, input.jdate')) scheduleAuto();
     });
+    // کنترل‌های دوره: پس از «اعمال» در پاپ‌آور، فیلترها خودکار به‌روز می‌شوند.
+    Array.prototype.forEach.call($('#fca-filters').querySelectorAll('[data-fca-range]'), function (host) {
+      host.onApply = scheduleAuto;
+    });
     $('#fca-filters').addEventListener('input', function (e) {
       if (e.target.classList.contains('jdate')) scheduleAuto();
     });
@@ -554,6 +558,9 @@
       $('#fca-model2-run').hidden = true;
     });
     $('#fca-model2-run').addEventListener('click', function () { run(true); });
+    if (w.FcaDateRange) {
+      w.FcaDateRange.init().forEach(function (range) { range.refresh(); });
+    }
     w.FoodCostLayout.init(options.username || Session.get('username'), function () {
       if (state.result) renderTrends(state.result, chartColors);
     });
