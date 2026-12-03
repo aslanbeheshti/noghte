@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../shared/css/davur.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/assistant.css">
-<link rel="stylesheet" href="css/foodcost-analysis.v10.css">
+<link rel="stylesheet" href="css/foodcost-analysis.v11.css">
 <script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='pricing')location.replace('/');</script>
 <!-- منوی فقط‌آیکن (ui.nav.compact.<username>، با کلید قدیمی سراسری به‌عنوان پیش‌فرض) پیش از اولین رسم اعمال شود تا پرش نداشته باشد -->
 <script>try{var c=localStorage.getItem('ui.nav.compact.'+(localStorage.getItem('username')||'_'));if(c==null)c=localStorage.getItem('ui.nav.compact');if(c==='1')document.documentElement.classList.add('nav-compact');}catch(e){}</script>
@@ -1420,8 +1420,11 @@
             <div class="fca-kpi-compare" data-compare="quantity" hidden></div>
           </article>
           <article class="card fca-kpi fca-kpi-split" data-fca-tile="cost-split" data-size="small" data-title="بهای غذا و بسته‌بندی">
-            <div class="fca-kpi-half"><div data-fca-metric data-metric="food-cost"></div><span class="fca-half-delta" data-half-delta="food-cost"></span></div>
-            <div class="fca-kpi-half"><div data-fca-metric data-metric="packaging-cost"></div><span class="fca-half-delta" data-half-delta="packaging-cost"></span></div>
+            <div class="fca-split-pair">
+              <div class="fca-kpi-half"><div data-fca-metric data-metric="food-cost"></div><span class="fca-half-delta" data-half-delta="food-cost"></span></div>
+              <div class="fca-kpi-half"><div data-fca-metric data-metric="packaging-cost"></div><span class="fca-half-delta" data-half-delta="packaging-cost"></span></div>
+            </div>
+            <div class="fca-kpi-compare fca-split-compare" data-compare="cost-split" hidden></div>
           </article>
           <article class="card fca-kpi" data-fca-tile="cost" data-size="small" data-title="کل بهای غذا و بسته‌بندی">
             <div class="fca-kpi-main"><div data-fca-metric data-metric="cost"></div></div>
@@ -1449,11 +1452,11 @@
             <div class="fca-kpi-compare" data-compare="aipc1" hidden></div>
           </article>
 
-          <section class="card fca-chart-card" data-fca-tile="channels" data-size="half" data-title="مارجین PC1 به تفکیک کانال">
-            <h2><i class="ti ti-chart-histogram" aria-hidden="true"></i>مارجین PC1 به تفکیک کانال</h2><div class="fca-chart-body" id="fca-channels"></div>
-          </section>
           <section class="card fca-chart-card" data-fca-tile="mix" data-size="half" data-title="ترکیب فروش کانال‌ها">
             <h2><i class="ti ti-chart-pie" aria-hidden="true"></i>ترکیب فروش کانال‌ها</h2><div class="fca-chart-body" id="fca-mix"></div>
+          </section>
+          <section class="card fca-chart-card" data-fca-tile="channels" data-size="half" data-title="مارجین PC1 به تفکیک کانال">
+            <h2><i class="ti ti-chart-histogram" aria-hidden="true"></i>مارجین PC1 به تفکیک کانال</h2><div class="fca-chart-body" id="fca-channels"></div>
           </section>
           <section class="card fca-chart-card fca-pc1-card" data-fca-tile="waterfall" data-size="third" data-title="نمودار مارجین PC1">
             <h2><i class="ti ti-stack-2" aria-hidden="true"></i>از فروش خالص تا مارجین PC1</h2><div class="fca-chart-body" id="fca-pc1"></div>
@@ -1885,7 +1888,7 @@
 <script src="js/purchase-variance.js"></script>
 <script src="js/foodcost-layout.v8.js"></script>
 <script src="js/foodcost-date-range.v7.js"></script>
-<script src="js/foodcost-analysis.v10.js"></script>
+<script src="js/foodcost-analysis.v11.js"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>
