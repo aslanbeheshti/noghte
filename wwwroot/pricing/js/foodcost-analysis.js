@@ -7,6 +7,8 @@
   var pageSize = 20;
   var normFormat = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 6 });
   var chartColors = ['#5B4CF0', '#2BC155', '#FF9B52', '#4FC3F7', '#F263A6', '#8B7CF6', '#FF4A55', '#A3A1B8'];
+  // رنگ ثابت نمودارهای روند: فروش سبز، بها نارنجی، مارجین بنفش.
+  var TREND_COLORS = { sales: '#2BC155', cost: '#FF9B52', margin: '#5B4CF0' };
   var reducedMotion = w.matchMedia('(prefers-reduced-motion: reduce)');
   var previousNumbers = new Map();
 
@@ -42,7 +44,7 @@
   }
   function pct(n) { return n == null ? '—' : fa(n) + '٪'; }
   function signed(n) { return n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + fa(Math.abs(n)); }
-  function pp(n) { return n == null ? '—' : signed(n) + ' واحد درصد'; }
+  function pp(n) { return n == null ? '—' : signed(n) + '٪'; }
   function difference(a, b) { return a == null || b == null ? null : a - b; }
   function cost(p) { return p.foodCost + p.packagingCost; }
   function signClass(n) { return n > 0 ? 'fca-up' : n < 0 ? 'fca-down' : ''; }
@@ -169,7 +171,7 @@
   function renderKpis(r) {
     var c = r.current, b = r.base;
     var totalCost = cost(c), baseTotalCost = cost(b);
-    // مبنای همهٔ نسبت‌ها: فروش و تعدادِ پوشش‌دار (بخشی که بهای معتبر دارد).
+    // مبنای همهٔ نسبت‌ها: فروش و تعداد پوشش‌دار (بخشی که بهای معتبر دارد).
     var covNet = Number(c.coveredNet) || 0, baseCovNet = Number(b.coveredNet) || 0;
     var covQty = Number(c.coveredQuantity) || 0, baseCovQty = Number(b.coveredQuantity) || 0;
     var aiv = covQty > 0 ? covNet / covQty : null;
@@ -301,7 +303,7 @@
     if (!host) return;
     var effects = r.effects;
     if (!effects.attributionAvailable) {
-      host.innerHTML = '<h3>جزئیات تغییر</h3><p>جزئیات نُرم قابل مقایسه برای این دو بازه در دسترس نیست.</p>';
+      host.innerHTML = '<h3>جزئیات تغییر</h3><p>جزئیات نرم قابل مقایسه برای این دو بازه در دسترس نیست.</p>';
       return;
     }
     var increases = (r.ingredients || []).filter(function (m) { return m.normPct > 0; })
@@ -311,9 +313,9 @@
     var leaders = [topFood, topPack].filter(Boolean).map(function (material) {
       return '<strong>' + esc(material.title) + '</strong> <bdi>' + esc(pp(material.normPct)) + '</bdi>';
     });
-    host.innerHTML = '<h3>اثر خالص تغییر نُرم <bdi>' + esc(pp(effects.normPct)) + '</bdi></h3>' +
+    host.innerHTML = '<h3>اثر خالص تغییر نرم <bdi>' + esc(pp(effects.normPct)) + '</bdi></h3>' +
       '<p>' + (leaders.length ? 'بیشترین سهم افزایشی از ' + leaders.join(' و ') + ' بود.' :
-        'در اقلام قابل مقایسه، سهم افزایشی نُرم ثبت نشد.') + '</p>';
+        'در اقلام قابل مقایسه، سهم افزایشی نرم ثبت نشد.') + '</p>';
   }
 
   function renderBridge(r) {
@@ -324,7 +326,7 @@
     }
     var rows = [{ label: 'فودکاست مبنا', from: 0, to: r.base.foodCostPct, text: pct(r.base.foodCostPct) }];
     var at = r.base.foodCostPct;
-    var changes = e.attributionAvailable ? [['اثر نُرم مواد', e.normPct], ['اثر نرخ مواد', e.ratePct], ['سایر عوامل', e.otherPct]] : [['تغییر کل', e.deltaPct]];
+    var changes = e.attributionAvailable ? [['اثر نرم مواد', e.normPct], ['اثر نرخ مواد', e.ratePct], ['سایر عوامل', e.otherPct]] : [['تغییر کل', e.deltaPct]];
     changes.forEach(function (entry) {
       if (entry[1] == null) return;
       rows.push({ label: entry[0], from: at, to: at + entry[1], text: pp(entry[1]), delta: entry[1] });
@@ -358,12 +360,8 @@
     var levels = [0, current.coveredNet, afterFood, current.margin];
     var low = Math.min.apply(null, levels), range = Math.max.apply(null, levels) - low;
     function height(value) { return ((value - low) / range * 100).toFixed(6) + '%'; }
-    var ratio = pct(current.margin / current.coveredNet * 100);
     function share(amount) { return current.coveredNet > 0 ? amount / current.coveredNet * 100 : null; }
-    var baseMargin = base.margin == null ? '' : '<span>مارجین مبنا <bdi title="' + esc(cash(base.margin)) + '">' + esc(compactCash(base.margin)) + '</bdi></span>';
-    host.innerHTML = '<p class="fca-pc1-summary"><span>مارجین بازهٔ گزارش <strong><bdi>' + esc(ratio) +
-      '</bdi></strong> از فروش پوشش‌دار</span>' + baseMargin + '</p>' +
-      '<ol class="fca-waterfall" aria-label="مراحل محاسبهٔ مارجین PC1 بازهٔ گزارش" style="--zero:' + height(0) + '">' +
+    host.innerHTML = '<ol class="fca-waterfall" aria-label="مراحل محاسبهٔ مارجین PC1 بازهٔ گزارش" style="--zero:' + height(0) + '">' +
       stages.map(function (stage) {
         var tone = stage.amount < 0 ? ' fca-wf-loss' : stage.change && stage.amount > 0 ? ' fca-wf-credit' : '';
         var part = share(stage.amount);
@@ -413,7 +411,7 @@
     } else empty(branchHost, 'برای این بازه فروش شعبه‌ای ثبت نشده است.');
     if (!rows.length) { empty(host, 'گزارشی برای کانال‌های این بازه پیدا نشد.'); return; }
     host.innerHTML = channelColumns(rows) + '<details class="fca-channel-values"><summary>جدول مارجین PC1 کانال‌ها</summary>' +
-      '<div class="fca-channel-table-wrap"><table class="fca-channel-table"><thead><tr><th scope="col">کانال</th><th scope="col">مبنا</th><th scope="col">گزارش</th><th scope="col" title="واحد درصد">تغییر</th><th scope="col">مارجین گزارش</th></tr></thead><tbody>' +
+      '<div class="fca-channel-table-wrap"><table class="fca-channel-table"><thead><tr><th scope="col">کانال</th><th scope="col">مبنا</th><th scope="col">گزارش</th><th scope="col" title="تغییر درصد">تغییر</th><th scope="col">مارجین گزارش</th></tr></thead><tbody>' +
       rows.map(function (row) {
         var basePct = pc1PctOf(row.base), curPct = pc1PctOf(row.current);
         var delta = difference(curPct, basePct);
@@ -481,8 +479,8 @@
       d.qty += Number(row.coveredQuantity) || 0;
       d.margin += row.coveredNet - cost(row);
     });
-    var finance = [ ['فروش خالص پوشش‌دار', 'sales'], ['بهای غذا و بسته‌بندی', 'cost'], ['مارجین PC1', 'margin'] ].map(function (pair, i) {
-      return { name: pair[0], color: palette[i], values: days.map(function (day) { return dayMap.has(day) ? cashValue(dayMap.get(day)[pair[1]]) : null; }) };
+    var finance = [ ['فروش خالص پوشش‌دار', 'sales'], ['بهای غذا و بسته‌بندی', 'cost'], ['مارجین PC1', 'margin'] ].map(function (pair) {
+      return { name: pair[0], color: TREND_COLORS[pair[1]], values: days.map(function (day) { return dayMap.has(day) ? cashValue(dayMap.get(day)[pair[1]]) : null; }) };
     });
     trendChart($('#fca-finance-trend'), days, finance, function (n) { return n == null ? '—' : fa(n) + ' ' + state.currency; }, 'روند فروش، بهای پوشش‌دار و مارجین', state.currency);
 
@@ -495,9 +493,9 @@
       });
     }
     var units = [
-      { name: 'AIV', color: palette[0], values: perSale('sales') },
-      { name: 'AICOGS', color: palette[2], values: perSale('cost') },
-      { name: 'AIPC1', color: palette[1], values: perSale('margin') }
+      { name: 'AIV', color: TREND_COLORS.sales, values: perSale('sales') },
+      { name: 'AICOGS', color: TREND_COLORS.cost, values: perSale('cost') },
+      { name: 'AIPC1', color: TREND_COLORS.margin, values: perSale('margin') }
     ];
     trendChart($('#fca-unit-trend'), days, units, function (n) { return n == null ? '—' : fa(n) + ' ' + state.currency; },
       'روند روزانهٔ AIV، AICOGS و AIPC1', state.currency);
@@ -505,8 +503,8 @@
 
   function dishList(material) {
     return '<ul class="fca-dishes">' + (material.dishes || []).map(function (dish) {
-      return '<li><strong>' + esc(dish.title) + '</strong> · ' + esc(dish.channelLabel) + '<span class="muted">نُرم از <bdi>' + esc(normFormat.format(dish.baseNorm)) + '</bdi> به <bdi>' + esc(normFormat.format(dish.currentNorm)) +
-        '</bdi> ' + esc(material.unit || '') + ' برای هر واحد غذا · سهم نُرم <bdi>' + esc(pp(dish.normPct)) + '</bdi></span>' +
+      return '<li><strong>' + esc(dish.title) + '</strong> · ' + esc(dish.channelLabel) + '<span class="muted">نرم از <bdi>' + esc(normFormat.format(dish.baseNorm)) + '</bdi> به <bdi>' + esc(normFormat.format(dish.currentNorm)) +
+        '</bdi> ' + esc(material.unit || '') + ' برای هر واحد غذا · سهم نرم <bdi>' + esc(pp(dish.normPct)) + '</bdi></span>' +
         '<span class="muted">نرخ واحد ماده از <bdi>' + esc(cash(dish.baseRate)) + '</bdi> به <bdi>' + esc(cash(dish.currentRate)) +
         '</bdi> · سهم نرخ <bdi>' + esc(pp(dish.ratePct)) + '</bdi></span></li>';
     }).join('') + '</ul>';
@@ -525,11 +523,11 @@
       (m.title || '').replace(/\u200c/g, ' ').includes(search) || String(m.code || '').includes(search)); });
     rows.sort(function (a, b) { return (sort === 'norm-down' ? a.normPct - b.normPct : sort === 'rate-up' ? b.ratePct - a.ratePct : b.normPct - a.normPct)
       || String(a.title).localeCompare(String(b.title), 'fa'); });
-    if (!rows.length) { empty(host, search ? 'ماده‌ای با این نام یا کد پیدا نشد.' : 'در مواد قابل مقایسه تغییری در نُرم یا نرخ ثبت نشد.'); return; }
+    if (!rows.length) { empty(host, search ? 'ماده‌ای با این نام یا کد پیدا نشد.' : 'در مواد قابل مقایسه تغییری در نرم یا نرخ ثبت نشد.'); return; }
     var pageCount = Math.ceil(rows.length / pageSize);
     state.page = Math.min(state.page, pageCount - 1);
     var visible = rows.slice(state.page * pageSize, (state.page + 1) * pageSize);
-    host.innerHTML = '<div class="fca-material-wrap"><table class="fca-material-table"><thead><tr><th scope="col">ماده و غذاهای تحت تأثیر</th><th scope="col">اثر نُرمی</th><th scope="col">اثر نرخ</th><th scope="col">معادل ریالی اثر نُرمی</th></tr></thead><tbody>' + visible.map(function (m) {
+    host.innerHTML = '<div class="fca-material-wrap"><table class="fca-material-table"><thead><tr><th scope="col">ماده و غذاهای تحت تأثیر</th><th scope="col">اثر نرمی</th><th scope="col">اثر نرخ</th><th scope="col">معادل ریالی اثر نرمی</th></tr></thead><tbody>' + visible.map(function (m) {
       return '<tr><td><details><summary>' + esc(m.title) + (m.code ? ' <bdi class="muted">' + esc(m.code) + '</bdi>' : '') +
         (m.packaging ? ' <span class="muted">بسته‌بندی</span>' : '') + '</summary>' + dishList(m) + '</details></td><td><bdi class="fca-cell-delta ' + signClass(m.normPct) + '">' + esc(pp(m.normPct)) +
         '</bdi></td><td><bdi class="fca-cell-delta ' + signClass(m.ratePct) + '">' + esc(pp(m.ratePct)) + '</bdi></td><td><bdi title="' + esc(cash(m.normCost)) + '">' + esc(compactCash(m.normCost)) + '</bdi></td></tr>';
@@ -543,9 +541,9 @@
       (r.model === 2 ? '<li>مدل ۲ دستور غذای روز فروش را با قیمت‌های HIFO تاریخ ارزیابی یکسان برای هر دو بازه محاسبه می‌کند.</li>'
         : '<li>مدل ۱ برای هر روز فروش از اجرای ذخیره‌شدهٔ HIFO همان روز یا آخرین اجرای قبل از آن استفاده می‌کند.</li>') +
       '<li>مارجین PC1 از کسر بهای غذا و بسته‌بندی از فروش خالص پوشش‌دار به دست می‌آید؛ پس با همین مخرج، بهای کل و مارجین PC1 روی هم ۱۰۰٪ می‌شوند.</li>' +
-      '<li>همهٔ نسبت‌ها (سهم بها، مارجین، AIV، AICOGS و AIPC1) بر مبنای فروش و تعدادِ پوشش‌دار گرفته می‌شوند؛ یعنی همان بخشی از فروش که بهای معتبر دارد.</li>' +
+      '<li>همهٔ نسبت‌ها (سهم بها، مارجین، AIV، AICOGS و AIPC1) بر مبنای فروش و تعداد پوشش‌دار گرفته می‌شوند؛ یعنی همان بخشی از فروش که بهای معتبر دارد.</li>' +
       '<li>کارت کل فروش، مبلغ کل و سهم آن را که بهای کامل دارد نشان می‌دهد؛ باقی‌مانده فروش بدون بهای معتبر است، نه تخفیف.</li>' +
-      '<li>اثر نُرمی، تغییر مقدار استاندارد هر ماده در دستور غذا را با نرخ مبنا و تعداد فروش بازهٔ گزارش می‌سنجد. مادهٔ تازه با نرخ بازهٔ گزارش سنجیده می‌شود.</li>' +
+      '<li>اثر نرمی، تغییر مقدار استاندارد هر ماده در دستور غذا را با نرخ مبنا و تعداد فروش بازهٔ گزارش می‌سنجد. مادهٔ تازه با نرخ بازهٔ گزارش سنجیده می‌شود.</li>' +
       '<li>اثر نرخ از تغییر نرخ ماده با مقدار استاندارد بازهٔ گزارش به دست می‌آید. سایر عوامل شامل تغییر فروش، ترکیب غذاها و بخش فاقد جزئیات قابل مقایسه است.</li>' +
       (e.attributionAvailable ? '<li>پوشش انتساب مواد از فروش پوشش‌دار در مبنا ' + esc(pct(e.comparableBasePct)) + ' و در گزارش ' + esc(pct(e.comparableCurrentPct)) + ' بود.</li>' : '') +
       (r.warnings || []).map(function (warning) { return '<li>' + esc(warning) + '</li>'; }).join('') + '</ul>';
@@ -600,7 +598,7 @@
       return;
     }
     if (filters.get('baseTo') >= filters.get('from')) {
-      if (!auto) status.textContent = 'دورهٔ مبنا باید کاملاً پیش از دورهٔ گزارش باشد.';
+      if (!auto) status.textContent = 'دورهٔ مبنا باید کاملا پیش از دورهٔ گزارش باشد.';
       return;
     }
     var rangeLevels = w.FcaDateRange ? w.FcaDateRange.levels() : null;
@@ -699,7 +697,7 @@
     J.setJ($('#fca-base-from'), lastWeek.baseFrom); J.setJ($('#fca-base-to'), lastWeek.baseTo);
     J.setJ($('#fca-eval'), options.today || J.todayTehran());
     $('#fca-filters').addEventListener('submit', function (e) { e.preventDefault(); run(); });
-    // فیلترها خودکار اعمال می‌شوند؛ دکمهٔ «به‌روزرسانی» فقط اجباری‌کردنِ همین کار است.
+    // فیلترها خودکار اعمال می‌شوند؛ دکمهٔ «به‌روزرسانی» فقط اجباری‌کردن همین کار است.
     var autoTimer = null;
     function datesReady() {
       var values = Object.keys(dateFields).map(function (key) { return J.jval($(dateFields[key])); });

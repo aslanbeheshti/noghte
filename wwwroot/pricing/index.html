@@ -94,7 +94,7 @@
       <div class="tb-search" role="search">
         <i class="ti ti-search" aria-hidden="true"></i>
         <label for="top-q" class="sr-only">رفتن به صفحه</label>
-        <input id="top-q" type="search" autocomplete="off" placeholder="جستجوی صفحه… (مثلاً فاکتور)" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="top-list">
+        <input id="top-q" type="search" autocomplete="off" placeholder="جستجوی صفحه… (مثلا فاکتور)" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="top-list">
         <ul class="tb-list" id="top-list" role="listbox" aria-label="صفحه‌ها" hidden></ul>
       </div>
       <div class="tb-actions">
@@ -271,7 +271,7 @@
         <ul class="warns" id="p-runwarn" hidden></ul>
         </div>
         <div id="p-range" role="tabpanel" aria-labelledby="p-mode-range" hidden>
-          <p class="hint">قیمت هر روزِ بازه (حداکثر ۳۱ روز) به ترتیب، از قدیمی‌ترین روز، در پس‌زمینه محاسبه و ذخیره می‌شود؛ می‌توانید صفحه را ببندید و بعد برگردید.</p>
+          <p class="hint">قیمت هر روز بازه (حداکثر ۳۱ روز) به ترتیب، از قدیمی‌ترین روز، در پس‌زمینه محاسبه و ذخیره می‌شود؛ می‌توانید صفحه را ببندید و بعد برگردید.</p>
           <div class="row">
             <div class="field"><label for="pr-from">از تاریخ</label><input id="pr-from" class="jdate" placeholder="۱۴۰۵/۰۷/۰۱" autocomplete="off"></div>
             <div class="field"><label for="pr-to">تا تاریخ</label><input id="pr-to" class="jdate" placeholder="۱۴۰۵/۰۷/۰۷" autocomplete="off"></div>
@@ -312,7 +312,7 @@
           <span class="ph-ic" aria-hidden="true"><i class="ti ti-stack-2"></i></span><div>
           <h1>محاسبات بهای تمام‌شده</h1>
           <p class="sub hf-sub-home">قیمت مواد اولیه و بهای تمام‌شده‌ی محصولات به روش HIFO، و فودکاست ٪ غذاها، برندها و کانال‌های فروش. یک بخش را انتخاب کنید.</p>
-          <p class="sub hf-sub-tab">برای هر ماده اولیه سه قیمت در تاریخ مبنا محاسبه می‌شود: آخرین قیمت خرید، میانگین متحرک و میانگین وزنی ۳ خرید آخر؛ بیشترینِ آن‌ها «قیمت انتخابی HIFO» است. بهای نیمه‌ساخته‌ها و محصولات نهایی از همین قیمت‌ها، از روی BOM چندسطحی تا مواد اولیه ساخته می‌شود. فقط برای گزارش است و در فاکتورها استفاده نمی‌شود.</p></div>
+          <p class="sub hf-sub-tab">برای هر ماده اولیه سه قیمت در تاریخ مبنا محاسبه می‌شود: آخرین قیمت خرید، میانگین متحرک و میانگین وزنی ۳ خرید آخر؛ بیشترین آن‌ها «قیمت انتخابی HIFO» است. بهای نیمه‌ساخته‌ها و محصولات نهایی از همین قیمت‌ها، از روی BOM چندسطحی تا مواد اولیه ساخته می‌شود. فقط برای گزارش است و در فاکتورها استفاده نمی‌شود.</p></div>
         </div>
         <div class="page-actions">
           <button class="btn ghost" id="hf-xls" data-hfw disabled hidden><i class="ti ti-file-spreadsheet" aria-hidden="true"></i>خروجی اکسل</button>
@@ -351,7 +351,7 @@
         <ul class="warns" id="hf-runwarn" hidden></ul>
         </div>
         <div id="hf-range" role="tabpanel" aria-labelledby="hf-mode-range" hidden>
-          <p class="hint">HIFO هر روزِ بازه (حداکثر ۳۱ روز) جدا، به ترتیب از قدیمی‌ترین روز، در پس‌زمینه محاسبه و ذخیره می‌شود؛ می‌توانید صفحه را ببندید و بعد برگردید.</p>
+          <p class="hint">HIFO هر روز بازه (حداکثر ۳۱ روز) جدا، به ترتیب از قدیمی‌ترین روز، در پس‌زمینه محاسبه و ذخیره می‌شود؛ می‌توانید صفحه را ببندید و بعد برگردید.</p>
           <div class="row">
             <div class="field"><label for="hfr-from">از تاریخ</label><input id="hfr-from" class="jdate" placeholder="۱۴۰۵/۰۸/۰۱" autocomplete="off"></div>
             <div class="field"><label for="hfr-to">تا تاریخ</label><input id="hfr-to" class="jdate" placeholder="۱۴۰۵/۰۸/۰۷" autocomplete="off"></div>
@@ -367,12 +367,12 @@
         </div>
       </div>
       <!-- صفحه‌ی اول ماژول: دو ردیف «جریان» (راست به چپ) از گره‌های گرد، هر گره = یک تب، به ترتیب تب‌ها؛ پیکان بین گره‌ها ::before همان گره است
-           و فقط وقتی گره‌ی پیدای قبلی دارد کشیده می‌شود (app.css). کارتی که تبش برای نقش پنهان است پنهان می‌شود (hifo.js)، و گروهِ بی‌کارت با CSS. -->
+           و فقط وقتی گره‌ی پیدای قبلی دارد کشیده می‌شود (app.css). کارتی که تبش برای نقش پنهان است پنهان می‌شود (hifo.js)، و گروه بی‌کارت با CSS. -->
       <nav class="hf-home" id="hf-home" aria-label="بخش‌های محاسبات بهای تمام‌شده" hidden>
         <section class="hf-sec" aria-labelledby="hf-sec-cost">
           <h3 class="hf-sec-h" id="hf-sec-cost"><i class="ti ti-coins" aria-hidden="true"></i>قیمت و بهای تمام‌شده</h3>
           <div class="hf-flow">
-            <button type="button" class="hf-card" data-hfcard="raw"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۱</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-leaf"></i></span><span class="hf-node-t"><b>قیمت مواد اولیه</b><span class="hf-card-d">سه قیمت هر ماده اولیه در تاریخ مبنا و قیمت انتخابی HIFO (بیشترینِ آن‌ها)؛ روز یا بازه</span></span></span></button>
+            <button type="button" class="hf-card" data-hfcard="raw"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۱</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-leaf"></i></span><span class="hf-node-t"><b>قیمت مواد اولیه</b><span class="hf-card-d">سه قیمت هر ماده اولیه در تاریخ مبنا و قیمت انتخابی HIFO (بیشترین آن‌ها)؛ روز یا بازه</span></span></span></button>
             <button type="button" class="hf-card" data-hfcard="prod"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۲</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-package"></i></span><span class="hf-node-t"><b>بهای تمام‌شده محصولات</b><span class="hf-card-d">بهای نیمه‌ساخته‌ها و محصولات نهایی از روی BOM چندسطحی تا مواد اولیه</span></span></span></button>
             <button type="button" class="hf-card" data-hfcard="saved"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۳</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-history"></i></span><span class="hf-node-t"><b>اجراهای ذخیره‌شده</b><span class="hf-card-d">فهرست اجراهای HIFO ذخیره‌شده؛ باز کردن هر اجرا و خروجی اکسل</span></span></span></button>
           </div>
@@ -725,7 +725,7 @@
         <div class="ph-text">
           <span class="ph-ic" aria-hidden="true"><i class="ti ti-clipboard-list"></i></span><div>
           <h1>فی اولین انبارگردانی</h1>
-          <p class="sub">در «محاسبه داخل اپ»، میانگین متحرک هر ماده اولیه از گردش قلم موجودی انبار مبنا ساخته می‌شود. ورودِ «انبارگردانی» (موجودی ابتدای کار) با فی همین صفحه ارزش‌گذاری می‌شود؛ مقدارش را ERP می‌دهد. اگر برای کالایی فی وارد نشود، فی اولین خرید تأییدشده بعد از انبارگردانی مبنا می‌شود (با هشدار). نیمه‌ساخته‌ها (و هر کالای BOM‌دارِ موجود در انبار مبنا) هم میانگین خودشان را دارند: موجودی ابتدای کار با فی همین صفحه، و اگر فی وارد نشود با بهای BOM همان روز (با هشدار).</p></div>
+          <p class="sub">در «محاسبه داخل اپ»، میانگین متحرک هر ماده اولیه از گردش قلم موجودی انبار مبنا ساخته می‌شود. ورود «انبارگردانی» (موجودی ابتدای کار) با فی همین صفحه ارزش‌گذاری می‌شود؛ مقدارش را ERP می‌دهد. اگر برای کالایی فی وارد نشود، فی اولین خرید تأییدشده بعد از انبارگردانی مبنا می‌شود (با هشدار). نیمه‌ساخته‌ها (و هر کالای BOM‌دار موجود در انبار مبنا) هم میانگین خودشان را دارند: موجودی ابتدای کار با فی همین صفحه، و اگر فی وارد نشود با بهای BOM همان روز (با هشدار).</p></div>
         </div>
         <div class="page-actions">
           <button class="btn" id="o-tpl"><i class="ti ti-download" aria-hidden="true"></i>دانلود قالب اکسل</button>
@@ -739,7 +739,7 @@
           <div class="field" style="flex:1"><label for="o-file">فایل پرشده (xlsx)</label><input id="o-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>
           <button class="btn primary" id="o-up"><i class="ti ti-upload" aria-hidden="true"></i>بارگذاری و ایمپورت</button>
         </div>
-        <p class="hint">ستون‌ها: کد کالا | نام کالا | فی انبارگردانی (ریال، به ازای واحد پایه‌ی کالا). قالب، مواد اولیه‌ی انبار مبنا را دارد که اولین گردششان انبارگردانی است و هنوز فی ندارند، به‌علاوه‌ی کالاهای BOM‌دارِ (نیمه‌ساخته‌ی) انبار مبنا که هنوز فی ندارند. ایمپورت همه‌یا‌هیچ است؛ ایمپورت دوباره‌ی یک کالا ردیف قبلی را جایگزین می‌کند.</p>
+        <p class="hint">ستون‌ها: کد کالا | نام کالا | فی انبارگردانی (ریال، به ازای واحد پایه‌ی کالا). قالب، مواد اولیه‌ی انبار مبنا را دارد که اولین گردششان انبارگردانی است و هنوز فی ندارند، به‌علاوه‌ی کالاهای BOM‌دار (نیمه‌ساخته‌ی) انبار مبنا که هنوز فی ندارند. ایمپورت همه‌یا‌هیچ است؛ ایمپورت دوباره‌ی یک کالا ردیف قبلی را جایگزین می‌کند.</p>
         <div class="status" id="o-status" role="status"></div>
         <ul class="warns" id="o-errors" hidden></ul>
       </div>
@@ -874,7 +874,7 @@
         <div class="ph-text">
           <span class="ph-ic" aria-hidden="true"><i class="ti ti-truck-delivery"></i></span><div>
           <h1>حواله انتقال و صدور فاکتور</h1>
-          <p class="sub">حواله‌های انتقالِ تأییدشده‌ی انبار مرکزی در ERP به انبار شعب. هر حواله دقیقاً یک فاکتور شعبه می‌شود، با قیمت ذخیره‌شده‌ی روز حواله و روش انتخابی. از ERP فقط خوانده می‌شود.</p></div>
+          <p class="sub">حواله‌های انتقال تأییدشده‌ی انبار مرکزی در ERP به انبار شعب. هر حواله دقیقا یک فاکتور شعبه می‌شود، با قیمت ذخیره‌شده‌ی روز حواله و روش انتخابی. از ERP فقط خوانده می‌شود.</p></div>
         </div>
         <div class="page-actions">
           <button class="btn" id="t-issue" disabled><i class="ti ti-checks" aria-hidden="true"></i>صدور انتخاب‌شده‌ها</button>
@@ -979,7 +979,7 @@
           <div class="tbl-wrap"><table class="transfers">
             <thead><tr><th class="ck"><input type="checkbox" id="sm-all" aria-label="انتخاب همه‌ی حواله‌های در انتظار"></th><th>شماره حواله</th><th>تاریخ</th><th>مقصد</th><th class="n">اقلام</th><th class="n">جمع (پیش‌نمایش)</th><th>وضعیت</th><th>توضیح</th><th></th></tr></thead>
             <tbody id="sm-body"></tbody></table></div>
-          <p class="hint">هر حواله‌ی انتقالِ تأییدشده از انبار غذای پرسنلی به یک شعبه = یک «فاکتور غذای پرسنلی ارسالی به شعبه» (شماره SM-…)، جدا از فاکتور کالا. غذایی که BOM ندارد در قیمت‌های ذخیره‌شده نیست و حواله‌اش «مسدود» می‌ماند. حواله به انبار غیرشعبه «داخلی» است و فاکتور نمی‌شود.</p>
+          <p class="hint">هر حواله‌ی انتقال تأییدشده از انبار غذای پرسنلی به یک شعبه = یک «فاکتور غذای پرسنلی ارسالی به شعبه» (شماره SM-…)، جدا از فاکتور کالا. غذایی که BOM ندارد در قیمت‌های ذخیره‌شده نیست و حواله‌اش «مسدود» می‌ماند. حواله به انبار غیرشعبه «داخلی» است و فاکتور نمی‌شود.</p>
         </div>
       </div>
 
@@ -1337,70 +1337,66 @@
         </div>
       </div>
       <div class="fca-status" id="fca-status" role="status"></div>
-      <form id="fca-filters" class="fca-filters">
+      <form id="fca-filters" class="card fca-filters">
         <button type="button" id="fca-filter-toggle" class="fca-filter-toggle" aria-expanded="false" aria-controls="fca-filter-fields">فیلترهای گزارش</button>
         <div class="fca-filter-fields" id="fca-filter-fields">
-          <div class="fca-fgroup" data-fca-range data-role="report" data-from="fca-from" data-to="fca-to">
-            <span class="fca-fgroup-title"><i class="ti ti-calendar-stats" aria-hidden="true"></i>دورهٔ گزارش</span>
-            <button type="button" class="fca-range-btn" aria-haspopup="dialog" aria-expanded="false">
-              <i class="ti ti-calendar-range" aria-hidden="true"></i>
-              <span class="fca-range-text">انتخاب دوره</span>
-              <i class="ti ti-chevron-down fca-range-caret" aria-hidden="true"></i>
-            </button>
-            <input type="hidden" id="fca-from" value="">
-            <input type="hidden" id="fca-to" value="">
-          </div>
-          <div class="fca-fgroup" data-fca-range data-role="base" data-from="fca-base-from" data-to="fca-base-to">
-            <span class="fca-fgroup-title"><i class="ti ti-calendar-event" aria-hidden="true"></i>دورهٔ مبنا</span>
-            <button type="button" class="fca-range-btn" aria-haspopup="dialog" aria-expanded="false">
-              <i class="ti ti-calendar-range" aria-hidden="true"></i>
-              <span class="fca-range-text">انتخاب دوره</span>
-              <i class="ti ti-chevron-down fca-range-caret" aria-hidden="true"></i>
-            </button>
-            <input type="hidden" id="fca-base-from" value="">
-            <input type="hidden" id="fca-base-to" value="">
-          </div>
-          <div class="fca-fgroup fca-fgroup-run">
-            <span class="fca-fgroup-title"><i class="ti ti-adjustments" aria-hidden="true"></i>مدل محاسبه</span>
-            <div class="fca-frow">
-              <div class="field fca-model-field"><label for="fca-model" class="fca-sr-only">مدل محاسبه</label>
-                <select id="fca-model"><option value="1">مدل ۱</option><option value="2">مدل ۲</option></select>
-              </div>
-              <div class="field" id="fca-eval-field" hidden><label for="fca-eval">تاریخ ارزیابی</label>
-                <div class="fca-date"><input id="fca-eval" class="jdate" autocomplete="off"><i class="ti ti-calendar" aria-hidden="true"></i></div>
-              </div>
-              <button class="btn fca-run-btn" id="fca-run" type="submit" title="فیلترها خودکار اعمال می‌شوند؛ این دکمه اختیاری است"><i class="ti ti-refresh" aria-hidden="true"></i>به‌روزرسانی</button>
+          <div class="field fca-fperiod">
+            <span class="fca-filter-label" id="fca-report-label">دوره گزارش</span>
+            <div class="fca-fgroup" data-fca-range data-role="report" data-from="fca-from" data-to="fca-to" aria-labelledby="fca-report-label">
+              <button type="button" class="fca-range-btn" aria-haspopup="dialog" aria-expanded="false">
+                <i class="ti ti-calendar-range" aria-hidden="true"></i>
+                <span class="fca-range-text">انتخاب دوره</span>
+                <i class="ti ti-chevron-down fca-range-caret" aria-hidden="true"></i>
+              </button>
+              <input type="hidden" id="fca-from" value="">
+              <input type="hidden" id="fca-to" value="">
             </div>
           </div>
-          <div class="fca-fgroup fca-fgroup-scope">
-            <span class="fca-fgroup-title"><i class="ti ti-filter" aria-hidden="true"></i>محدودهٔ گزارش</span>
-            <div class="fca-frow">
-              <div class="field"><span class="fca-filter-label" id="fca-branch-label">شعبه</span>
-                <details class="hf-ms fca-choice" id="fca-branch" data-query="branchIds" data-all="همهٔ شعب">
-                  <summary aria-labelledby="fca-branch-label fca-branch-selection"><span id="fca-branch-selection">همهٔ شعب</span></summary>
-                  <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-branch-label"></div>
-                </details>
-              </div>
-              <div class="field"><span class="fca-filter-label" id="fca-channel-label">کانال فروش</span>
-                <details class="hf-ms fca-choice" id="fca-channel" data-query="channels" data-all="همهٔ کانال‌ها">
-                  <summary aria-labelledby="fca-channel-label fca-channel-selection"><span id="fca-channel-selection">همهٔ کانال‌ها</span></summary>
-                  <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-channel-label"></div>
-                </details>
-              </div>
-              <div class="field"><span class="fca-filter-label" id="fca-brand-label">برند</span>
-                <details class="hf-ms fca-choice" id="fca-brand" data-query="brandIds" data-all="همهٔ برندها">
-                  <summary aria-labelledby="fca-brand-label fca-brand-selection"><span id="fca-brand-selection">همهٔ برندها</span></summary>
-                  <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-brand-label"></div>
-                </details>
-              </div>
-              <div class="field"><span class="fca-filter-label" id="fca-menu-label">منو</span>
-                <details class="hf-ms fca-choice" id="fca-menu" data-query="menuIds" data-all="همهٔ منوها">
-                  <summary aria-labelledby="fca-menu-label fca-menu-selection"><span id="fca-menu-selection">همهٔ منوها</span></summary>
-                  <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-menu-label"></div>
-                </details>
-              </div>
+          <div class="field fca-fperiod">
+            <span class="fca-filter-label" id="fca-base-label">دوره مبنا</span>
+            <div class="fca-fgroup" data-fca-range data-role="base" data-from="fca-base-from" data-to="fca-base-to" aria-labelledby="fca-base-label">
+              <button type="button" class="fca-range-btn" aria-haspopup="dialog" aria-expanded="false">
+                <i class="ti ti-calendar-range" aria-hidden="true"></i>
+                <span class="fca-range-text">انتخاب دوره</span>
+                <i class="ti ti-chevron-down fca-range-caret" aria-hidden="true"></i>
+              </button>
+              <input type="hidden" id="fca-base-from" value="">
+              <input type="hidden" id="fca-base-to" value="">
             </div>
           </div>
+          <div class="field fca-model-field">
+            <label for="fca-model">مدل محاسبه</label>
+            <select id="fca-model"><option value="1">مدل ۱</option><option value="2">مدل ۲</option></select>
+          </div>
+          <div class="field fca-eval-field" id="fca-eval-field" hidden>
+            <label for="fca-eval">تاریخ ارزیابی</label>
+            <div class="fca-date"><input id="fca-eval" class="jdate" autocomplete="off"><i class="ti ti-calendar" aria-hidden="true"></i></div>
+          </div>
+            <div class="field fca-fscope-item"><span class="fca-filter-label" id="fca-branch-label">شعبه</span>
+              <details class="hf-ms fca-choice" id="fca-branch" data-query="branchIds" data-all="همه شعب">
+                <summary aria-labelledby="fca-branch-label fca-branch-selection"><span id="fca-branch-selection">همه شعب</span></summary>
+                <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-branch-label"></div>
+              </details>
+            </div>
+            <div class="field fca-fscope-item"><span class="fca-filter-label" id="fca-channel-label">کانال فروش</span>
+              <details class="hf-ms fca-choice" id="fca-channel" data-query="channels" data-all="همه کانال‌ها">
+                <summary aria-labelledby="fca-channel-label fca-channel-selection"><span id="fca-channel-selection">همه کانال‌ها</span></summary>
+                <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-channel-label"></div>
+              </details>
+            </div>
+            <div class="field fca-fscope-item"><span class="fca-filter-label" id="fca-brand-label">برند</span>
+              <details class="hf-ms fca-choice" id="fca-brand" data-query="brandIds" data-all="همه برندها">
+                <summary aria-labelledby="fca-brand-label fca-brand-selection"><span id="fca-brand-selection">همه برندها</span></summary>
+                <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-brand-label"></div>
+              </details>
+            </div>
+            <div class="field fca-fscope-item"><span class="fca-filter-label" id="fca-menu-label">منو</span>
+              <details class="hf-ms fca-choice" id="fca-menu" data-query="menuIds" data-all="همه منوها">
+                <summary aria-labelledby="fca-menu-label fca-menu-selection"><span id="fca-menu-selection">همه منوها</span></summary>
+                <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-menu-label"></div>
+              </details>
+            </div>
+          <button class="btn primary fca-run-btn" id="fca-run" type="submit"><i class="ti ti-filter" aria-hidden="true"></i>اعمال فیلتر</button>
         </div>
       </form>
       <button type="button" class="btn ghost fca-model2-run" id="fca-model2-run" hidden>محاسبه مدل ۲</button>
@@ -1480,7 +1476,7 @@
           <div class="fca-chart-body">
             <div class="fca-material-tools">
               <div class="search"><i class="ti ti-search" aria-hidden="true"></i><input id="fca-material-search" type="search" aria-label="جست‌وجوی نام یا کد ماده" placeholder="نام یا کد ماده"></div>
-              <div class="field"><label for="fca-material-sort">ترتیب نمایش</label><select id="fca-material-sort"><option value="norm-up">بیشترین اثر افزایشی نُرم</option><option value="norm-down">بیشترین اثر کاهشی نُرم</option><option value="rate-up">بیشترین اثر افزایشی نرخ</option></select></div>
+              <div class="field"><label for="fca-material-sort">ترتیب نمایش</label><select id="fca-material-sort"><option value="norm-up">بیشترین اثر افزایشی نرم</option><option value="norm-down">بیشترین اثر کاهشی نرم</option><option value="rate-up">بیشترین اثر افزایشی نرخ</option></select></div>
             </div>
             <div id="fca-materials"></div>
           </div>
@@ -1704,7 +1700,7 @@
               <select id="s-tr-method"><option value="avg">میانگین متحرک</option><option value="last">آخرین قیمت خرید</option></select></div>
             <div class="field"><label for="s-tr-from">صدور خودکار از تاریخ</label><input id="s-tr-from" class="jdate" autocomplete="off" placeholder="خالی = بدون صدور خودکار"></div>
           </div>
-          <p class="hint">در ساعت اجرای شبانه (حتی اگر ذخیره‌ی قیمت شبانه خاموش باشد)، حواله‌های انتقالِ تأییدشده از «صدور خودکار از تاریخ» تا دیروز به شعب با کاربر «system» فاکتور می‌شوند. تاریخ خالی یعنی صدور خودکار نداریم. حواله‌ی مسدود یا با فاکتور باطل‌شده خودکار صادر نمی‌شود.</p>
+          <p class="hint">در ساعت اجرای شبانه (حتی اگر ذخیره‌ی قیمت شبانه خاموش باشد)، حواله‌های انتقال تأییدشده از «صدور خودکار از تاریخ» تا دیروز به شعب با کاربر «system» فاکتور می‌شوند. تاریخ خالی یعنی صدور خودکار نداریم. حواله‌ی مسدود یا با فاکتور باطل‌شده خودکار صادر نمی‌شود.</p>
           <div class="gap"></div>
           <div class="row">
             <div class="field"><label for="s-markup">درصد افزایش پیش‌فرض</label><input id="s-markup" type="number" min="0" max="1000" step="0.01" inputmode="decimal" dir="ltr" style="width:130px"></div>
@@ -1728,7 +1724,7 @@
           <h2><i class="ti ti-droplet" aria-hidden="true"></i>کالاهای بی‌هزینه</h2>
           <p class="hint" style="margin:0 0 12px">کالاهایی مثل «آب شرب» یا «یخ» که خرید و گردش انبار ندارند. قیمت این کالاها در همه‌ی روش‌ها (آخرین قیمت خرید، میانگین متحرک، HIFO و فودکاست مدل دوم) <b>۰ و کامل</b> حساب می‌شود، حتی اگر قیمت خرید داشته باشند؛ پس غذای شامل آن‌ها به خاطر این کالاها «ناقص» نمی‌شود.</p>
           <div class="row">
-            <div class="field" style="flex:1"><label for="s-zc-code">کد کالا یا کد واریانت (PFA)</label><input id="s-zc-code" dir="ltr" autocomplete="off" placeholder="مثلاً 1001234"></div>
+            <div class="field" style="flex:1"><label for="s-zc-code">کد کالا یا کد واریانت (PFA)</label><input id="s-zc-code" dir="ltr" autocomplete="off" placeholder="مثلا 1001234"></div>
             <button class="btn" id="s-zc-add" type="button"><i class="ti ti-plus" aria-hidden="true"></i>افزودن</button>
           </div>
           <div class="gap"></div>
@@ -1737,7 +1733,7 @@
           <h2 id="s-bx-h" style="margin-top:20px"><i class="ti ti-filter-off" aria-hidden="true"></i>کالاهای حذف‌شده از BOM</h2>
           <p class="hint" style="margin:0 0 12px">ردیف BOM وقتی در <b>هر لایه</b> کنار گذاشته می‌شود که <b>کد کالای</b> آن در این فهرست باشد، یا کد <b>همه‌ی</b> واریانت‌های (PFA) آن ردیف در فهرست باشد (اگر فقط بعضی واریانت‌ها در فهرست باشند، ردیف می‌ماند). جاهایی که اعمال می‌شود: بهای تمام‌شده و HIFO و کاردکس، «محاسبه مصرف» و کاردکس شعبه، «انحراف مصرف روزانه» (و حواله‌ی فروش آن) و نیازمندی/MRP شعبه. پیش‌فرض: 1012001 (آب شرب). فهرست خالی = هیچ ردیفی حذف نمی‌شود.</p>
           <div class="row">
-            <div class="field" style="flex:1"><label for="s-bx-code">کد کالا یا کد واریانت (PFA)</label><input id="s-bx-code" dir="ltr" autocomplete="off" placeholder="مثلاً 1012001"></div>
+            <div class="field" style="flex:1"><label for="s-bx-code">کد کالا یا کد واریانت (PFA)</label><input id="s-bx-code" dir="ltr" autocomplete="off" placeholder="مثلا 1012001"></div>
             <button class="btn" id="s-bx-add" type="button"><i class="ti ti-plus" aria-hidden="true"></i>افزودن</button>
           </div>
           <div class="gap"></div>
@@ -1757,7 +1753,7 @@
             <div class="field" style="flex:1"><label for="s-esf-test">خطوط آزمایشی (فقط در ماتریس)</label><input id="s-esf-test" dir="ltr" autocomplete="off" placeholder="2, 8"></div>
             <div class="field" style="flex:1"><label for="s-esf-excl">انبارهای «سایر» (نه تولید)</label><input id="s-esf-excl" dir="ltr" autocomplete="off" placeholder="1043"></div>
           </div>
-          <div class="field"><label for="s-esf-ch">کانال‌های فروش (جدا با ویرگول)</label><input id="s-esf-ch" autocomplete="off" placeholder="مثلاً اسنپ‌فود، سازمانی، آفلاین، حضوری"></div>
+          <div class="field"><label for="s-esf-ch">کانال‌های فروش (جدا با ویرگول)</label><input id="s-esf-ch" autocomplete="off" placeholder="مثلا اسنپ‌فود، سازمانی، آفلاین، حضوری"></div>
           <p class="hint">هر فلو = خطوط تولید + انبار هدف. برنامه‌ی هر خط به فلوی همان خط وصل می‌شود و رسید محصولش باید در انبار آن فلو ثبت شود. بخش «وضعیت فلوهای هدف» فلوهای شمرون بورانی و سازمانی (به‌اضافه‌ی MRP) را نشان می‌دهد؛ فلوهای ایرانی و مرکزی برای قاعده‌ی «انبار رسید فلو» در نکات قابل بررسی و ماتریس برنامه‌ها به کار می‌روند. کدهای خط از آخرین گزارش وضعیت ERP پیشنهاد می‌شوند؛ کد دیگر را هم می‌توانید بنویسید. فهرست انبارها از آخرین گزارش است (اگر گزارشی نیست، از «تست اتصال»). فقط محاسبه‌های بعدی را عوض می‌کند.</p>
         </div>
       </div>
@@ -1784,7 +1780,7 @@
       <div class="grid2">
         <div class="card" id="sz-card">
           <h2><i class="ti ti-plug" aria-hidden="true"></i>اتصال سپیدز</h2>
-          <p class="hint" style="margin:0 0 12px">فروش روزانه‌ی شعب از گزارش «مقایسه فروش شعب» سپیدز، فقط‌خواندنی. یک کاربر <b>اختصاصی و فقط گزارش</b> در سپیدز بسازید: سپیدز برای هر کاربر یک نشست دارد و ورود اپ نشست دیگرِ همان کاربر را می‌بندد.</p>
+          <p class="hint" style="margin:0 0 12px">فروش روزانه‌ی شعب از گزارش «مقایسه فروش شعب» سپیدز، فقط‌خواندنی. یک کاربر <b>اختصاصی و فقط گزارش</b> در سپیدز بسازید: سپیدز برای هر کاربر یک نشست دارد و ورود اپ نشست دیگر همان کاربر را می‌بندد.</p>
           <div class="field"><label for="sz-base">آدرس سپیدز</label><input id="sz-base" dir="ltr" autocomplete="off" placeholder="http://…:44800"></div>
           <div class="gap"></div>
           <div class="row">

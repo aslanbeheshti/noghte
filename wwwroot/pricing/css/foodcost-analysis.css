@@ -57,56 +57,45 @@
 }
 
 /* ---------- نوار فیلتر ---------- */
+/* یک کارت، یک ردیف: همه فیلترها کنار هم و دکمه در انتها. */
 .fca-filters{
   position:relative;
   display:block;
   margin-bottom:16px;
-  padding:0;
-  border:0;
-  background:none;
-  box-shadow:none;
+  padding:14px 16px;
+  border:1px solid var(--fca-line);
+  border-radius:var(--fca-radius);
+  background:var(--surface);
+  box-shadow:var(--fca-shadow);
 }
 .fca-filter-toggle{display:none}
+.fca-filters::before{
+  content:"";position:absolute;inset-inline:16px;top:0;height:2px;border-radius:0 0 3px 3px;
+  background:linear-gradient(90deg,var(--primary-3),var(--primary),var(--primary-3));
+  opacity:.55;
+}
 .fca-filter-fields{
   display:flex;
   flex-wrap:wrap;
-  align-items:flex-start;
+  align-items:flex-end;
   gap:12px;
 }
-.fca-fgroup{
-  position:relative;
-  display:flex;
-  flex-direction:column;
-  gap:7px;
-  align-self:flex-start;
-  height:auto;
-  min-width:0;
-  padding:11px 13px 13px;
-  border:1px solid var(--fca-line);
-  border-radius:14px;
-  background:var(--surface);
-  box-shadow:0 1px 2px rgba(29,27,50,.04);
-  flex:0 1 250px;
-}
-.fca-fgroup[data-fca-range]{flex:1 1 260px}
-.fca-fgroup-run{flex:1 1 300px}
-.fca-fgroup-scope{flex:1 1 100%;display:flex;flex-direction:column}
-.fca-fgroup-title{
-  display:flex;align-items:center;gap:6px;
-  color:var(--fca-ink-3);font-size:11px;font-weight:800;letter-spacing:.2px;
-}
-.fca-fgroup-title .ti{font-size:13px;color:var(--fca-accent-ink);opacity:.8}
-.fca-frow{display:flex;align-items:flex-end;gap:10px;min-width:0;flex:1 1 auto}
-.fca-frow>.field{flex:1 1 118px;min-width:0;gap:5px}
-.fca-fgroup-run .fca-model-field{flex:0 0 112px}
-.fca-fgroup-run #fca-eval-field{flex:0 0 130px}
-.fca-fgroup-run .fca-run-btn{flex:0 0 auto;margin-inline-start:auto}
-.fca-fgroup-scope .fca-frow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.fca-fgroup-scope .fca-frow>.field{flex:none;width:auto}
+.fca-filter-fields>.field{min-width:0;gap:5px}
+/* ارتفاع کارت فقط به اندازه محتواست؛ هیچ والدی نمی‌تواند آن را بکشد. */
+.fca-filters,.fca-filter-fields{height:auto;min-height:0;align-content:flex-start}
+.fca-filter-fields>.field{align-self:flex-end}
+.fca-fperiod{flex:1 1 170px}
+.fca-model-field{flex:0 1 110px}
+.fca-eval-field{flex:0 1 128px}
+.fca-fscope-item{flex:1 1 150px}
+.fca-fperiod .fca-fgroup{display:block}
+.fca-fperiod .fca-fgroup[hidden]{display:none}
+.fca-fgroup-title{display:none}
+.fca-filters .fca-run-btn{flex:0 0 auto;align-self:flex-end;height:42px;padding-inline:18px}
 
-/* دکمهٔ انتخاب دوره */
+/* دکمه انتخاب دوره */
 .fca-range-btn{
-  display:flex;align-items:center;gap:9px;
+  display:flex;align-items:center;gap:8px;
   width:100%;height:42px;padding:0 12px;
   border:1px solid var(--fca-line-2);border-radius:var(--fca-radius-sm);
   background:var(--surface);color:var(--fca-ink);
@@ -122,59 +111,6 @@
 .fca-range-btn[aria-expanded=true] .fca-range-caret{transform:rotate(180deg)}
 .fca-range-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fca-range-btn.is-empty .fca-range-text{color:var(--fca-ink-3);font-weight:600}
-
-/* پاپ‌آور انتخاب دوره */
-.fca-rp{
-  position:absolute;z-index:70;width:352px;max-width:calc(100vw - 16px);
-  padding:12px;border:1px solid var(--line);border-radius:16px;background:#fff;
-  box-shadow:0 26px 60px -24px rgba(29,27,50,.42), 0 2px 8px rgba(29,27,50,.06);
-  font-family:"Vazirmatn",Arial,Tahoma,sans-serif;color:var(--ink);
-  animation:fca-rp-in .16s ease-out;
-}
-.fca-rp[hidden]{display:none}
-@keyframes fca-rp-in{from{opacity:0;transform:translateY(-5px)}}
-.fca-rp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.fca-rp-chips button{
-  border:0;border-radius:999px;background:var(--surface-2);color:var(--ink-2);
-  padding:4px 11px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;
-  transition:background .14s,color .14s;
-}
-.fca-rp-chips button:hover{background:var(--primary-tint);color:var(--primary-ink)}
-.fca-rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.fca-rp-grid label{display:flex;flex-direction:column;gap:4px;min-width:0}
-.fca-rp-grid label>span{font-size:10.5px;font-weight:800;color:var(--ink-3)}
-.fca-rp-grid select{
-  height:38px;min-height:38px;padding:4px 10px;border-radius:10px;
-  border:1px solid var(--line-2);background:var(--white);color:var(--ink);
-  font:inherit;font-size:12px;font-weight:600;
-}
-.fca-rp-grid select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-tint);outline:none}
-.fca-rp-grid select:disabled{background:var(--surface-2);color:var(--ink-3)}
-.fca-rp-grid select option:disabled{color:var(--ink-3)}
-.fca-rp-preview{
-  display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;
-  margin:10px 0 0;padding:9px 11px;border-radius:10px;
-  background:var(--primary-tint-2, #F6F4FF);color:var(--ink-2);
-  font-size:11.5px;font-weight:600;line-height:1.7;
-}
-.fca-rp-preview bdi{color:var(--ink);font-weight:800}
-.fca-rp-preview span{color:var(--ink-3)}
-.fca-rp-preview em{color:var(--danger);font-style:normal;font-weight:800}
-.fca-rp-preview.is-over{background:var(--danger-tint)}
-.fca-rp-ft{display:flex;gap:8px;margin-top:10px}
-.fca-rp-ft .btn{min-height:34px;height:34px;border-radius:10px;font-size:12px;padding-inline:16px}
-.fca-rp-apply{background:var(--primary);color:#fff;border-color:transparent;font-weight:700}
-.fca-rp-apply:hover:not(:disabled){background:var(--primary-2)}
-.fca-rp-apply:disabled{opacity:.5;cursor:not-allowed}
-
-/* ورودی تاریخ با آیکن */
-.fca-date{position:relative;display:block;min-width:0}
-.fca .fca-date>input.jdate{padding-inline-end:34px;padding-inline-start:10px}
-.fca-date>i{
-  position:absolute;inset-inline-end:11px;top:50%;transform:translateY(-50%);
-  color:var(--fca-ink-3);font-size:15px;pointer-events:none;transition:color .15s;
-}
-.fca-date:focus-within>i{color:var(--fca-accent-ink)}
 
 /* انتخاب چندتایی */
 .fca-choice{position:relative;min-width:0}
@@ -232,16 +168,8 @@
 .fca .btn.primary:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 12px 24px -12px rgba(91,76,240,.95)}
 .fca .btn.primary:active:not(:disabled){transform:translateY(1px)}
 .fca .btn.primary:disabled{opacity:.55;box-shadow:none;cursor:not-allowed}
-/* دکمهٔ اختیاری به‌روزرسانی: فیلترها خودکار اعمال می‌شوند */
-.fca .fca-run-btn{
-  height:42px;padding-inline:15px;border-radius:var(--fca-radius-sm);
-  gap:7px;font-size:12.5px;font-weight:700;
-  color:var(--fca-accent-ink);background:var(--fca-accent-soft);
-  border:1px solid #DBD5FB;box-shadow:none;
-}
-.fca .fca-run-btn:hover:not(:disabled){background:#E3DEFE;border-color:#C8C0F9}
-.fca .fca-run-btn:active:not(:disabled){transform:translateY(1px)}
-.fca .fca-run-btn:disabled{opacity:.55;cursor:not-allowed}
+/* دکمهٔ اعمال فیلتر: همان ظاهر دکمهٔ اصلی، در انتهای ردیف */
+.fca .fca-run-btn{height:42px;padding-inline:18px;border-radius:var(--fca-radius-sm);gap:7px;font-size:12.5px}
 .fca .btn.ghost,.fca .btn.soft{height:34px;border-radius:9px;font-size:12px}
 .fca-model2-run{margin-bottom:14px}
 
@@ -542,11 +470,6 @@
 .fca-layout>.fca-chart-card>.fca-chart-body{margin-block:auto}
 
 /* ---------- آبشار PC1 ---------- */
-.fca-pc1-summary{
-  display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 14px;
-  color:var(--fca-ink-2);font-size:11.5px;
-}
-.fca-pc1-summary strong{color:var(--fca-ink);font-weight:800}
 .fca-waterfall{
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
   list-style:none;margin:0;padding:0;text-align:center;
@@ -814,9 +737,6 @@
 #fca-mix .donut .ctr span,#fca-branch-mix .donut .ctr span{font-size:10px}
 
 /* ---------- واکنش‌گرا ---------- */
-@container fca-dashboard (max-width:1080px){
-  .fca-fgroup-scope .fca-frow{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 @container fca-dashboard (max-width:990px){
   .fca-layout{grid-template-columns:repeat(6,minmax(0,1fr))}
   .fca-layout>[data-size=small],.fca-layout>[data-size=third]{grid-column:span 2}
@@ -825,18 +745,17 @@
   .fca-loading{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container fca-dashboard (max-width:690px){
-  .fca-fgroup{flex:1 1 100%}
-  .fca-fgroup-run .fca-frow{flex-wrap:wrap}
-  .fca-fgroup-run .fca-run-btn{flex:1 1 100%;margin-inline-start:0}
+  .fca-fperiod,.fca-fscope-item{flex:1 1 46%}
+  .fca-model-field,.fca-eval-field{flex:1 1 46%}
+  .fca-filters .fca-run-btn{flex:1 1 100%}
   .fca-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fca-layout>[data-size=small]{grid-column:span 1}
   .fca-layout>[data-size=third],.fca-layout>[data-size=half]{grid-column:1/-1}
   .fca-layout>[data-size=full]{grid-column:1/-1}
 }
 @container fca-dashboard (max-width:520px){
-  .fca-fgroup{padding:10px 11px 12px}
-  .fca-fgroup-scope .fca-frow{grid-template-columns:minmax(0,1fr)}
-  .fca-fgroup-run .fca-model-field,.fca-fgroup-run #fca-eval-field{flex:1 1 100%}
+  .fca-filters{padding:12px 12px 11px}
+  .fca-fperiod,.fca-fscope-item,.fca-model-field,.fca-eval-field{flex:1 1 100%}
   .fca-rp{width:calc(100vw - 16px)}
   .fca-filter-toggle{
     display:flex;align-items:center;justify-content:space-between;width:100%;
