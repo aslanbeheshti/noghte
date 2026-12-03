@@ -76,22 +76,24 @@
 }
 .fca-filter-fields{
   display:flex;
-  flex-wrap:wrap;
+  flex-wrap:nowrap;
   align-items:flex-end;
-  gap:12px;
+  gap:10px;
+  height:auto;
+  min-height:0;
 }
-.fca-filter-fields>.field{min-width:0;gap:5px}
-/* ارتفاع کارت فقط به اندازه محتواست؛ هیچ والدی نمی‌تواند آن را بکشد. */
-.fca-filters,.fca-filter-fields{height:auto;min-height:0;align-content:flex-start}
-.fca-filter-fields>.field{align-self:flex-end}
-.fca-fperiod{flex:1 1 170px}
-.fca-model-field{flex:0 1 110px}
-.fca-eval-field{flex:0 1 128px}
-.fca-fscope-item{flex:1 1 150px}
-.fca-fperiod .fca-fgroup{display:block}
+/* هر فیلد یک ستون هم‌ارتفاع ۴۲px؛ هیچ خط دومی ساخته نمی‌شود. */
+.fca-filter-fields>.field{
+  flex:1 1 0;min-width:0;min-height:0;gap:5px;
+  justify-content:flex-end;
+}
+.fca-filter-fields>.fca-fperiod{flex:1.45 1 0}
+.fca-filter-fields>.fca-model-field{flex:.75 1 0}
+.fca-filter-fields>.fca-eval-field{flex:.85 1 0}
+.fca-filter-fields>.fca-run-btn{flex:0 0 auto;height:42px;padding-inline:18px}
+.fca-fperiod .fca-fgroup{display:block;height:42px}
 .fca-fperiod .fca-fgroup[hidden]{display:none}
 .fca-fgroup-title{display:none}
-.fca-filters .fca-run-btn{flex:0 0 auto;align-self:flex-end;height:42px;padding-inline:18px}
 
 /* دکمه انتخاب دوره */
 .fca-range-btn{
@@ -112,8 +114,35 @@
 .fca-range-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fca-range-btn.is-empty .fca-range-text{color:var(--fca-ink-3);font-weight:600}
 
+/* ظاهر جعبه‌های فیلتر */
+.fca-filter-fields input.jdate,
+.fca-filter-fields select,
+.fca-filter-fields .fca-choice summary{
+  box-sizing:border-box;width:100%;height:42px;min-height:42px;
+  border:1px solid var(--fca-line-2);border-radius:var(--fca-radius-sm);
+  background:var(--surface);color:var(--fca-ink);font-size:12.5px;font-weight:600;
+  padding:6px 11px;transition:border-color .15s, box-shadow .15s, background .15s;
+}
+.fca-filter-fields input.jdate{font-variant-numeric:tabular-nums}
+.fca-filter-fields input.jdate:hover,
+.fca-filter-fields select:hover,
+.fca-filter-fields .fca-choice summary:hover{border-color:#C9C5EA;background:#FDFDFF}
+.fca-filter-fields input.jdate:focus,
+.fca-filter-fields select:focus,
+.fca-filter-fields .fca-choice[open] summary{
+  border-color:var(--fca-accent);box-shadow:0 0 0 3px var(--fca-accent-soft);outline:none;
+}
+.fca-filter-fields .field>label,
+.fca-filter-fields .fca-filter-label{
+  font-size:11.5px;font-weight:700;color:var(--fca-ink-3);letter-spacing:.1px;
+}
+.fca-filter-fields .field:focus-within>.fca-filter-label{color:var(--fca-accent-ink)}
+
 /* انتخاب چندتایی */
 .fca-choice{position:relative;min-width:0}
+/* app.css به .hf-ms مقدار flex:0 1 220px می‌دهد؛ داخل .field که ستونی است این
+   به ارتفاع ۲۲۰px تبدیل می‌شد و فضای خالی بزرگ می‌ساخت. */
+.fca-filter-fields .fca-choice{flex:none;height:42px;align-self:stretch}
 .fca-choice summary{
   display:flex;align-items:center;justify-content:space-between;gap:8px;
   cursor:pointer;list-style:none;font-weight:600;
@@ -744,10 +773,12 @@
   .fca-choice .fca-choice-list{min-width:100%;width:min(100%,280px)}
   .fca-loading{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+@container fca-dashboard (max-width:900px){
+  .fca-filter-fields{flex-wrap:wrap}
+  .fca-filter-fields>.field{flex:1 1 44%}
+  .fca-filter-fields>.fca-run-btn{flex:1 1 100%}
+}
 @container fca-dashboard (max-width:690px){
-  .fca-fperiod,.fca-fscope-item{flex:1 1 46%}
-  .fca-model-field,.fca-eval-field{flex:1 1 46%}
-  .fca-filters .fca-run-btn{flex:1 1 100%}
   .fca-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fca-layout>[data-size=small]{grid-column:span 1}
   .fca-layout>[data-size=third],.fca-layout>[data-size=half]{grid-column:1/-1}
@@ -755,7 +786,7 @@
 }
 @container fca-dashboard (max-width:520px){
   .fca-filters{padding:12px 12px 11px}
-  .fca-fperiod,.fca-fscope-item,.fca-model-field,.fca-eval-field{flex:1 1 100%}
+  .fca-filter-fields>.field{flex:1 1 100%}
   .fca-rp{width:calc(100vw - 16px)}
   .fca-filter-toggle{
     display:flex;align-items:center;justify-content:space-between;width:100%;
