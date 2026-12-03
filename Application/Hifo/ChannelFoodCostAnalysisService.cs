@@ -32,12 +32,16 @@ public sealed record ChannelFoodCostDishEffect(int PfaId, string Title, string C
 
 public sealed record ChannelFoodCostChannelOption(string ChannelKey, string ChannelLabel);
 
+/// <summary>فروش هر شعبه در دورهٔ گزارش (برای نمودار ترکیب فروش شعب).</summary>
+public sealed record ChannelFoodCostBranchSales(int? BranchId, string Title, decimal NetSales, decimal CoveredNet,
+    decimal Quantity, decimal? CoveragePct);
+
 public sealed record ChannelFoodCostAnalysis(ChannelFoodCostPeriod Base, ChannelFoodCostPeriod Current,
     IReadOnlyList<FoodCostBranchOption> Branches, IReadOnlyList<ChannelFoodCostChannelOption> ChannelOptions,
     IReadOnlyList<ChannelFoodCostTrend> Trend, ChannelFoodCostEffects Effects,
     IReadOnlyList<ChannelFoodCostIngredient> Ingredients, IReadOnlyList<string> Warnings,
     IReadOnlyList<ChannelFoodCostBrandOption> BrandOptions, IReadOnlyList<ChannelFoodCostMenuOption> MenuOptions,
-    int Model, string? EvalDate);
+    int Model, string? EvalDate, IReadOnlyList<ChannelFoodCostBranchSales> BranchSales);
 
 public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChannelSalesService channels)
 {
@@ -85,8 +89,27 @@ public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChann
             .DistinctBy(c => c.ChannelKey).Select(c => new ChannelFoodCostChannelOption(c.ChannelKey, c.ChannelLabel)).ToList();
         var branches = currentReport.BranchOptions.Concat(baselineReport.BranchOptions).DistinctBy(b => b.Id).ToList();
         var trend = Trend(currentReport, currentFacts, currentCovered);
+        var branchSales = BranchSales(currentReport, currentFacts);
         return (new ChannelFoodCostAnalysis(baseline, current, branches, options, trend, effects, ingredients, warnings,
-            currentReport.BrandOptions, currentReport.MenuOptions, currentReport.Model, currentReport.EvalDate), null);
+            currentReport.BrandOptions, currentReport.MenuOptions, currentReport.Model, currentReport.EvalDate, branchSales), null);
+    }
+
+    /// <summary>فروش هر شعبه در دورهٔ گزارش؛ فروش پوشش‌دار یعنی بخشی که بهای معتبر دارد.</summary>
+    private static List<ChannelFoodCostBranchSales> BranchSales(ChannelFoodCostResult report, List<ChannelFoodCostFact> facts)
+    {
+        var titles = report.BranchOptions.ToDictionary(b => b.Id, b => b.Title);
+        return facts.GroupBy(f => f.BranchId)
+            .Select(g =>
+            {
+                var net = g.Sum(f => f.NetSales);
+                var covered = g.Where(f => f.Covered).Sum(f => f.NetSales);
+                return new ChannelFoodCostBranchSales(g.Key,
+                    g.Key is int id && titles.TryGetValue(id, out var title) ? title : "بدون شعبه",
+                    net, covered, g.Sum(f => f.Quantity), Percent(covered, net));
+            })
+            .Where(row => row.NetSales > 0)
+            .OrderByDescending(row => row.NetSales)
+            .ToList();
     }
 
     private static (ChannelFoodCostPeriod Period, List<ChannelFoodCostFact> Covered) Summarize(

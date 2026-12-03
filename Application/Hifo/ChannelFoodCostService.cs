@@ -15,7 +15,7 @@ namespace NSShemroonPricingApp.Application.Hifo
     /// <summary>مشاهدهٔ محاسبه‌شدهٔ فروش و بهای روز برای داشبورد مقایسه.</summary>
     public sealed record ChannelFoodCostFact(DateOnly Date, int PfaId, string Title, string ChannelKey, string ChannelLabel,
         int ChannelMask, int? RunId, bool Covered, bool Incomplete, decimal Quantity, decimal NetSales,
-        decimal UnitFood, decimal UnitPackaging, IReadOnlyList<ChannelIngredient>? Ingredients = null);
+        decimal UnitFood, decimal UnitPackaging, IReadOnlyList<ChannelIngredient>? Ingredients = null, int? BranchId = null);
 
     /// <summary>ورودی «فودکاست به تفکیک کانال» (هزینه‌ی کانال، فاز B).</summary>
     public sealed class ChannelFoodCostQuery
@@ -416,7 +416,7 @@ namespace NSShemroonPricingApp.Application.Hifo
                 if (observe != null)
                     observe(new ChannelFoodCostFact(s.SaleDate, pfa, meta[pfa].Title, key.Length == 0 ? NoChannelKey : key,
                         ErpSalesChannels.Label(channels), mask, c.RunId, c.Status == St.Ok, c.Incomplete,
-                        s.Quantity, s.NetSales, food, pack, c.Ingredients));
+                        s.Quantity, s.NetSales, food, pack, c.Ingredients, branchMap.GetValueOrDefault(s.SepidzBranchId)));
             }
 
             var result = new ChannelFoodCostResult

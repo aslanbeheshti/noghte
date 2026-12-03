@@ -20,6 +20,12 @@
   function cashValue(value) { return state.currency === 'تومان' ? value / 10 : value; }
   function cash(value) { return value == null ? '—' : fa(cashValue(value)) + ' ' + state.currency; }
   function compactCash(value) { return value == null ? '—' : UI.shortNum(cashValue(value)) + ' ' + state.currency; }
+  /** فروش را همیشه با میلیون نشان می‌دهد: «۱٬۳۰۰ میلیون ریال» به‌جای «۱٫۳ میلیارد ریال». */
+  function millionCash(value) {
+    if (value == null) return '—';
+    var v = cashValue(value);
+    return fa(Math.round(v / 1e5) / 10) + ' میلیون ' + state.currency;
+  }
   function cashChange(value) { return value > 0 ? '+' + compactCash(value) : compactCash(value); }
   function signedCash(n) { return n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + compactCash(Math.abs(n)); }
   function signedCount(n) { return n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + fa(Math.abs(n)); }
@@ -181,20 +187,22 @@
     var coverage = c.coveragePct == null ? (c.netSales > 0 ? covNet / c.netSales * 100 : null) : Number(c.coveragePct);
     var hasCompare = !!(b && (b.netSales != null || b.quantity != null));
 
-    function coverageLine() {
-      if (coverage == null) return '';
+    /** سه خط مستقل: درصد با بهای کامل / مقدار بدون بهای معتبر / مقدار پوشش‌دار. */
+    function coverageLines(share, coveredText, uncoveredText) {
+      if (share == null) return '';
       return '<span class="fca-cov">' +
-        '<span class="fca-cov-bar" role="img" aria-label="پوشش بهای ' + esc(pct(coverage)) + '"><i style="width:' + Math.max(0, Math.min(100, coverage)).toFixed(1) + '%"></i></span>' +
-        '<span class="fca-cov-text"><bdi>' + esc(pct(coverage)) + '</bdi> با بهای کامل' +
-        (uncovered > 0 ? ' · <bdi title="' + esc(cash(uncovered)) + '">' + esc(compactCash(uncovered)) + '</bdi> بدون بهای معتبر' : '') +
-        '</span></span>';
+        '<span class="fca-cov-bar" role="img" aria-label="پوشش بهای ' + esc(pct(share)) + '"><i style="width:' + Math.max(0, Math.min(100, share)).toFixed(1) + '%"></i></span>' +
+        '<span class="fca-cov-text"><bdi>' + esc(pct(share)) + '</bdi> با بهای کامل</span>' +
+        '<span class="fca-cov-text"><bdi>' + uncoveredText + '</bdi> بدون بهای معتبر</span>' +
+        '<span class="fca-cov-text"><bdi>' + coveredText + '</bdi> پوشش‌دار</span>' +
+        '</span>';
     }
 
     var values = {
       quantity: {
         icon: 'shopping-cart', title: 'تعداد فروش', value: c.quantity, format: fa,
         sub: covQty > 0 && c.quantity
-          ? '<bdi>' + esc(fa(covQty)) + '</bdi> با بهای کامل · <bdi>' + esc(pct(covQty / c.quantity * 100)) + '</bdi> پوشش'
+          ? coverageLines(covQty / c.quantity * 100, esc(fa(covQty)), esc(fa(Math.max(0, Number(c.quantity) - covQty))))
           : ''
       },
       'food-cost': { icon: 'meat', title: 'بهای غذا', value: c.foodCost, format: compactCash },
@@ -204,9 +212,8 @@
         sub: costPct == null ? '' : '<bdi>' + esc(pct(costPct)) + '</bdi> از فروش پوشش‌دار'
       },
       sales: {
-        icon: 'coins', title: 'کل فروش', value: c.netSales, format: compactCash,
-        sub: coverageLine() +
-          (covNet > 0 ? '<span class="fca-sales-cov"><bdi title="' + esc(cash(covNet)) + '">' + esc(compactCash(covNet)) + '</bdi> فروش پوشش‌دار</span>' : '')
+        icon: 'coins', title: 'کل فروش', value: c.netSales, format: millionCash,
+        sub: coverageLines(coverage, esc(millionCash(covNet)), esc(millionCash(uncovered)))
       },
       pc1: {
         icon: 'chart-bar', title: 'مارجین PC1', value: c.margin, format: compactCash,
@@ -261,7 +268,7 @@
       'food-cost': compare(c.foodCost, b.foodCost, compactCash, false),
       'packaging-cost': compare(c.packagingCost, b.packagingCost, compactCash, false),
       cost: compare(totalCost, baseTotalCost, compactCash, false),
-      sales: compare(c.netSales, b.netSales, compactCash, true),
+      sales: compare(c.netSales, b.netSales, millionCash, true),
       pc1: compare(c.margin, b.margin, compactCash, true),
       aiv: compare(aiv, baseAiv, compactCash, true),
       aicogs: compare(aicogs, baseAicogs, compactCash, false),
@@ -391,6 +398,19 @@
     if (items.length) UI.donut($('#fca-mix'), { items: items, center: { value: compactCash(items.reduce(function (sum, row) { return sum + row.value; }, 0)), label: 'فروش مثبت کانال‌ها' },
       fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم کانال‌ها از فروش خالص مثبت' });
     else empty($('#fca-mix'), 'فروش مثبت کانالی برای این بازه ثبت نشده است.');
+
+    // ترکیب فروش شعب: سهم هر شعبه از فروش خالص دورهٔ گزارش
+    var branchHost = $('#fca-branch-mix');
+    var branchItems = (r.branchSales || []).filter(function (row) { return row.netSales > 0; }).map(function (row, i) {
+      return { label: row.title, value: row.netSales, color: palette[i % palette.length] };
+    });
+    if (branchItems.length > 1 || (branchItems.length === 1 && branchItems[0].label)) {
+      UI.donut(branchHost, {
+        items: branchItems,
+        center: { value: compactCash(branchItems.reduce(function (sum, row) { return sum + row.value; }, 0)), label: 'فروش شعب' },
+        fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم شعب از فروش خالص'
+      });
+    } else empty(branchHost, 'برای این بازه فروش شعبه‌ای ثبت نشده است.');
     if (!rows.length) { empty(host, 'گزارشی برای کانال‌های این بازه پیدا نشد.'); return; }
     host.innerHTML = channelColumns(rows) + '<details class="fca-channel-values"><summary>جدول مارجین PC1 کانال‌ها</summary>' +
       '<div class="fca-channel-table-wrap"><table class="fca-channel-table"><thead><tr><th scope="col">کانال</th><th scope="col">مبنا</th><th scope="col">گزارش</th><th scope="col" title="واحد درصد">تغییر</th><th scope="col">مارجین گزارش</th></tr></thead><tbody>' +
@@ -461,14 +481,10 @@
       d.qty += Number(row.coveredQuantity) || 0;
       d.margin += row.coveredNet - cost(row);
     });
-    var series = Array.from(byChannel.values()).map(function (c, i) {
-      return { name: c.label, color: palette[i % palette.length], values: days.map(function (day) { return c.days.get(day) ?? null; }) };
-    });
-    trendChart($('#fca-trend'), days, series, pct, 'روند روزانهٔ فودکاست کانال‌ها', '٪');
-    var finance = [ ['فروش خالص پوشش‌دار', 'sales'], ['بهای غذا و بسته‌بندی', 'cost'] ].map(function (pair, i) {
+    var finance = [ ['فروش خالص پوشش‌دار', 'sales'], ['بهای غذا و بسته‌بندی', 'cost'], ['مارجین PC1', 'margin'] ].map(function (pair, i) {
       return { name: pair[0], color: palette[i], values: days.map(function (day) { return dayMap.has(day) ? cashValue(dayMap.get(day)[pair[1]]) : null; }) };
     });
-    trendChart($('#fca-finance-trend'), days, finance, function (n) { return n == null ? '—' : fa(n) + ' ' + state.currency; }, 'روند فروش و بهای پوشش‌دار', state.currency);
+    trendChart($('#fca-finance-trend'), days, finance, function (n) { return n == null ? '—' : fa(n) + ' ' + state.currency; }, 'روند فروش، بهای پوشش‌دار و مارجین', state.currency);
 
     // روند شاخص‌های واحد: AIV = فروش پوشش‌دار ÷ تعداد پوشش‌دار، AICOGS = بها ÷ تعداد، AIPC1 = مارجین ÷ تعداد
     function perSale(key) {
