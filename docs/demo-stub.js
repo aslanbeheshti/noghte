@@ -46,11 +46,16 @@
 
   /* ---------- داشبورد تحلیل تغییر فودکاست ---------- */
   function metrics(o) {
+    // درصدها و مارجین از مبالغ محاسبه می‌شوند تا اعداد صفحه با هم بخوانند.
+    var r2 = function (v) { return Math.round(v * 100) / 100; };
+    var margin = o.margin != null ? o.margin : o.coveredNet - o.foodCost - o.packagingCost;
     return {
       netSales: o.netSales, coveredNet: o.coveredNet,
       quantity: o.quantity, coveredQuantity: o.coveredQuantity,
       foodCost: o.foodCost, packagingCost: o.packagingCost,
-      foodCostPct: o.foodCostPct, margin: o.margin, coveragePct: o.coveragePct
+      foodCostPct: o.coveredNet > 0 ? r2((o.foodCost + o.packagingCost) / o.coveredNet * 100) : null,
+      margin: margin,
+      coveragePct: o.netSales > 0 ? r2(o.coveredNet / o.netSales * 100) : null
     };
   }
 
@@ -96,21 +101,33 @@
     var ds = dayList(CUR_FROM, TODAY, 10);
     var trend = [];
     ds.forEach(function (d, i) {
+      var snap = 62_000_000 + i * 1_400_000, snapCov = 59_000_000 + i * 1_350_000;
+      var snapFood = 29_000_000 + i * 900_000, snapPack = 1_300_000;
       trend.push({ date: d, channelKey: '1', channelLabel: 'اسنپ‌فود',
-        netSales: 62_000_000 + i * 1_400_000, coveredNet: 59_000_000 + i * 1_350_000,
-        foodCost: 29_000_000 + i * 900_000, packagingCost: 1_300_000, foodCostPct: 49.2 - i * 0.05 });
+        netSales: snap, coveredNet: snapCov,
+        foodCost: snapFood, packagingCost: snapPack,
+        foodCostPct: Math.round((snapFood + snapPack) / snapCov * 1000) / 10 });
+      var hall = 34_000_000 + i * 700_000, hallCov = 32_600_000 + i * 670_000;
+      var hallFood = 15_200_000 + i * 460_000, hallPack = 800_000;
       trend.push({ date: d, channelKey: '2', channelLabel: 'سالن',
-        netSales: 34_000_000 + i * 700_000, coveredNet: 32_600_000 + i * 670_000,
-        foodCost: 15_200_000 + i * 460_000, packagingCost: 800_000, foodCostPct: 46.6 - i * 0.03 });
+        netSales: hall, coveredNet: hallCov,
+        foodCost: hallFood, packagingCost: hallPack,
+        foodCostPct: Math.round((hallFood + hallPack) / hallCov * 1000) / 10 });
     });
     var bds = dayList(BASE_FROM, BASE_FROM, 10);
     bds.forEach(function (d, i) {
+      var bsnap = 54_000_000 + i * 1_100_000, bsnapCov = 49_000_000 + i * 1_000_000;
+      var bsnapFood = 19_700_000 + i * 420_000, bsnapPack = 1_000_000;
       trend.unshift({ date: d, channelKey: '1', channelLabel: 'اسنپ‌فود',
-        netSales: 54_000_000 + i * 1_100_000, coveredNet: 49_000_000 + i * 1_000_000,
-        foodCost: 19_700_000 + i * 420_000, packagingCost: 1_000_000, foodCostPct: 40.2 - i * 0.04 });
+        netSales: bsnap, coveredNet: bsnapCov,
+        foodCost: bsnapFood, packagingCost: bsnapPack,
+        foodCostPct: Math.round((bsnapFood + bsnapPack) / bsnapCov * 1000) / 10 });
+      var bhall = 30_000_000 + i * 600_000, bhallCov = 27_400_000 + i * 550_000;
+      var bhallFood = 10_900_000 + i * 220_000, bhallPack = 700_000;
       trend.unshift({ date: d, channelKey: '2', channelLabel: 'سالن',
-        netSales: 30_000_000 + i * 600_000, coveredNet: 27_400_000 + i * 550_000,
-        foodCost: 10_900_000 + i * 220_000, packagingCost: 700_000, foodCostPct: 39.8 - i * 0.03 });
+        netSales: bhall, coveredNet: bhallCov,
+        foodCost: bhallFood, packagingCost: bhallPack,
+        foodCostPct: Math.round((bhallFood + bhallPack) / bhallCov * 1000) / 10 });
     });
 
     var ingredients = [
