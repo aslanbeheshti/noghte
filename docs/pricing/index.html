@@ -1335,10 +1335,7 @@
           <div><h1>تحلیل تغییر فودکاست</h1><p class="sub">فروش و بهای تمام‌شده به تفکیک کانال بر پایهٔ مدل‌های HIFO</p></div>
         </div>
       </div>
-      <div class="fca-reference-heading">
-        <div><h2>تحلیل تغییر فودکاست</h2><p>فروش و بهای تمام‌شده به تفکیک کانال</p></div>
-        <div class="status" id="fca-status" role="status"></div>
-      </div>
+      <div class="fca-status" id="fca-status" role="status"></div>
       <form id="fca-filters" class="card fca-filters">
         <button type="button" id="fca-filter-toggle" class="fca-filter-toggle" aria-expanded="false" aria-controls="fca-filter-fields">فیلترهای گزارش</button>
         <div class="fca-filter-fields" id="fca-filter-fields">
@@ -1397,34 +1394,34 @@
           <article class="card fca-kpi" data-fca-tile="cost" data-size="small" data-title="بهای غذا و بسته‌بندی"><div data-fca-metric></div></article>
           <article class="card fca-kpi" data-fca-tile="quantity" data-size="small" data-title="تعداد فروش"><div data-fca-metric></div></article>
           <section class="card fca-chart-card" data-fca-tile="channels" data-size="half" data-title="فودکاست به تفکیک کانال">
-            <h2>فودکاست به تفکیک کانال</h2><div class="fca-chart-body" id="fca-channels"></div>
+            <h2><i class="ti ti-chart-histogram" aria-hidden="true"></i>فودکاست به تفکیک کانال</h2><div class="fca-chart-body" id="fca-channels"></div>
           </section>
           <article class="card fca-kpi" data-fca-tile="pc1" data-size="small" data-title="مارجین PC1"><div data-fca-metric></div></article>
           <article class="card fca-kpi fca-context-kpi" data-fca-tile="sales-change" data-size="small" data-title="تغییر فروش خالص"><div data-fca-metric></div></article>
           <article class="card fca-kpi fca-context-kpi" data-fca-tile="cost-change" data-size="small" data-title="تغییر بهای غذا و بسته‌بندی"><div data-fca-metric></div></article>
           <article class="card fca-kpi fca-context-kpi" data-fca-tile="margin-change" data-size="small" data-title="تغییر مارجین PC1"><div data-fca-metric></div></article>
           <section class="card fca-chart-card fca-pc1-card" data-fca-tile="waterfall" data-size="third" data-title="نمودار مارجین PC1">
-            <h2>از فروش خالص تا مارجین PC1</h2><div class="fca-chart-body" id="fca-pc1"></div>
+            <h2><i class="ti ti-stack-2" aria-hidden="true"></i>از فروش خالص تا مارجین PC1</h2><div class="fca-chart-body" id="fca-pc1"></div>
           </section>
           <section class="fca-hero" data-fca-tile="headline" data-size="third" data-title="فودکاست با بسته‌بندی" aria-labelledby="fca-hero-title">
-              <h2 id="fca-hero-title">فودکاست با بسته‌بندی</h2>
+              <h2 id="fca-hero-title"><i class="ti ti-percentage" aria-hidden="true"></i>فودکاست با بسته‌بندی</h2>
               <div id="fca-headline"></div>
               <div class="fca-insight" id="fca-insight"></div>
           </section>
           <section class="card fca-chart-card" data-fca-tile="mix" data-size="half" data-title="ترکیب فروش کانال‌ها">
-            <h2>ترکیب فروش کانال‌ها</h2><div class="fca-chart-body" id="fca-mix"></div>
+            <h2><i class="ti ti-chart-pie" aria-hidden="true"></i>ترکیب فروش کانال‌ها</h2><div class="fca-chart-body" id="fca-mix"></div>
           </section>
           <section class="card fca-chart-card" data-fca-tile="finance-trend" data-size="half" data-title="روند روزانهٔ فروش و بها">
-            <h2>روند روزانهٔ فروش و بهای پوشش‌دار</h2><div class="chart fca-chart-body" id="fca-finance-trend"></div><div></div>
+            <h2><i class="ti ti-trending-up" aria-hidden="true"></i>روند روزانهٔ فروش و بهای پوشش‌دار</h2><div class="chart fca-chart-body" id="fca-finance-trend"></div><div></div>
           </section>
           <section class="card fca-chart-card fca-bridge-card" data-fca-tile="bridge" data-size="third" data-title="پل تغییر فودکاست">
-            <h2>پل تغییر فودکاست</h2><div class="fca-chart-body" id="fca-bridge"></div>
+            <h2><i class="ti ti-arrows-split-2" aria-hidden="true"></i>پل تغییر فودکاست</h2><div class="fca-chart-body" id="fca-bridge"></div>
           </section>
           <section class="card fca-chart-card" data-fca-tile="food-trend" data-size="half" data-title="روند روزانهٔ فودکاست">
-            <h2>روند روزانهٔ فودکاست کانال‌ها</h2><div class="chart fca-chart-body" id="fca-trend"></div><div></div>
+            <h2><i class="ti ti-chart-line" aria-hidden="true"></i>روند روزانهٔ فودکاست کانال‌ها</h2><div class="chart fca-chart-body" id="fca-trend"></div><div></div>
           </section>
           <section class="card fca-chart-card" id="fca-ingredients" data-fca-tile="ingredients" data-size="full" data-title="سهم مواد">
-          <h2>سهم مواد اولیه و بسته‌بندی در تغییر فودکاست</h2>
+          <h2><i class="ti ti-meat" aria-hidden="true"></i>سهم مواد اولیه و بسته‌بندی در تغییر فودکاست</h2>
           <div class="fca-chart-body">
             <div class="fca-material-tools">
               <div class="search"><i class="ti ti-search" aria-hidden="true"></i><input id="fca-material-search" type="search" aria-label="جست‌وجوی نام یا کد ماده" placeholder="نام یا کد ماده"></div>

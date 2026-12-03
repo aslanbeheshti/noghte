@@ -6,7 +6,7 @@
   var state = { initialized: false, currency: 'ریال', result: null, page: 0, catalogBrands: [], catalogMenus: [] };
   var pageSize = 20;
   var normFormat = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 6 });
-  var chartColors = ['#6664c4', '#a9b5e4', '#f8bf73', '#f49368', '#699e8b', '#a19dd3', '#7d8ec6', '#e8ad91'];
+  var chartColors = ['#5B4CF0', '#2BC155', '#FF9B52', '#4FC3F7', '#F263A6', '#8B7CF6', '#FF4A55', '#A3A1B8'];
   var reducedMotion = w.matchMedia('(prefers-reduced-motion: reduce)');
   var previousNumbers = new Map();
 
