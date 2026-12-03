@@ -233,15 +233,36 @@
         '</span>';
     }
 
+    // کارت بهای غذا/بسته‌بندی: دو دلتا با برچسب، یک‌جا زیر خط جداکننده.
+    function splitCompare() {
+      if (!hasCompare || c.foodCost == null || b.foodCost == null) return '';
+      var rows = [
+        { label: 'بهای غذا', cur: c.foodCost, base: b.foodCost, good: false },
+        { label: 'بسته‌بندی', cur: c.packagingCost, base: b.packagingCost, good: false }
+      ].filter(function (row) { return row.cur != null && row.base != null; });
+      if (!rows.length) return '';
+      return '<span class="fca-split-cmp">' + rows.map(function (row) {
+        var delta = row.cur - row.base;
+        var pctText = changePctText(row.cur, row.base);
+        return '<span class="fca-split-cmp-row">' +
+          '<span class="fca-split-cmp-label">' + esc(row.label) + '</span>' +
+          '<span class="fca-cmp-delta ' + toneClass(delta, row.good) + '">' +
+            esc((delta > 0 ? '+' : delta < 0 ? '−' : '') + compactCash(Math.abs(delta))) +
+            (pctText ? '<em>' + esc(pctText) + '</em>' : '') +
+          '</span></span>';
+      }).join('') + '</span>';
+    }
+
     var compares = {
+      'cost-split': splitCompare(),
       quantity: compare(c.quantity, b.quantity, fa, true),
       'food-cost': compare(c.foodCost, b.foodCost, compactCash, false),
       'packaging-cost': compare(c.packagingCost, b.packagingCost, compactCash, false),
       cost: compare(totalCost, baseTotalCost, compactCash, false,
-        costPct == null || baseCostPct == null ? '' : '<bdi class="' + toneClass(costPct - baseCostPct, false) + '">' + esc(pp(costPct - baseCostPct)) + '</bdi> از فروش'),
+        costPct == null || baseCostPct == null ? '' : 'سهم بها از فروش: <bdi class="' + toneClass(costPct - baseCostPct, false) + '">' + esc(signed(costPct - baseCostPct)) + '</bdi> درصدنقطه'),
       sales: compare(c.netSales, b.netSales, compactCash, true),
       pc1: compare(c.margin, b.margin, compactCash, true,
-        pc1Pct == null || basePc1Pct == null ? '' : '<bdi class="' + toneClass(pc1Pct - basePc1Pct, true) + '">' + esc(pp(pc1Pct - basePc1Pct)) + '</bdi> از فروش'),
+        pc1Pct == null || basePc1Pct == null ? '' : 'سهم مارجین از فروش: <bdi class="' + toneClass(pc1Pct - basePc1Pct, true) + '">' + esc(signed(pc1Pct - basePc1Pct)) + '</bdi> درصدنقطه'),
       aiv: compare(aiv, baseAiv, compactCash, true),
       aicogs: compare(aicogs, baseAicogs, compactCash, false),
       aipc1: compare(aipc1, baseAipc1, compactCash, true)
@@ -253,17 +274,10 @@
       host.hidden = !html;
     });
 
-    // دلتای کوچک داخل هر کارت نصف‌ارتفاع (فقط اگر مبنا باشد)
+    // نیم‌کارت‌ها دیگر دلتای جدا ندارند؛ مقایسه یک‌جا زیر خط جداکننده می‌آید.
     Array.prototype.forEach.call($('#fca-layout').querySelectorAll('[data-half-delta]'), function (chip) {
-      var id = chip.dataset.halfDelta;
-      var pair = id === 'food-cost' ? [c.foodCost, b.foodCost, false] : [c.packagingCost, b.packagingCost, false];
-      if (!hasCompare || pair[0] == null || pair[1] == null) { chip.textContent = ''; chip.hidden = true; return; }
-      var delta = pair[0] - pair[1];
-      var pctText = changePctText(pair[0], pair[1]);
-      chip.hidden = false;
-      chip.className = 'fca-half-delta ' + toneClass(delta, pair[2]);
-      chip.innerHTML = '<bdi>' + esc((delta > 0 ? '+' : delta < 0 ? '−' : '') + compactCash(Math.abs(delta))) + '</bdi>' +
-        (pctText ? '<em>' + esc(pctText) + '</em>' : '');
+      chip.textContent = '';
+      chip.hidden = true;
     });
   }
 
@@ -401,7 +415,8 @@
         if (value == null) return '';
         return '<i class="fca-column-bar" data-period="' + (i ? 'current' : 'base') + '" title="' +
           esc((i ? 'گزارش ' : 'مبنا ') + row.label + '، مارجین PC1 ' + pct(value)) + '" style="--y:' +
-          height(Math.min(0, value)) + '%;--bar-height:' + Math.abs(height(value) - height(0)) + '%"></i>';
+          height(Math.min(0, value)) + '%;--bar-height:' + Math.abs(height(value) - height(0)) + '%">' +
+          '<em class="fca-column-value">' + esc(pct(value)) + '</em></i>';
       }).join('');
       return '<div class="fca-column-group">' + bars + '</div>';
     }).join('');

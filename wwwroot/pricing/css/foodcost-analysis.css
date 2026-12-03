@@ -364,12 +364,18 @@
 
 /* بدنهٔ کارت: مقدار اصلی */
 .fca-kpi-main{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:0;min-width:0}
+/* نوار مقایسه با مبنا: یکپارچه با کارت — پس‌زمینهٔ ملایم تا لبه‌های کارت کشیده می‌شود
+   و خط جداکننده از لبه تا لبه است، نه یک هالهٔ شناور جدا از قاب. */
 .fca-kpi-compare{
   flex:0 0 auto;
-  margin-top:9px;padding-top:8px;
+  margin:9px -14px -12px;padding:8px 14px 10px;
   border-top:1px solid var(--fca-line);
+  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
 }
-.fca [data-fca-tile=pc1] .fca-kpi-compare{border-top-color:rgba(255,255,255,.28)}
+.fca [data-fca-tile=pc1] .fca-kpi-compare{
+  border-top-color:rgba(255,255,255,.30);
+  background:rgba(255,255,255,.10);
+}
 .fca-kpi-compare[hidden]{display:none}
 
 [data-fca-metric]{display:flex;flex-direction:column;justify-content:center;flex:1 1 auto;min-width:0}
@@ -429,13 +435,17 @@
 .fca-cmp-note .fca-bad{color:var(--danger)}
 
 /* ---------- کارت‌های نصف‌ارتفاع (بهای غذا / بسته‌بندی) ---------- */
+/* کارت دوتایی بهای غذا/بسته‌بندی: خودش یک کارت واقعی است تا نوار مقایسه
+   با قاب و سایهٔ همان کارت یکی شود. */
 .fca .fca-kpi-split{
-  padding:0;background:none;border:0;box-shadow:none;
-  display:flex;flex-direction:column;gap:8px;justify-content:stretch;
-  overflow:visible;min-height:0;
+  padding:0;overflow:hidden;
+  display:flex;flex-direction:column;min-height:0;
 }
-.fca .fca-kpi-split:hover{box-shadow:none;border-color:transparent}
 .fca .fca-kpi-split::after{display:none}
+.fca .fca-split-pair{
+  flex:1 1 auto;display:flex;flex-direction:column;gap:8px;
+  padding:10px 11px 11px;min-height:0;
+}
 .fca .fca-kpi-half{
   flex:1 1 0;min-height:52px;
   display:flex;flex-direction:column;justify-content:center;gap:3px;
@@ -453,7 +463,14 @@
 .fca .fca-kpi-half .fca-metric-label .ti{width:20px;height:20px;font-size:12px;border-radius:6px}
 .fca .fca-kpi-half [data-fca-metric]>strong{font-size:14px;letter-spacing:-.2px;white-space:nowrap;flex:none}
 .fca .fca-kpi-half small{display:none}
-.fca .fca-kpi-split .fca-kpi-compare{margin-top:0;padding-top:7px;border-top:1px solid var(--fca-line)}
+.fca .fca-kpi-split .fca-kpi-compare{
+  margin:0;padding:8px 11px 10px;
+  border-top:1px solid var(--fca-line);
+  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
+}
+.fca-split-cmp{display:flex;flex-wrap:wrap;gap:5px 12px;min-width:0}
+.fca-split-cmp-row{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.fca-split-cmp-label{font-size:10.5px;font-weight:700;color:var(--fca-ink-3);white-space:nowrap}
 
 /* دلتای کوچک داخل هر نیم‌کارت */
 .fca-half-delta{
@@ -462,6 +479,11 @@
   padding-inline-start:26px;
 }
 .fca-half-delta em{font-style:normal;font-weight:700;opacity:.85}
+.fca-half-tag{
+  font-size:9.5px;font-weight:800;letter-spacing:.2px;
+  padding:1px 5px;border-radius:5px;
+  background:var(--fca-surface-3);color:var(--fca-ink-3);
+}
 .fca-half-delta[hidden]{display:none}
 .fca-half-delta.fca-good{color:var(--ok)}
 .fca-half-delta.fca-bad{color:var(--danger)}
@@ -658,7 +680,7 @@
 .fca-columns-scroll{max-width:100%;overflow:auto;padding-bottom:2px}
 .fca-columns{padding-inline-end:46px;padding-top:10px;min-width:calc(var(--plot-min) + 46px)}
 .fca-column-plot,.fca-column-labels{display:grid;grid-template-columns:repeat(var(--groups),minmax(0,1fr));direction:ltr}
-.fca-column-plot{position:relative;height:132px;border-inline-end:1px solid var(--fca-line-2)}
+.fca-column-plot{position:relative;height:150px;margin-top:16px;border-inline-end:1px solid var(--fca-line-2)}
 .fca-column-guide{position:absolute;inset-inline:0;bottom:var(--y);border-top:1px dashed var(--fca-line-2);pointer-events:none}
 .fca-column-guide bdi{
   position:absolute;right:calc(100% + 7px);top:-8px;white-space:nowrap;text-align:end;
@@ -679,6 +701,15 @@
   box-shadow:0 6px 14px -9px rgba(91,76,240,.9);
 }
 .fca-column-group:hover .fca-column-bar{filter:brightness(1.06)}
+/* عدد هر ستون بالای خودش */
+.fca-column-value{
+  position:absolute;inset-inline:0;bottom:calc(100% + 3px);
+  text-align:center;font-style:normal;white-space:nowrap;
+  font-size:9.5px;font-weight:800;color:var(--fca-ink-2);
+  font-variant-numeric:tabular-nums;
+  transform:translateX(0);pointer-events:none;
+}
+.fca-column-bar[data-period=current] .fca-column-value{color:var(--fca-accent-ink)}
 .fca-column-labels span{
   direction:rtl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
   padding:6px 2px 0;color:var(--fca-ink-3);font-size:9.5px;font-weight:600;
