@@ -172,6 +172,8 @@
     var baseAipc1 = baseQty > 0 && b.margin != null ? b.margin / baseQty : null;
     var costPct = c.netSales > 0 ? totalCost / c.netSales * 100 : null;
     var baseCostPct = b.netSales > 0 ? baseTotalCost / b.netSales * 100 : null;
+    // همان مخرج PC1: با این مخرج، بهای کل + مارجین دقیقاً ۱۰۰٪ می‌شود.
+    var costPctCovered = c.coveredNet > 0 ? totalCost / c.coveredNet * 100 : null;
     var pc1Pct = c.coveredNet > 0 && c.margin != null ? c.margin / c.coveredNet * 100 : null;
 
     var values = {
@@ -180,7 +182,8 @@
       'packaging-cost': { icon: 'package', title: 'بهای بسته‌بندی', value: c.packagingCost, format: compactCash },
       cost: {
         icon: 'receipt-2', title: 'کل بهای غذا و بسته‌بندی', value: totalCost, format: compactCash,
-        sub: costPct == null ? '' : '<bdi>' + esc(pct(costPct)) + '</bdi> از کل فروش'
+        sub: costPct == null ? '' : '<bdi>' + esc(pct(costPct)) + '</bdi> از کل فروش' +
+          (costPctCovered == null ? '' : ' · <bdi>' + esc(pct(costPctCovered)) + '</bdi> از فروش پوشش‌دار')
       },
       sales: { icon: 'coins', title: 'کل فروش', value: c.netSales, format: compactCash },
       pc1: {
@@ -304,15 +307,18 @@
     var low = Math.min.apply(null, levels), range = Math.max.apply(null, levels) - low;
     function height(value) { return ((value - low) / range * 100).toFixed(6) + '%'; }
     var ratio = pct(current.margin / current.coveredNet * 100);
+    function share(amount) { return current.coveredNet > 0 ? amount / current.coveredNet * 100 : null; }
     var baseMargin = base.margin == null ? '' : '<span>مارجین مبنا <bdi title="' + esc(cash(base.margin)) + '">' + esc(compactCash(base.margin)) + '</bdi></span>';
     host.innerHTML = '<p class="fca-pc1-summary"><span>مارجین بازهٔ گزارش <strong><bdi>' + esc(ratio) +
       '</bdi></strong> از فروش پوشش‌دار</span>' + baseMargin + '</p>' +
       '<ol class="fca-waterfall" aria-label="مراحل محاسبهٔ مارجین PC1 بازهٔ گزارش" style="--zero:' + height(0) + '">' +
       stages.map(function (stage) {
         var tone = stage.amount < 0 ? ' fca-wf-loss' : stage.change && stage.amount > 0 ? ' fca-wf-credit' : '';
+        var part = share(stage.amount);
         return '<li class="' + tone.trim() + '"><div class="fca-wf-plot" aria-hidden="true" style="--start:' +
           height(Math.min(stage.start, stage.end)) + ';--end:' + height(Math.max(stage.start, stage.end)) + ';--next:' + height(stage.end) +
-          '"><i></i></div><span>' + stage.label + '</span><bdi title="' + esc(cash(stage.amount)) + '">' + esc(compactCash(stage.amount)) + '</bdi></li>';
+          '"><i></i>' + (part == null ? '' : '<em class="fca-wf-pct">' + esc(pct(Math.abs(part))) + '</em>') +
+          '</div><span>' + stage.label + '</span><bdi title="' + esc(cash(stage.amount)) + '">' + esc(compactCash(stage.amount)) + '</bdi></li>';
       }).join('') + '</ol>';
   }
 
@@ -456,7 +462,8 @@
       '<li>پوشش فروش در دورهٔ گزارش <bdi>' + esc(pct(r.current.coveragePct)) + '</bdi> و در دورهٔ مبنا <bdi>' + esc(pct(r.base.coveragePct)) + '</bdi> است.</li>' +
       (r.model === 2 ? '<li>مدل ۲ دستور غذای روز فروش را با قیمت‌های HIFO تاریخ ارزیابی یکسان برای هر دو بازه محاسبه می‌کند.</li>'
         : '<li>مدل ۱ برای هر روز فروش از اجرای ذخیره‌شدهٔ HIFO همان روز یا آخرین اجرای قبل از آن استفاده می‌کند.</li>') +
-      '<li>مارجین PC1 از کسر بهای غذا و بسته‌بندی از فروش خالص پوشش‌دار به دست می‌آید.</li>' +
+      '<li>مارجین PC1 از کسر بهای غذا و بسته‌بندی از فروش خالص پوشش‌دار به دست می‌آید؛ پس با همین مخرج، بهای کل و مارجین PC1 روی هم ۱۰۰٪ می‌شوند.</li>' +
+      '<li>درصد «از کل فروش» مخرجش کل فروش خالص است و درصد «از فروش پوشش‌دار» فقط بخشی از فروش که بهای معتبر دارد؛ اختلاف این دو، فروش بدون پوشش بهای است، نه تخفیف.</li>' +
       '<li>اثر نُرمی، تغییر مقدار استاندارد هر ماده در دستور غذا را با نرخ مبنا و تعداد فروش بازهٔ گزارش می‌سنجد. مادهٔ تازه با نرخ بازهٔ گزارش سنجیده می‌شود.</li>' +
       '<li>اثر نرخ از تغییر نرخ ماده با مقدار استاندارد بازهٔ گزارش به دست می‌آید. سایر عوامل شامل تغییر فروش، ترکیب غذاها و بخش فاقد جزئیات قابل مقایسه است.</li>' +
       (e.attributionAvailable ? '<li>پوشش انتساب مواد از فروش پوشش‌دار در مبنا ' + esc(pct(e.comparableBasePct)) + ' و در گزارش ' + esc(pct(e.comparableCurrentPct)) + ' بود.</li>' : '') +
