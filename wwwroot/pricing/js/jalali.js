@@ -27,23 +27,42 @@
   /* ---------- انتخاب‌گر تاریخ شمسی ---------- */
   var JDP={el:null,input:null,y:0,m:0,
     open:function(input){this.close();this.input=input;var iso=jval(input)||todayTehran();var p=jParts(iso);this.y=p[0];this.m=p[1];
-      var d=document.createElement('div');d.className='jdp';d.setAttribute('role','dialog');this.el=d;document.body.appendChild(d);this.render();this.place()},
-    place:function(){var r=this.input.getBoundingClientRect();var wd=268;var left=r.right+window.scrollX-wd;if(left<8)left=8;
-      this.el.style.top=(r.bottom+window.scrollY+4)+'px';this.el.style.left=left+'px'},
+      var d=document.createElement('div');d.className='jdp'+(input.closest&&input.closest('.fca')?' fca-jdp':'');
+      d.setAttribute('role','dialog');d.setAttribute('aria-label','انتخاب تاریخ');this.el=d;document.body.appendChild(d);this.render();this.place()},
+    place:function(){var r=this.input.getBoundingClientRect();var wd=this.el.offsetWidth||268;
+      var left=r.right+window.scrollX-wd;if(left<8)left=8;
+      var top=r.bottom+window.scrollY+6;
+      var h=this.el.offsetHeight||330;
+      if(r.bottom+h+10>window.innerHeight&&r.top-h-6>0)top=r.top+window.scrollY-h-6;
+      this.el.style.top=top+'px';this.el.style.left=left+'px'},
     render:function(){var y=this.y,m=this.m,len=jMonthLen(y,m);var first=new Date(jIso(y,m,1)+'T12:00:00').getDay();var off=(first+1)%7;
-      var sel=jval(this.input),today=todayTehran();var cells='';for(var i=0;i<off;i++)cells+='<i></i>';
+      var sel=jval(this.input),today=todayTehran();var cells='';for(var i=0;i<off;i++)cells+='<i class="blank"></i>';
       for(var d=1;d<=len;d++){var iso=jIso(y,m,d);var wdx=(off+d-1)%7;
-        cells+='<button type="button" data-jd="'+iso+'" class="'+(wdx===6?'fri ':'')+(iso===today?'today ':'')+(iso===sel?'sel':'')+'">'+faD(d)+'</button>'}
-      this.el.innerHTML='<div class="hd"><button type="button" data-jnav="-1" aria-label="ماه قبل">›</button><b>'+JM[m-1]+' '+faD(y)+'</b><button type="button" data-jnav="1" aria-label="ماه بعد">‹</button></div>'+
+        cells+='<button type="button" data-jd="'+iso+'" title="'+JM[m-1]+' '+faD(d)+'" class="'+(wdx===6?'fri ':'')+(iso===today?'today ':'')+(iso===sel?'sel':'')+'"'+(iso===sel?' aria-current="date"':'')+'>'+faD(d)+'</button>'}
+      this.el.innerHTML='<div class="hd">'+
+        '<span class="nav">'+
+          '<button type="button" data-jnavy="-1" aria-label="سال قبل" title="سال قبل"><i class="ti ti-chevrons-right" aria-hidden="true"></i></button>'+
+          '<button type="button" data-jnav="-1" aria-label="ماه قبل" title="ماه قبل"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>'+
+        '</span>'+
+        '<b aria-live="polite">'+JM[m-1]+' <span>'+faD(y)+'</span></b>'+
+        '<span class="nav">'+
+          '<button type="button" data-jnav="1" aria-label="ماه بعد" title="ماه بعد"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>'+
+          '<button type="button" data-jnavy="1" aria-label="سال بعد" title="سال بعد"><i class="ti ti-chevrons-left" aria-hidden="true"></i></button>'+
+        '</span></div>'+
         '<div class="g">'+['ش','ی','د','س','چ','پ','ج'].map(function(x){return'<span>'+x+'</span>'}).join('')+cells+'</div>'+
         '<div class="ft"><button type="button" class="btn ghost sm" data-jd="'+today+'">امروز</button><button type="button" class="btn ghost sm" data-jclose>بستن</button></div>'},
+    navYear:function(k){this.y+=k;this.render()},
     nav:function(k){this.m+=k;if(this.m>12){this.m=1;this.y++}if(this.m<1){this.m=12;this.y--}this.render()},
     pick:function(iso){setJ(this.input,iso);this.input.style.borderColor='';this.input.dispatchEvent(new Event('change',{bubbles:true}));this.close()},
     close:function(){if(this.el){this.el.remove();this.el=null;this.input=null}}};
   document.addEventListener('mousedown',function(e){
-    if(!JDP.el)return;var b=e.target.closest('.jdp [data-jd],.jdp [data-jnav],.jdp [data-jclose]');
-    if(b){e.preventDefault();if(b.dataset.jnav)JDP.nav(+b.dataset.jnav);else if(b.dataset.jd)JDP.pick(b.dataset.jd);else JDP.close();return}
+    if(!JDP.el)return;var b=e.target.closest('.jdp [data-jd],.jdp [data-jnav],.jdp [data-jnavy],.jdp [data-jclose]');
+    if(b){e.preventDefault();if(b.dataset.jnav)JDP.nav(+b.dataset.jnav);else if(b.dataset.jnavy)JDP.navYear(+b.dataset.jnavy);else if(b.dataset.jd)JDP.pick(b.dataset.jd);else JDP.close();return}
     if(!e.target.closest('.jdp')&&e.target!==JDP.input)JDP.close()});
+  document.addEventListener('keydown',function(e){
+    if(!JDP.el)return;
+    if(e.key==='Escape'){var input=JDP.input;JDP.close();if(input)input.focus();e.preventDefault();return}
+    if(e.key==='PageDown'||e.key==='PageUp'){e.preventDefault();JDP.nav(e.key==='PageDown'?1:-1)} });
   document.addEventListener('focusin',function(e){if(e.target.classList&&e.target.classList.contains('jdate'))JDP.open(e.target)});
   window.addEventListener('resize',function(){if(JDP.el)JDP.place()});
 

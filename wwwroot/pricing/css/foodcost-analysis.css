@@ -73,12 +73,36 @@
   opacity:.55;
 }
 .fca-filter-fields{
-  display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  align-items:end;gap:12px 12px;
+  display:flex;flex-wrap:wrap;
+  align-items:flex-end;gap:14px 16px;
 }
-.fca-filter-fields>.field{gap:6px;min-width:0}
-.fca-filter-fields>.btn.primary{grid-column:1/-1;justify-self:stretch}
+.fca-fgroup{display:flex;flex-direction:column;gap:7px;min-width:0;flex:1 1 auto}
+.fca-fgroup-title{
+  display:flex;align-items:center;gap:6px;
+  color:var(--fca-ink-3);font-size:11px;font-weight:800;letter-spacing:.2px;
+  padding-inline-start:2px;
+}
+.fca-fgroup-title .ti{font-size:13px;color:var(--fca-accent-ink);opacity:.75}
+.fca-frow{display:flex;align-items:flex-end;gap:10px;min-width:0}
+.fca-frow>.field{flex:1 1 118px;min-width:0;gap:5px}
+.fca-fgroup-run{flex:0 1 auto}
+.fca-fgroup-run .fca-frow{flex-wrap:wrap}
+.fca-fgroup-run .fca-model-field{flex:0 0 116px}
+.fca-fgroup-run #fca-eval-field{flex:0 0 132px}
+.fca-fgroup-run .fca-run-btn{flex:0 0 auto}
+.fca-fgroup-scope{flex:1 1 100%}
+.fca-fgroup-scope .fca-frow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.fca-fgroup-scope .fca-frow>.field{flex:none;width:auto}
+
+/* ورودی تاریخ با آیکن */
+.fca-date{position:relative;display:block;min-width:0}
+.fca .fca-date>input.jdate{padding-inline-end:34px;padding-inline-start:10px}
+.fca-date>i{
+  position:absolute;inset-inline-end:11px;top:50%;transform:translateY(-50%);
+  color:var(--fca-ink-3);font-size:15px;pointer-events:none;transition:color .15s;
+}
+.fca-date:focus-within>i{color:var(--fca-accent-ink)}
+
 .fca .field>label,.fca-filter-label{
   font-size:11.5px;font-weight:700;color:var(--fca-ink-3);letter-spacing:.1px;
 }
@@ -159,6 +183,16 @@
 .fca .btn.primary:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 12px 24px -12px rgba(91,76,240,.95)}
 .fca .btn.primary:active:not(:disabled){transform:translateY(1px)}
 .fca .btn.primary:disabled{opacity:.55;box-shadow:none;cursor:not-allowed}
+/* دکمهٔ اختیاری به‌روزرسانی: فیلترها خودکار اعمال می‌شوند */
+.fca .fca-run-btn{
+  height:42px;padding-inline:15px;border-radius:var(--fca-radius-sm);
+  gap:7px;font-size:12.5px;font-weight:700;
+  color:var(--fca-accent-ink);background:var(--fca-accent-soft);
+  border:1px solid #DBD5FB;box-shadow:none;
+}
+.fca .fca-run-btn:hover:not(:disabled){background:#E3DEFE;border-color:#C8C0F9}
+.fca .fca-run-btn:active:not(:disabled){transform:translateY(1px)}
+.fca .fca-run-btn:disabled{opacity:.55;cursor:not-allowed}
 .fca .btn.ghost,.fca .btn.soft{height:34px;border-radius:9px;font-size:12px}
 .fca-model2-run{margin-bottom:14px}
 
@@ -183,8 +217,59 @@
   background:linear-gradient(110deg,#F3F3FA 30%,#FAFAFF 45%,#F3F3FA 60%) 0 0/220% 100%;
 }
 
+/* ---------- تقویم شمسی (فقط در این داشبورد) ---------- */
+.jdp.fca-jdp{
+  width:300px;padding:12px;border-radius:16px;
+  border:1px solid var(--line);
+  background:#fff;
+  box-shadow:0 24px 56px -22px rgba(29,27,50,.38), 0 2px 8px rgba(29,27,50,.06);
+  font-family:"Vazirmatn",Arial,Tahoma,sans-serif;
+}
+.fca-jdp .hd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.fca-jdp .hd b{
+  display:flex;align-items:baseline;gap:6px;justify-content:center;
+  font-size:13.5px;font-weight:800;color:var(--ink);letter-spacing:-.1px;
+}
+.fca-jdp .hd b span{
+  font-size:11.5px;font-weight:700;color:var(--primary-ink);
+  background:var(--primary-tint);border-radius:999px;padding:1px 8px;
+}
+.fca-jdp .hd .nav{display:flex;gap:2px}
+.fca-jdp .hd .nav button{
+  display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;
+  background:transparent;color:var(--ink-2);font-size:15px;cursor:pointer;
+  transition:background .14s,color .14s;
+}
+.fca-jdp .hd .nav button:hover{background:var(--primary-tint);color:var(--primary-ink)}
+.fca-jdp .g{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;
+  border-top:1px solid var(--line);padding-top:6px;
+}
+.fca-jdp .g span{
+  font-size:10.5px;font-weight:800;color:var(--ink-3);padding:4px 0 6px;
+}
+.fca-jdp .g .blank{visibility:hidden}
+.fca-jdp .g button{
+  position:relative;border:0;background:transparent;height:34px;border-radius:10px;
+  font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;
+  font-variant-numeric:tabular-nums;transition:background .13s,color .13s,box-shadow .13s;
+}
+.fca-jdp .g button:hover{background:var(--primary-tint);color:var(--primary-ink)}
+.fca-jdp .g button.fri{color:#C2414B}
+.fca-jdp .g button.today{box-shadow:inset 0 0 0 1.5px var(--primary);font-weight:800;color:var(--primary-ink)}
+.fca-jdp .g button.sel{
+  background:linear-gradient(160deg,var(--primary),var(--primary-2));color:#fff;
+  box-shadow:0 6px 14px -8px rgba(91,76,240,.9);
+}
+.fca-jdp .g button.sel:hover{background:linear-gradient(160deg,var(--primary),var(--primary-2));color:#fff}
+.fca-jdp .ft{
+  display:flex;justify-content:space-between;gap:8px;
+  margin-top:8px;padding-top:8px;border-top:1px solid var(--line);
+}
+.fca-jdp .ft .btn{min-height:32px;height:32px;border-radius:9px;font-size:11.5px;padding-inline:12px}
+
 /* ---------- شبکهٔ کارت‌ها ---------- */
-.fca-layout{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:14px;align-items:start}
+.fca-layout{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:14px;align-items:stretch}
 .fca-layout>[data-size=small]{grid-column:span 6}
 .fca-layout>[data-size=third]{grid-column:span 10}
 .fca-layout>[data-size=half]{grid-column:span 15}
@@ -233,7 +318,7 @@
 .fca .fca-context-kpi{background:linear-gradient(180deg,#fff,var(--fca-surface-2));min-height:88px}
 .fca .fca-context-kpi::after{opacity:.45}
 
-[data-fca-metric]{display:block}
+[data-fca-metric]{display:flex;flex-direction:column;justify-content:center;flex:1 1 auto;min-width:0}
 [data-fca-metric] .fca-metric-label{
   display:flex;align-items:center;gap:7px;
   margin-bottom:7px;color:var(--fca-ink-3);font-size:11.5px;font-weight:700;
@@ -280,7 +365,7 @@
   background:linear-gradient(90deg,var(--fca-line),transparent);
 }
 .fca-chart-card h3{font-size:12px;margin:0 0 8px;color:var(--fca-ink-2);font-weight:700}
-.fca-chart-body{padding:12px 16px 16px;min-width:0}
+.fca-chart-body{padding:12px 16px 16px;min-width:0;flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
 .fca-layout>.fca-chart-card>.fca-chart-body{margin-block:auto}
 .fca-layout>[data-fca-tile=channels]>.fca-chart-body{margin-block:0}
 
@@ -420,12 +505,12 @@
 }
 .fca-chart-key span+span::before{background:var(--surface-3)}
 .fca-columns-scroll{max-width:100%;overflow:auto;padding-bottom:2px}
-.fca-columns{padding-inline-start:38px;padding-top:10px;min-width:calc(var(--plot-min) + 38px)}
+.fca-columns{padding-inline-end:46px;padding-top:10px;min-width:calc(var(--plot-min) + 46px)}
 .fca-column-plot,.fca-column-labels{display:grid;grid-template-columns:repeat(var(--groups),minmax(0,1fr))}
-.fca-column-plot{position:relative;height:132px;border-inline-start:1px solid var(--fca-line-2)}
+.fca-column-plot{position:relative;height:132px;border-inline-end:1px solid var(--fca-line-2)}
 .fca-column-guide{position:absolute;inset-inline:0;bottom:var(--y);border-top:1px dashed var(--fca-line-2);pointer-events:none}
 .fca-column-guide bdi{
-  position:absolute;left:calc(100% + 6px);top:-8px;white-space:nowrap;
+  position:absolute;right:calc(100% + 7px);top:-8px;white-space:nowrap;text-align:end;
   font-size:9.5px;color:var(--fca-ink-3);font-variant-numeric:tabular-nums;
 }
 .fca-column-group{position:relative;min-width:0}
@@ -621,13 +706,10 @@
 
 /* ---------- واکنش‌گرا ---------- */
 @container fca-dashboard (min-width:1180px){
-  .fca-filter-fields{
-    grid-template-columns:repeat(4,minmax(0,1fr)) repeat(4,minmax(0,1.15fr)) minmax(96px,.9fr) auto;
-  }
-  .fca-filter-fields:has(#fca-eval-field:not([hidden])){
-    grid-template-columns:repeat(4,minmax(0,1fr)) repeat(4,minmax(0,1.15fr)) minmax(96px,.9fr) minmax(110px,1fr) auto;
-  }
-  .fca-filter-fields>.btn.primary{grid-column:auto}
+  .fca-fgroup-scope .fca-frow{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container fca-dashboard (max-width:1080px){
+  .fca-fgroup-scope .fca-frow{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container fca-dashboard (max-width:990px){
   .fca-layout{grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -637,7 +719,9 @@
   .fca-loading{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container fca-dashboard (max-width:690px){
-  .fca-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fca-fgroup{flex:1 1 100%}
+  .fca-fgroup-run .fca-frow{flex-wrap:wrap}
+  .fca-fgroup-run .fca-run-btn{flex:1 1 100%}
   .fca-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fca-layout>[data-size=small]{grid-column:span 1}
   .fca-layout>[data-size=third],.fca-layout>[data-size=half]{grid-column:1/-1}
@@ -645,7 +729,9 @@
 }
 @container fca-dashboard (max-width:520px){
   .fca-filters{padding:12px 12px 11px}
-  .fca-filter-fields{grid-template-columns:1fr}
+  .fca-fgroup-scope .fca-frow{grid-template-columns:1fr}
+  .fca-frow>.field{flex:1 1 100%}
+  .fca-fgroup-run .fca-model-field,.fca-fgroup-run #fca-eval-field{flex:1 1 100%}
   .fca-filter-toggle{
     display:flex;align-items:center;justify-content:space-between;width:100%;
     min-height:42px;padding:0 2px;border:0;background:transparent;

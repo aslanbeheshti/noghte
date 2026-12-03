@@ -384,7 +384,8 @@
     host._chart = { kind: 'area', cfg: cfg };
     if (CHARTS.indexOf(host) < 0) CHARTS.push(host);
     var W = Math.max(280, host.clientWidth || 600), H = cfg.height || 260;
-    var padT = 14, padB = 30, padR = 74, padL = 12;
+    // yLeft: محور عمودی در سمت چپ (چیدمان راست‌به‌چپ داشبوردها)؛ پیش‌فرض همان چیدمان قبلی است.
+    var padT = 14, padB = 30, padR = cfg.yLeft ? 16 : 74, padL = cfg.yLeft ? 76 : 12;
     var n = cfg.labels.length;
     var all = [];
     cfg.series.forEach(function (s) { s.values.forEach(function (v) { if (v != null) all.push(v); }); });
@@ -405,7 +406,7 @@
     }
     s += '</g><g class="ax">';
     // تیک‌های محور مبلغ: جای تنگ (padR) → شکل فشرده با واحد پول («۲٫۵B ریال»)
-    for (g = 0; g <= 4; g++) s += '<text x="' + (W - padR + 8) + '" y="' + (padT + ih * g / 4 + 4) + '" text-anchor="start">' + esc(cfg.unit ? compactNum(max * (4 - g) / 4, cfg.unit) : shortNum(max * (4 - g) / 4)) + '</text>';
+    for (g = 0; g <= 4; g++) s += '<text x="' + (cfg.yLeft ? padL - 8 : W - padR + 8) + '" y="' + (padT + ih * g / 4 + 4) + '" text-anchor="' + (cfg.yLeft ? 'end' : 'start') + '">' + esc(cfg.unit ? compactNum(max * (4 - g) / 4, cfg.unit) : shortNum(max * (4 - g) / 4)) + '</text>';
     var every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
     for (var i = 0; i < n; i++) if (i % every === 0 || i === n - 1) s += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(cfg.fmtX(i)) + '</text>';
     s += '</g><line class="guide" x1="0" x2="0" y1="' + padT + '" y2="' + (padT + ih) + '"/>';
@@ -497,7 +498,7 @@
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="' + esc(cfg.ariaLabel || '') + '"><g class="grid">';
     for (var g = 0; g <= 4; g++) { var gy = padT + ih * g / 4; s += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + gy + '" y2="' + gy + '"/>'; }
     s += '</g><g class="ax">';
-    for (g = 0; g <= 4; g++) s += '<text x="' + (W - padR + 8) + '" y="' + (padT + ih * g / 4 + 4) + '" text-anchor="start">' + esc(cfg.unit ? compactNum(max * (4 - g) / 4, cfg.unit) : shortNum(max * (4 - g) / 4)) + '</text>';
+    for (g = 0; g <= 4; g++) s += '<text x="' + (cfg.yLeft ? padL - 8 : W - padR + 8) + '" y="' + (padT + ih * g / 4 + 4) + '" text-anchor="' + (cfg.yLeft ? 'end' : 'start') + '">' + esc(cfg.unit ? compactNum(max * (4 - g) / 4, cfg.unit) : shortNum(max * (4 - g) / 4)) + '</text>';
     if (pctLines.length) for (g = 0; g <= 4; g++) s += '<text class="ax-l" x="' + (padL - 6) + '" y="' + (padT + ih * g / 4 + 4) + '" text-anchor="end">' + esc(Number(Math.round(lmax * (4 - g) / 4 * 10) / 10).toLocaleString('fa-IR') + lu) + '</text>';
     // برچسب محور افقی: اگر جا تنگ است یکی‌درمیان، و متن بلند کوتاه می‌شود (متن کامل در tooltip)
     var every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(iw / 64)))), maxCh = Math.max(4, Math.floor(gw * every / 7));
