@@ -191,7 +191,12 @@
     }
 
     var values = {
-      quantity: { icon: 'shopping-cart', title: 'تعداد فروش', value: c.quantity, format: fa },
+      quantity: {
+        icon: 'shopping-cart', title: 'تعداد فروش', value: c.quantity, format: fa,
+        sub: covQty > 0 && c.quantity
+          ? '<bdi>' + esc(fa(covQty)) + '</bdi> با بهای کامل · <bdi>' + esc(pct(covQty / c.quantity * 100)) + '</bdi> پوشش'
+          : ''
+      },
       'food-cost': { icon: 'meat', title: 'بهای غذا', value: c.foodCost, format: compactCash },
       'packaging-cost': { icon: 'package', title: 'بهای بسته‌بندی', value: c.packagingCost, format: compactCash },
       cost: {
@@ -200,7 +205,8 @@
       },
       sales: {
         icon: 'coins', title: 'کل فروش', value: c.netSales, format: compactCash,
-        sub: coverageLine()
+        sub: coverageLine() +
+          (covNet > 0 ? '<span class="fca-sales-cov"><bdi title="' + esc(cash(covNet)) + '">' + esc(compactCash(covNet)) + '</bdi> فروش پوشش‌دار</span>' : '')
       },
       pc1: {
         icon: 'chart-bar', title: 'مارجین PC1', value: c.margin, format: compactCash,
@@ -233,15 +239,30 @@
         '</span>';
     }
 
+    function splitDelta() {
+      if (!hasCompare || c.foodCost == null || b.foodCost == null) return '';
+      var rows = [
+        { cur: c.foodCost, base: b.foodCost },
+        { cur: c.packagingCost, base: b.packagingCost }
+      ].filter(function (row) { return row.cur != null && row.base != null; });
+      if (!rows.length) return '';
+      return '<span class="fca-split-cmp">' + rows.map(function (row) {
+        var delta = row.cur - row.base;
+        var pctText = changePctText(row.cur, row.base);
+        return '<span class="fca-cmp-delta ' + toneClass(delta, false) + '">' +
+          esc((delta > 0 ? '+' : delta < 0 ? '−' : '') + compactCash(Math.abs(delta))) +
+          (pctText ? '<em>' + esc(pctText) + '</em>' : '') + '</span>';
+      }).join('') + '</span>';
+    }
+
     var compares = {
+      'cost-split': splitDelta(),
       quantity: compare(c.quantity, b.quantity, fa, true),
       'food-cost': compare(c.foodCost, b.foodCost, compactCash, false),
       'packaging-cost': compare(c.packagingCost, b.packagingCost, compactCash, false),
-      cost: compare(totalCost, baseTotalCost, compactCash, false,
-        costPct == null || baseCostPct == null ? '' : 'سهم بها از فروش: <bdi class="' + toneClass(costPct - baseCostPct, false) + '">' + esc(signed(costPct - baseCostPct)) + '</bdi> درصدنقطه'),
+      cost: compare(totalCost, baseTotalCost, compactCash, false),
       sales: compare(c.netSales, b.netSales, compactCash, true),
-      pc1: compare(c.margin, b.margin, compactCash, true,
-        pc1Pct == null || basePc1Pct == null ? '' : 'سهم مارجین از فروش: <bdi class="' + toneClass(pc1Pct - basePc1Pct, true) + '">' + esc(signed(pc1Pct - basePc1Pct)) + '</bdi> درصدنقطه'),
+      pc1: compare(c.margin, b.margin, compactCash, true),
       aiv: compare(aiv, baseAiv, compactCash, true),
       aicogs: compare(aicogs, baseAicogs, compactCash, false),
       aipc1: compare(aipc1, baseAipc1, compactCash, true)
@@ -253,18 +274,25 @@
       host.hidden = !html;
     });
 
+    Array.prototype.forEach.call($('#fca-layout').querySelectorAll('[data-half-delta]'), function (chip) {
+      var isFood = chip.dataset.halfDelta === 'food-cost';
+      var cur = isFood ? c.foodCost : c.packagingCost;
+      var base = isFood ? b.foodCost : b.packagingCost;
+      if (!hasCompare || cur == null || base == null) { chip.textContent = ''; chip.hidden = true; return; }
+      var delta = cur - base;
+      var pctText = changePctText(cur, base);
+      chip.hidden = false;
+      chip.className = 'fca-half-delta ' + toneClass(delta, false);
+      chip.innerHTML = '<bdi>' + esc((delta > 0 ? '+' : delta < 0 ? '−' : '') + compactCash(Math.abs(delta))) + '</bdi>' +
+        (pctText ? '<em>' + esc(pctText) + '</em>' : '');
+    });
+
   }
 
   function renderInsight(r) {
-    var host = $('#fca-insight'), effects = r.effects;
-    var change = effects.deltaPct;
-    var gauge = Math.max(0, Math.min(100, r.current.foodCostPct ?? 0));
-    var headline = $('#fca-headline');
-    headline.innerHTML = '<div class="fca-headline-value" style="--fca-gauge:' + gauge + '%"><strong>' + ticker(pct(r.current.foodCostPct)) +
-      '</strong></div><div class="fca-headline-context"><span>مبنا <bdi>' + esc(pct(r.base.foodCostPct)) +
-      '</bdi></span>' + (change == null ? '' : '<span class="fca-change ' + signClass(change) + '"><bdi>' + esc(pp(change)) +
-      '</bdi></span>') + '</div>';
-    tickNumber(headline, 'headline', r.current.foodCostPct, pct);
+    var host = $('#fca-insight');
+    if (!host) return;
+    var effects = r.effects;
     if (!effects.attributionAvailable) {
       host.innerHTML = '<h3>جزئیات تغییر</h3><p>جزئیات نُرم قابل مقایسه برای این دو بازه در دسترس نیست.</p>';
       return;
@@ -426,10 +454,12 @@
     rows.forEach(function (row) {
       if (!byChannel.has(row.channelKey)) byChannel.set(row.channelKey, { label: row.channelLabel, days: new Map() });
       byChannel.get(row.channelKey).days.set(row.date, row.foodCostPct);
-      if (!dayMap.has(row.date)) dayMap.set(row.date, { sales: 0, cost: 0 });
+      if (!dayMap.has(row.date)) dayMap.set(row.date, { sales: 0, cost: 0, qty: 0, margin: 0 });
       var d = dayMap.get(row.date);
       d.sales += row.coveredNet;
       d.cost += cost(row);
+      d.qty += Number(row.coveredQuantity) || 0;
+      d.margin += row.coveredNet - cost(row);
     });
     var series = Array.from(byChannel.values()).map(function (c, i) {
       return { name: c.label, color: palette[i % palette.length], values: days.map(function (day) { return c.days.get(day) ?? null; }) };
@@ -439,6 +469,22 @@
       return { name: pair[0], color: palette[i], values: days.map(function (day) { return dayMap.has(day) ? cashValue(dayMap.get(day)[pair[1]]) : null; }) };
     });
     trendChart($('#fca-finance-trend'), days, finance, function (n) { return n == null ? '—' : fa(n) + ' ' + state.currency; }, 'روند فروش و بهای پوشش‌دار', state.currency);
+
+    // روند شاخص‌های واحد: AIV = فروش پوشش‌دار ÷ تعداد پوشش‌دار، AICOGS = بها ÷ تعداد، AIPC1 = مارجین ÷ تعداد
+    function perSale(key) {
+      return days.map(function (day) {
+        var d = dayMap.get(day);
+        if (!d || !(d.qty > 0)) return null;
+        return cashValue(d[key] / d.qty);
+      });
+    }
+    var units = [
+      { name: 'AIV', color: palette[0], values: perSale('sales') },
+      { name: 'AICOGS', color: palette[2], values: perSale('cost') },
+      { name: 'AIPC1', color: palette[1], values: perSale('margin') }
+    ];
+    trendChart($('#fca-unit-trend'), days, units, function (n) { return n == null ? '—' : fa(n) + ' ' + state.currency; },
+      'روند روزانهٔ AIV، AICOGS و AIPC1', state.currency);
   }
 
   function dishList(material) {
@@ -491,7 +537,7 @@
 
   function render(r) {
     $('#fca-results').hidden = false;
-    renderKpis(r); renderInsight(r); renderMargin(r); renderBridge(r); renderChannels(r, chartColors);
+    renderKpis(r); renderMargin(r); renderBridge(r); renderChannels(r, chartColors);
     renderTrends(r, chartColors);
     renderMaterials(); renderNotes(r);
   }

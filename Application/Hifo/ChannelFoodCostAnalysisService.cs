@@ -18,7 +18,7 @@ public sealed record ChannelFoodCostBreakdown(string ChannelKey, string ChannelL
     : ChannelFoodCostMetrics(Metrics);
 
 public sealed record ChannelFoodCostTrend(string Date, string ChannelKey, string ChannelLabel, decimal NetSales,
-    decimal CoveredNet, decimal FoodCost, decimal PackagingCost, decimal? FoodCostPct);
+    decimal CoveredNet, decimal CoveredQuantity, decimal FoodCost, decimal PackagingCost, decimal? FoodCostPct);
 
 public sealed record ChannelFoodCostEffects(decimal? DeltaPct, decimal? NormPct, decimal? RatePct, decimal? OtherPct,
     decimal ComparableCurrentNet, decimal ComparableBaseNet, decimal? ComparableCurrentPct, decimal? ComparableBasePct,
@@ -128,7 +128,8 @@ public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChann
                 var food = priced.Sum(f => f.Quantity * f.UnitFood);
                 var pack = priced.Sum(f => f.Quantity * f.UnitPackaging);
                 return new ChannelFoodCostTrend(g.Key.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    g.Key.ChannelKey, g.Key.ChannelLabel, g.Sum(f => f.NetSales), net, food, pack, Percent(food + pack, net));
+                    g.Key.ChannelKey, g.Key.ChannelLabel, g.Sum(f => f.NetSales), net, priced.Sum(f => f.Quantity),
+                    food, pack, Percent(food + pack, net));
             }).ToList();
     }
 
