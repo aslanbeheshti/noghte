@@ -380,35 +380,72 @@
   }
 
   /** دونات‌ها: ترکیب فروش کانال‌ها، ترکیب فروش شعب و ترکیب مارجین برند. */
-  function renderMix(r, palette) {
-    var items = (r.current.channels || []).filter(function (c) { return c.netSales > 0; }).map(function (c, i) {
-      return { label: c.channelLabel, value: c.netSales, color: palette[i % palette.length] };
-    });
-    if (items.length) UI.donut($('#fca-mix'), { items: items, center: { value: compactCash(items.reduce(function (sum, row) { return sum + row.value; }, 0)), label: 'فروش مثبت کانال‌ها' },
-      fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم کانال‌ها از فروش خالص مثبت' });
-    else empty($('#fca-mix'), 'فروش مثبت کانالی برای این بازه ثبت نشده است.');
+  // شاخص هر دونات جداگانه انتخاب می‌شود: ریالی (فروش) یا تعدادی.
+  var mixState = { channel: 'netSales', branch: 'netSales' };
 
-    var branchItems = (r.branchSales || []).filter(function (row) { return row.netSales > 0; }).map(function (row, i) {
-      return { label: row.title, value: row.netSales, color: palette[i % palette.length] };
-    });
-    if (branchItems.length) {
-      UI.donut($('#fca-branch-mix'), {
-        items: branchItems,
-        center: { value: compactCash(branchItems.reduce(function (sum, row) { return sum + row.value; }, 0)), label: 'فروش شعب' },
-        fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم شعب از فروش خالص'
+  function faInt(v) { return Number(v || 0).toLocaleString('fa-IR', { maximumFractionDigits: 0 }); }
+
+  /** مقدار وسط دونات را به «عدد» و «واحد» می‌شکند تا در حلقهٔ دونات جا شود. */
+  function centerParts(value, metric) {
+    if (metric === 'quantity') return { value: faInt(value), unit: 'عدد' };
+    var text = UI.shortNum(cashValue(value)), cut = text.lastIndexOf(' ');
+    return cut < 0
+      ? { value: text, unit: state.currency }
+      : { value: text.slice(0, cut), unit: text.slice(cut + 1) + ' ' + state.currency };
+  }
+
+  function mixDonut(host, rows, metric, labelText, emptyText) {
+    var items = rows.filter(function (row) { return (metric === 'quantity' ? row.quantity : row.netSales) > 0; })
+      .map(function (row, i) {
+        return { label: row.label, value: metric === 'quantity' ? row.quantity : row.netSales, color: chartColors[i % chartColors.length] };
       });
-    } else empty($('#fca-branch-mix'), 'برای این بازه فروش شعبه‌ای ثبت نشده است.');
+    if (!items.length) { empty(host, emptyText); return; }
+    var total = items.reduce(function (sum, row) { return sum + row.value; }, 0);
+    var money = metric !== 'quantity';
+    UI.donut(host, {
+      items: items,
+      center: Object.assign(centerParts(total, metric), { label: labelText }),
+      fmt: money ? compactCash : function (v) { return faInt(v) + ' عدد'; },
+      fmtFull: money ? cash : function (v) { return faInt(v) + ' عدد'; },
+      ariaLabel: money ? 'سهم ' + labelText + ' از فروش خالص' : 'سهم ' + labelText + ' از تعداد فروش'
+    });
+  }
+
+  function renderMix(r) {
+    mixDonut($('#fca-mix'),
+      (r.current.channels || []).map(function (c) { return { label: c.channelLabel, netSales: c.netSales, quantity: c.quantity }; }),
+      mixState.channel, 'فروش کانال‌ها', 'فروشی برای این بازه در کانال‌ها ثبت نشده است.');
+
+    mixDonut($('#fca-branch-mix'),
+      (r.branchSales || []).map(function (row) { return { label: row.title, netSales: row.netSales, quantity: row.quantity }; }),
+      mixState.branch, 'فروش شعب', 'برای این بازه فروش شعبه‌ای ثبت نشده است.');
 
     var brandItems = (r.brandMargins || []).filter(function (row) { return row.margin > 0; }).map(function (row, i) {
-      return { label: row.title, value: row.margin, color: palette[i % palette.length] };
+      return { label: row.title, value: row.margin, color: chartColors[i % chartColors.length] };
     });
     if (brandItems.length) {
       UI.donut($('#fca-brand-mix'), {
         items: brandItems,
-        center: { value: compactCash(brandItems.reduce(function (sum, row) { return sum + row.value; }, 0)), label: 'مارجین برندها' },
+        center: Object.assign(centerParts(brandItems.reduce(function (sum, row) { return sum + row.value; }, 0), 'netSales'), { label: 'مارجین برندها' }),
         fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم برندها از مارجین PC1'
       });
     } else empty($('#fca-brand-mix'), 'برای این بازه مارجین برندی ثبت نشده است.');
+  }
+
+  function initMixControls() {
+    var host = $('#fca-results');
+    if (!host) return;
+    host.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-mix-target]');
+      if (!button) return;
+      var target = button.dataset.mixTarget;
+      mixState[target] = button.dataset.mixMetric;
+      Array.prototype.forEach.call(button.parentNode.querySelectorAll('[data-mix-target]'), function (tab) {
+        tab.classList.toggle('is-on', tab === button);
+        tab.setAttribute('aria-pressed', String(tab === button));
+      });
+      if (state.result) renderMix(state.result);
+    });
   }
 
   /* نمودار سرتاسری: روند فروش ریالی یا تعدادی، به تفکیک شعبه یا برند. */
@@ -568,7 +605,7 @@
 
   function render(r) {
     $('#fca-results').hidden = false;
-    renderKpis(r); renderMargin(r); renderBridge(r); renderMix(r, chartColors); renderSegmentTrend(r, chartColors);
+    renderKpis(r); renderMargin(r); renderBridge(r); renderMix(r); renderSegmentTrend(r, chartColors);
     renderTrends(r, chartColors);
     renderMaterials(); renderNotes(r);
   }
@@ -600,11 +637,10 @@
   }
 
   async function run(calculate, opts) {
-    var status = $('#fca-status'), button = $('#fca-run'), model2Button = $('#fca-model2-run'), filters = new URLSearchParams();
+    var status = $('#fca-status'), model2Button = $('#fca-model2-run'), filters = new URLSearchParams();
     var filterToggle = $('#fca-filter-toggle');
     var auto = !!(opts && opts.auto), keepOpen = !!(opts && opts.keepOpen);
     if (state.busy) { state.pending = { calculate: calculate, opts: opts }; return; }
-    if (!auto && button.disabled) return;
     Object.keys(dateFields).forEach(function (key) { filters.set(key, J.jval($(dateFields[key])) || ''); });
     if (Object.keys(dateFields).some(function (key) { return !filters.get(key); }) || filters.get('from') > filters.get('to') || filters.get('baseFrom') > filters.get('baseTo')) {
       if (!auto) status.textContent = 'تاریخ هر دو بازه را به ترتیب درست وارد کنید.';
@@ -639,7 +675,7 @@
       }
       filters.set('evalDate', evaluation);
     }
-    $('#fca-filters').querySelectorAll('.fca-choice').forEach(function (picker) {
+    $('#fca-filters').querySelectorAll('.fca-choice:not([data-single])').forEach(function (picker) {
       selectedOptions(picker).forEach(function (input) { filters.append(picker.dataset.query, input.value); });
       if (!keepOpen) picker.open = false;
     });
@@ -648,7 +684,6 @@
     state.busy = true;
     if (!auto) controls.forEach(function (control) { control.disabled = true; });
     $('#fca-filters').setAttribute('aria-busy', 'true');
-    button.dataset.loading = '';
     if (!auto) {
       $('#fca-loading').hidden = false;
       state.result = null;
@@ -693,7 +728,6 @@
     } finally {
       state.busy = false;
       $('#fca-filters').removeAttribute('aria-busy');
-      delete button.dataset.loading;
       $('#fca-loading').hidden = true;
       if (!auto) controls.forEach(function (control) { control.disabled = false; });
       if (state.pending) {
@@ -727,13 +761,13 @@
         if (!datesReady()) return;
         if (!$('#fca-eval-field').hidden) {
           var evaluation = J.jval($('#fca-eval'));
-          if (!evaluation) return;
+          if (!evaluation) { $('#fca-status').textContent = 'تاریخ ارزیابی مدل ۲ را وارد کنید.'; return; }
         }
         run(false, { auto: true, keepOpen: true });
       }, 450);
     }
     $('#fca-filters').addEventListener('change', function (e) {
-      if (e.target.matches('input[type=checkbox], #fca-model, #fca-eval, input.jdate')) scheduleAuto();
+      if (e.target.matches('input[type=checkbox], input[type=radio], #fca-eval, input.jdate')) scheduleAuto();
     });
     // کنترل‌های دوره: پس از «اعمال» در پاپ‌آور، فیلترها خودکار به‌روز می‌شوند.
     Array.prototype.forEach.call($('#fca-filters').querySelectorAll('[data-fca-range]'), function (host) {
@@ -746,18 +780,31 @@
       var toggle = event.currentTarget;
       toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
     });
-    $('#fca-model').addEventListener('change', function (e) {
-      $('#fca-eval-field').hidden = e.target.value !== '2';
-      $('#fca-model2-run').hidden = true;
-    });
+    var modelChoice = $('#fca-model-choice');
+    if (modelChoice) {
+      modelChoice.addEventListener('change', function (event) {
+        var input = event.target.closest('input[name=fca-model-option]');
+        if (!input) return;
+        $('#fca-model').value = input.value;
+        $('#fca-model-selection').textContent = input.parentNode.textContent.trim();
+        $('#fca-eval-field').hidden = input.value !== '2';
+        $('#fca-model2-run').hidden = true;
+        modelChoice.open = false;
+        // تاریخ ارزیابی نباید پیش از پایان بازه‌ها باشد؛ وگرنه اعمال فیلتر بی‌صدا رد می‌شود.
+        if (input.value === '2') {
+          var lastEnd = ['#fca-to', '#fca-base-to'].map(function (id) { return J.jval($(id)); })
+            .filter(Boolean).sort().pop();
+          var evaluation = J.jval($('#fca-eval'));
+          if (lastEnd && (!evaluation || evaluation < lastEnd)) J.setJ($('#fca-eval'), lastEnd);
+        }
+      });
+    }
     $('#fca-model2-run').addEventListener('click', function () { run(true); });
     if (w.FcaDateRange) {
       w.FcaDateRange.init().forEach(function (range) { range.refresh(); });
     }
     initSegmentControls();
-    w.FoodCostLayout.init(options.username || Session.get('username'), function () {
-      if (state.result) { renderTrends(state.result, chartColors); renderSegmentTrend(state.result, chartColors); }
-    });
+    initMixControls();
     var pickers = $('#fca-filters').querySelectorAll('.fca-choice');
     pickers.forEach(function (picker) {
       picker.addEventListener('change', function (event) {
@@ -765,9 +812,6 @@
         if (!event.target.value) selectedOptions(picker).forEach(function (input) { input.checked = false; });
         updateSelection(picker);
         if (picker.id === 'fca-brand') updateMenuOptions();
-      });
-      picker.querySelector('summary').addEventListener('click', function (event) {
-        if ($('#fca-run').disabled) event.preventDefault();
       });
       picker.addEventListener('keydown', function (event) {
         if (event.key !== 'Escape' || !picker.open) return;

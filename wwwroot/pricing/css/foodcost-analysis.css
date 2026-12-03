@@ -90,7 +90,6 @@
 .fca-filter-fields>.fca-fperiod{flex:1.45 1 0}
 .fca-filter-fields>.fca-model-field{flex:.75 1 0}
 .fca-filter-fields>.fca-eval-field{flex:.85 1 0}
-.fca-filter-fields>.fca-run-btn{flex:0 0 auto;height:42px;padding-inline:18px}
 .fca-fperiod .fca-fgroup{display:block;height:42px}
 .fca-fperiod .fca-fgroup[hidden]{display:none}
 .fca-fgroup-title{display:none}
@@ -168,13 +167,8 @@
   background:var(--surface);color:var(--fca-ink);font-size:12.5px;font-weight:600;
   padding:6px 11px;transition:border-color .15s, box-shadow .15s, background .15s;
 }
-/* مدل محاسبه باید هم‌شکل بقیهٔ فیلترها باشد (فلش اختصاصی، بدون ظاهر مرورگر) */
-.fca-filter-fields select{
-  appearance:none;-webkit-appearance:none;-moz-appearance:none;
-  padding-inline:11px 32px;cursor:pointer;line-height:1.2;
-  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236C6985' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:left 11px center;background-size:12px;
-}
+/* مدل محاسبه یک انتخاب تک‌گزینه است؛ جعبه و فلشش همان جعبهٔ بقیهٔ فیلترهاست. */
+.fca-filter-fields .fca-model-field .fca-choice{width:100%}
 .fca-filter-fields input.jdate{font-variant-numeric:tabular-nums}
 .fca-filter-fields input.jdate:hover,
 .fca-filter-fields select:hover,
@@ -222,7 +216,8 @@
   transition:background .12s;
 }
 .fca-choice-list label:hover{background:var(--fca-surface-2)}
-.fca-choice-list label>input[type=checkbox]{
+.fca-choice-list label>input[type=checkbox],
+.fca-choice-list label>input[type=radio]{
   width:15px;height:15px;min-height:0;flex:none;margin:0;
   accent-color:var(--fca-accent);cursor:pointer;
 }
@@ -249,8 +244,6 @@
 .fca .btn.primary:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 12px 24px -12px rgba(91,76,240,.95)}
 .fca .btn.primary:active:not(:disabled){transform:translateY(1px)}
 .fca .btn.primary:disabled{opacity:.55;box-shadow:none;cursor:not-allowed}
-/* دکمهٔ اعمال فیلتر: همان ظاهر دکمهٔ اصلی، در انتهای ردیف */
-.fca .fca-run-btn{height:42px;padding-inline:18px;border-radius:var(--fca-radius-sm);gap:7px;font-size:12.5px}
 .fca .btn.ghost,.fca .btn.soft{height:34px;border-radius:9px;font-size:12px}
 .fca-model2-run{margin-bottom:14px}
 
@@ -552,8 +545,8 @@
 
 /* ---------- نمودار سرتاسری شعبه/برند ---------- */
 .fca-seg-controls{
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
-  gap:10px;margin-bottom:6px;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;
+  gap:8px;margin-bottom:6px;
 }
 .fca-seg-tabs{
   display:inline-flex;gap:3px;padding:3px;border-radius:11px;
@@ -719,38 +712,6 @@
   box-shadow:inset 0 0 0 1px #DCD8F8;
 }
 
-/* ---------- ویرایش چیدمان ---------- */
-.fca-layout-toolbar,.fca-layout-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
-.fca-layout-toolbar{margin:0 0 12px}
-.fca-layout-status{color:var(--fca-ink-3);font-size:11.5px}
-.fca-tile-tools{display:none}
-.fca-layout-editing .fca-tile-tools{
-  display:flex;align-items:center;flex-wrap:wrap;gap:6px;
-  padding:7px 9px;border-bottom:1px solid var(--fca-line);
-  background:var(--fca-accent-soft);
-}
-.fca-layout-editing .fca-chart-card>.fca-tile-tools{border-radius:14px 14px 0 0}
-.fca-layout-editing .fca-kpi>.fca-tile-tools{margin:-6px -6px 9px;border-radius:10px}
-.fca-tile-tools select{
-  padding:3px 7px;min-height:29px;border-radius:7px;font-size:11px;
-  border:1px solid var(--fca-line-2);background:#fff;
-}
-.fca-drag-handle{
-  display:grid;place-items:center;flex:none;width:26px;height:28px;
-  color:var(--fca-accent-ink);font-size:19px;cursor:grab;
-  border-radius:7px;background:rgba(255,255,255,.7);
-}
-.fca-drag-handle:hover{background:#fff}
-.fca-drag-handle:active{cursor:grabbing}
-.fca-layout-editing>[data-fca-tile]{
-  outline:1.5px dashed #CFC9F2;outline-offset:3px;border-radius:var(--fca-radius);
-}
-.fca-layout>[data-drop-edge]{outline:2px solid var(--fca-accent);outline-offset:-2px}
-.fca-layout>[data-drop-edge=before]{box-shadow:-5px 0 0 var(--fca-accent)}
-.fca-layout>[data-drop-edge=after]{box-shadow:5px 0 0 var(--fca-accent)}
-.fca-layout>[data-size=full][data-drop-edge=before]{box-shadow:0 -5px 0 var(--fca-accent)}
-.fca-layout>[data-size=full][data-drop-edge=after]{box-shadow:0 5px 0 var(--fca-accent)}
-
 /* ---------- دونات ترکیب ---------- */
 #fca-mix .donut,#fca-branch-mix .donut{width:min(140px,100%)}
 #fca-mix .donut-wrap,#fca-branch-mix .donut-wrap{flex-flow:row wrap;justify-content:center;gap:16px}
@@ -775,6 +736,15 @@
 #fca-brand-mix .dlegend li>small{grid-area:1 / 3;font-size:10.5px;color:var(--fca-ink-3)}
 #fca-brand-mix .donut .ctr b{font-size:13px}
 #fca-brand-mix .donut .ctr span{font-size:10px}
+/* عدد وسط دونات: عدد در یک خط، واحد و برچسب زیرش تا با حلقه تلاقی نکند */
+#fca-mix .donut .ctr b,#fca-branch-mix .donut .ctr b,#fca-brand-mix .donut .ctr b{font-size:12.5px;line-height:1.25;white-space:nowrap}
+#fca-mix .donut .ctr u,#fca-branch-mix .donut .ctr u,#fca-brand-mix .donut .ctr u{font-size:9px;line-height:1.45}
+#fca-mix .donut .ctr span,#fca-branch-mix .donut .ctr span,#fca-brand-mix .donut .ctr span{font-size:9.5px;line-height:1.35}
+#fca-mix .donut .ctr>div,#fca-branch-mix .donut .ctr>div,#fca-brand-mix .donut .ctr>div{max-width:72%}
+#fca-mix .donut .ctr span,#fca-branch-mix .donut .ctr span,#fca-brand-mix .donut .ctr span{display:block}
+/* کلید ریالی/تعدادی روی دونات‌ها */
+.fca-mix-tabs{display:inline-flex;gap:3px;padding:3px;margin-bottom:6px;border-radius:10px;background:var(--fca-surface-2);border:1px solid var(--fca-line)}
+.fca-mix-tabs .fca-seg-tab{padding:4px 12px;min-height:27px;font-size:11px}
 
 /* ---------- واکنش‌گرا ---------- */
 @container fca-dashboard (max-width:990px){
@@ -787,7 +757,6 @@
 @container fca-dashboard (max-width:900px){
   .fca-filter-fields{flex-wrap:wrap}
   .fca-filter-fields>.field{flex:1 1 44%}
-  .fca-filter-fields>.fca-run-btn{flex:1 1 100%}
 }
 @container fca-dashboard (max-width:690px){
   .fca-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -813,11 +782,9 @@
   .fca-filter-toggle[aria-expanded=false]+.fca-filter-fields{display:none}
   .fca-layout{grid-template-columns:minmax(0,1fr)}
   .fca-kpi{padding:11px 12px;min-height:96px}
-  .fca-drag-handle{display:none}
   .fca-loading{grid-template-columns:1fr}
 }
 @media(max-width:520px){.fca{padding:2px 0 22px}}
-@media(pointer:coarse){.fca-drag-handle{display:none}}
 
 /* ---------- حرکت ---------- */
 @keyframes fca-rise{from{opacity:0;transform:translateY(6px)}}
@@ -835,7 +802,7 @@
   .fca-layout>[data-fca-tile]:nth-child(4){animation-delay:.06s}
   .fca-layout>[data-fca-tile]:nth-child(5){animation-delay:.08s}
   .fca-change,.fca-choice[open] .fca-choice-list,.fca-material-table details[open] .fca-dishes,
-  .fca-notes details[open] #fca-notes,.fca-layout-editing .fca-tile-tools{animation:fca-slide-in .18s ease-out}
+  .fca-notes details[open] #fca-notes{animation:fca-slide-in .18s ease-out}
   .fca-track i{animation:fca-bar-x .5s cubic-bezier(.22,.72,.3,1)}
   .fca-wf-plot i,.fca-column-bar{animation:fca-bar-y .55s cubic-bezier(.22,.72,.3,1)}
   .fca-loading>div{animation:fca-loading 1.4s linear infinite}
