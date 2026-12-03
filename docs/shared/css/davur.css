@@ -80,8 +80,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
 main,aside{min-width:0}
 .side{background:var(--surface);color:var(--ink-2);padding:22px 16px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;overflow-y:auto;z-index:30;box-shadow:1px 0 0 var(--line),8px 0 30px rgba(91,76,240,.04)}
 .brand{display:flex;align-items:center;gap:12px;padding:0 8px 22px}
-.brand .mark{width:46px;height:46px;border-radius:14px;background:var(--grad-deco);color:var(--white);display:grid;place-items:center;font-weight:800;font-size:19px;flex:none;box-shadow:0 10px 22px rgba(91,76,240,.35)}
+.brand .mark{width:46px;height:46px;border-radius:14px;background:transparent;color:var(--white);display:grid;place-items:center;font-weight:800;font-size:19px;flex:none}
 .brand .mark .ti{font-size:24px}
+/* نشان برند: تصویر مستقل از فونت آیکن، بدون کاشی رنگی پشتش */
+.brand .mark>img{display:block;width:36px;height:36px;object-fit:contain}
+.brand .mark>.ifb{display:none!important}
 .brand .bt{min-width:0}
 .brand b{display:block;color:var(--ink);font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
 .brand span{display:block;font-size:11.5px;color:var(--ink-3)}
