@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../shared/css/davur.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/assistant.css">
-<link rel="stylesheet" href="css/foodcost-analysis.v9.css">
+<link rel="stylesheet" href="css/foodcost-analysis.v10.css">
 <script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='pricing')location.replace('/');</script>
 <!-- منوی فقط‌آیکن (ui.nav.compact.<username>، با کلید قدیمی سراسری به‌عنوان پیش‌فرض) پیش از اولین رسم اعمال شود تا پرش نداشته باشد -->
 <script>try{var c=localStorage.getItem('ui.nav.compact.'+(localStorage.getItem('username')||'_'));if(c==null)c=localStorage.getItem('ui.nav.compact');if(c==='1')document.documentElement.classList.add('nav-compact');}catch(e){}</script>
@@ -1415,31 +1415,39 @@
           <span class="fca-layout-status" id="fca-layout-status" role="status"></span>
         </div>
         <div class="fca-layout" id="fca-layout">
-          <article class="card fca-kpi" data-fca-tile="quantity" data-size="small" data-title="تعداد فروش"><div data-fca-metric data-metric="quantity"></div></article>
+          <article class="card fca-kpi" data-fca-tile="quantity" data-size="small" data-title="تعداد فروش">
+            <div class="fca-kpi-main"><div data-fca-metric data-metric="quantity"></div></div>
+            <div class="fca-kpi-compare" data-compare="quantity" hidden></div>
+          </article>
           <article class="card fca-kpi fca-kpi-split" data-fca-tile="cost-split" data-size="small" data-title="بهای غذا و بسته‌بندی">
-            <div class="fca-kpi-half"><div data-fca-metric data-metric="food-cost"></div></div>
-            <div class="fca-kpi-half"><div data-fca-metric data-metric="packaging-cost"></div></div>
+            <div class="fca-kpi-half"><div data-fca-metric data-metric="food-cost"></div><span class="fca-half-delta" data-half-delta="food-cost"></span></div>
+            <div class="fca-kpi-half"><div data-fca-metric data-metric="packaging-cost"></div><span class="fca-half-delta" data-half-delta="packaging-cost"></span></div>
           </article>
-          <article class="card fca-kpi" data-fca-tile="cost" data-size="small" data-title="کل بهای غذا و بسته‌بندی"><div data-fca-metric data-metric="cost"></div></article>
-          <article class="card fca-kpi" data-fca-tile="sales" data-size="small" data-title="کل فروش"><div data-fca-metric data-metric="sales"></div></article>
-          <article class="card fca-kpi" data-fca-tile="pc1" data-size="small" data-title="مارجین PC1"><div data-fca-metric data-metric="pc1"></div></article>
-
-          <article class="card fca-kpi fca-change-kpi" data-fca-tile="quantity-change" data-size="small" data-title="تغییر تعداد فروش"><div data-fca-metric data-metric="quantity-change"></div></article>
-          <article class="card fca-kpi fca-kpi-split fca-split-change" data-fca-tile="cost-split-change" data-size="small" data-title="تغییر بهای غذا و بسته‌بندی">
-            <div class="fca-kpi-half"><div data-fca-metric data-metric="food-cost-change"></div></div>
-            <div class="fca-kpi-half"><div data-fca-metric data-metric="packaging-cost-change"></div></div>
+          <article class="card fca-kpi" data-fca-tile="cost" data-size="small" data-title="کل بهای غذا و بسته‌بندی">
+            <div class="fca-kpi-main"><div data-fca-metric data-metric="cost"></div></div>
+            <div class="fca-kpi-compare" data-compare="cost" hidden></div>
           </article>
-          <article class="card fca-kpi fca-change-kpi" data-fca-tile="cost-change" data-size="small" data-title="تغییر کل بهای غذا و بسته‌بندی"><div data-fca-metric data-metric="cost-change"></div></article>
-          <article class="card fca-kpi fca-change-kpi" data-fca-tile="sales-change" data-size="small" data-title="تغییر کل فروش"><div data-fca-metric data-metric="sales-change"></div></article>
-          <article class="card fca-kpi fca-change-kpi" data-fca-tile="pc1-change" data-size="small" data-title="تغییر مارجین PC1"><div data-fca-metric data-metric="pc1-change"></div></article>
+          <article class="card fca-kpi" data-fca-tile="sales" data-size="small" data-title="کل فروش">
+            <div class="fca-kpi-main"><div data-fca-metric data-metric="sales"></div></div>
+            <div class="fca-kpi-compare" data-compare="sales" hidden></div>
+          </article>
+          <article class="card fca-kpi" data-fca-tile="pc1" data-size="small" data-title="مارجین PC1">
+            <div class="fca-kpi-main"><div data-fca-metric data-metric="pc1"></div></div>
+            <div class="fca-kpi-compare" data-compare="pc1" hidden></div>
+          </article>
 
-          <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aiv" data-size="third" data-title="AIV — فروش به ازای هر فروش"><div data-fca-metric data-metric="aiv"></div></article>
-          <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aicogs" data-size="third" data-title="AICOGS — بهای هر فروش"><div data-fca-metric data-metric="aicogs"></div></article>
-          <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aipc1" data-size="third" data-title="AIPC1 — مارجین هر فروش"><div data-fca-metric data-metric="aipc1"></div></article>
-
-          <article class="card fca-kpi fca-change-kpi" data-fca-tile="aiv-change" data-size="third" data-title="تغییر AIV"><div data-fca-metric data-metric="aiv-change"></div></article>
-          <article class="card fca-kpi fca-change-kpi" data-fca-tile="aicogs-change" data-size="third" data-title="تغییر AICOGS"><div data-fca-metric data-metric="aicogs-change"></div></article>
-          <article class="card fca-kpi fca-change-kpi" data-fca-tile="aipc1-change" data-size="third" data-title="تغییر AIPC1"><div data-fca-metric data-metric="aipc1-change"></div></article>
+          <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aiv" data-size="third" data-title="AIV — میانگین فروش هر فروش">
+            <div class="fca-kpi-main"><div data-fca-metric data-metric="aiv"></div></div>
+            <div class="fca-kpi-compare" data-compare="aiv" hidden></div>
+          </article>
+          <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aicogs" data-size="third" data-title="AICOGS — میانگین بهای هر فروش">
+            <div class="fca-kpi-main"><div data-fca-metric data-metric="aicogs"></div></div>
+            <div class="fca-kpi-compare" data-compare="aicogs" hidden></div>
+          </article>
+          <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aipc1" data-size="third" data-title="AIPC1 — میانگین مارجین هر فروش">
+            <div class="fca-kpi-main"><div data-fca-metric data-metric="aipc1"></div></div>
+            <div class="fca-kpi-compare" data-compare="aipc1" hidden></div>
+          </article>
 
           <section class="card fca-chart-card" data-fca-tile="channels" data-size="half" data-title="مارجین PC1 به تفکیک کانال">
             <h2><i class="ti ti-chart-histogram" aria-hidden="true"></i>مارجین PC1 به تفکیک کانال</h2><div class="fca-chart-body" id="fca-channels"></div>
@@ -1877,7 +1885,7 @@
 <script src="js/purchase-variance.js"></script>
 <script src="js/foodcost-layout.v8.js"></script>
 <script src="js/foodcost-date-range.v7.js"></script>
-<script src="js/foodcost-analysis.v9.js"></script>
+<script src="js/foodcost-analysis.v10.js"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>
