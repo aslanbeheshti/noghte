@@ -1,6 +1,8 @@
 /* انتخاب‌گر دورهٔ داشبورد فودکاست: سال ← ماه ← هفته ← روز.
    هفته از شنبه تا جمعه است و هر هفته به بازهٔ همان ماه بریده می‌شود؛ هفته‌ای که
    از مرز ماه بگذرد در فهرست هر دو ماه با بازهٔ بریده‌شده دیده می‌شود.
+   دورهٔ مبنا هم‌نوع دورهٔ گزارش است (روز با روز، هفته با هفته، ماه با ماه، سال با سال)
+   و همیشه کاملاً پیش از شروع دورهٔ گزارش می‌نشیند؛ نه برابر و نه بعد از آن.
    مقدار نهایی در دو input پنهان (from/to) به شکل تاریخ شمسی نوشته می‌شود. */
 (function (w) {
   'use strict';
@@ -8,8 +10,8 @@
   var JM = J.JM;
   var WD = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
   var MAX_DAYS = 93;
+  var LEVEL_LABEL = { day: 'روزانه', week: 'هفتگی', month: 'ماهانه', year: 'سالانه', custom: 'بازهٔ آزاد' };
 
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
   function addDays(iso, n) {
     var d = new Date(iso + 'T00:00:00Z');
     d.setUTCDate(d.getUTCDate() + n);
@@ -24,8 +26,9 @@
   function monthBounds(jy, jm) {
     return { start: J.jIso(jy, jm, 1), end: J.jIso(jy, jm, J.jMonthLen(jy, jm)) };
   }
-
-  /** هفته‌های ماه، هرکدام بریده‌شده به بازهٔ همان ماه. */
+  function yearBounds(jy) {
+    return { start: J.jIso(jy, 1, 1), end: J.jIso(jy, 12, J.jMonthLen(jy, 12)) };
+  }
   function monthWeeks(jy, jm) {
     var b = monthBounds(jy, jm);
     var cur = weekStart(b.start), out = [], i = 1;
@@ -58,15 +61,69 @@
     return jShort(from) + ' تا ' + jShort(to) + ' ' + J.faD(b[0]);
   }
 
+  /** هم‌نوعی بازه: روز، هفته (کامل یا بریده)، ماه، سال، وگرنه آزاد. */
+  function levelOf(from, to) {
+    if (!from || !to || from > to) return null;
+    if (from === to) return 'day';
+    var a = J.jParts(from), b = J.jParts(to);
+    if (a[0] === b[0] && a[1] === b[1]) {
+      var weeks = monthWeeks(a[0], a[1]);
+      for (var i = 0; i < weeks.length; i++) {
+        if (weeks[i].start === from && weeks[i].end === to) return 'week';
+      }
+      var mb = monthBounds(a[0], a[1]);
+      if (mb.start === from && mb.end === to) return 'month';
+    }
+    if (dayCount(from, to) === 7 && weekday(from) === 0) return 'week';
+    var yb = yearBounds(a[0]);
+    if (a[0] === b[0] && yb.start === from && yb.end === to) return 'year';
+    return 'custom';
+  }
+
+  /** دورهٔ هم‌نوع و بلافاصله قبل از بازهٔ داده‌شده. */
+  function previousComparable(from, to) {
+    var level = levelOf(from, to);
+    if (level === 'day') { var d = addDays(from, -1); return { from: d, to: d, level: 'day' }; }
+    if (level === 'week') return { from: addDays(from, -7), to: addDays(to, -7), level: 'week' };
+    if (level === 'month') {
+      var p = J.jParts(from), y = p[0], m = p[1] - 1;
+      if (m < 1) { m = 12; y -= 1; }
+      var b = monthBounds(y, m);
+      return { from: b.start, to: b.end, level: 'month' };
+    }
+    if (level === 'year') {
+      var py = J.jParts(from)[0] - 1, yb = yearBounds(py);
+      return { from: yb.start, to: yb.end, level: 'year' };
+    }
+    var len = dayCount(from, to);
+    return { from: addDays(from, -len), to: addDays(to, -len), level: 'custom' };
+  }
+
+  var registry = { report: null, base: null };
   var openInstance = null;
 
+  function reportRange() {
+    return registry.report ? registry.report.value() : null;
+  }
+  function reportLevel() {
+    if (registry.report) {
+      var stored = registry.report.level();
+      if (stored) return stored;
+    }
+    var r = reportRange();
+    return r ? levelOf(r.from, r.to) : null;
+  }
+
   function create(host) {
+    var role = host.dataset.role === 'base' ? 'base' : 'report';
+    var isBase = role === 'base';
     var fromInput = document.getElementById(host.dataset.from);
     var toInput = document.getElementById(host.dataset.to);
     var button = host.querySelector('.fca-range-btn');
     var text = host.querySelector('.fca-range-text');
     var pop = null;
-    var sel = { year: 0, month: 0, week: 0, day: 0 };
+    var sel = { year: 0, month: 0, week: 0, day: 0, custom: null, customLevel: null };
+    var appliedLevel = null;
 
     function today() { return J.todayTehran(); }
     function currentYear() { return J.jParts(today())[0]; }
@@ -76,9 +133,10 @@
       return from && to ? { from: from, to: to } : null;
     }
 
-    function setValue(from, to) {
+    function setValue(from, to, level) {
       J.setJ(fromInput, from);
       J.setJ(toInput, to);
+      appliedLevel = level || levelOf(from, to);
       paint();
     }
 
@@ -86,52 +144,112 @@
       var v = value();
       text.textContent = v ? rangeText(v.from, v.to) : 'انتخاب دوره';
       button.classList.toggle('is-empty', !v);
+      button.title = v ? (LEVEL_LABEL[appliedLevel] || '') + ' · ' + rangeText(v.from, v.to) : 'انتخاب دوره';
+    }
+
+    /** سقف مجاز برای پایان دورهٔ مبنا: یک روز پیش از شروع دورهٔ گزارش. */
+    function limit() {
+      if (!isBase) return null;
+      var r = reportRange();
+      return r ? addDays(r.from, -1) : null;
+    }
+    function forcedLevel() {
+      if (!isBase) return null;
+      return reportLevel() || 'custom';
     }
 
     /* ---------- وضعیت داخلی ---------- */
     function syncFromValue() {
       var v = value();
+      sel.custom = null; sel.customLevel = null;
       if (!v) return;
       var a = J.jParts(v.from), b = J.jParts(v.to);
+      var level = isBase ? forcedLevel() : levelOf(v.from, v.to);
       sel.year = a[0];
-      sel.custom = null;
-      var sameMonth = a[0] === b[0] && a[1] === b[1];
-      if (!sameMonth) {
-        // بازهٔ کامل هفته که از مرز ماه می‌گذرد: همان بازه نگه داشته می‌شود.
-        sel.month = 0; sel.week = 0; sel.day = 0;
-        sel.custom = { from: v.from, to: v.to };
+
+      if (level === 'day') { sel.month = a[1]; sel.week = 0; sel.day = v.from; return; }
+
+      if (level === 'week') {
+        var sameMonth = a[0] === b[0] && a[1] === b[1];
+        sel.month = sameMonth ? a[1] : 0; sel.week = 0; sel.day = 0;
+        if (sameMonth) {
+          monthWeeks(a[0], a[1]).forEach(function (wk) {
+            if (wk.start === v.from && wk.end === v.to) sel.week = wk.index;
+          });
+        }
+        if (!sel.week) { sel.custom = { from: v.from, to: v.to }; sel.customLevel = 'week'; }
         return;
       }
-      sel.month = a[1];
-      if (v.from === v.to) { sel.day = a[2]; sel.week = 0; return; }
-      sel.day = 0;
-      var weeks = monthWeeks(a[0], a[1]);
-      sel.week = 0;
-      weeks.forEach(function (wk) {
-        if (wk.start === v.from && wk.end === v.to) sel.week = wk.index;
-      });
-      // بازهٔ کامل هفته که مرز ماه را رد می‌کند: نزدیک‌ترین هفتهٔ همان ماه
-      if (!sel.week) {
-        weeks.forEach(function (wk) {
-          if (!sel.week && wk.start <= v.from && wk.end >= v.to) sel.week = wk.index;
-        });
+
+      if (level === 'month') {
+        var same = a[0] === b[0] && a[1] === b[1];
+        sel.month = same ? a[1] : 0; sel.week = 0; sel.day = 0;
+        if (!same) { sel.custom = { from: v.from, to: v.to }; sel.customLevel = 'month'; }
+        return;
       }
+
+      if (level === 'year') { sel.month = 0; sel.week = 0; sel.day = 0; return; }
+
+      sel.month = a[0] === b[0] && a[1] === b[1] ? a[1] : 0;
+      sel.week = 0; sel.day = 0;
+      sel.custom = { from: v.from, to: v.to }; sel.customLevel = 'custom';
+    }
+
+    function weekEntry(year, month, index) {
+      if (!month || !index) return null;
+      var list = monthWeeks(year, month);
+      for (var i = 0; i < list.length; i++) if (list[i].index === index) return list[i];
+      return null;
     }
 
     function resolution() {
-      if (sel.custom) return sel.custom;
-      if (sel.day) return { from: sel.day, to: sel.day };
-      if (sel.week) {
-        var wk = monthWeeks(sel.year, sel.month).filter(function (x) { return x.index === sel.week; })[0];
-        if (wk) return { from: wk.start, to: wk.end };
+      var level = forcedLevel();
+      if (isBase) {
+        if (level === 'day') return sel.day ? { from: sel.day, to: sel.day, level: 'day' } : null;
+        if (level === 'week') {
+          if (sel.custom && sel.customLevel === 'week') return { from: sel.custom.from, to: sel.custom.to, level: 'week' };
+          var wk = weekEntry(sel.year, sel.month, sel.week);
+          return wk ? { from: wk.start, to: wk.end, level: 'week' } : null;
+        }
+        if (level === 'month') {
+          if (sel.custom && sel.customLevel === 'month') return { from: sel.custom.from, to: sel.custom.to, level: 'month' };
+          if (!sel.month) return null;
+          var mb = monthBounds(sel.year, sel.month);
+          return { from: mb.start, to: mb.end, level: 'month' };
+        }
+        if (level === 'year') {
+          var yb = yearBounds(sel.year);
+          return { from: yb.start, to: yb.end, level: 'year' };
+        }
+        return sel.custom ? { from: sel.custom.from, to: sel.custom.to, level: 'custom' } : null;
       }
-      if (sel.month) { var b = monthBounds(sel.year, sel.month); return { from: b.start, to: b.end }; }
-      return { from: J.jIso(sel.year, 1, 1), to: J.jIso(sel.year, 12, J.jMonthLen(sel.year, 12)) };
+
+      if (sel.custom) return { from: sel.custom.from, to: sel.custom.to, level: sel.customLevel || 'custom' };
+      if (sel.day) return { from: sel.day, to: sel.day, level: 'day' };
+      var w = weekEntry(sel.year, sel.month, sel.week);
+      if (w) return { from: w.start, to: w.end, level: 'week' };
+      if (sel.month) { var m2 = monthBounds(sel.year, sel.month); return { from: m2.start, to: m2.end, level: 'month' }; }
+      var y2 = yearBounds(sel.year);
+      return { from: y2.start, to: y2.end, level: 'year' };
+    }
+
+    /** چرا این بازه پذیرفته نیست؟ null یعنی مشکلی نیست. */
+    function problem(range) {
+      if (!range) return 'یک دوره انتخاب کنید.';
+      if (dayCount(range.from, range.to) > MAX_DAYS) return 'هر دوره حداکثر ' + J.faD(MAX_DAYS) + ' روز است.';
+      if (!isBase) return null;
+      var r = reportRange();
+      if (!r) return null;
+      if (range.to >= r.from) return 'دورهٔ مبنا باید کاملاً پیش از دورهٔ گزارش باشد.';
+      if (range.level !== reportLevel()) {
+        return 'دورهٔ مبنا باید هم‌نوع دورهٔ گزارش (' + (LEVEL_LABEL[reportLevel()] || '') + ') باشد.';
+      }
+      return null;
     }
 
     /* ---------- ساخت پاپ‌آور ---------- */
-    function option(value, label, selected) {
-      return '<option value="' + value + '"' + (selected ? ' selected' : '') + '>' + label + '</option>';
+    function option(value, label, selected, disabled) {
+      return '<option value="' + value + '"' + (selected ? ' selected' : '') + (disabled ? ' disabled' : '') + '>' + label + '</option>';
     }
 
     function build() {
@@ -161,12 +279,14 @@
       pop.addEventListener('change', function (event) {
         var lvl = event.target.dataset.lvl;
         if (!lvl) return;
-        var n = Number(event.target.value) || 0;
-        sel.custom = null;
+        var raw = event.target.value;
+        if (raw === 'custom') { render(); return; }
+        sel.custom = null; sel.customLevel = null;
+        var n = Number(raw) || 0;
         if (lvl === 'year') { sel.year = n; sel.month = 0; sel.week = 0; sel.day = 0; }
         if (lvl === 'month') { sel.month = n; sel.week = 0; sel.day = 0; }
         if (lvl === 'week') { sel.week = n; sel.day = 0; }
-        if (lvl === 'day') { sel.day = n; }
+        if (lvl === 'day') { sel.day = raw || 0; }
         render();
       });
       pop.addEventListener('click', function (event) {
@@ -180,8 +300,21 @@
     }
 
     function quickPick(kind) {
+      sel.custom = null; sel.customLevel = null;
+      if (isBase) {
+        // میان‌برها برای مبنا: معادل دورهٔ قبلیِ همان نوع نسبت به گزارش.
+        var r = reportRange();
+        if (r) {
+          var prev = previousComparable(r.from, r.to);
+          var a = J.jParts(prev.from);
+          sel.year = a[0]; sel.month = 0; sel.week = 0; sel.day = 0;
+          sel.custom = { from: prev.from, to: prev.to };
+          sel.customLevel = prev.level;
+        }
+        render();
+        return;
+      }
       var t = today();
-      sel.custom = null;
       if (kind === 'today') { sel.year = J.jParts(t)[0]; sel.month = 0; sel.week = 0; sel.day = 0; }
       if (kind === 'month' || kind === 'lastmonth') {
         var p = J.jParts(t), y = p[0], m = p[1];
@@ -193,15 +326,11 @@
         var start = weekStart(anchor), end = weekEnd(anchor);
         var p2 = J.jParts(end);
         sel.year = p2[0]; sel.month = p2[1]; sel.week = 0; sel.day = 0;
-        var weeks = monthWeeks(sel.year, sel.month);
-        weeks.forEach(function (wk) { if (wk.start <= start && wk.end >= end) sel.week = wk.index; });
-        if (!sel.week) {
-          // هفته بین دو ماه افتاده: همان بازهٔ کامل را نگه می‌داریم
-          sel.week = weeks.length;
-          sel.range = { from: start, to: end };
-        } else sel.range = null;
+        monthWeeks(sel.year, sel.month).forEach(function (wk) {
+          if (wk.start <= start && wk.end >= end) sel.week = wk.index;
+        });
+        if (!sel.week) { sel.custom = { from: start, to: end }; sel.customLevel = 'week'; }
       }
-      if (kind !== 'week') sel.range = null;
       render();
     }
 
@@ -211,65 +340,108 @@
       var weekSel = pop.querySelector('[data-lvl="week"]');
       var daySel = pop.querySelector('[data-lvl="day"]');
       var y = sel.year || currentYear();
+      var max = limit();
+      var level = forcedLevel();
+
       var years = '';
-      for (var yy = currentYear() + 1; yy >= currentYear() - 6; yy--) years += option(yy, J.faD(yy), yy === y);
+      for (var yy = currentYear() + 1; yy >= currentYear() - 6; yy--) {
+        var yEnd = yearBounds(yy).end;
+        var blocked = max && yEnd > max;
+        years += option(yy, J.faD(yy) + (blocked ? ' · بعد از گزارش' : ''), yy === y, blocked);
+      }
       yearSel.innerHTML = years;
 
-      var months = option(0, 'کل سال', !sel.month);
-      for (var mm = 1; mm <= 12; mm++) months += option(mm, JM[mm - 1], mm === sel.month);
+      var months = '';
+      months += option(0, 'کل سال · بیش از سقف ' + J.faD(MAX_DAYS) + ' روز', !sel.month, true);
+      for (var mm = 1; mm <= 12; mm++) {
+        var mEnd = monthBounds(y, mm).end;
+        var mBlocked = max && mEnd > max;
+        months += option(mm, JM[mm - 1] + (mBlocked ? ' · بعد از گزارش' : ''), mm === sel.month, mBlocked);
+      }
       monthSel.innerHTML = months;
-      monthSel.disabled = false;
+      monthSel.disabled = !!(isBase && level === 'year');
 
       if (!sel.month) {
         weekSel.innerHTML = option(0, '—', true); weekSel.disabled = true;
         daySel.innerHTML = option(0, '—', true); daySel.disabled = true;
       } else {
         var weeks = monthWeeks(y, sel.month);
-        var wHtml = option(0, 'کل ماه', !sel.week);
+        var wHtml = '';
+        if (sel.custom && sel.customLevel === 'week') {
+          wHtml += option('custom', 'بازهٔ فعلی · ' + rangeText(sel.custom.from, sel.custom.to), true);
+        }
+        if (!isBase) wHtml += option(0, 'کل ماه', !sel.week && !sel.custom, false);
         weeks.forEach(function (wk) {
           var mark = wk.clippedStart || wk.clippedEnd ? ' · بخشی از هفته' : '';
-          wHtml += option(wk.index, 'هفتهٔ ' + J.faD(wk.index) + ' · ' + rangeText(wk.start, wk.end) + mark, wk.index === sel.week);
+          var wBlocked = max && wk.end > max;
+          wHtml += option(wk.index, 'هفتهٔ ' + J.faD(wk.index) + ' · ' + rangeText(wk.start, wk.end) + mark,
+            wk.index === sel.week && !sel.custom, wBlocked);
         });
-        weekSel.innerHTML = wHtml; weekSel.disabled = false;
+        weekSel.innerHTML = wHtml;
+        weekSel.disabled = !!(isBase && level !== 'week');
 
-        if (!sel.week) {
+        if (isBase && level !== 'day') {
+          daySel.innerHTML = option(0, '—', true); daySel.disabled = true;
+        } else if (!sel.week) {
           daySel.innerHTML = option(0, 'کل ماه', true); daySel.disabled = true;
         } else {
-          var wk = weeks.filter(function (x) { return x.index === sel.week; })[0];
-          var dHtml = option(0, 'کل هفته', !sel.day);
-          var cur = wk.start;
-          while (cur <= wk.end) {
-            var p = J.jParts(cur);
-            dHtml += option(p[2], WD[weekday(cur)] + ' ' + J.faD(p[2]), sel.day === p[2]);
-            cur = addDays(cur, 1);
+          var wk2 = weekEntry(y, sel.month, sel.week);
+          var dHtml = isBase ? '' : option(0, 'کل هفته', !sel.day);
+          if (wk2) {
+            var cur = wk2.start;
+            while (cur <= wk2.end) {
+              var p = J.jParts(cur);
+              var dBlocked = max && cur > max;
+              dHtml += option(cur, WD[weekday(cur)] + ' ' + J.faD(p[2]) + (dBlocked ? ' · بعد از گزارش' : ''),
+                sel.day === cur, dBlocked);
+              cur = addDays(cur, 1);
+            }
           }
           daySel.innerHTML = dHtml; daySel.disabled = false;
         }
       }
 
-      var r = sel.range || resolution();
-      var days = dayCount(r.from, r.to);
-      var ok = days <= MAX_DAYS;
-      pop.querySelector('.fca-rp-preview').innerHTML =
-        '<bdi>' + rangeText(r.from, r.to) + '</bdi><span>' + J.faD(days) + ' روز</span>' +
-        (ok ? '' : '<em>بیش از سقف ' + J.faD(MAX_DAYS) + ' روز</em>');
-      pop.querySelector('.fca-rp-preview').classList.toggle('is-over', !ok);
-      pop.querySelector('.fca-rp-apply').disabled = !ok;
+      var r = resolution();
+      var err = problem(r);
+      var days = r ? dayCount(r.from, r.to) : 0;
+      var preview = pop.querySelector('.fca-rp-preview');
+      preview.innerHTML = r
+        ? '<bdi>' + rangeText(r.from, r.to) + '</bdi><span>' + J.faD(days) + ' روز</span>' +
+          (err ? '<em>' + err + '</em>' : (isBase ? '<span>' + LEVEL_LABEL[r.level] + ' · پیش از گزارش</span>' : ''))
+        : '<em>' + err + '</em>';
+      preview.classList.toggle('is-over', !!err);
+      pop.querySelector('.fca-rp-apply').disabled = !!err;
     }
 
     function apply() {
-      var r = sel.range || resolution();
-      if (dayCount(r.from, r.to) > MAX_DAYS) return;
-      setValue(r.from, r.to);
+      var r = resolution();
+      if (problem(r)) return;
+      setValue(r.from, r.to, r.level);
       close();
       if (typeof host.onApply === 'function') host.onApply();
+      if (!isBase) syncBase();
+    }
+
+    /** اگر مبنا با گزارش هم‌خوان نبود، به دورهٔ قبلیِ هم‌نوع برده می‌شود. */
+    function syncBase() {
+      var base = registry.base;
+      if (!base) return;
+      var r = reportRange();
+      if (!r) return;
+      var b = base.value();
+      var level = reportLevel();
+      var invalid = !b || b.to >= r.from || levelOf(b.from, b.to) !== level;
+      if (invalid) {
+        var prev = previousComparable(r.from, r.to);
+        base.setValue(prev.from, prev.to, prev.level);
+        base.refresh();
+      }
     }
 
     function open() {
       if (openInstance && openInstance !== api) openInstance.close();
       openInstance = api;
       syncFromValue();
-      sel.range = null;
       if (!pop) build();
       pop.hidden = false;
       render();
@@ -300,7 +472,7 @@
 
     function place() {
       var r = button.getBoundingClientRect();
-      var width = pop.offsetWidth || 340;
+      var width = pop.offsetWidth || 352;
       var left = r.right + window.scrollX - width;
       if (left < 8) left = 8;
       var top = r.bottom + window.scrollY + 8;
@@ -314,14 +486,22 @@
     window.addEventListener('resize', function () { if (pop && !pop.hidden) place(); });
 
     var api = {
+      role: role,
       setValue: setValue,
-      refresh: function () { syncFromValue(); paint(); },
+      refresh: function () {
+        syncFromValue();
+        var v = value();
+        if (v) appliedLevel = isBase ? (forcedLevel() || levelOf(v.from, v.to)) : levelOf(v.from, v.to);
+        paint();
+      },
       value: value,
+      level: function () { return appliedLevel; },
       open: open,
       close: close,
       host: host
     };
     host._fcaRange = api;
+    registry[role] = api;
     paint();
     return api;
   }
@@ -336,6 +516,14 @@
       var start = weekStart(anchor), end = weekEnd(anchor);
       return { from: start, to: end, baseFrom: addDays(start, -7), baseTo: addDays(start, -1) };
     },
+    levelOf: levelOf,
+    levels: function () {
+      return {
+        report: registry.report ? registry.report.level() : null,
+        base: registry.base ? registry.base.level() : null
+      };
+    },
+    previousComparable: previousComparable,
     weekStart: weekStart,
     weekEnd: weekEnd,
     addDays: addDays,
