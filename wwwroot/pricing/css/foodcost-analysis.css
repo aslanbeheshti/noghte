@@ -392,6 +392,10 @@
 .fca [data-fca-tile=cost] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
 .fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
 .fca [data-fca-tile=quantity] .fca-metric-label .ti{background:#E8F6FE;color:#12739A}
+.fca [data-fca-tile=food-cost]{--fca-metric-accent:var(--chart-5)}
+.fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:#FDECF4;color:#B0246B}
+.fca [data-fca-tile=packaging-cost]{--fca-metric-accent:var(--chart-6)}
+.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#5B4CF0}
 .fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 [data-fca-metric]>strong{
@@ -435,59 +439,6 @@
 .fca-cmp-note .fca-bad{color:var(--danger)}
 
 /* ---------- کارت‌های نصف‌ارتفاع (بهای غذا / بسته‌بندی) ---------- */
-/* کارت دوتایی بهای غذا/بسته‌بندی: خودش یک کارت واقعی است تا نوار مقایسه
-   با قاب و سایهٔ همان کارت یکی شود. */
-.fca .fca-kpi-split{
-  padding:0;overflow:hidden;
-  display:flex;flex-direction:column;min-height:0;
-}
-.fca .fca-kpi-split::after{display:none}
-.fca .fca-split-pair{
-  flex:1 1 auto;display:flex;flex-direction:column;gap:8px;
-  padding:10px 11px 11px;min-height:0;
-}
-.fca .fca-kpi-half{
-  flex:1 1 0;min-height:52px;
-  display:flex;flex-direction:column;justify-content:center;gap:3px;
-  padding:7px 12px;
-  border:1px solid var(--fca-line);border-radius:12px;background:var(--surface);
-  box-shadow:0 1px 2px rgba(29,27,50,.04);
-  transition:box-shadow .18s,border-color .18s;min-width:0;
-}
-.fca .fca-kpi-half:hover{box-shadow:var(--fca-shadow-hover);border-color:#E2DFF6}
-.fca .fca-kpi-half [data-fca-metric]{
-  display:flex;flex-direction:row;align-items:center;justify-content:space-between;
-  gap:10px;width:100%;flex:0 0 auto;
-}
-.fca .fca-kpi-half .fca-metric-label{margin:0;font-size:11px;gap:6px;flex:1 1 auto}
-.fca .fca-kpi-half .fca-metric-label .ti{width:20px;height:20px;font-size:12px;border-radius:6px}
-.fca .fca-kpi-half [data-fca-metric]>strong{font-size:14px;letter-spacing:-.2px;white-space:nowrap;flex:none}
-.fca .fca-kpi-half small{display:none}
-.fca .fca-kpi-split .fca-kpi-compare{
-  margin:0;padding:8px 11px 10px;
-  border-top:1px solid var(--fca-line);
-  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
-}
-.fca-split-cmp{display:flex;flex-wrap:wrap;gap:5px 12px;min-width:0}
-.fca-split-cmp-row{display:inline-flex;align-items:center;gap:6px;min-width:0}
-.fca-split-cmp-label{font-size:10.5px;font-weight:700;color:var(--fca-ink-3);white-space:nowrap}
-
-/* دلتای کوچک داخل هر نیم‌کارت */
-.fca-half-delta{
-  display:flex;align-items:center;gap:6px;min-width:0;
-  font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;
-  padding-inline-start:26px;
-}
-.fca-half-delta em{font-style:normal;font-weight:700;opacity:.85}
-.fca-half-tag{
-  font-size:9.5px;font-weight:800;letter-spacing:.2px;
-  padding:1px 5px;border-radius:5px;
-  background:var(--fca-surface-3);color:var(--fca-ink-3);
-}
-.fca-half-delta[hidden]{display:none}
-.fca-half-delta.fca-good{color:var(--ok)}
-.fca-half-delta.fca-bad{color:var(--danger)}
-
 /* ---------- شاخص‌های واحد ---------- */
 .fca [data-fca-tile=aiv]{--fca-metric-accent:var(--chart-2)}
 .fca [data-fca-tile=aicogs]{--fca-metric-accent:var(--warn-chart)}
@@ -825,9 +776,6 @@
 }
 .fca-layout-editing .fca-chart-card>.fca-tile-tools{border-radius:14px 14px 0 0}
 .fca-layout-editing .fca-kpi>.fca-tile-tools{margin:-6px -6px 9px;border-radius:10px}
-.fca-layout-editing .fca-kpi-split>.fca-tile-tools{
-  margin:0;border-radius:10px;border:1px solid var(--fca-line-2);
-}
 .fca-layout-editing .fca-hero>.fca-tile-tools{align-self:stretch;border:1px solid var(--fca-line-2);border-radius:9px}
 .fca-tile-tools select{
   padding:3px 7px;min-height:29px;border-radius:7px;font-size:11px;
@@ -901,11 +849,6 @@
   .fca-filter-toggle[aria-expanded=true]::after{transform:rotate(225deg)}
   .fca-filter-toggle[aria-expanded=false]+.fca-filter-fields{display:none}
   .fca-layout{grid-template-columns:minmax(0,1fr)}
-  .fca .fca-kpi-half{padding:8px 10px}
-  .fca .fca-kpi-half [data-fca-metric]{flex-direction:column;align-items:flex-start;gap:3px}
-  .fca .fca-kpi-half [data-fca-metric]>strong{font-size:14px}
-  .fca .fca-kpi-half .fca-metric-label{font-size:10.5px}
-  .fca-half-delta{padding-inline-start:0}
   .fca-hero{padding:14px 12px}
   .fca-headline-value{width:110px}
   .fca-kpi{padding:11px 12px;min-height:96px}

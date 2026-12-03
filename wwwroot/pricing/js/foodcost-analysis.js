@@ -233,28 +233,7 @@
         '</span>';
     }
 
-    // کارت بهای غذا/بسته‌بندی: دو دلتا با برچسب، یک‌جا زیر خط جداکننده.
-    function splitCompare() {
-      if (!hasCompare || c.foodCost == null || b.foodCost == null) return '';
-      var rows = [
-        { label: 'بهای غذا', cur: c.foodCost, base: b.foodCost, good: false },
-        { label: 'بسته‌بندی', cur: c.packagingCost, base: b.packagingCost, good: false }
-      ].filter(function (row) { return row.cur != null && row.base != null; });
-      if (!rows.length) return '';
-      return '<span class="fca-split-cmp">' + rows.map(function (row) {
-        var delta = row.cur - row.base;
-        var pctText = changePctText(row.cur, row.base);
-        return '<span class="fca-split-cmp-row">' +
-          '<span class="fca-split-cmp-label">' + esc(row.label) + '</span>' +
-          '<span class="fca-cmp-delta ' + toneClass(delta, row.good) + '">' +
-            esc((delta > 0 ? '+' : delta < 0 ? '−' : '') + compactCash(Math.abs(delta))) +
-            (pctText ? '<em>' + esc(pctText) + '</em>' : '') +
-          '</span></span>';
-      }).join('') + '</span>';
-    }
-
     var compares = {
-      'cost-split': splitCompare(),
       quantity: compare(c.quantity, b.quantity, fa, true),
       'food-cost': compare(c.foodCost, b.foodCost, compactCash, false),
       'packaging-cost': compare(c.packagingCost, b.packagingCost, compactCash, false),
@@ -274,11 +253,6 @@
       host.hidden = !html;
     });
 
-    // نیم‌کارت‌ها دیگر دلتای جدا ندارند؛ مقایسه یک‌جا زیر خط جداکننده می‌آید.
-    Array.prototype.forEach.call($('#fca-layout').querySelectorAll('[data-half-delta]'), function (chip) {
-      chip.textContent = '';
-      chip.hidden = true;
-    });
   }
 
   function renderInsight(r) {
