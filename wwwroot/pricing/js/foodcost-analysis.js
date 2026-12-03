@@ -21,6 +21,19 @@
   function cash(value) { return value == null ? '—' : fa(cashValue(value)) + ' ' + state.currency; }
   function compactCash(value) { return value == null ? '—' : UI.shortNum(cashValue(value)) + ' ' + state.currency; }
   function cashChange(value) { return value > 0 ? '+' + compactCash(value) : compactCash(value); }
+  function signedCash(n) { return n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + compactCash(Math.abs(n)); }
+  function signedCount(n) { return n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + fa(Math.abs(n)); }
+  function changePct(current, base) {
+    return current == null || base == null || base === 0 ? null : (current - base) / Math.abs(base) * 100;
+  }
+  function changePctText(current, base) {
+    var v = changePct(current, base);
+    return v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + fa(Math.abs(v)) + '٪';
+  }
+  function toneClass(delta, goodWhenUp) {
+    if (!delta) return '';
+    return (delta > 0) === goodWhenUp ? 'fca-good' : 'fca-bad';
+  }
   function pct(n) { return n == null ? '—' : fa(n) + '٪'; }
   function signed(n) { return n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + fa(Math.abs(n)); }
   function pp(n) { return n == null ? '—' : signed(n) + ' واحد درصد'; }
@@ -149,22 +162,76 @@
 
   function renderKpis(r) {
     var c = r.current, b = r.base;
-    var metrics = [
-      { id: 'sales', icon: 'coins', current: c.netSales, base: b.netSales, format: compactCash },
-      { id: 'cost', icon: 'layers-subtract', current: cost(c), base: cost(b), format: compactCash },
-      { id: 'pc1', icon: 'chart-bar', current: c.margin, base: b.margin, format: compactCash },
-      { id: 'quantity', icon: 'shopping-cart', current: c.quantity, base: b.quantity, format: fa },
-      { id: 'coverage', icon: 'shield-check', current: c.coveragePct, base: b.coveragePct, format: pct },
-      { id: 'sales-change', icon: 'trending-up', current: difference(c.netSales, b.netSales), format: cashChange },
-      { id: 'cost-change', icon: 'layers-subtract', current: difference(cost(c), cost(b)), format: cashChange },
-      { id: 'margin-change', icon: 'chart-bar', current: difference(c.margin, b.margin), format: cashChange }
-    ];
-    metrics.forEach(function (m) {
-      var tile = $('[data-fca-tile="' + m.id + '"]');
-      tile.querySelector('[data-fca-metric]').innerHTML = '<span class="fca-metric-label"><i aria-hidden="true" class="ti ti-' + m.icon +
-        '"></i>' + esc(tile.dataset.title) + '</span><strong>' + ticker(m.format(m.current)) +
-        '</strong>' + (Object.hasOwn(m, 'base') ? '<small>مبنا <bdi>' + esc(m.format(m.base)) + '</bdi></small>' : '');
-      tickNumber(tile, m.id, m.current, m.format);
+    var totalCost = cost(c), baseTotalCost = cost(b);
+    var qty = Number(c.quantity) || 0, baseQty = Number(b.quantity) || 0;
+    var aiv = qty > 0 ? c.netSales / qty : null;
+    var aicogs = qty > 0 ? totalCost / qty : null;
+    var aipc1 = qty > 0 && c.margin != null ? c.margin / qty : null;
+    var baseAiv = baseQty > 0 ? b.netSales / baseQty : null;
+    var baseAicogs = baseQty > 0 ? baseTotalCost / baseQty : null;
+    var baseAipc1 = baseQty > 0 && b.margin != null ? b.margin / baseQty : null;
+    var costPct = c.netSales > 0 ? totalCost / c.netSales * 100 : null;
+    var baseCostPct = b.netSales > 0 ? baseTotalCost / b.netSales * 100 : null;
+    var pc1Pct = c.coveredNet > 0 && c.margin != null ? c.margin / c.coveredNet * 100 : null;
+
+    var values = {
+      quantity: { icon: 'shopping-cart', title: 'تعداد فروش', value: c.quantity, format: fa },
+      'food-cost': { icon: 'meat', title: 'بهای غذا', value: c.foodCost, format: compactCash },
+      'packaging-cost': { icon: 'package', title: 'بهای بسته‌بندی', value: c.packagingCost, format: compactCash },
+      cost: {
+        icon: 'receipt-2', title: 'کل بهای غذا و بسته‌بندی', value: totalCost, format: compactCash,
+        sub: costPct == null ? '' : '<bdi>' + esc(pct(costPct)) + '</bdi> از کل فروش'
+      },
+      sales: { icon: 'coins', title: 'کل فروش', value: c.netSales, format: compactCash },
+      pc1: {
+        icon: 'chart-bar', title: 'مارجین PC1', value: c.margin, format: compactCash,
+        sub: pc1Pct == null ? '' : '<bdi>' + esc(pct(pc1Pct)) + '</bdi> از فروش پوشش‌دار'
+      },
+      aiv: { icon: 'receipt-2', title: 'AIV', value: aiv, format: compactCash, sub: 'کل فروش ÷ تعداد فروش' },
+      aicogs: { icon: 'receipt-tax', title: 'AICOGS', value: aicogs, format: compactCash, sub: 'کل بها ÷ تعداد فروش' },
+      aipc1: { icon: 'receipt-refund', title: 'AIPC1', value: aipc1, format: compactCash, sub: 'مارجین PC1 ÷ تعداد فروش' }
+    };
+
+    function change(icon, title, current, base, deltaFormat, baseFormat, goodWhenUp, extra) {
+      var delta = difference(current, base);
+      var pctText = changePctText(current, base);
+      var tone = toneClass(delta, goodWhenUp);
+      var baseText = base == null ? '—' : baseFormat(base);
+      var detail = extra != null ? extra : (pctText ? '<bdi class="' + tone + '">' + esc(pctText) + '</bdi>' : '');
+      return {
+        icon: icon, title: title, delta: delta, format: deltaFormat, tone: tone,
+        sub: 'مبنا <bdi>' + esc(baseText) + '</bdi>' + (detail ? ' · ' + detail : '')
+      };
+    }
+
+    var costPctDelta = costPct == null || baseCostPct == null ? null : costPct - baseCostPct;
+    var changes = {
+      'quantity-change': change('shopping-cart', 'تغییر تعداد فروش', c.quantity, b.quantity, signedCount, fa, true),
+      'food-cost-change': change('meat', 'تغییر بهای غذا', c.foodCost, b.foodCost, signedCash, compactCash, false),
+      'packaging-cost-change': change('package', 'تغییر بهای بسته‌بندی', c.packagingCost, b.packagingCost, signedCash, compactCash, false),
+      'cost-change': change('receipt-2', 'تغییر کل بها', totalCost, baseTotalCost, signedCash, compactCash, false,
+        costPctDelta == null ? null : 'درصد از فروش <bdi class="' + toneClass(costPctDelta, false) + '">' + esc(pp(costPctDelta)) + '</bdi>'),
+      'sales-change': change('coins', 'تغییر کل فروش', c.netSales, b.netSales, signedCash, compactCash, true),
+      'pc1-change': change('chart-bar', 'تغییر مارجین PC1', c.margin, b.margin, signedCash, compactCash, true),
+      'aiv-change': change('receipt-2', 'تغییر AIV', aiv, baseAiv, signedCash, compactCash, true),
+      'aicogs-change': change('receipt-tax', 'تغییر AICOGS', aicogs, baseAicogs, signedCash, compactCash, false),
+      'aipc1-change': change('receipt-refund', 'تغییر AIPC1', aipc1, baseAipc1, signedCash, compactCash, true)
+    };
+
+    Array.prototype.forEach.call($('#fca-layout').querySelectorAll('[data-metric]'), function (slot) {
+      var id = slot.dataset.metric;
+      var v = values[id];
+      if (v) {
+        slot.innerHTML = '<span class="fca-metric-label"><i aria-hidden="true" class="ti ti-' + v.icon + '"></i><span class="fca-metric-title">' + esc(v.title) + '</span></span>' +
+          '<strong>' + ticker(v.format(v.value)) + '</strong>' + (v.sub ? '<small>' + v.sub + '</small>' : '');
+        tickNumber(slot, id, v.value, v.format);
+        return;
+      }
+      var d = changes[id];
+      if (!d) return;
+      slot.innerHTML = '<span class="fca-metric-label"><i aria-hidden="true" class="ti ti-' + d.icon + '"></i><span class="fca-metric-title">' + esc(d.title) + '</span></span>' +
+        '<strong class="' + d.tone + '">' + ticker(d.format(d.delta)) + '</strong>' + (d.sub ? '<small>' + d.sub + '</small>' : '');
+      tickNumber(slot, id, d.delta, d.format);
     });
   }
 
@@ -260,6 +327,11 @@
     return Array.from(channels.values()).sort(function (a, b) { return (b.current?.netSales || 0) - (a.current?.netSales || 0); });
   }
 
+  function pc1PctOf(row) {
+    if (!row || row.margin == null || !(row.coveredNet > 0)) return null;
+    return row.margin / row.coveredNet * 100;
+  }
+
   function renderChannels(r, palette) {
     var rows = channelRows(r), host = $('#fca-channels');
     var items = (r.current.channels || []).filter(function (c) { return c.netSales > 0; }).map(function (c, i) {
@@ -269,17 +341,18 @@
       fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم کانال‌ها از فروش خالص مثبت' });
     else empty($('#fca-mix'), 'فروش مثبت کانالی برای این بازه ثبت نشده است.');
     if (!rows.length) { empty(host, 'گزارشی برای کانال‌های این بازه پیدا نشد.'); return; }
-    host.innerHTML = channelColumns(rows) + '<details class="fca-channel-values"><summary>جدول مقادیر کانال‌ها</summary>' +
-      '<table class="fca-channel-table"><thead><tr><th scope="col">کانال</th><th scope="col">مبنا</th><th scope="col">گزارش</th><th scope="col" title="واحد درصد">تغییر</th></tr></thead><tbody>' +
+    host.innerHTML = channelColumns(rows) + '<details class="fca-channel-values"><summary>جدول مارجین PC1 کانال‌ها</summary>' +
+      '<table class="fca-channel-table"><thead><tr><th scope="col">کانال</th><th scope="col">مبنا</th><th scope="col">گزارش</th><th scope="col" title="واحد درصد">تغییر</th><th scope="col">مارجین گزارش</th></tr></thead><tbody>' +
       rows.map(function (row) {
-        var delta = difference(row.current?.foodCostPct, row.base?.foodCostPct);
-        return '<tr><th scope="row">' + esc(row.label) + '</th><td><bdi>' + esc(pct(row.base?.foodCostPct)) + '</bdi></td><td><bdi>' + esc(pct(row.current?.foodCostPct)) +
-          '</bdi></td><td><bdi class="' + signClass(delta) + '">' + esc(signed(delta)) + '</bdi></td></tr>';
+        var basePct = pc1PctOf(row.base), curPct = pc1PctOf(row.current);
+        var delta = difference(curPct, basePct);
+        return '<tr><th scope="row">' + esc(row.label) + '</th><td><bdi>' + esc(pct(basePct)) + '</bdi></td><td><bdi>' + esc(pct(curPct)) +
+          '</bdi></td><td><bdi class="' + signClass(delta) + '">' + esc(signed(delta)) + '</bdi></td><td><bdi title="' + esc(cash(row.current?.margin)) + '">' + esc(compactCash(row.current?.margin)) + '</bdi></td></tr>';
       }).join('') + '</tbody></table></details>';
   }
 
   function channelColumns(rows) {
-    var values = rows.flatMap(function (row) { return [row.base?.foodCostPct, row.current?.foodCostPct]; })
+    var values = rows.flatMap(function (row) { return [pc1PctOf(row.base), pc1PctOf(row.current)]; })
       .filter(function (value) { return value != null; });
     if (!values.length) return '';
     var low = Math.min(0, Math.floor(Math.min(...values) / 20) * 20);
@@ -289,15 +362,16 @@
       return '<span class="fca-column-guide" style="--y:' + i * 25 + '%"><bdi>' + esc(pct(low + (high - low) * i / 4)) + '</bdi></span>';
     }).join('');
     var columns = rows.map(function (row) {
-      var bars = [row.base?.foodCostPct, row.current?.foodCostPct].map(function (value, i) {
+      var bars = [pc1PctOf(row.base), pc1PctOf(row.current)].map(function (value, i) {
         if (value == null) return '';
         return '<i class="fca-column-bar" data-period="' + (i ? 'current' : 'base') + '" title="' +
-          esc((i ? 'گزارش ' : 'مبنا ') + row.label + '، ' + pct(value)) + '" style="--y:' +
+          esc((i ? 'گزارش ' : 'مبنا ') + row.label + '، مارجین PC1 ' + pct(value)) + '" style="--y:' +
           height(Math.min(0, value)) + '%;--bar-height:' + Math.abs(height(value) - height(0)) + '%"></i>';
       }).join('');
       return '<div class="fca-column-group">' + bars + '</div>';
     }).join('');
-    return '<div class="fca-chart-key"><span>گزارش</span><span>مبنا</span></div><div class="fca-columns-scroll" aria-hidden="true">' +
+    return '<div class="fca-chart-key"><span>گزارش</span><span>مبنا</span></div>' +
+      '<div class="fca-columns-scroll" aria-hidden="true">' +
       '<div class="fca-columns" style="--groups:' + rows.length + ';--plot-min:' + Math.max(145, rows.length * 42) + 'px">' +
       '<div class="fca-column-plot">' + axis + columns + '</div><div class="fca-column-labels">' + rows.map(function (row) {
         return '<span title="' + esc(row.label) + '">' + esc(row.label) + '</span>';
@@ -379,6 +453,7 @@
   function renderNotes(r) {
     var e = r.effects;
     $('#fca-notes').innerHTML = '<ul><li>فودکاست بر پایهٔ فروش خالص پوشش‌دار و مجموع بهای غذا و بسته‌بندی است.</li>' +
+      '<li>پوشش فروش در دورهٔ گزارش <bdi>' + esc(pct(r.current.coveragePct)) + '</bdi> و در دورهٔ مبنا <bdi>' + esc(pct(r.base.coveragePct)) + '</bdi> است.</li>' +
       (r.model === 2 ? '<li>مدل ۲ دستور غذای روز فروش را با قیمت‌های HIFO تاریخ ارزیابی یکسان برای هر دو بازه محاسبه می‌کند.</li>'
         : '<li>مدل ۱ برای هر روز فروش از اجرای ذخیره‌شدهٔ HIFO همان روز یا آخرین اجرای قبل از آن استفاده می‌کند.</li>') +
       '<li>مارجین PC1 از کسر بهای غذا و بسته‌بندی از فروش خالص پوشش‌دار به دست می‌آید.</li>' +

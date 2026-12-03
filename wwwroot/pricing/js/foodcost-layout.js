@@ -6,7 +6,7 @@
     var edit = document.getElementById('fca-layout-edit');
     var actions = document.getElementById('fca-layout-actions');
     var status = document.getElementById('fca-layout-status');
-    var key = username ? 'ui.fca.layout.v1.' + encodeURIComponent(username) : null;
+    var key = username ? 'ui.fca.layout.v2.' + encodeURIComponent(username) : null;
     var sizes = { small: 'کوچک', third: 'یک‌سوم', half: 'نیم‌عرض', full: 'تمام‌عرض' };
     var cards = new Map();
     var dragged = null;

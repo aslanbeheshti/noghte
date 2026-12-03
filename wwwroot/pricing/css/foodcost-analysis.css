@@ -382,6 +382,54 @@
 .fca [data-fca-tile=cost] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
 .fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
 .fca [data-fca-tile=quantity] .fca-metric-label .ti{background:#E8F6FE;color:#12739A}
+.fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- کارت‌های نصف‌ارتفاع (بهای غذا / بسته‌بندی) ---------- */
+.fca .fca-kpi-split{
+  padding:0;background:none;border:0;box-shadow:none;
+  display:flex;flex-direction:column;gap:8px;justify-content:stretch;
+  overflow:visible;min-height:104px;
+}
+.fca .fca-kpi-split:hover{box-shadow:none;border-color:transparent}
+.fca .fca-kpi-split::after{display:none}
+.fca .fca-kpi-half{
+  flex:1 1 0;min-height:50px;
+  display:flex;align-items:center;
+  padding:0 12px;
+  border:1px solid var(--fca-line);border-radius:12px;background:var(--surface);
+  box-shadow:0 1px 2px rgba(29,27,50,.04);
+  transition:box-shadow .18s,border-color .18s;
+}
+.fca .fca-kpi-half:hover{box-shadow:var(--fca-shadow-hover);border-color:#E2DFF6}
+.fca .fca-kpi-half [data-fca-metric]{
+  display:flex;flex-direction:row;align-items:center;justify-content:space-between;
+  gap:10px;width:100%;flex:1 1 auto;
+}
+.fca .fca-kpi-half .fca-metric-label{margin:0;font-size:11px;gap:6px}
+.fca .fca-kpi-half .fca-metric-label .ti{width:20px;height:20px;font-size:12px;border-radius:6px}
+.fca .fca-kpi-half [data-fca-metric]>strong{font-size:14px;letter-spacing:-.2px;white-space:nowrap}
+.fca .fca-kpi-half small{display:none}
+.fca .fca-split-change .fca-kpi-half{background:linear-gradient(180deg,#fff,var(--fca-surface-2))}
+
+/* ---------- کارت‌های تغییر ---------- */
+.fca .fca-change-kpi{
+  background:linear-gradient(180deg,#fff,var(--fca-surface-2));
+  min-height:96px;
+}
+.fca .fca-change-kpi::after{opacity:.4}
+.fca .fca-change-kpi [data-fca-metric]>strong{font-size:clamp(15px,1.15vw,19px);font-weight:800}
+.fca .fca-change-kpi .fca-metric-label .ti{background:var(--fca-surface-3);color:var(--fca-ink-2)}
+.fca .fca-change-kpi [data-fca-metric]>small bdi{font-weight:800}
+.fca-good{color:var(--ok)}
+.fca-bad{color:var(--danger)}
+
+/* ---------- شاخص‌های واحد ---------- */
+.fca [data-fca-tile=aiv]{--fca-metric-accent:var(--chart-2)}
+.fca [data-fca-tile=aicogs]{--fca-metric-accent:var(--warn-chart)}
+.fca [data-fca-tile=aipc1]{--fca-metric-accent:var(--primary)}
+.fca [data-fca-tile=aiv] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
+.fca [data-fca-tile=aicogs] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
+.fca [data-fca-tile=aipc1] .fca-metric-label .ti{background:var(--primary-tint);color:var(--primary-ink)}
 
 [data-fca-metric]>strong{
   display:block;
@@ -724,35 +772,6 @@
 #fca-mix .dlegend li>i{width:9px;height:9px;border-radius:3px;background:var(--c);grid-row:1/3}
 #fca-mix .donut .ctr span{font-size:10px}
 
-/* =====================================================================
-   چیدمان پیش‌فرض (fca-reference-grid) — با JS هم‌زمان با برگشت به پیش‌فرض
-   ===================================================================== */
-@container fca-dashboard (min-width:991px){
-  .fca-reference-grid{
-    grid-template-columns:repeat(6,minmax(0,1fr));
-    grid-auto-rows:minmax(96px,auto);
-    gap:14px;
-  }
-  .fca-reference-grid>[data-fca-tile=coverage]{grid-area:1 / 1}
-  .fca-reference-grid>[data-fca-tile=sales]{grid-area:1 / 2}
-  .fca-reference-grid>[data-fca-tile=cost]{grid-area:1 / 3}
-  .fca-reference-grid>[data-fca-tile=quantity]{grid-area:1 / 4}
-  .fca-reference-grid>[data-fca-tile=channels]{grid-area:1 / 5 / 3 / 7}
-  .fca-reference-grid>[data-fca-tile=pc1]{grid-area:2 / 1}
-  .fca-reference-grid>[data-fca-tile=sales-change]{grid-area:2 / 2}
-  .fca-reference-grid>[data-fca-tile=cost-change]{grid-area:2 / 3}
-  .fca-reference-grid>[data-fca-tile=margin-change]{grid-area:2 / 4}
-  .fca-reference-grid>[data-fca-tile=waterfall]{grid-area:3 / 1 / 4 / 3}
-  .fca-reference-grid>[data-fca-tile=headline]{grid-area:3 / 3 / 4 / 5}
-  .fca-reference-grid>[data-fca-tile=mix]{grid-area:3 / 5 / 4 / 7}
-  .fca-reference-grid>[data-fca-tile=finance-trend]{grid-area:4 / 1 / 5 / 3}
-  .fca-reference-grid>[data-fca-tile=bridge]{grid-area:4 / 3 / 5 / 5}
-  .fca-reference-grid>[data-fca-tile=food-trend]{grid-area:4 / 5 / 5 / 7}
-  .fca-reference-grid>[data-fca-tile=ingredients]{grid-area:5 / 1 / 6 / 7}
-  .fca-reference-grid>[data-fca-tile=notes]{grid-area:6 / 1 / 7 / 7}
-  .fca-reference-grid>.fca-kpi{display:flex;flex-direction:column;justify-content:center;padding:12px 14px}
-}
-
 /* ---------- واکنش‌گرا ---------- */
 @container fca-dashboard (max-width:1080px){
   .fca-fgroup-scope .fca-frow{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -790,6 +809,11 @@
   }
   .fca-filter-toggle[aria-expanded=true]::after{transform:rotate(225deg)}
   .fca-filter-toggle[aria-expanded=false]+.fca-filter-fields{display:none}
+  .fca-layout{grid-template-columns:minmax(0,1fr)}
+  .fca .fca-kpi-half{padding:0 10px}
+  .fca .fca-kpi-half [data-fca-metric]{gap:6px}
+  .fca .fca-kpi-half [data-fca-metric]>strong{font-size:13px}
+  .fca .fca-kpi-half .fca-metric-label{font-size:10.5px}
   .fca-hero{padding:14px 12px}
   .fca-headline-value{width:110px}
   .fca-kpi{padding:11px 12px;min-height:96px}
