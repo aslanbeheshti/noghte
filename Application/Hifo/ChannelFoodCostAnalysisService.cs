@@ -32,6 +32,9 @@ public sealed record ChannelFoodCostDishEffect(int PfaId, string Title, string C
 
 public sealed record ChannelFoodCostChannelOption(string ChannelKey, string ChannelLabel);
 
+/// <summary>مارجین PC1 هر برند در دورهٔ گزارش (برای نمودار ترکیب مارجین برند).</summary>
+public sealed record ChannelFoodCostBrandMargin(int? BrandId, string Title, decimal Margin, decimal CoveredNet, decimal? MarginPct);
+
 /// <summary>فروش هر شعبه در دورهٔ گزارش (برای نمودار ترکیب فروش شعب).</summary>
 public sealed record ChannelFoodCostBranchSales(int? BranchId, string Title, decimal NetSales, decimal CoveredNet,
     decimal Quantity, decimal? CoveragePct);
@@ -41,7 +44,8 @@ public sealed record ChannelFoodCostAnalysis(ChannelFoodCostPeriod Base, Channel
     IReadOnlyList<ChannelFoodCostTrend> Trend, ChannelFoodCostEffects Effects,
     IReadOnlyList<ChannelFoodCostIngredient> Ingredients, IReadOnlyList<string> Warnings,
     IReadOnlyList<ChannelFoodCostBrandOption> BrandOptions, IReadOnlyList<ChannelFoodCostMenuOption> MenuOptions,
-    int Model, string? EvalDate, IReadOnlyList<ChannelFoodCostBranchSales> BranchSales);
+    int Model, string? EvalDate, IReadOnlyList<ChannelFoodCostBranchSales> BranchSales,
+    IReadOnlyList<ChannelFoodCostBrandMargin> BrandMargins);
 
 public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChannelSalesService channels)
 {
@@ -90,8 +94,27 @@ public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChann
         var branches = currentReport.BranchOptions.Concat(baselineReport.BranchOptions).DistinctBy(b => b.Id).ToList();
         var trend = Trend(currentReport, currentFacts, currentCovered);
         var branchSales = BranchSales(currentReport, currentFacts);
+        var brandMargins = BrandMargins(currentReport, currentFacts);
         return (new ChannelFoodCostAnalysis(baseline, current, branches, options, trend, effects, ingredients, warnings,
-            currentReport.BrandOptions, currentReport.MenuOptions, currentReport.Model, currentReport.EvalDate, branchSales), null);
+            currentReport.BrandOptions, currentReport.MenuOptions, currentReport.Model, currentReport.EvalDate, branchSales, brandMargins), null);
+    }
+
+    /// <summary>مارجین PC1 هر برند؛ مارجین = فروش پوشش‌دار − بهای غذا − بهای بسته‌بندی.</summary>
+    private static List<ChannelFoodCostBrandMargin> BrandMargins(ChannelFoodCostResult report, List<ChannelFoodCostFact> facts)
+    {
+        var titles = report.BrandOptions.ToDictionary(b => b.Id, b => b.Title);
+        return facts.Where(f => f.Covered).GroupBy(f => f.BrandId)
+            .Select(g =>
+            {
+                var covered = g.Sum(f => f.NetSales);
+                var margin = covered - g.Sum(f => f.Quantity * f.UnitFood) - g.Sum(f => f.Quantity * f.UnitPackaging);
+                return new ChannelFoodCostBrandMargin(g.Key,
+                    g.Key is int id && titles.TryGetValue(id, out var title) ? title : "بدون برند",
+                    margin, covered, Percent(margin, covered));
+            })
+            .Where(row => row.Margin > 0)
+            .OrderByDescending(row => row.Margin)
+            .ToList();
     }
 
     /// <summary>فروش هر شعبه در دورهٔ گزارش؛ فروش پوشش‌دار یعنی بخشی که بهای معتبر دارد.</summary>

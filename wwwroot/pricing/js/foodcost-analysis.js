@@ -318,30 +318,37 @@
         'در اقلام قابل مقایسه، سهم افزایشی نرم ثبت نشد.') + '</p>';
   }
 
+  /** پل تغییر: همان شکل میله‌ای آبشار، با ستون‌های پویا. */
   function renderBridge(r) {
     var host = $('#fca-bridge'), e = r.effects;
     if (r.base.foodCostPct == null || r.current.foodCostPct == null) {
       empty(host, 'برای مقایسه، هر دو بازه به فروش و بهای پوشش‌دار نیاز دارند.');
       return;
     }
-    var rows = [{ label: 'فودکاست مبنا', from: 0, to: r.base.foodCostPct, text: pct(r.base.foodCostPct) }];
+    var stages = [{ label: 'فودکاست مبنا', start: 0, end: r.base.foodCostPct, text: pct(r.base.foodCostPct), total: true }];
     var at = r.base.foodCostPct;
-    var changes = e.attributionAvailable ? [['اثر نرم مواد', e.normPct], ['اثر نرخ مواد', e.ratePct], ['سایر عوامل', e.otherPct]] : [['تغییر کل', e.deltaPct]];
+    var changes = e.attributionAvailable
+      ? [['اثر نرم', e.normPct], ['اثر نرخ', e.ratePct], ['سایر', e.otherPct]]
+      : [['تغییر کل', e.deltaPct]];
     changes.forEach(function (entry) {
       if (entry[1] == null) return;
-      rows.push({ label: entry[0], from: at, to: at + entry[1], text: pp(entry[1]), delta: entry[1] });
+      stages.push({ label: entry[0], start: at, end: at + entry[1], amount: entry[1], text: pp(entry[1]) });
       at += entry[1];
     });
-    rows.push({ label: 'فودکاست گزارش', from: 0, to: r.current.foodCostPct, text: pct(r.current.foodCostPct) });
-    var endpoints = rows.flatMap(function (row) { return [row.from, row.to]; });
-    var lo = Math.min.apply(null, endpoints), span = Math.max.apply(null, endpoints) - lo || 1;
-    host.innerHTML = '<div class="fca-bridge" aria-label="تغییر فودکاست از بازهٔ مبنا تا گزارش">' + rows.map(function (row) {
-      var left = 100 * (Math.min(row.from, row.to) - lo) / span;
-      var width = 100 * Math.abs(row.to - row.from) / span;
-      var bar = row.delta > 0 ? 'fca-loss' : row.delta < 0 ? 'fca-gain' : '';
-      return '<div class="fca-bridge-row"><span>' + esc(row.label) + '</span><span class="fca-track" aria-hidden="true"><i class="' + bar +
-        '" style="left:' + left.toFixed(2) + '%;width:' + width.toFixed(2) + '%"></i></span><bdi class="' + signClass(row.delta) + '">' + esc(row.text) + '</bdi></div>';
-    }).join('') + '</div>';
+    stages.push({ label: 'فودکاست گزارش', start: 0, end: r.current.foodCostPct, text: pct(r.current.foodCostPct), total: true });
+
+    var levels = stages.flatMap(function (stage) { return [0, stage.start, stage.end]; });
+    var low = Math.min.apply(null, levels), range = Math.max.apply(null, levels) - low || 1;
+    function height(value) { return ((value - low) / range * 100).toFixed(6) + '%'; }
+
+    host.innerHTML = '<ol class="fca-waterfall" aria-label="پل تغییر فودکاست از بازه مبنا تا گزارش" style="--zero:' + height(0) +
+      ';grid-template-columns:repeat(' + stages.length + ',minmax(0,1fr))">' +
+      stages.map(function (stage) {
+        var tone = stage.total ? '' : stage.amount < 0 ? 'fca-wf-credit' : 'fca-wf-loss';
+        return '<li class="' + tone + '"><div class="fca-wf-plot" aria-hidden="true" style="--start:' +
+          height(Math.min(stage.start, stage.end)) + ';--end:' + height(Math.max(stage.start, stage.end)) + ';--next:' + height(stage.end) +
+          '"><i></i><em class="fca-wf-pct">' + esc(stage.text) + '</em></div><span>' + esc(stage.label) + '</span></li>';
+      }).join('') + '</ol>';
   }
 
   function renderMargin(r) {
@@ -372,24 +379,8 @@
       }).join('') + '</ol>';
   }
 
-  function channelRows(r) {
-    var channels = new Map();
-    [r.base.channels || [], r.current.channels || []].forEach(function (rows, i) {
-      rows.forEach(function (row) {
-        if (!channels.has(row.channelKey)) channels.set(row.channelKey, { label: row.channelLabel, base: null, current: null });
-        channels.get(row.channelKey)[i ? 'current' : 'base'] = row;
-      });
-    });
-    return Array.from(channels.values()).sort(function (a, b) { return (b.current?.netSales || 0) - (a.current?.netSales || 0); });
-  }
-
-  function pc1PctOf(row) {
-    if (!row || row.margin == null || !(row.coveredNet > 0)) return null;
-    return row.margin / row.coveredNet * 100;
-  }
-
-  function renderChannels(r, palette) {
-    var rows = channelRows(r), host = $('#fca-channels');
+  /** دونات‌ها: ترکیب فروش کانال‌ها، ترکیب فروش شعب و ترکیب مارجین برند. */
+  function renderMix(r, palette) {
     var items = (r.current.channels || []).filter(function (c) { return c.netSales > 0; }).map(function (c, i) {
       return { label: c.channelLabel, value: c.netSales, color: palette[i % palette.length] };
     });
@@ -397,55 +388,27 @@
       fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم کانال‌ها از فروش خالص مثبت' });
     else empty($('#fca-mix'), 'فروش مثبت کانالی برای این بازه ثبت نشده است.');
 
-    // ترکیب فروش شعب: سهم هر شعبه از فروش خالص دورهٔ گزارش
-    var branchHost = $('#fca-branch-mix');
     var branchItems = (r.branchSales || []).filter(function (row) { return row.netSales > 0; }).map(function (row, i) {
       return { label: row.title, value: row.netSales, color: palette[i % palette.length] };
     });
-    if (branchItems.length > 1 || (branchItems.length === 1 && branchItems[0].label)) {
-      UI.donut(branchHost, {
+    if (branchItems.length) {
+      UI.donut($('#fca-branch-mix'), {
         items: branchItems,
         center: { value: compactCash(branchItems.reduce(function (sum, row) { return sum + row.value; }, 0)), label: 'فروش شعب' },
         fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم شعب از فروش خالص'
       });
-    } else empty(branchHost, 'برای این بازه فروش شعبه‌ای ثبت نشده است.');
-    if (!rows.length) { empty(host, 'گزارشی برای کانال‌های این بازه پیدا نشد.'); return; }
-    host.innerHTML = channelColumns(rows) + '<details class="fca-channel-values"><summary>جدول مارجین PC1 کانال‌ها</summary>' +
-      '<div class="fca-channel-table-wrap"><table class="fca-channel-table"><thead><tr><th scope="col">کانال</th><th scope="col">مبنا</th><th scope="col">گزارش</th><th scope="col" title="تغییر درصد">تغییر</th><th scope="col">مارجین گزارش</th></tr></thead><tbody>' +
-      rows.map(function (row) {
-        var basePct = pc1PctOf(row.base), curPct = pc1PctOf(row.current);
-        var delta = difference(curPct, basePct);
-        return '<tr><th scope="row">' + esc(row.label) + '</th><td><bdi>' + esc(pct(basePct)) + '</bdi></td><td><bdi>' + esc(pct(curPct)) +
-          '</bdi></td><td><bdi class="' + signClass(delta) + '">' + esc(signed(delta)) + '</bdi></td><td><bdi title="' + esc(cash(row.current?.margin)) + '">' + esc(compactCash(row.current?.margin)) + '</bdi></td></tr>';
-      }).join('') + '</tbody></table></div></details>';
-  }
+    } else empty($('#fca-branch-mix'), 'برای این بازه فروش شعبه‌ای ثبت نشده است.');
 
-  function channelColumns(rows) {
-    var values = rows.flatMap(function (row) { return [pc1PctOf(row.base), pc1PctOf(row.current)]; })
-      .filter(function (value) { return value != null; });
-    if (!values.length) return '';
-    var low = Math.min(0, Math.floor(Math.min(...values) / 20) * 20);
-    var high = Math.max(20, Math.ceil(Math.max(...values) / 20) * 20);
-    function height(value) { return (value - low) * 100 / (high - low); }
-    var axis = Array.from({ length: 5 }, function (_, i) {
-      return '<span class="fca-column-guide" style="--y:' + i * 25 + '%"><bdi>' + esc(pct(low + (high - low) * i / 4)) + '</bdi></span>';
-    }).join('');
-    var columns = rows.map(function (row) {
-      var bars = [pc1PctOf(row.base), pc1PctOf(row.current)].map(function (value, i) {
-        if (value == null) return '';
-        return '<i class="fca-column-bar" data-period="' + (i ? 'current' : 'base') + '" title="' +
-          esc((i ? 'گزارش ' : 'مبنا ') + row.label + '، مارجین PC1 ' + pct(value)) + '" style="--y:' +
-          height(Math.min(0, value)) + '%;--bar-height:' + Math.abs(height(value) - height(0)) + '%">' +
-          '<em class="fca-column-value">' + esc(pct(value)) + '</em></i>';
-      }).join('');
-      return '<div class="fca-column-group">' + bars + '</div>';
-    }).join('');
-    return '<div class="fca-chart-key"><span>گزارش</span><span>مبنا</span></div>' +
-      '<div class="fca-columns-scroll" aria-hidden="true">' +
-      '<div class="fca-columns" style="--groups:' + rows.length + ';--plot-min:' + Math.max(145, rows.length * 42) + 'px">' +
-      '<div class="fca-column-plot">' + axis + columns + '</div><div class="fca-column-labels">' + rows.map(function (row) {
-        return '<span title="' + esc(row.label) + '">' + esc(row.label) + '</span>';
-      }).join('') + '</div></div></div>';
+    var brandItems = (r.brandMargins || []).filter(function (row) { return row.margin > 0; }).map(function (row, i) {
+      return { label: row.title, value: row.margin, color: palette[(i + 3) % palette.length] };
+    });
+    if (brandItems.length) {
+      UI.donut($('#fca-brand-mix'), {
+        items: brandItems,
+        center: { value: compactCash(brandItems.reduce(function (sum, row) { return sum + row.value; }, 0)), label: 'مارجین برندها' },
+        fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم برندها از مارجین PC1'
+      });
+    } else empty($('#fca-brand-mix'), 'برای این بازه مارجین برندی ثبت نشده است.');
   }
 
   function trendChart(host, labels, series, format, title, unit) {
@@ -551,7 +514,7 @@
 
   function render(r) {
     $('#fca-results').hidden = false;
-    renderKpis(r); renderMargin(r); renderBridge(r); renderChannels(r, chartColors);
+    renderKpis(r); renderMargin(r); renderBridge(r); renderMix(r, chartColors);
     renderTrends(r, chartColors);
     renderMaterials(); renderNotes(r);
   }
