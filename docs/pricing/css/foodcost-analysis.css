@@ -74,10 +74,11 @@
 }
 .fca-filter-fields{
   display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr)) repeat(4,minmax(0,1.15fr)) minmax(84px,.9fr) auto;
+  grid-template-columns:repeat(4,minmax(0,1fr));
   align-items:end;gap:12px 12px;
 }
 .fca-filter-fields>.field{gap:6px;min-width:0}
+.fca-filter-fields>.btn.primary{grid-column:1/-1;justify-self:stretch}
 .fca .field>label,.fca-filter-label{
   font-size:11.5px;font-weight:700;color:var(--fca-ink-3);letter-spacing:.1px;
 }
@@ -371,10 +372,6 @@
   box-shadow:0 6px 14px -8px var(--wf-bar);
   transform-origin:bottom;
 }
-.fca-waterfall li:not(:last-child) .fca-wf-plot::after{
-  content:"";position:absolute;inset-inline-start:78%;width:44%;bottom:var(--next);
-  border-top:1.5px dashed var(--fca-line-2);
-}
 .fca-waterfall li>bdi{
   display:block;margin-top:4px;padding-inline:4px;
   color:var(--fca-ink);font-weight:800;font-size:11.5px;overflow-wrap:anywhere;
@@ -404,13 +401,6 @@
 }
 .fca-track .fca-loss{background:linear-gradient(90deg,#FFB48A,var(--warn-chart))}
 .fca-track .fca-gain{background:linear-gradient(90deg,#5ED9A8,var(--ok-chart))}
-.fca-track:has(.fca-loss,.fca-gain){height:8px;overflow:visible}
-.fca-track :is(.fca-loss,.fca-gain)::after{
-  content:"";position:absolute;left:50%;top:50%;
-  width:9px;height:9px;border-radius:50%;
-  background:currentColor;transform:translate(-50%,-50%);
-  box-shadow:0 0 0 3px #fff;
-}
 
 /* ---------- نمودار ستونی کانال ---------- */
 .fca-channel-values{margin-top:12px}
@@ -630,14 +620,16 @@
 }
 
 /* ---------- واکنش‌گرا ---------- */
-@container fca-dashboard (min-width:991px){
-  .fca-filter-fields:has(#fca-eval-field:not([hidden])){
-    grid-template-columns:repeat(4,minmax(0,1fr)) repeat(4,minmax(0,1.15fr)) minmax(84px,.9fr) minmax(100px,1fr) auto;
+@container fca-dashboard (min-width:1180px){
+  .fca-filter-fields{
+    grid-template-columns:repeat(4,minmax(0,1fr)) repeat(4,minmax(0,1.15fr)) minmax(96px,.9fr) auto;
   }
+  .fca-filter-fields:has(#fca-eval-field:not([hidden])){
+    grid-template-columns:repeat(4,minmax(0,1fr)) repeat(4,minmax(0,1.15fr)) minmax(96px,.9fr) minmax(110px,1fr) auto;
+  }
+  .fca-filter-fields>.btn.primary{grid-column:auto}
 }
 @container fca-dashboard (max-width:990px){
-  .fca-filter-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .fca-filters .btn.primary{grid-column:1/-1;justify-self:stretch}
   .fca-layout{grid-template-columns:repeat(6,minmax(0,1fr))}
   .fca-layout>[data-size=small],.fca-layout>[data-size=third]{grid-column:span 2}
   .fca-layout>[data-size=half]{grid-column:span 3}
@@ -645,6 +637,7 @@
   .fca-loading{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container fca-dashboard (max-width:690px){
+  .fca-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fca-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fca-layout>[data-size=small]{grid-column:span 1}
   .fca-layout>[data-size=third],.fca-layout>[data-size=half]{grid-column:1/-1}
