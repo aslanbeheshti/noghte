@@ -1,0 +1,846 @@
+/* =====================================================================
+   داشبورد «تحلیل تغییر فودکاست» — استایل‌ها
+   هم‌راستا با سیستم طراحی davur (بنفش #5B4CF0، سطح سفید، شعاع ۱۸px).
+   همهٔ رنگ‌ها از توکن‌های مشترک می‌آیند؛ اینجا فقط چند نام محلی اضافه می‌شود.
+   قرارداد با foodcost-analysis.js: کلاس‌های fca-* و شناسه‌های #fca-* حفظ می‌شوند.
+   ===================================================================== */
+.fca{
+  /* نام‌های محلی روی توکن‌های davur */
+  --fca-surface:var(--surface);
+  --fca-surface-2:var(--surface-2);
+  --fca-surface-3:var(--surface-3);
+  --fca-line:var(--line);
+  --fca-line-2:var(--line-2);
+  --fca-ink:var(--ink);
+  --fca-ink-2:var(--ink-2);
+  --fca-ink-3:var(--ink-3);
+  --fca-accent:var(--primary);
+  --fca-accent-soft:var(--primary-tint);
+  --fca-accent-ink:var(--primary-ink);
+  --fca-positive:var(--danger);
+  --fca-negative:var(--ok);
+  --fca-amber:#B4690E;
+  --fca-amber-soft:#FFF6E8;
+  --fca-amber-line:#F6DFBC;
+  --fca-radius:16px;
+  --fca-radius-sm:11px;
+  --fca-shadow:0 1px 2px rgba(29,27,50,.05), 0 10px 30px -18px rgba(91,76,240,.28);
+  --fca-shadow-hover:0 2px 4px rgba(29,27,50,.06), 0 16px 38px -20px rgba(91,76,240,.40);
+
+  container:fca-dashboard / inline-size;
+  color:var(--fca-ink);
+  color-scheme:light;
+  font-family:"Vazirmatn",Arial,Tahoma,sans-serif;
+  font-variant-numeric:tabular-nums;
+  padding:4px 0 28px;
+  background:none;
+}
+/* پس‌زمینهٔ صفحه: هالهٔ ملایم بنفش، هم‌خانوادهٔ بقیهٔ پنل */
+.app:has(#v-foodcost-analysis.on) .content{
+  background:
+    radial-gradient(1100px 460px at 88% -12%, rgba(91,76,240,.075), transparent 62%),
+    radial-gradient(900px 420px at 4% 8%, rgba(139,124,246,.055), transparent 60%),
+    var(--bg);
+}
+.fca :focus-visible{outline:2px solid var(--fca-accent);outline-offset:2px;border-radius:6px}
+.fca-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---------- سربرگ صفحه ---------- */
+.fca .page-head{margin-bottom:14px}
+.fca .page-head h1{font-size:22px;letter-spacing:-.3px;font-weight:800}
+.fca .page-head .sub{font-size:12.5px;color:var(--fca-ink-3);margin-top:2px}
+.fca .ph-ic{
+  width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
+  background:linear-gradient(140deg,var(--primary-3),var(--primary));
+  color:#fff;font-size:20px;
+  box-shadow:0 8px 20px -10px rgba(91,76,240,.75);
+}
+
+/* ---------- نوار فیلتر ---------- */
+/* یک کارت، یک ردیف: همه فیلترها کنار هم و دکمه در انتها. */
+.fca-filters{
+  position:relative;
+  display:block;
+  margin-bottom:16px;
+  padding:14px 16px;
+  border:1px solid var(--fca-line);
+  border-radius:var(--fca-radius);
+  background:var(--surface);
+  box-shadow:var(--fca-shadow);
+}
+.fca-filter-toggle{display:none}
+.fca-filters::before{
+  content:"";position:absolute;inset-inline:16px;top:0;height:2px;border-radius:0 0 3px 3px;
+  background:linear-gradient(90deg,var(--primary-3),var(--primary),var(--primary-3));
+  opacity:.55;
+}
+.fca-filter-fields{
+  display:flex;
+  flex-wrap:nowrap;
+  align-items:flex-end;
+  gap:10px;
+  height:auto;
+  min-height:0;
+}
+/* هر فیلد یک ستون هم‌ارتفاع ۴۲px؛ هیچ خط دومی ساخته نمی‌شود. */
+.fca-filter-fields>.field{
+  flex:1 1 0;min-width:0;min-height:0;gap:5px;
+  justify-content:flex-end;
+}
+.fca-filter-fields>.fca-fperiod{flex:1.45 1 0}
+.fca-filter-fields>.fca-model-field{flex:.75 1 0}
+.fca-filter-fields>.fca-eval-field{flex:.85 1 0}
+.fca-filter-fields>.fca-run-btn{flex:0 0 auto;height:42px;padding-inline:18px}
+.fca-fperiod .fca-fgroup{display:block;height:42px}
+.fca-fperiod .fca-fgroup[hidden]{display:none}
+.fca-fgroup-title{display:none}
+
+/* دکمه انتخاب دوره */
+.fca-range-btn{
+  display:flex;align-items:center;gap:8px;
+  width:100%;height:42px;padding:0 12px;
+  border:1px solid var(--fca-line-2);border-radius:var(--fca-radius-sm);
+  background:var(--surface);color:var(--fca-ink);
+  font:inherit;font-size:12.5px;font-weight:700;
+  cursor:pointer;text-align:start;
+  transition:border-color .15s, box-shadow .15s, background .15s;
+}
+.fca-range-btn:hover{border-color:#C9C5EA;background:#FDFDFF}
+.fca-range-btn:focus-visible,
+.fca-range-btn[aria-expanded=true]{border-color:var(--fca-accent);box-shadow:0 0 0 3px var(--fca-accent-soft);outline:none}
+.fca-range-btn>i:first-child{color:var(--fca-accent-ink);font-size:16px;flex:none}
+.fca-range-btn .fca-range-caret{margin-inline-start:auto;color:var(--fca-ink-3);font-size:15px;flex:none;transition:transform .16s}
+.fca-range-btn[aria-expanded=true] .fca-range-caret{transform:rotate(180deg)}
+.fca-range-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fca-range-btn.is-empty .fca-range-text{color:var(--fca-ink-3);font-weight:600}
+
+/* ظاهر جعبه‌های فیلتر */
+.fca-filter-fields input.jdate,
+.fca-filter-fields select,
+.fca-filter-fields .fca-choice summary{
+  box-sizing:border-box;width:100%;height:42px;min-height:42px;
+  border:1px solid var(--fca-line-2);border-radius:var(--fca-radius-sm);
+  background:var(--surface);color:var(--fca-ink);font-size:12.5px;font-weight:600;
+  padding:6px 11px;transition:border-color .15s, box-shadow .15s, background .15s;
+}
+.fca-filter-fields input.jdate{font-variant-numeric:tabular-nums}
+.fca-filter-fields input.jdate:hover,
+.fca-filter-fields select:hover,
+.fca-filter-fields .fca-choice summary:hover{border-color:#C9C5EA;background:#FDFDFF}
+.fca-filter-fields input.jdate:focus,
+.fca-filter-fields select:focus,
+.fca-filter-fields .fca-choice[open] summary{
+  border-color:var(--fca-accent);box-shadow:0 0 0 3px var(--fca-accent-soft);outline:none;
+}
+.fca-filter-fields .field>label,
+.fca-filter-fields .fca-filter-label{
+  font-size:11.5px;font-weight:700;color:var(--fca-ink-3);letter-spacing:.1px;
+}
+.fca-filter-fields .field:focus-within>.fca-filter-label{color:var(--fca-accent-ink)}
+
+/* انتخاب چندتایی */
+.fca-choice{position:relative;min-width:0}
+/* app.css به .hf-ms مقدار flex:0 1 220px می‌دهد؛ داخل .field که ستونی است این
+   به ارتفاع ۲۲۰px تبدیل می‌شد و فضای خالی بزرگ می‌ساخت. */
+.fca-filter-fields .fca-choice{flex:none;height:42px;align-self:stretch}
+.fca-choice summary{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  cursor:pointer;list-style:none;font-weight:600;
+}
+.fca-choice summary::-webkit-details-marker{display:none}
+.fca-choice summary span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fca-choice summary::after{
+  content:"";flex:none;width:7px;height:7px;margin-inline-end:2px;
+  border-inline-end:1.6px solid var(--fca-ink-3);border-bottom:1.6px solid var(--fca-ink-3);
+  transform:rotate(45deg) translateY(-1px);transition:transform .16s;
+}
+/* باز شدن: ۹۰ درجه پادساعتگرد، فلش رو به پایین */
+.fca-choice[open] summary::after{transform:rotate(-45deg) translateY(1px)}
+.fca-choice .fca-choice-list{
+  position:absolute;z-index:40;inset-block-start:calc(100% + 6px);inset-inline-start:0;
+  width:clamp(190px,26vw,280px);max-height:300px;overflow:auto;
+  padding:7px;border:1px solid var(--fca-line);border-radius:14px;background:#fff;
+  box-shadow:0 18px 44px -18px rgba(29,27,50,.34), 0 2px 6px rgba(29,27,50,.06);
+}
+#fca-menu .fca-choice-list{inset-inline-start:auto;inset-inline-end:0}
+.fca-choice-list label{
+  display:flex;align-items:center;gap:9px;
+  padding:8px 10px;border-radius:9px;cursor:pointer;
+  white-space:normal;overflow-wrap:anywhere;font-size:12.5px;line-height:1.6;
+  transition:background .12s;
+}
+.fca-choice-list label:hover{background:var(--fca-surface-2)}
+.fca-choice-list label>input[type=checkbox]{
+  width:15px;height:15px;min-height:0;flex:none;margin:0;
+  accent-color:var(--fca-accent);cursor:pointer;
+}
+.fca-choice-list label:has(input:checked){background:var(--fca-accent-soft);color:var(--fca-accent-ink);font-weight:600}
+.fca-choice-search{
+  width:100%;min-height:34px;padding:5px 10px;margin-bottom:4px;font-size:12px;
+  border:1px solid var(--fca-line-2);border-radius:9px;background:var(--fca-surface-2);
+}
+.fca-choice-search:focus{background:#fff;border-color:var(--fca-accent);outline:none}
+.fca-choice-group{padding:8px 10px 3px;color:var(--fca-ink-3);font-size:11px;font-weight:800;letter-spacing:.2px}
+.fca-choice-empty{margin:6px 8px;color:var(--fca-ink-3);font-size:11.5px}
+.fca-choice-section{display:contents}
+
+/* دکمه‌ها */
+.fca .btn{box-shadow:none}
+.fca .btn.primary{
+  height:42px;padding-inline:20px;border-radius:var(--fca-radius-sm);
+  font-weight:700;letter-spacing:.1px;
+  background:linear-gradient(180deg,var(--primary),var(--primary-2));
+  border-color:transparent;color:#fff;
+  box-shadow:0 8px 18px -10px rgba(91,76,240,.85);
+  transition:transform .14s, box-shadow .16s, filter .16s;
+}
+.fca .btn.primary:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 12px 24px -12px rgba(91,76,240,.95)}
+.fca .btn.primary:active:not(:disabled){transform:translateY(1px)}
+.fca .btn.primary:disabled{opacity:.55;box-shadow:none;cursor:not-allowed}
+/* دکمهٔ اعمال فیلتر: همان ظاهر دکمهٔ اصلی، در انتهای ردیف */
+.fca .fca-run-btn{height:42px;padding-inline:18px;border-radius:var(--fca-radius-sm);gap:7px;font-size:12.5px}
+.fca .btn.ghost,.fca .btn.soft{height:34px;border-radius:9px;font-size:12px}
+.fca-model2-run{margin-bottom:14px}
+
+/* وضعیت گزارش */
+.fca-status{
+  display:flex;align-items:center;gap:8px;
+  margin:0 0 12px;padding:8px 13px;
+  border:1px solid var(--fca-line);border-radius:12px;
+  background:var(--surface);box-shadow:0 1px 2px rgba(29,27,50,.03);
+  color:var(--fca-ink-2);font-size:11.5px;font-weight:600;line-height:1.7;
+}
+.fca-status::before{
+  content:"";flex:none;width:7px;height:7px;border-radius:50%;
+  background:var(--primary);box-shadow:0 0 0 3px var(--primary-tint);
+}
+.fca-status:empty{display:none}
+
+/* ---------- بارگذاری ---------- */
+.fca-loading{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.fca-loading>div{
+  min-height:104px;border:1px solid var(--fca-line);border-radius:var(--fca-radius);
+  background:linear-gradient(110deg,#F3F3FA 30%,#FAFAFF 45%,#F3F3FA 60%) 0 0/220% 100%;
+}
+
+/* ---------- تقویم شمسی (فقط در این داشبورد) ---------- */
+.jdp.fca-jdp{
+  width:300px;padding:12px;border-radius:16px;
+  border:1px solid var(--line);
+  background:#fff;
+  box-shadow:0 24px 56px -22px rgba(29,27,50,.38), 0 2px 8px rgba(29,27,50,.06);
+  font-family:"Vazirmatn",Arial,Tahoma,sans-serif;
+}
+.fca-jdp .hd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.fca-jdp .hd b{
+  display:flex;align-items:baseline;gap:6px;justify-content:center;
+  font-size:13.5px;font-weight:800;color:var(--ink);letter-spacing:-.1px;
+}
+.fca-jdp .hd b span{
+  font-size:11.5px;font-weight:700;color:var(--primary-ink);
+  background:var(--primary-tint);border-radius:999px;padding:1px 8px;
+}
+.fca-jdp .hd .nav{display:flex;gap:2px}
+.fca-jdp .hd .nav button{
+  display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;
+  background:transparent;color:var(--ink-2);font-size:15px;cursor:pointer;
+  transition:background .14s,color .14s;
+}
+.fca-jdp .hd .nav button:hover{background:var(--primary-tint);color:var(--primary-ink)}
+.fca-jdp .g{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;
+  border-top:1px solid var(--line);padding-top:6px;
+}
+.fca-jdp .g span{
+  font-size:10.5px;font-weight:800;color:var(--ink-3);padding:4px 0 6px;
+}
+.fca-jdp .g .blank{visibility:hidden}
+.fca-jdp .g button{
+  position:relative;border:0;background:transparent;height:34px;border-radius:10px;
+  font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;
+  font-variant-numeric:tabular-nums;transition:background .13s,color .13s,box-shadow .13s;
+}
+.fca-jdp .g button:hover{background:var(--primary-tint);color:var(--primary-ink)}
+.fca-jdp .g button.fri{color:#C2414B}
+.fca-jdp .g button.today{box-shadow:inset 0 0 0 1.5px var(--primary);font-weight:800;color:var(--primary-ink)}
+.fca-jdp .g button.sel{
+  background:linear-gradient(160deg,var(--primary),var(--primary-2));color:#fff;
+  box-shadow:0 6px 14px -8px rgba(91,76,240,.9);
+}
+.fca-jdp .g button.sel:hover{background:linear-gradient(160deg,var(--primary),var(--primary-2));color:#fff}
+.fca-jdp .ft{
+  display:flex;justify-content:space-between;gap:8px;
+  margin-top:8px;padding-top:8px;border-top:1px solid var(--line);
+}
+.fca-jdp .ft .btn{min-height:32px;height:32px;border-radius:9px;font-size:11.5px;padding-inline:12px}
+
+/* ---------- شبکهٔ کارت‌ها ---------- */
+.fca-layout{
+  display:grid;grid-template-columns:repeat(30,minmax(0,1fr));
+  gap:14px;align-items:stretch;grid-auto-rows:auto;
+}
+.fca-layout>*{min-width:0}
+.fca-layout>[data-size=small]{grid-column:span 6}
+.fca-layout>[data-size=third]{grid-column:span 10}
+.fca-layout>[data-size=half]{grid-column:span 15}
+.fca-layout>[data-size=full]{grid-column:1/-1}
+
+/* چیدمان پیش‌فرض: پنج جایگاه شش‌ستونه؛ بهای غذا و بسته‌بندی روی هم و هرکدام نصف ارتفاع. */
+@container fca-dashboard (min-width:991px){
+  .fca-reference-grid{grid-template-rows:auto auto}
+  .fca-reference-grid>[data-fca-tile=quantity]{grid-area:1 / 1 / 3 / 7}
+  .fca-reference-grid>[data-fca-tile=food-cost]{grid-area:1 / 7 / 2 / 13;align-self:stretch}
+  .fca-reference-grid>[data-fca-tile=packaging-cost]{grid-area:2 / 7 / 3 / 13;align-self:stretch}
+  .fca-reference-grid>[data-fca-tile=cost]{grid-area:1 / 13 / 3 / 19}
+  .fca-reference-grid>[data-fca-tile=sales]{grid-area:1 / 19 / 3 / 25}
+  .fca-reference-grid>[data-fca-tile=pc1]{grid-area:1 / 25 / 3 / 31}
+}
+.fca-kpi-half-card{min-height:0}
+.fca-kpi-half-card [data-fca-metric] .fca-metric-label{margin-bottom:4px}
+.fca-kpi-half-card .fca-kpi-compare{margin-top:6px;padding-top:6px}
+.fca-kpi-half-card .fca-cmp-delta{font-size:10.5px;padding:1px 6px}
+
+/* کارت پایه */
+.fca .card,
+.fca-kpi{
+  border:1px solid var(--fca-line);
+  border-radius:var(--fca-radius);
+  background:var(--surface);
+  box-shadow:var(--fca-shadow);
+  transition:box-shadow .18s, transform .18s, border-color .18s;
+}
+.fca .card:hover,
+.fca-kpi:hover{box-shadow:var(--fca-shadow-hover);border-color:#E2DFF6}
+
+/* ---------- کارت شاخص ---------- */
+.fca-kpi{
+  position:relative;overflow:hidden;
+  display:flex;flex-direction:column;
+  padding:12px 14px;min-height:104px;height:100%;
+}
+.fca-kpi::after{
+  content:"";position:absolute;inset-block:0;inset-inline-start:0;width:3px;
+  background:var(--fca-metric-accent,var(--fca-accent));
+  opacity:.85;
+}
+.fca [data-fca-tile=cost]{--fca-metric-accent:var(--warn-chart)}
+.fca [data-fca-tile=quantity]{--fca-metric-accent:var(--chart-4)}
+.fca [data-fca-tile=sales]{--fca-metric-accent:var(--chart-2)}
+.fca [data-fca-tile=pc1]{
+  --fca-metric-accent:#D8D4FF;
+  background:linear-gradient(155deg,var(--primary),var(--primary-2));
+  border-color:transparent;
+  box-shadow:0 14px 32px -18px rgba(91,76,240,.95);
+}
+.fca [data-fca-tile=pc1] [data-fca-metric] :is(span,strong,small,i,bdi){color:#fff}
+/* تگ مقایسه روی همهٔ کارت‌ها یکدست است؛ فقط متن کارت PC1 سفید می‌ماند. */
+.fca [data-fca-tile=pc1] .fca-cmp-delta{color:var(--ink)}
+.fca [data-fca-tile=pc1] .fca-cmp-delta em{color:inherit}
+.fca [data-fca-tile=pc1] .fca-cmp-delta.fca-good{color:var(--ok)}
+.fca [data-fca-tile=pc1] .fca-cmp-delta.fca-bad{color:var(--danger)}
+
+/* بدنهٔ کارت: مقدار اصلی */
+.fca-kpi-main{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:0;min-width:0}
+/* نوار مقایسه با مبنا: یکپارچه با کارت — پس‌زمینهٔ ملایم تا لبه‌های کارت کشیده می‌شود
+   و خط جداکننده از لبه تا لبه است، نه یک هالهٔ شناور جدا از قاب. */
+.fca-kpi-compare{
+  flex:0 0 auto;
+  margin:9px -14px -12px;padding:8px 14px 10px;
+  border-top:1px solid var(--fca-line);
+  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
+}
+.fca [data-fca-tile=pc1] .fca-kpi-compare{
+  border-top-color:rgba(255,255,255,.30);
+  background:rgba(255,255,255,.10);
+}
+.fca-kpi-compare[hidden]{display:none}
+
+[data-fca-metric]{display:flex;flex-direction:column;justify-content:center;flex:1 1 auto;min-width:0}
+[data-fca-metric] .fca-metric-label{
+  display:flex;align-items:center;gap:7px;
+  margin-bottom:6px;color:var(--fca-ink-3);font-size:11.5px;font-weight:700;min-width:0;
+}
+.fca-metric-label .ti{
+  display:grid;place-items:center;width:24px;height:24px;flex:none;
+  border-radius:8px;background:var(--fca-accent-soft);
+  color:var(--fca-accent-ink);font-size:14px;
+}
+.fca [data-fca-tile=pc1] .fca-metric-label .ti{background:rgba(255,255,255,.18);color:#fff}
+.fca [data-fca-tile=cost] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
+.fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
+.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:#E8F6FE;color:#12739A}
+.fca [data-fca-tile=food-cost]{--fca-metric-accent:var(--chart-5)}
+.fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:#FDECF4;color:#B0246B}
+.fca [data-fca-tile=packaging-cost]{--fca-metric-accent:var(--chart-6)}
+.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#5B4CF0}
+.fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+[data-fca-metric]>strong{
+  display:block;
+  font-size:clamp(17px,1.35vw,23px);line-height:1.3;font-weight:800;
+  letter-spacing:-.4px;overflow-wrap:anywhere;
+}
+[data-fca-metric]>small{
+  display:block;margin-top:5px;color:var(--fca-ink-3);font-size:11px;line-height:1.65;overflow-wrap:anywhere;
+}
+.fca [data-fca-tile=pc1] [data-fca-metric]>small{color:rgba(255,255,255,.84)}
+
+/* نوار پوشش بهای فروش (کارت کل فروش) */
+.fca-cov{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+.fca-cov-bar{
+  display:block;height:6px;border-radius:999px;background:var(--surface-3);
+  overflow:hidden;direction:ltr;
+}
+.fca-cov-bar>i{
+  display:block;height:100%;border-radius:999px;
+  background:linear-gradient(90deg,var(--chart-2),#7BDD9B);
+}
+.fca-cov-text{display:block;font-size:10.5px;line-height:1.55;color:var(--fca-ink-3);overflow-wrap:anywhere}
+.fca-cov-text bdi{font-weight:800;color:var(--fca-ink-2)}
+.fca-sales-cov{display:block;margin-top:4px;font-size:10.5px;color:var(--fca-ink-3)}
+.fca-sales-cov bdi{font-weight:800;color:var(--fca-ink-2)}
+
+/* مقایسه با مبنا (داخل کارت) */
+.fca-cmp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.fca-kpi-compare{overflow-wrap:anywhere}
+.fca-cmp-delta{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:2px 8px;border-radius:999px;
+  background:var(--fca-surface-2);
+  font-size:11.5px;font-weight:800;
+  font-variant-numeric:tabular-nums;
+}
+.fca-cmp-delta em{font-style:normal;font-size:10.5px;font-weight:700;opacity:.9}
+.fca-cmp-delta.fca-good{background:var(--ok-tint);color:var(--ok)}
+.fca-cmp-delta.fca-bad{background:var(--danger-tint);color:var(--danger)}
+.fca-cmp-note{font-size:10.5px;color:var(--fca-ink-3);white-space:nowrap}
+.fca-cmp-note bdi{font-weight:800}
+.fca-cmp-note .fca-good{color:var(--ok)}
+.fca-cmp-note .fca-bad{color:var(--danger)}
+
+/* ---------- کارت‌های نصف‌ارتفاع (بهای غذا / بسته‌بندی) ---------- */
+/* ---------- کارت دوتایی بهای غذا و بسته‌بندی ---------- */
+.fca .fca-kpi-split{
+  padding:0;overflow:hidden;
+  display:flex;flex-direction:column;min-height:0;
+}
+.fca .fca-kpi-split::after{display:none}
+.fca .fca-split-pair{
+  flex:1 1 auto;display:flex;flex-direction:column;gap:8px;
+  padding:10px 11px 11px;min-height:0;
+}
+.fca .fca-kpi-half{
+  flex:1 1 0;min-height:50px;
+  display:flex;flex-direction:column;justify-content:center;gap:2px;
+  padding:6px 10px;
+  border:1px solid var(--fca-line);border-radius:11px;background:var(--surface);
+  min-width:0;
+}
+.fca .fca-kpi-half [data-fca-metric]{
+  display:flex;flex-direction:row;align-items:center;justify-content:space-between;
+  gap:8px;width:100%;flex:0 0 auto;
+}
+.fca .fca-kpi-half .fca-metric-label{margin:0;font-size:10.5px;gap:5px;flex:1 1 auto}
+.fca .fca-kpi-half .fca-metric-label .ti{width:18px;height:18px;font-size:11px;border-radius:6px}
+.fca .fca-kpi-half [data-fca-metric]>strong{font-size:13.5px;letter-spacing:-.2px;white-space:nowrap;flex:none}
+.fca .fca-kpi-half small{display:none}
+.fca .fca-kpi-split .fca-kpi-compare{
+  margin:0;padding:7px 11px 9px;
+  border-top:1px solid var(--fca-line);
+  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
+}
+.fca-split-cmp{display:flex;flex-wrap:wrap;gap:5px 10px;min-width:0}
+.fca-half-delta{
+  display:flex;align-items:center;gap:5px;min-width:0;
+  font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;
+  padding-inline-start:23px;
+}
+.fca-half-delta em{font-style:normal;font-weight:700;opacity:.85}
+.fca-half-delta[hidden]{display:none}
+.fca-half-delta.fca-good{color:var(--ok)}
+.fca-half-delta.fca-bad{color:var(--danger)}
+
+/* ---------- شاخص‌های واحد ---------- */
+.fca [data-fca-tile=aiv]{--fca-metric-accent:var(--chart-2)}
+.fca [data-fca-tile=aicogs]{--fca-metric-accent:var(--warn-chart)}
+.fca [data-fca-tile=aipc1]{--fca-metric-accent:var(--primary)}
+.fca [data-fca-tile=aiv] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
+.fca [data-fca-tile=aicogs] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
+.fca [data-fca-tile=aipc1] .fca-metric-label .ti{background:var(--primary-tint);color:var(--primary-ink)}
+.fca [data-fca-tile=aiv] [data-fca-metric]>strong,
+.fca [data-fca-tile=aicogs] [data-fca-metric]>strong,
+.fca [data-fca-tile=aipc1] [data-fca-metric]>strong{font-size:clamp(16px,1.2vw,21px)}
+
+.fca-good{color:var(--ok)}
+.fca-bad{color:var(--danger)}
+
+.fca-up{color:var(--fca-positive);font-weight:700}
+.fca-down{color:var(--fca-negative);font-weight:700}
+
+/* ---------- کارت نمودار ---------- */
+.fca-chart-card{padding:0!important;overflow:hidden;display:flex;flex-direction:column;height:100%}
+.fca-chart-card>h2{
+  display:flex;align-items:center;gap:9px;min-width:0;
+  margin:0;padding:14px 16px 0;font-size:14px;font-weight:800;color:var(--fca-ink);
+  letter-spacing:-.1px;line-height:1.6;
+}
+.fca-chart-card>h2 .ti{
+  display:grid;place-items:center;width:27px;height:27px;flex:none;
+  border-radius:9px;background:var(--fca-accent-soft);
+  color:var(--fca-accent-ink);font-size:15px;
+}
+.fca-chart-card>h2::after{
+  content:"";flex:1;height:1px;margin-inline-start:6px;
+  background:linear-gradient(90deg,var(--fca-line),transparent);
+}
+.fca-chart-card h3{font-size:12px;margin:0 0 8px;color:var(--fca-ink-2);font-weight:700}
+.fca-chart-body{padding:12px 16px 16px;min-width:0;flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
+.fca-chart-card>.chart{flex:1 1 auto;min-height:0}
+.fca-layout>.fca-chart-card>.fca-chart-body{margin-block:auto}
+
+/* ---------- آبشار PC1 ---------- */
+.fca-waterfall{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  list-style:none;margin:0;padding:0;text-align:center;
+}
+.fca-waterfall li{color:var(--fca-ink-3);font-size:11px;font-weight:600;--wf-bar:var(--primary)}
+.fca-waterfall li:first-child{--wf-bar:var(--primary-3)}
+.fca-waterfall li.fca-wf-loss{--wf-bar:var(--warn-chart)}
+.fca-waterfall li.fca-wf-credit{--wf-bar:var(--ok-chart)}
+.fca-wf-plot{position:relative;height:clamp(86px,7.4vw,108px);margin:18px 0 9px}
+.fca-wf-plot::before{
+  content:"";position:absolute;inset-inline:0;bottom:var(--zero);
+  border-top:1px solid var(--fca-line-2);
+}
+.fca-wf-plot i{
+  position:absolute;inset-inline:22%;bottom:var(--start);
+  height:calc(var(--end) - var(--start));min-height:3px;
+  border-radius:6px 6px 3px 3px;
+  background:linear-gradient(180deg,var(--wf-bar),color-mix(in srgb,var(--wf-bar) 72%,#fff));
+  box-shadow:0 6px 14px -8px var(--wf-bar);
+  transform-origin:bottom;
+}
+/* درصد هر ستون روی خود میله */
+.fca-wf-plot{overflow:visible}
+.fca-wf-pct{
+  position:absolute;inset-inline:0;bottom:calc(var(--end) + 4px);
+  text-align:center;font-style:normal;
+  font-size:10.5px;font-weight:800;color:var(--fca-ink);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+  pointer-events:none;
+}
+.fca-wf-pct::after{content:""}
+.fca-waterfall li.fca-wf-loss .fca-wf-pct{color:var(--danger)}
+.fca-waterfall li:first-child .fca-wf-pct,
+.fca-waterfall li:last-child .fca-wf-pct{color:var(--fca-ink)}
+
+.fca-waterfall li>bdi{
+  display:block;margin-top:4px;padding-inline:4px;
+  color:var(--fca-ink);font-weight:800;font-size:11.5px;overflow-wrap:anywhere;
+}
+.fca-waterfall li.fca-wf-loss>bdi{color:var(--danger)}
+.fca-legend{
+  display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0 16px 14px;
+  list-style:none;font-size:11px;color:var(--fca-ink-3);
+}
+.fca-legend li{display:flex;align-items:center;gap:6px}
+.fca-legend i{width:9px;height:9px;border-radius:3px;background:var(--swatch)}
+
+/* ---------- پل تغییر ---------- */
+.fca-bridge{display:grid;gap:14px;padding-top:4px;flex:1 1 auto;align-content:center}
+.fca-bridge-row{
+  display:grid;grid-template-columns:minmax(88px,1.05fr) minmax(46px,1fr) minmax(74px,auto);
+  gap:9px;align-items:center;font-size:11.5px;color:var(--fca-ink-2);
+}
+.fca-bridge-row>span:first-child{overflow-wrap:anywhere;line-height:1.5}
+.fca-bridge-row>bdi{white-space:nowrap;text-align:end}
+.fca-track{
+  display:block;height:8px;border-radius:999px;
+  background:var(--fca-surface-3);position:relative;direction:ltr;overflow:hidden;
+}
+.fca-track i{
+  position:absolute;inset-block:0;border-radius:999px;
+  background:linear-gradient(90deg,var(--primary-3),var(--primary));
+  transform-origin:left;
+}
+.fca-track .fca-loss{background:linear-gradient(90deg,#FFB48A,var(--warn-chart))}
+.fca-track .fca-gain{background:linear-gradient(90deg,#5ED9A8,var(--ok-chart))}
+
+/* ---------- نمودار ستونی کانال ---------- */
+.fca-channel-values{margin-top:12px}
+.fca-channel-values>summary{
+  font-size:11.5px;color:var(--fca-ink-3);cursor:pointer;
+  padding:6px 2px;font-weight:600;
+}
+.fca-channel-values>summary:hover{color:var(--fca-accent-ink)}
+.fca-chart-key{
+  display:flex;justify-content:flex-end;gap:12px;margin:0 0 8px;
+  font-size:10.5px;color:var(--fca-ink-3);
+}
+.fca-chart-key span{display:flex;align-items:center;gap:5px}
+.fca-chart-key span::before{
+  content:"";width:10px;height:8px;border-radius:3px;
+  background:linear-gradient(180deg,var(--primary-3),var(--primary));
+}
+.fca-chart-key span+span::before{background:var(--surface-3)}
+.fca-columns-scroll{max-width:100%;overflow:auto;padding-bottom:2px}
+.fca-columns{padding-inline-end:46px;padding-top:10px;min-width:calc(var(--plot-min) + 46px)}
+.fca-column-plot,.fca-column-labels{display:grid;grid-template-columns:repeat(var(--groups),minmax(0,1fr));direction:ltr}
+.fca-column-plot{position:relative;height:150px;margin-top:16px;border-inline-end:1px solid var(--fca-line-2)}
+.fca-column-guide{position:absolute;inset-inline:0;bottom:var(--y);border-top:1px dashed var(--fca-line-2);pointer-events:none}
+.fca-column-guide bdi{
+  position:absolute;right:calc(100% + 7px);top:-8px;white-space:nowrap;text-align:end;
+  font-size:9.5px;color:var(--fca-ink-3);font-variant-numeric:tabular-nums;
+}
+.fca-column-group{position:relative;min-width:0}
+.fca-column-bar{
+  position:absolute;bottom:var(--y);height:var(--bar-height);
+  width:26%;min-height:2px;inset-inline-start:18%;
+  border-radius:5px 5px 2px 2px;
+  background:var(--surface-3);
+  transform-origin:bottom;
+  transition:filter .15s;
+}
+.fca-column-bar[data-period=current]{
+  inset-inline-start:48%;
+  background:linear-gradient(180deg,var(--primary-3),var(--primary));
+  box-shadow:0 6px 14px -9px rgba(91,76,240,.9);
+}
+.fca-column-group:hover .fca-column-bar{filter:brightness(1.06)}
+/* عدد هر ستون بالای خودش */
+.fca-column-value{
+  position:absolute;inset-inline:0;bottom:calc(100% + 3px);
+  text-align:center;font-style:normal;white-space:nowrap;
+  font-size:9.5px;font-weight:800;color:var(--fca-ink-2);
+  font-variant-numeric:tabular-nums;
+  transform:translateX(0);pointer-events:none;
+}
+.fca-column-bar[data-period=current] .fca-column-value{color:var(--fca-accent-ink)}
+.fca-column-labels span{
+  direction:rtl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
+  padding:6px 2px 0;color:var(--fca-ink-3);font-size:9.5px;font-weight:600;
+}
+
+/* ---------- جدول‌ها ---------- */
+.fca-channel-table,.fca-material-table{
+  width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;
+}
+.fca-channel-table th,.fca-channel-table td{padding:9px 6px;text-align:start}
+.fca-channel-table thead th,
+.fca-material-table thead th{
+  position:sticky;top:0;z-index:1;
+  background:var(--fca-surface-2);
+  color:var(--fca-ink-3);font-size:10.5px;font-weight:800;letter-spacing:.15px;
+  border-bottom:1px solid var(--fca-line);
+}
+.fca-channel-table thead th:first-child,
+.fca-material-table thead th:first-child{border-start-start-radius:9px}
+.fca-channel-table thead th:last-child,
+.fca-material-table thead th:last-child{border-start-end-radius:9px}
+.fca-channel-table tbody tr,.fca-material-table tbody tr{transition:background .12s}
+.fca-channel-table tbody tr:nth-child(even),
+.fca-material-table tbody tr:nth-child(even){background:#FCFCFF}
+.fca-channel-table tbody tr:hover,
+.fca-material-table tbody tr:hover{background:var(--fca-accent-soft)}
+.fca-channel-table tbody th{width:40%;overflow-wrap:anywhere;font-weight:700;color:var(--fca-ink)}
+.fca-channel-table tbody td{color:var(--fca-ink-2)}
+.fca-channel-table{min-width:420px}
+.fca-channel-values .fca-channel-table{display:table}
+.fca-channel-table-wrap{overflow:auto;max-width:100%}
+.fca-material-wrap{
+  overflow:auto;max-height:560px;
+  border:1px solid var(--fca-line);border-radius:12px;background:#fff;
+}
+.fca-material-table{min-width:640px}
+.fca-material-table td,.fca-material-table th{padding:11px 9px;vertical-align:top}
+.fca-material-table tbody td{border-bottom:1px solid var(--fca-line)}
+.fca-material-table tbody tr:last-child td{border-bottom:0}
+.fca-material-table summary{
+  cursor:pointer;color:var(--fca-accent-ink);font-weight:700;line-height:1.75;
+  display:flex;align-items:center;gap:6px;
+}
+.fca-material-table summary::-webkit-details-marker{display:none}
+.fca-material-table summary::before{
+  content:"";flex:none;width:6px;height:6px;
+  border-inline-end:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
+  transform:rotate(-45deg);transition:transform .15s;
+}
+.fca-material-table details[open] summary::before{transform:rotate(45deg)}
+.fca-material-table details[open]{border-inline-start:2px solid var(--fca-primary,var(--primary));padding-inline-start:9px}
+.fca-material-table tr:has(details[open]){background:var(--fca-accent-soft)!important}
+.fca-cell-delta{
+  display:inline-block;padding:2px 7px;border-radius:6px;
+  background:var(--fca-surface-2);font-weight:700;white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.fca-cell-delta.fca-up{background:var(--danger-tint);color:var(--danger)}
+.fca-cell-delta.fca-down{background:var(--ok-tint);color:var(--ok)}
+.fca-material-table .muted{display:block;font-size:10.5px;color:var(--fca-ink-3)}
+.fca-dishes{
+  padding-inline-start:16px;margin:9px 0 3px;
+  color:var(--fca-ink-2);font-size:11.5px;line-height:2;
+}
+.fca-material-tools{
+  display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;
+  gap:10px;margin-bottom:12px;
+}
+.fca-material-tools .search{flex:1 1 240px;max-width:380px}
+.fca-material-tools .search input{
+  height:38px;border-radius:10px;border:1px solid var(--fca-line-2);
+  background:var(--surface);padding-inline:34px 12px;font-size:12.5px;
+}
+.fca-material-tools .search input:focus{border-color:var(--fca-accent);box-shadow:0 0 0 3px var(--fca-accent-soft);outline:none}
+.fca-material-tools select{height:38px;border-radius:10px;border:1px solid var(--fca-line-2);font-size:12px;padding-inline:10px}
+.fca-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+
+/* ---------- یادداشت و خالی ---------- */
+.fca-notes{padding:14px 16px;font-size:11.5px;line-height:1.95;color:var(--fca-ink-2)}
+.fca-notes summary{cursor:pointer;font-weight:800;color:var(--fca-ink);display:flex;align-items:center;gap:7px}
+.fca-notes summary::-webkit-details-marker{display:none}
+.fca-notes summary::before{
+  content:"";width:6px;height:6px;flex:none;
+  border-inline-end:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
+  transform:rotate(-45deg);transition:transform .15s;
+}
+.fca-notes details[open] summary::before,.fca-notes[open] summary::before{transform:rotate(45deg)}
+.fca-notes ul{padding-inline-start:20px;margin:9px 0 0}
+.fca-notes li{margin-bottom:4px}
+.fca-empty{
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  margin:4px 0;padding:26px 16px;
+  border:1px dashed var(--fca-line-2);border-radius:12px;
+  background:var(--fca-surface-2);
+  text-align:center;color:var(--fca-ink-3);font-size:12px;line-height:1.9;
+}
+.fca-empty::before{
+  content:"";width:34px;height:34px;border-radius:11px;
+  background:
+    radial-gradient(circle at 50% 50%, var(--primary-tint) 0 100%);
+  box-shadow:inset 0 0 0 1px #DCD8F8;
+}
+
+/* ---------- ویرایش چیدمان ---------- */
+.fca-layout-toolbar,.fca-layout-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.fca-layout-toolbar{margin:0 0 12px}
+.fca-layout-status{color:var(--fca-ink-3);font-size:11.5px}
+.fca-tile-tools{display:none}
+.fca-layout-editing .fca-tile-tools{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px;
+  padding:7px 9px;border-bottom:1px solid var(--fca-line);
+  background:var(--fca-accent-soft);
+}
+.fca-layout-editing .fca-chart-card>.fca-tile-tools{border-radius:14px 14px 0 0}
+.fca-layout-editing .fca-kpi>.fca-tile-tools{margin:-6px -6px 9px;border-radius:10px}
+.fca-tile-tools select{
+  padding:3px 7px;min-height:29px;border-radius:7px;font-size:11px;
+  border:1px solid var(--fca-line-2);background:#fff;
+}
+.fca-drag-handle{
+  display:grid;place-items:center;flex:none;width:26px;height:28px;
+  color:var(--fca-accent-ink);font-size:19px;cursor:grab;
+  border-radius:7px;background:rgba(255,255,255,.7);
+}
+.fca-drag-handle:hover{background:#fff}
+.fca-drag-handle:active{cursor:grabbing}
+.fca-layout-editing>[data-fca-tile]{
+  outline:1.5px dashed #CFC9F2;outline-offset:3px;border-radius:var(--fca-radius);
+}
+.fca-layout>[data-drop-edge]{outline:2px solid var(--fca-accent);outline-offset:-2px}
+.fca-layout>[data-drop-edge=before]{box-shadow:-5px 0 0 var(--fca-accent)}
+.fca-layout>[data-drop-edge=after]{box-shadow:5px 0 0 var(--fca-accent)}
+.fca-layout>[data-size=full][data-drop-edge=before]{box-shadow:0 -5px 0 var(--fca-accent)}
+.fca-layout>[data-size=full][data-drop-edge=after]{box-shadow:0 5px 0 var(--fca-accent)}
+
+/* ---------- دونات ترکیب ---------- */
+#fca-mix .donut,#fca-branch-mix .donut{width:min(140px,100%)}
+#fca-mix .donut-wrap,#fca-branch-mix .donut-wrap{flex-flow:row wrap;justify-content:center;gap:16px}
+#fca-mix .dlegend,#fca-branch-mix .dlegend{flex:1 1 130px;min-width:0;width:auto}
+#fca-mix .dlegend li,#fca-branch-mix .dlegend li{display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:2px 7px;align-items:center}
+#fca-mix .dlegend li>span,#fca-branch-mix .dlegend li>span{white-space:normal;overflow-wrap:anywhere;font-size:11.5px}
+#fca-mix .dlegend li>b,#fca-branch-mix .dlegend li>b{grid-area:2 / 2;margin:0;justify-self:start;font-size:11.5px;font-weight:800}
+#fca-mix .dlegend li>small,#fca-branch-mix .dlegend li>small{grid-area:1 / 3;font-size:10.5px;color:var(--fca-ink-3)}
+#fca-mix .donut .ctr b,#fca-branch-mix .donut .ctr b{font-size:13px}
+#fca-mix .dlegend,#fca-branch-mix .dlegend{margin:0;padding:0;list-style:none}
+#fca-mix .dlegend li,#fca-branch-mix .dlegend li{padding:4px 0}
+#fca-mix .dlegend li>i,#fca-branch-mix .dlegend li>i{width:9px;height:9px;border-radius:3px;background:var(--c);grid-row:1/3}
+#fca-mix .donut .ctr span,#fca-branch-mix .donut .ctr span{font-size:10px}
+
+/* ---------- واکنش‌گرا ---------- */
+@container fca-dashboard (max-width:990px){
+  .fca-layout{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .fca-layout>[data-size=small],.fca-layout>[data-size=third]{grid-column:span 2}
+  .fca-layout>[data-size=half]{grid-column:span 3}
+  .fca-choice .fca-choice-list{min-width:100%;width:min(100%,280px)}
+  .fca-loading{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container fca-dashboard (max-width:900px){
+  .fca-filter-fields{flex-wrap:wrap}
+  .fca-filter-fields>.field{flex:1 1 44%}
+  .fca-filter-fields>.fca-run-btn{flex:1 1 100%}
+}
+@container fca-dashboard (max-width:690px){
+  .fca-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fca-layout>[data-size=small]{grid-column:span 1}
+  .fca-layout>[data-size=third],.fca-layout>[data-size=half]{grid-column:1/-1}
+  .fca-layout>[data-size=full]{grid-column:1/-1}
+}
+@container fca-dashboard (max-width:520px){
+  .fca-filters{padding:12px 12px 11px}
+  .fca-filter-fields>.field{flex:1 1 100%}
+  .fca-rp{width:calc(100vw - 16px)}
+  .fca-filter-toggle{
+    display:flex;align-items:center;justify-content:space-between;width:100%;
+    min-height:42px;padding:0 2px;border:0;background:transparent;
+    color:var(--fca-ink);text-align:start;font-size:13px;font-weight:800;cursor:pointer;
+  }
+  .fca-filter-toggle::after{
+    content:"";width:7px;height:7px;
+    border-inline-end:1.6px solid;border-bottom:1.6px solid;
+    transform:rotate(45deg);transition:transform .15s;
+  }
+  .fca-filter-toggle[aria-expanded=true]::after{transform:rotate(225deg)}
+  .fca-filter-toggle[aria-expanded=false]+.fca-filter-fields{display:none}
+  .fca-layout{grid-template-columns:minmax(0,1fr)}
+  .fca-kpi{padding:11px 12px;min-height:96px}
+  .fca-drag-handle{display:none}
+  .fca-loading{grid-template-columns:1fr}
+}
+@media(max-width:520px){.fca{padding:2px 0 22px}}
+@media(pointer:coarse){.fca-drag-handle{display:none}}
+
+/* ---------- حرکت ---------- */
+@keyframes fca-rise{from{opacity:0;transform:translateY(6px)}}
+@keyframes fca-slide-in{from{opacity:0;transform:translateY(-5px)}}
+@keyframes fca-bar-x{from{transform:scaleX(0);opacity:.35}}
+@keyframes fca-bar-y{from{transform:scaleY(0);opacity:.35}}
+@keyframes fca-shimmer{from{transform:translateX(-130%)}to{transform:translateX(140%)}}
+@keyframes fca-spin{to{transform:rotate(1turn)}}
+@keyframes fca-loading{to{background-position:-220% 0}}
+
+@media(prefers-reduced-motion:no-preference){
+  .fca-layout>[data-fca-tile]{animation:fca-rise .34s cubic-bezier(.22,.72,.3,1) both}
+  .fca-layout>[data-fca-tile]:nth-child(2){animation-delay:.02s}
+  .fca-layout>[data-fca-tile]:nth-child(3){animation-delay:.04s}
+  .fca-layout>[data-fca-tile]:nth-child(4){animation-delay:.06s}
+  .fca-layout>[data-fca-tile]:nth-child(5){animation-delay:.08s}
+  .fca-change,.fca-choice[open] .fca-choice-list,.fca-material-table details[open] .fca-dishes,
+  .fca-notes details[open] #fca-notes,.fca-layout-editing .fca-tile-tools{animation:fca-slide-in .18s ease-out}
+  .fca-track i{animation:fca-bar-x .5s cubic-bezier(.22,.72,.3,1)}
+  .fca-wf-plot i,.fca-column-bar{animation:fca-bar-y .55s cubic-bezier(.22,.72,.3,1)}
+  .fca-loading>div{animation:fca-loading 1.4s linear infinite}
+  .fca-waterfall li:nth-child(2) i{animation-delay:.05s}
+  .fca-waterfall li:nth-child(3) i{animation-delay:.1s}
+  .fca-waterfall li:nth-child(4) i{animation-delay:.15s}
+  .fca .btn.primary:not([data-loading]):is(:hover,:focus-visible)::after{
+    content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    background:linear-gradient(105deg,transparent 35%,#fff6 50%,transparent 65%);
+    animation:fca-shimmer .7s ease-out both;
+  }
+  #fca-run[data-loading]::after{
+    content:"";width:13px;height:13px;margin-inline-start:6px;
+    border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;
+    animation:fca-spin .7s linear infinite;
+  }
+}
+.fca .btn.primary{position:relative;overflow:hidden}
+#fca-run[data-loading] .ti{display:none}
