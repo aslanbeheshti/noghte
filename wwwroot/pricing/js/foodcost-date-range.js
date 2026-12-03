@@ -446,6 +446,7 @@
       pop.hidden = false;
       render();
       place();
+      requestAnimationFrame(place);
       button.setAttribute('aria-expanded', 'true');
       document.addEventListener('mousedown', onOutside, true);
       document.addEventListener('keydown', onKey, true);
@@ -470,20 +471,29 @@
       if (event.key === 'Enter' && event.target.tagName === 'SELECT') { event.preventDefault(); apply(); }
     }
 
+    /** پاپ‌آور position:fixed است؛ پس مختصات دقیقاً از viewport گرفته می‌شود. */
     function place() {
       var r = button.getBoundingClientRect();
       var width = pop.offsetWidth || 352;
-      var left = r.right + window.scrollX - width;
-      if (left < 8) left = 8;
-      var top = r.bottom + window.scrollY + 8;
-      var h = pop.offsetHeight || 300;
-      if (r.bottom + h + 12 > window.innerHeight && r.top - h - 8 > 0) top = r.top + window.scrollY - h - 8;
-      pop.style.top = top + 'px';
-      pop.style.left = left + 'px';
+      var height = pop.offsetHeight || 320;
+      var margin = 8;
+
+      var left = r.right - width;
+      if (left < margin) left = margin;
+      if (left + width > window.innerWidth - margin) left = Math.max(margin, window.innerWidth - margin - width);
+
+      var top = r.bottom + margin;
+      if (top + height > window.innerHeight - margin) {
+        var above = r.top - height - margin;
+        top = above >= margin ? above : Math.max(margin, window.innerHeight - margin - height);
+      }
+      pop.style.top = Math.round(top) + 'px';
+      pop.style.left = Math.round(left) + 'px';
     }
 
     button.addEventListener('click', function () { pop && !pop.hidden ? close() : open(); });
     window.addEventListener('resize', function () { if (pop && !pop.hidden) place(); });
+    window.addEventListener('scroll', function () { if (pop && !pop.hidden) place(); }, { passive: true });
 
     var api = {
       role: role,

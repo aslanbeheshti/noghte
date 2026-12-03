@@ -114,6 +114,51 @@
 .fca-range-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fca-range-btn.is-empty .fca-range-text{color:var(--fca-ink-3);font-weight:600}
 
+/* ---------- پاپ‌آور انتخاب دوره ---------- */
+.fca-rp{
+  position:fixed;z-index:1200;
+  width:352px;max-width:calc(100vw - 16px);
+  padding:12px;border:1px solid var(--line);border-radius:16px;background:#fff;
+  box-shadow:0 26px 60px -24px rgba(29,27,50,.42), 0 2px 8px rgba(29,27,50,.06);
+  font-family:"Vazirmatn",Arial,Tahoma,sans-serif;color:var(--ink);
+  animation:fca-rp-in .16s ease-out;
+}
+.fca-rp[hidden]{display:none!important}
+@keyframes fca-rp-in{from{opacity:0;transform:translateY(-5px)}}
+.fca-rp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.fca-rp-chips button{
+  border:0;border-radius:999px;background:var(--surface-2);color:var(--ink-2);
+  padding:4px 11px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;
+  transition:background .14s,color .14s;
+}
+.fca-rp-chips button:hover{background:var(--primary-tint);color:var(--primary-ink)}
+.fca-rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.fca-rp-grid label{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fca-rp-grid label>span{font-size:10.5px;font-weight:800;color:var(--ink-3)}
+.fca-rp-grid select{
+  height:38px;min-height:38px;padding:4px 10px;border-radius:10px;
+  border:1px solid var(--line-2);background:var(--white);color:var(--ink);
+  font:inherit;font-size:12px;font-weight:600;
+}
+.fca-rp-grid select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-tint);outline:none}
+.fca-rp-grid select:disabled{background:var(--surface-2);color:var(--ink-3)}
+.fca-rp-grid select option:disabled{color:var(--ink-3)}
+.fca-rp-preview{
+  display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;
+  margin:10px 0 0;padding:9px 11px;border-radius:10px;
+  background:var(--primary-tint-2, #F6F4FF);color:var(--ink-2);
+  font-size:11.5px;font-weight:600;line-height:1.7;
+}
+.fca-rp-preview bdi{color:var(--ink);font-weight:800}
+.fca-rp-preview span{color:var(--ink-3)}
+.fca-rp-preview em{color:var(--danger);font-style:normal;font-weight:800}
+.fca-rp-preview.is-over{background:var(--danger-tint)}
+.fca-rp-ft{display:flex;gap:8px;margin-top:10px}
+.fca-rp-ft .btn{min-height:34px;height:34px;border-radius:10px;font-size:12px;padding-inline:16px}
+.fca-rp-apply{background:var(--primary);color:#fff;border-color:transparent;font-weight:700}
+.fca-rp-apply:hover:not(:disabled){background:var(--primary-2)}
+.fca-rp-apply:disabled{opacity:.5;cursor:not-allowed}
+
 /* ظاهر جعبه‌های فیلتر */
 .fca-filter-fields input.jdate,
 .fca-filter-fields select,
@@ -723,7 +768,7 @@
 @container fca-dashboard (max-width:520px){
   .fca-filters{padding:12px 12px 11px}
   .fca-filter-fields>.field{flex:1 1 100%}
-  .fca-rp{width:calc(100vw - 16px)}
+  .fca-rp{width:min(352px,calc(100vw - 16px))}
   .fca-filter-toggle{
     display:flex;align-items:center;justify-content:space-between;width:100%;
     min-height:42px;padding:0 2px;border:0;background:transparent;
