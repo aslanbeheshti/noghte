@@ -190,6 +190,10 @@
         { branchId: 2, title: 'شعبهٔ ونک', netSales: 430_000_000, coveredNet: 415_000_000, quantity: 1_990, coveragePct: 96.5 },
         { branchId: 3, title: 'شعبهٔ سعادت‌آباد', netSales: 330_000_000, coveredNet: 313_000_000, quantity: 1_530, coveragePct: 94.8 }
       ],
+      brandMargins: [
+        { brandId: 1, title: 'نگین سلامت شمرون', margin: 430_000_000, coveredNet: 860_000_000, marginPct: 50.0 },
+        { brandId: 2, title: 'فست‌فود شمرون', margin: 188_000_000, coveredNet: 388_000_000, marginPct: 48.45 }
+      ],
       model: 1, evalDate: null
     };
   }
