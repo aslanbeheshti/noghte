@@ -63,6 +63,33 @@
     return Object.assign({ from: from, to: to, channels: channels }, metrics(m));
   }
 
+  function segmentTrend() {
+    var out = [];
+    var days = dayList(CUR_FROM, TODAY, 10);
+    var branches = [
+      { key: '1', label: 'شمرون مرکزی', share: 0.42 },
+      { key: '2', label: 'شعبه ونک', share: 0.33 },
+      { key: '3', label: 'شعبه سعادت‌آباد', share: 0.25 }
+    ];
+    var brands = [
+      { key: '1', label: 'نگین سلامت شمرون', share: 0.7 },
+      { key: '2', label: 'فست‌فود شمرون', share: 0.3 }
+    ];
+    days.forEach(function (d, i) {
+      var total = 96_000_000 + i * 2_100_000;
+      var qty = 640 + i * 12;
+      branches.forEach(function (b) {
+        out.push({ date: d, scope: 'branch', key: b.key, label: b.label,
+          quantity: Math.round(qty * b.share), netSales: Math.round(total * b.share) });
+      });
+      brands.forEach(function (b) {
+        out.push({ date: d, scope: 'brand', key: b.key, label: b.label,
+          quantity: Math.round(qty * b.share), netSales: Math.round(total * b.share) });
+      });
+    });
+    return out;
+  }
+
   function analysisPayload() {
     var base = period(BASE_FROM, BASE_TO,
       { netSales: 1_150_000_000, coveredNet: 1_045_000_000, quantity: 5_500, coveredQuantity: 5_180,
@@ -194,6 +221,7 @@
         { brandId: 1, title: 'نگین سلامت شمرون', margin: 430_000_000, coveredNet: 860_000_000, marginPct: 50.0 },
         { brandId: 2, title: 'فست‌فود شمرون', margin: 188_000_000, coveredNet: 388_000_000, marginPct: 48.45 }
       ],
+      segmentTrend: segmentTrend(),
       model: 1, evalDate: null
     };
   }
