@@ -436,6 +436,21 @@
       if (!auto) status.textContent = 'هر بازه حداکثر ۹۳ روز است.';
       return;
     }
+    if (filters.get('baseTo') >= filters.get('from')) {
+      if (!auto) status.textContent = 'دورهٔ مبنا باید کاملاً پیش از دورهٔ گزارش باشد.';
+      return;
+    }
+    var rangeLevels = w.FcaDateRange ? w.FcaDateRange.levels() : null;
+    var baseLevel = rangeLevels && rangeLevels.base;
+    var reportLevelValue = rangeLevels && rangeLevels.report;
+    if (!baseLevel || !reportLevelValue) {
+      baseLevel = w.FcaDateRange && w.FcaDateRange.levelOf(filters.get('baseFrom'), filters.get('baseTo'));
+      reportLevelValue = w.FcaDateRange && w.FcaDateRange.levelOf(filters.get('from'), filters.get('to'));
+    }
+    if (w.FcaDateRange && baseLevel !== reportLevelValue) {
+      if (!auto) status.textContent = 'دورهٔ مبنا باید هم‌نوع دورهٔ گزارش باشد: روز با روز، هفته با هفته، ماه با ماه، سال با سال.';
+      return;
+    }
     var model = $('#fca-model').value;
     filters.set('model', model);
     if (model === '2') {

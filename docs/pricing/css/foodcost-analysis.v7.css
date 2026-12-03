@@ -150,6 +150,7 @@
 }
 .fca-rp-grid select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-tint);outline:none}
 .fca-rp-grid select:disabled{background:var(--surface-2);color:var(--ink-3)}
+.fca-rp-grid select option:disabled{color:var(--ink-3)}
 .fca-rp-preview{
   display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;
   margin:10px 0 0;padding:9px 11px;border-radius:10px;
