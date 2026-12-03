@@ -185,6 +185,11 @@
         { id: 2, brandId: 1, title: 'منوی کافه', isActive: true },
         { id: 3, brandId: 2, title: 'منوی فست‌فود', isActive: true }
       ],
+      branchSales: [
+        { branchId: 1, title: 'شمرون مرکزی', netSales: 540_000_000, coveredNet: 520_000_000, quantity: 2_480, coveragePct: 96.3 },
+        { branchId: 2, title: 'شعبهٔ ونک', netSales: 430_000_000, coveredNet: 415_000_000, quantity: 1_990, coveragePct: 96.5 },
+        { branchId: 3, title: 'شعبهٔ سعادت‌آباد', netSales: 330_000_000, coveredNet: 313_000_000, quantity: 1_530, coveragePct: 94.8 }
+      ],
       model: 1, evalDate: null
     };
   }
