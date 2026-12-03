@@ -104,13 +104,13 @@
       var snap = 62_000_000 + i * 1_400_000, snapCov = 59_000_000 + i * 1_350_000;
       var snapFood = 29_000_000 + i * 900_000, snapPack = 1_300_000;
       trend.push({ date: d, channelKey: '1', channelLabel: 'اسنپ‌فود',
-        netSales: snap, coveredNet: snapCov,
+        netSales: snap, coveredNet: snapCov, coveredQuantity: 288 + i * 6,
         foodCost: snapFood, packagingCost: snapPack,
         foodCostPct: Math.round((snapFood + snapPack) / snapCov * 1000) / 10 });
       var hall = 34_000_000 + i * 700_000, hallCov = 32_600_000 + i * 670_000;
       var hallFood = 15_200_000 + i * 460_000, hallPack = 800_000;
       trend.push({ date: d, channelKey: '2', channelLabel: 'سالن',
-        netSales: hall, coveredNet: hallCov,
+        netSales: hall, coveredNet: hallCov, coveredQuantity: 156 + i * 3,
         foodCost: hallFood, packagingCost: hallPack,
         foodCostPct: Math.round((hallFood + hallPack) / hallCov * 1000) / 10 });
     });
@@ -119,13 +119,13 @@
       var bsnap = 54_000_000 + i * 1_100_000, bsnapCov = 49_000_000 + i * 1_000_000;
       var bsnapFood = 19_700_000 + i * 420_000, bsnapPack = 1_000_000;
       trend.unshift({ date: d, channelKey: '1', channelLabel: 'اسنپ‌فود',
-        netSales: bsnap, coveredNet: bsnapCov,
+        netSales: bsnap, coveredNet: bsnapCov, coveredQuantity: 262 + i * 5,
         foodCost: bsnapFood, packagingCost: bsnapPack,
         foodCostPct: Math.round((bsnapFood + bsnapPack) / bsnapCov * 1000) / 10 });
       var bhall = 30_000_000 + i * 600_000, bhallCov = 27_400_000 + i * 550_000;
       var bhallFood = 10_900_000 + i * 220_000, bhallPack = 700_000;
       trend.unshift({ date: d, channelKey: '2', channelLabel: 'سالن',
-        netSales: bhall, coveredNet: bhallCov,
+        netSales: bhall, coveredNet: bhallCov, coveredQuantity: 141 + i * 2,
         foodCost: bhallFood, packagingCost: bhallPack,
         foodCostPct: Math.round((bhallFood + bhallPack) / bhallCov * 1000) / 10 });
     });
