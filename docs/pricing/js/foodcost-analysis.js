@@ -3,7 +3,7 @@
   var $ = App.$, esc = App.esc, fa = App.fa2;
   var endpoint = '/api/dashboard/channel-food-cost-analysis';
   var dateFields = { from: '#fca-from', to: '#fca-to', baseFrom: '#fca-base-from', baseTo: '#fca-base-to' };
-  var state = { initialized: false, currency: 'ریال', result: null, page: 0, catalogBrands: [], catalogMenus: [] };
+  var state = { initialized: false, busy: false, pending: null, currency: 'ریال', result: null, page: 0, catalogBrands: [], catalogMenus: [] };
   var pageSize = 20;
   var normFormat = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 6 });
   var chartColors = ['#5B4CF0', '#2BC155', '#FF9B52', '#4FC3F7', '#F263A6', '#8B7CF6', '#FF4A55', '#A3A1B8'];
@@ -311,7 +311,7 @@
     function label(i) {
       return chartSeries.map(function (line) { return line.name + ' ' + format(line.values[i]); }).join('، ');
     }
-    UI.areaChart(host, { labels: labels, series: chartSeries, height: 218, unit: unit,
+    UI.areaChart(host, { labels: labels, series: chartSeries, height: 218, unit: unit, yLeft: true,
       ariaLabel: title, fmtX: function (i) { return date(labels[i]).split('/').slice(1).join('/'); },
       ariaPoint: function (i) { return date(labels[i]) + '، ' + label(i); },
       tip: function (i) { return '<b>' + esc(date(labels[i])) + '</b>' + chartSeries.map(function (line) {
@@ -421,17 +421,19 @@
     }
   }
 
-  async function run(calculate) {
+  async function run(calculate, opts) {
     var status = $('#fca-status'), button = $('#fca-run'), model2Button = $('#fca-model2-run'), filters = new URLSearchParams();
     var filterToggle = $('#fca-filter-toggle');
-    if (button.disabled) return;
+    var auto = !!(opts && opts.auto), keepOpen = !!(opts && opts.keepOpen);
+    if (state.busy) { state.pending = { calculate: calculate, opts: opts }; return; }
+    if (!auto && button.disabled) return;
     Object.keys(dateFields).forEach(function (key) { filters.set(key, J.jval($(dateFields[key])) || ''); });
     if (Object.keys(dateFields).some(function (key) { return !filters.get(key); }) || filters.get('from') > filters.get('to') || filters.get('baseFrom') > filters.get('baseTo')) {
-      status.textContent = 'تاریخ هر دو بازه را به ترتیب درست وارد کنید.';
+      if (!auto) status.textContent = 'تاریخ هر دو بازه را به ترتیب درست وارد کنید.';
       return;
     }
     if (dayCount(filters.get('from'), filters.get('to')) > 93 || dayCount(filters.get('baseFrom'), filters.get('baseTo')) > 93) {
-      status.textContent = 'هر بازه حداکثر ۹۳ روز است.';
+      if (!auto) status.textContent = 'هر بازه حداکثر ۹۳ روز است.';
       return;
     }
     var model = $('#fca-model').value;
@@ -439,25 +441,28 @@
     if (model === '2') {
       var evaluation = J.jval($('#fca-eval'));
       if (!evaluation || evaluation < filters.get('to') || evaluation < filters.get('baseTo')) {
-        status.textContent = 'تاریخ ارزیابی مدل ۲ باید معتبر و برابر یا بعد از پایان هر دو بازه باشد.';
+        if (!auto) status.textContent = 'تاریخ ارزیابی مدل ۲ باید معتبر و برابر یا بعد از پایان هر دو بازه باشد.';
         return;
       }
       filters.set('evalDate', evaluation);
     }
     $('#fca-filters').querySelectorAll('.fca-choice').forEach(function (picker) {
       selectedOptions(picker).forEach(function (input) { filters.append(picker.dataset.query, input.value); });
-      picker.open = false;
+      if (!keepOpen) picker.open = false;
     });
     var focusFilterToggle = filterToggle.getClientRects().length && $('#fca-filter-fields').contains(document.activeElement);
     var controls = Array.from($('#fca-filters').querySelectorAll('input, select, button'));
-    controls.forEach(function (control) { control.disabled = true; });
+    state.busy = true;
+    if (!auto) controls.forEach(function (control) { control.disabled = true; });
     $('#fca-filters').setAttribute('aria-busy', 'true');
     button.dataset.loading = '';
-    $('#fca-loading').hidden = false;
+    if (!auto) {
+      $('#fca-loading').hidden = false;
+      state.result = null;
+      $('#fca-results').hidden = true;
+    }
     model2Button.hidden = true;
-    state.result = null;
     status.textContent = 'در حال خواندن فروش و محاسبات بهای ذخیره‌شده…';
-    $('#fca-results').hidden = true;
     try {
       var response = await App.get(endpoint + '?' + filters.toString());
       if (model === '2' && calculate && response.data?.missingPeriods?.length) {
@@ -478,7 +483,7 @@
       var r = response.data;
       state.result = r;
       state.page = 0;
-      refreshChoices(r);
+      if (!auto) refreshChoices(r);
       if (focusFilterToggle) {
         filterToggle.disabled = false;
         filterToggle.focus();
@@ -493,10 +498,16 @@
       status.textContent = 'دریافت داشبورد ناموفق بود. دوباره تلاش کنید.';
       console.error(error);
     } finally {
+      state.busy = false;
       $('#fca-filters').removeAttribute('aria-busy');
       delete button.dataset.loading;
       $('#fca-loading').hidden = true;
-      controls.forEach(function (control) { control.disabled = false; });
+      if (!auto) controls.forEach(function (control) { control.disabled = false; });
+      if (state.pending) {
+        var next = state.pending;
+        state.pending = null;
+        run(next.calculate, next.opts);
+      }
     }
   }
 
@@ -510,6 +521,30 @@
     J.setJ($('#fca-base-from'), shift(baseEnd, 1 - dayCount(start, end))); J.setJ($('#fca-base-to'), baseEnd);
     J.setJ($('#fca-eval'), options.today || J.todayTehran());
     $('#fca-filters').addEventListener('submit', function (e) { e.preventDefault(); run(); });
+    // فیلترها خودکار اعمال می‌شوند؛ دکمهٔ «به‌روزرسانی» فقط اجباری‌کردنِ همین کار است.
+    var autoTimer = null;
+    function datesReady() {
+      var values = Object.keys(dateFields).map(function (key) { return J.jval($(dateFields[key])); });
+      if (values.some(function (value) { return !value; })) return false;
+      return values[0] <= values[1] && values[2] <= values[3];
+    }
+    function scheduleAuto() {
+      clearTimeout(autoTimer);
+      autoTimer = setTimeout(function () {
+        if (!datesReady()) return;
+        if (!$('#fca-eval-field').hidden) {
+          var evaluation = J.jval($('#fca-eval'));
+          if (!evaluation) return;
+        }
+        run(false, { auto: true, keepOpen: true });
+      }, 450);
+    }
+    $('#fca-filters').addEventListener('change', function (e) {
+      if (e.target.matches('input[type=checkbox], #fca-model, #fca-eval, input.jdate')) scheduleAuto();
+    });
+    $('#fca-filters').addEventListener('input', function (e) {
+      if (e.target.classList.contains('jdate')) scheduleAuto();
+    });
     $('#fca-filter-toggle').addEventListener('click', function (event) {
       var toggle = event.currentTarget;
       toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));

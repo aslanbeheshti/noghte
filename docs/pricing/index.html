@@ -1339,41 +1339,65 @@
       <form id="fca-filters" class="card fca-filters">
         <button type="button" id="fca-filter-toggle" class="fca-filter-toggle" aria-expanded="false" aria-controls="fca-filter-fields">فیلترهای گزارش</button>
         <div class="fca-filter-fields" id="fca-filter-fields">
-          <div class="field"><label for="fca-from">گزارش از</label><input id="fca-from" class="jdate" autocomplete="off" required></div>
-          <div class="field"><label for="fca-to">گزارش تا</label><input id="fca-to" class="jdate" autocomplete="off" required></div>
-          <div class="field"><label for="fca-base-from">مبنا از</label><input id="fca-base-from" class="jdate" autocomplete="off" required></div>
-          <div class="field"><label for="fca-base-to">مبنا تا</label><input id="fca-base-to" class="jdate" autocomplete="off" required></div>
-          <div class="field"><span class="fca-filter-label" id="fca-branch-label">شعبه</span>
-            <details class="hf-ms fca-choice" id="fca-branch" data-query="branchIds" data-all="همهٔ شعب">
-              <summary aria-labelledby="fca-branch-label fca-branch-selection"><span id="fca-branch-selection">همهٔ شعب</span></summary>
-              <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-branch-label"></div>
-            </details>
+          <div class="fca-fgroup">
+            <span class="fca-fgroup-title"><i class="ti ti-calendar-stats" aria-hidden="true"></i>دورهٔ گزارش</span>
+            <div class="fca-frow">
+              <div class="field"><label for="fca-from">از</label>
+                <div class="fca-date"><input id="fca-from" class="jdate" autocomplete="off" required><i class="ti ti-calendar" aria-hidden="true"></i></div></div>
+              <div class="field"><label for="fca-to">تا</label>
+                <div class="fca-date"><input id="fca-to" class="jdate" autocomplete="off" required><i class="ti ti-calendar" aria-hidden="true"></i></div></div>
+            </div>
           </div>
-          <div class="field"><span class="fca-filter-label" id="fca-channel-label">کانال فروش</span>
-            <details class="hf-ms fca-choice" id="fca-channel" data-query="channels" data-all="همهٔ کانال‌ها">
-              <summary aria-labelledby="fca-channel-label fca-channel-selection"><span id="fca-channel-selection">همهٔ کانال‌ها</span></summary>
-              <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-channel-label"></div>
-            </details>
+          <div class="fca-fgroup">
+            <span class="fca-fgroup-title"><i class="ti ti-calendar-event" aria-hidden="true"></i>دورهٔ مبنا</span>
+            <div class="fca-frow">
+              <div class="field"><label for="fca-base-from">از</label>
+                <div class="fca-date"><input id="fca-base-from" class="jdate" autocomplete="off" required><i class="ti ti-calendar" aria-hidden="true"></i></div></div>
+              <div class="field"><label for="fca-base-to">تا</label>
+                <div class="fca-date"><input id="fca-base-to" class="jdate" autocomplete="off" required><i class="ti ti-calendar" aria-hidden="true"></i></div></div>
+            </div>
           </div>
-          <div class="field"><span class="fca-filter-label" id="fca-brand-label">برند</span>
-            <details class="hf-ms fca-choice" id="fca-brand" data-query="brandIds" data-all="همهٔ برندها">
-              <summary aria-labelledby="fca-brand-label fca-brand-selection"><span id="fca-brand-selection">همهٔ برندها</span></summary>
-              <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-brand-label"></div>
-            </details>
+          <div class="fca-fgroup fca-fgroup-run">
+            <span class="fca-fgroup-title"><i class="ti ti-adjustments" aria-hidden="true"></i>مدل محاسبه</span>
+            <div class="fca-frow">
+              <div class="field fca-model-field"><label for="fca-model" class="fca-sr-only">مدل محاسبه</label>
+                <select id="fca-model"><option value="1">مدل ۱</option><option value="2">مدل ۲</option></select>
+              </div>
+              <div class="field" id="fca-eval-field" hidden><label for="fca-eval">تاریخ ارزیابی</label>
+                <div class="fca-date"><input id="fca-eval" class="jdate" autocomplete="off"><i class="ti ti-calendar" aria-hidden="true"></i></div>
+              </div>
+              <button class="btn fca-run-btn" id="fca-run" type="submit" title="فیلترها خودکار اعمال می‌شوند؛ این دکمه اختیاری است"><i class="ti ti-refresh" aria-hidden="true"></i>به‌روزرسانی</button>
+            </div>
           </div>
-          <div class="field"><span class="fca-filter-label" id="fca-menu-label">منو</span>
-            <details class="hf-ms fca-choice" id="fca-menu" data-query="menuIds" data-all="همهٔ منوها">
-              <summary aria-labelledby="fca-menu-label fca-menu-selection"><span id="fca-menu-selection">همهٔ منوها</span></summary>
-              <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-menu-label"></div>
-            </details>
+          <div class="fca-fgroup fca-fgroup-scope">
+            <span class="fca-fgroup-title"><i class="ti ti-filter" aria-hidden="true"></i>محدودهٔ گزارش</span>
+            <div class="fca-frow">
+              <div class="field"><span class="fca-filter-label" id="fca-branch-label">شعبه</span>
+                <details class="hf-ms fca-choice" id="fca-branch" data-query="branchIds" data-all="همهٔ شعب">
+                  <summary aria-labelledby="fca-branch-label fca-branch-selection"><span id="fca-branch-selection">همهٔ شعب</span></summary>
+                  <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-branch-label"></div>
+                </details>
+              </div>
+              <div class="field"><span class="fca-filter-label" id="fca-channel-label">کانال فروش</span>
+                <details class="hf-ms fca-choice" id="fca-channel" data-query="channels" data-all="همهٔ کانال‌ها">
+                  <summary aria-labelledby="fca-channel-label fca-channel-selection"><span id="fca-channel-selection">همهٔ کانال‌ها</span></summary>
+                  <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-channel-label"></div>
+                </details>
+              </div>
+              <div class="field"><span class="fca-filter-label" id="fca-brand-label">برند</span>
+                <details class="hf-ms fca-choice" id="fca-brand" data-query="brandIds" data-all="همهٔ برندها">
+                  <summary aria-labelledby="fca-brand-label fca-brand-selection"><span id="fca-brand-selection">همهٔ برندها</span></summary>
+                  <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-brand-label"></div>
+                </details>
+              </div>
+              <div class="field"><span class="fca-filter-label" id="fca-menu-label">منو</span>
+                <details class="hf-ms fca-choice" id="fca-menu" data-query="menuIds" data-all="همهٔ منوها">
+                  <summary aria-labelledby="fca-menu-label fca-menu-selection"><span id="fca-menu-selection">همهٔ منوها</span></summary>
+                  <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-menu-label"></div>
+                </details>
+              </div>
+            </div>
           </div>
-          <div class="field"><label for="fca-model">مدل محاسبه</label>
-            <select id="fca-model"><option value="1">مدل ۱</option><option value="2">مدل ۲</option></select>
-          </div>
-          <div class="field" id="fca-eval-field" hidden><label for="fca-eval">تاریخ ارزیابی</label>
-            <input id="fca-eval" class="jdate" autocomplete="off">
-          </div>
-          <button class="btn primary" id="fca-run" type="submit"><i class="ti ti-filter" aria-hidden="true"></i>مقایسه</button>
         </div>
       </form>
       <button type="button" class="btn ghost fca-model2-run" id="fca-model2-run" hidden>محاسبه مدل ۲</button>
