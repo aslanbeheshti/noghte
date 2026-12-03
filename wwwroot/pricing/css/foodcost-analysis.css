@@ -59,11 +59,14 @@
 /* ---------- نوار فیلتر ---------- */
 .fca-filters{
   position:relative;
-  padding:14px 16px 13px;
+  display:block;
+  height:max-content;
+  align-self:start;
+  padding:14px 16px;
   margin-bottom:14px;
   border:1px solid var(--fca-line);
   border-radius:var(--fca-radius);
-  background:linear-gradient(180deg,#fff, #FCFCFF);
+  background:var(--surface);
   box-shadow:var(--fca-shadow);
 }
 .fca-filter-toggle{display:none}
@@ -72,27 +75,41 @@
   background:linear-gradient(90deg,var(--primary-3),var(--primary),var(--primary-3));
   opacity:.55;
 }
+/* گرید صریح: هیچ خط خالی یا کشیدگی اضافه‌ای نمی‌سازد */
 .fca-filter-fields{
-  display:flex;flex-wrap:wrap;
-  align-items:flex-end;gap:14px 16px;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px 16px;
+  align-items:end;
+  align-content:start;
 }
-.fca-fgroup{display:flex;flex-direction:column;gap:7px;min-width:0;flex:1 1 auto}
+.fca-fgroup{
+  display:grid;
+  grid-template-rows:auto auto;
+  gap:6px;
+  align-content:start;
+  align-items:end;
+  min-width:0;
+  min-height:0;
+}
 .fca-fgroup-title{
   display:flex;align-items:center;gap:6px;
   color:var(--fca-ink-3);font-size:11px;font-weight:800;letter-spacing:.2px;
   padding-inline-start:2px;
 }
 .fca-fgroup-title .ti{font-size:13px;color:var(--fca-accent-ink);opacity:.75}
-.fca-frow{display:flex;align-items:flex-end;gap:10px;min-width:0}
-.fca-frow>.field{flex:1 1 118px;min-width:0;gap:5px}
-.fca-fgroup-run{flex:0 1 auto}
-.fca-fgroup-run .fca-frow{flex-wrap:wrap}
+.fca-frow{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;align-items:end;min-width:0;
+}
+.fca-frow>.field{min-width:0;gap:5px}
+.fca-fgroup-run .fca-frow{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .fca-fgroup-run .fca-model-field{flex:0 0 116px}
 .fca-fgroup-run #fca-eval-field{flex:0 0 132px}
 .fca-fgroup-run .fca-run-btn{flex:0 0 auto}
-.fca-fgroup-scope{flex:1 1 100%}
-.fca-fgroup-scope .fca-frow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.fca-fgroup-scope .fca-frow>.field{flex:none;width:auto}
+.fca-fgroup-scope{grid-column:1/-1}
+.fca-fgroup-scope .fca-frow{grid-template-columns:repeat(4,minmax(0,1fr))}
 
 /* ورودی تاریخ با آیکن */
 .fca-date{position:relative;display:block;min-width:0}
@@ -709,6 +726,8 @@
   .fca-fgroup-scope .fca-frow{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @container fca-dashboard (max-width:1080px){
+  .fca-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fca-fgroup-run{grid-column:1/-1}
   .fca-fgroup-scope .fca-frow{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container fca-dashboard (max-width:990px){
@@ -719,7 +738,8 @@
   .fca-loading{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container fca-dashboard (max-width:690px){
-  .fca-fgroup{flex:1 1 100%}
+  .fca-filter-fields{grid-template-columns:minmax(0,1fr)}
+  .fca-fgroup-run{grid-column:auto}
   .fca-fgroup-run .fca-frow{flex-wrap:wrap}
   .fca-fgroup-run .fca-run-btn{flex:1 1 100%}
   .fca-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -729,8 +749,8 @@
 }
 @container fca-dashboard (max-width:520px){
   .fca-filters{padding:12px 12px 11px}
-  .fca-fgroup-scope .fca-frow{grid-template-columns:1fr}
-  .fca-frow>.field{flex:1 1 100%}
+  .fca-frow{grid-template-columns:minmax(0,1fr)}
+  .fca-fgroup-scope .fca-frow{grid-template-columns:minmax(0,1fr)}
   .fca-fgroup-run .fca-model-field,.fca-fgroup-run #fca-eval-field{flex:1 1 100%}
   .fca-filter-toggle{
     display:flex;align-items:center;justify-content:space-between;width:100%;
