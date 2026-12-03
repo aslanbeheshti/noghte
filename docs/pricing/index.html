@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../shared/css/davur.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/assistant.css">
-<link rel="stylesheet" href="css/foodcost-analysis.css?v=5">
+<link rel="stylesheet" href="css/foodcost-analysis.css?v=6">
 <script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='pricing')location.replace('/');</script>
 <!-- منوی فقط‌آیکن (ui.nav.compact.<username>، با کلید قدیمی سراسری به‌عنوان پیش‌فرض) پیش از اولین رسم اعمال شود تا پرش نداشته باشد -->
 <script>try{var c=localStorage.getItem('ui.nav.compact.'+(localStorage.getItem('username')||'_'));if(c==null)c=localStorage.getItem('ui.nav.compact');if(c==='1')document.documentElement.classList.add('nav-compact');}catch(e){}</script>
@@ -1336,26 +1336,28 @@
         </div>
       </div>
       <div class="fca-status" id="fca-status" role="status"></div>
-      <form id="fca-filters" class="card fca-filters">
+      <form id="fca-filters" class="fca-filters">
         <button type="button" id="fca-filter-toggle" class="fca-filter-toggle" aria-expanded="false" aria-controls="fca-filter-fields">فیلترهای گزارش</button>
         <div class="fca-filter-fields" id="fca-filter-fields">
-          <div class="fca-fgroup">
+          <div class="fca-fgroup" data-fca-range data-from="fca-from" data-to="fca-to">
             <span class="fca-fgroup-title"><i class="ti ti-calendar-stats" aria-hidden="true"></i>دورهٔ گزارش</span>
-            <div class="fca-frow">
-              <div class="field"><label for="fca-from">از</label>
-                <div class="fca-date"><input id="fca-from" class="jdate" autocomplete="off" required><i class="ti ti-calendar" aria-hidden="true"></i></div></div>
-              <div class="field"><label for="fca-to">تا</label>
-                <div class="fca-date"><input id="fca-to" class="jdate" autocomplete="off" required><i class="ti ti-calendar" aria-hidden="true"></i></div></div>
-            </div>
+            <button type="button" class="fca-range-btn" aria-haspopup="dialog" aria-expanded="false">
+              <i class="ti ti-calendar-range" aria-hidden="true"></i>
+              <span class="fca-range-text">انتخاب دوره</span>
+              <i class="ti ti-chevron-down fca-range-caret" aria-hidden="true"></i>
+            </button>
+            <input type="hidden" id="fca-from" value="">
+            <input type="hidden" id="fca-to" value="">
           </div>
-          <div class="fca-fgroup">
+          <div class="fca-fgroup" data-fca-range data-from="fca-base-from" data-to="fca-base-to">
             <span class="fca-fgroup-title"><i class="ti ti-calendar-event" aria-hidden="true"></i>دورهٔ مبنا</span>
-            <div class="fca-frow">
-              <div class="field"><label for="fca-base-from">از</label>
-                <div class="fca-date"><input id="fca-base-from" class="jdate" autocomplete="off" required><i class="ti ti-calendar" aria-hidden="true"></i></div></div>
-              <div class="field"><label for="fca-base-to">تا</label>
-                <div class="fca-date"><input id="fca-base-to" class="jdate" autocomplete="off" required><i class="ti ti-calendar" aria-hidden="true"></i></div></div>
-            </div>
+            <button type="button" class="fca-range-btn" aria-haspopup="dialog" aria-expanded="false">
+              <i class="ti ti-calendar-range" aria-hidden="true"></i>
+              <span class="fca-range-text">انتخاب دوره</span>
+              <i class="ti ti-chevron-down fca-range-caret" aria-hidden="true"></i>
+            </button>
+            <input type="hidden" id="fca-base-from" value="">
+            <input type="hidden" id="fca-base-to" value="">
           </div>
           <div class="fca-fgroup fca-fgroup-run">
             <span class="fca-fgroup-title"><i class="ti ti-adjustments" aria-hidden="true"></i>مدل محاسبه</span>
@@ -1848,15 +1850,16 @@
 <script src="../demo-stub.js?v=9"></script>
 <script src="../shared/js/session.js"></script>
 <script src="js/common.js"></script>
-<script src="js/jalali.js?v=5"></script>
-<script src="../shared/js/ui.js?v=5"></script>
+<script src="js/jalali.js?v=6"></script>
+<script src="../shared/js/ui.js?v=6"></script>
 <script src="js/hifo.js"></script>
 <script src="js/erpstatus.js"></script>
 <script src="js/chsales.js"></script>
 <script src="js/chfc.js"></script>
 <script src="js/purchase-variance.js"></script>
-<script src="js/foodcost-layout.js?v=5"></script>
-<script src="js/foodcost-analysis.js?v=5"></script>
+<script src="js/foodcost-layout.js?v=6"></script>
+<script src="js/foodcost-date-range.js?v=6"></script>
+<script src="js/foodcost-analysis.js?v=6"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>

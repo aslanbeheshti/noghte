@@ -391,7 +391,8 @@
     cfg.series.forEach(function (s) { s.values.forEach(function (v) { if (v != null) all.push(v); }); });
     var max = niceMax(Math.max.apply(null, all.concat([0])));
     var iw = W - padR - padL, ih = H - padT - padB;
-    function X(i) { return n <= 1 ? padL + iw / 2 : W - padR - i * iw / (n - 1); } // RTL
+    // xLtr: محور افقی از چپ به راست (قدیمی‌ترین نقطه سمت چپ)؛ پیش‌فرض همان RTL قبلی است.
+    function X(i) { return n <= 1 ? padL + iw / 2 : (cfg.xLtr ? padL + i * iw / (n - 1) : W - padR - i * iw / (n - 1)); }
     function Y(v) { return padT + ih - (v / max) * ih; }
     var anim = !noAnim && motionOk();
     var uid = 'g' + Math.random().toString(36).slice(2, 8);
