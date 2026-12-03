@@ -32,6 +32,10 @@ public sealed record ChannelFoodCostDishEffect(int PfaId, string Title, string C
 
 public sealed record ChannelFoodCostChannelOption(string ChannelKey, string ChannelLabel);
 
+/// <summary>روند روزانهٔ فروش به تفکیک شعبه و برند (برای نمودار سرتاسری).</summary>
+public sealed record ChannelFoodCostSegmentTrend(string Date, string Scope, string Key, string Label,
+    decimal Quantity, decimal NetSales);
+
 /// <summary>مارجین PC1 هر برند در دورهٔ گزارش (برای نمودار ترکیب مارجین برند).</summary>
 public sealed record ChannelFoodCostBrandMargin(int? BrandId, string Title, decimal Margin, decimal CoveredNet, decimal? MarginPct);
 
@@ -45,7 +49,8 @@ public sealed record ChannelFoodCostAnalysis(ChannelFoodCostPeriod Base, Channel
     IReadOnlyList<ChannelFoodCostIngredient> Ingredients, IReadOnlyList<string> Warnings,
     IReadOnlyList<ChannelFoodCostBrandOption> BrandOptions, IReadOnlyList<ChannelFoodCostMenuOption> MenuOptions,
     int Model, string? EvalDate, IReadOnlyList<ChannelFoodCostBranchSales> BranchSales,
-    IReadOnlyList<ChannelFoodCostBrandMargin> BrandMargins);
+    IReadOnlyList<ChannelFoodCostBrandMargin> BrandMargins,
+    IReadOnlyList<ChannelFoodCostSegmentTrend> SegmentTrend);
 
 public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChannelSalesService channels)
 {
@@ -95,8 +100,37 @@ public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChann
         var trend = Trend(currentReport, currentFacts, currentCovered);
         var branchSales = BranchSales(currentReport, currentFacts);
         var brandMargins = BrandMargins(currentReport, currentFacts);
+        var segmentTrend = SegmentTrend(currentReport, currentFacts);
         return (new ChannelFoodCostAnalysis(baseline, current, branches, options, trend, effects, ingredients, warnings,
-            currentReport.BrandOptions, currentReport.MenuOptions, currentReport.Model, currentReport.EvalDate, branchSales, brandMargins), null);
+            currentReport.BrandOptions, currentReport.MenuOptions, currentReport.Model, currentReport.EvalDate, branchSales, brandMargins, segmentTrend), null);
+    }
+
+    /// <summary>روند روزانهٔ تعداد و مبلغ فروش، هم به تفکیک شعبه و هم به تفکیک برند.</summary>
+    private static List<ChannelFoodCostSegmentTrend> SegmentTrend(ChannelFoodCostResult report, List<ChannelFoodCostFact> facts)
+    {
+        var branchTitles = report.BranchOptions.ToDictionary(b => b.Id, b => b.Title);
+        var brandTitles = report.BrandOptions.ToDictionary(b => b.Id, b => b.Title);
+        var rows = new List<ChannelFoodCostSegmentTrend>();
+
+        foreach (var scope in new[] { "branch", "brand" })
+        {
+            var grouped = scope == "branch"
+                ? facts.GroupBy(f => (Key: f.BranchId?.ToString(CultureInfo.InvariantCulture) ?? "none", f.Date))
+                : facts.GroupBy(f => (Key: f.BrandId?.ToString(CultureInfo.InvariantCulture) ?? "none", f.Date));
+
+            foreach (var group in grouped.OrderBy(g => g.Key.Date).ThenBy(g => g.Key.Key, StringComparer.Ordinal))
+            {
+                var label = scope == "branch"
+                    ? group.Key.Key == "none" ? "بدون شعبه"
+                        : int.TryParse(group.Key.Key, out var bid) && branchTitles.TryGetValue(bid, out var bt) ? bt : "#" + group.Key.Key
+                    : group.Key.Key == "none" ? "بدون برند"
+                        : int.TryParse(group.Key.Key, out var gid) && brandTitles.TryGetValue(gid, out var gt) ? gt : "#" + group.Key.Key;
+                rows.Add(new ChannelFoodCostSegmentTrend(
+                    group.Key.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), scope, group.Key.Key, label,
+                    group.Sum(f => f.Quantity), group.Sum(f => f.NetSales)));
+            }
+        }
+        return rows;
     }
 
     /// <summary>مارجین PC1 هر برند؛ مارجین = فروش پوشش‌دار − بهای غذا − بهای بسته‌بندی.</summary>

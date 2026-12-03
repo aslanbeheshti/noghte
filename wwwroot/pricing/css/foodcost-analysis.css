@@ -168,6 +168,13 @@
   background:var(--surface);color:var(--fca-ink);font-size:12.5px;font-weight:600;
   padding:6px 11px;transition:border-color .15s, box-shadow .15s, background .15s;
 }
+/* مدل محاسبه باید هم‌شکل بقیهٔ فیلترها باشد (فلش اختصاصی، بدون ظاهر مرورگر) */
+.fca-filter-fields select{
+  appearance:none;-webkit-appearance:none;-moz-appearance:none;
+  padding-inline:11px 32px;cursor:pointer;line-height:1.2;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236C6985' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:left 11px center;background-size:12px;
+}
 .fca-filter-fields input.jdate{font-variant-numeric:tabular-nums}
 .fca-filter-fields input.jdate:hover,
 .fca-filter-fields select:hover,
@@ -542,6 +549,29 @@
 .fca-chart-body{padding:12px 16px 16px;min-width:0;flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
 .fca-chart-card>.chart{flex:1 1 auto;min-height:0}
 .fca-layout>.fca-chart-card>.fca-chart-body{margin-block:auto}
+
+/* ---------- نمودار سرتاسری شعبه/برند ---------- */
+.fca-seg-controls{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:10px;margin-bottom:6px;
+}
+.fca-seg-tabs{
+  display:inline-flex;gap:3px;padding:3px;border-radius:11px;
+  background:var(--fca-surface-2);border:1px solid var(--fca-line);
+}
+.fca-seg-tab{
+  border:0;background:transparent;border-radius:8px;
+  padding:5px 14px;min-height:30px;
+  font:inherit;font-size:11.5px;font-weight:700;color:var(--fca-ink-3);
+  cursor:pointer;transition:background .15s,color .15s,box-shadow .15s;
+}
+.fca-seg-tab:hover{color:var(--fca-accent-ink)}
+.fca-seg-tab.is-on{
+  background:var(--surface);color:var(--fca-accent-ink);
+  box-shadow:0 1px 3px rgba(29,27,50,.12);
+}
+.fca-seg-chart{min-height:220px}
+#fca-segment-legend{margin-top:8px;padding:0}
 
 /* ---------- آبشار PC1 ---------- */
 .fca-waterfall{

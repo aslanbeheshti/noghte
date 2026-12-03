@@ -400,7 +400,7 @@
     } else empty($('#fca-branch-mix'), 'برای این بازه فروش شعبه‌ای ثبت نشده است.');
 
     var brandItems = (r.brandMargins || []).filter(function (row) { return row.margin > 0; }).map(function (row, i) {
-      return { label: row.title, value: row.margin, color: palette[(i + 3) % palette.length] };
+      return { label: row.title, value: row.margin, color: palette[i % palette.length] };
     });
     if (brandItems.length) {
       UI.donut($('#fca-brand-mix'), {
@@ -409,6 +409,60 @@
         fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم برندها از مارجین PC1'
       });
     } else empty($('#fca-brand-mix'), 'برای این بازه مارجین برندی ثبت نشده است.');
+  }
+
+  /* نمودار سرتاسری: روند فروش ریالی یا تعدادی، به تفکیک شعبه یا برند. */
+  var segmentState = { metric: 'netSales', scope: 'branch' };
+
+  function renderSegmentTrend(r, palette) {
+    var host = $('#fca-segment-trend');
+    if (!host) return;
+    var rows = (r.segmentTrend || []).filter(function (row) { return row.scope === segmentState.scope; });
+    var days = Array.from({ length: dayCount(r.current.from, r.current.to) }, function (_, i) { return shift(r.current.from, i); });
+    var byKey = new Map();
+    rows.forEach(function (row) {
+      if (!byKey.has(row.key)) byKey.set(row.key, { label: row.label, days: new Map() });
+      byKey.get(row.key).days.set(row.date, row[segmentState.metric]);
+    });
+    var series = Array.from(byKey.values()).map(function (item, i) {
+      return {
+        name: item.label,
+        color: palette[i % palette.length],
+        values: days.map(function (day) { return item.days.has(day) ? cashValue(item.days.get(day)) : null; })
+      };
+    });
+    var money = segmentState.metric === 'netSales';
+    var unit = money ? state.currency : 'عدد';
+    var fmt = money
+      ? function (n) { return n == null ? '—' : fa(n) + ' ' + state.currency; }
+      : function (n) { return n == null ? '—' : fa(n) + ' عدد'; };
+    var title = (money ? 'روند فروش ریالی' : 'روند فروش تعدادی') +
+      (segmentState.scope === 'branch' ? ' به تفکیک شعبه' : ' به تفکیک برند');
+    trendChart(host, days, series, fmt, title, unit);
+
+    var legend = $('#fca-segment-legend');
+    if (legend) {
+      legend.innerHTML = series.map(function (line) {
+        return '<li><i aria-hidden="true" style="--swatch:' + esc(line.color) + '"></i>' + esc(line.name) + '</li>';
+      }).join('');
+    }
+  }
+
+  function initSegmentControls() {
+    var host = $('[data-fca-tile="segment-trend"]');
+    if (!host) return;
+    host.addEventListener('click', function (event) {
+      var button = event.target.closest('.fca-seg-tab');
+      if (!button) return;
+      var metric = button.dataset.segMetric, scope = button.dataset.segScope;
+      if (metric) segmentState.metric = metric;
+      if (scope) segmentState.scope = scope;
+      host.querySelectorAll('.fca-seg-tab').forEach(function (tab) {
+        if (metric) tab.classList.toggle('is-on', tab.dataset.segMetric === metric);
+        if (scope) tab.classList.toggle('is-on', tab.dataset.segScope === scope);
+      });
+      if (state.result) renderSegmentTrend(state.result, chartColors);
+    });
   }
 
   function trendChart(host, labels, series, format, title, unit) {
@@ -514,7 +568,7 @@
 
   function render(r) {
     $('#fca-results').hidden = false;
-    renderKpis(r); renderMargin(r); renderBridge(r); renderMix(r, chartColors);
+    renderKpis(r); renderMargin(r); renderBridge(r); renderMix(r, chartColors); renderSegmentTrend(r, chartColors);
     renderTrends(r, chartColors);
     renderMaterials(); renderNotes(r);
   }
@@ -700,8 +754,9 @@
     if (w.FcaDateRange) {
       w.FcaDateRange.init().forEach(function (range) { range.refresh(); });
     }
+    initSegmentControls();
     w.FoodCostLayout.init(options.username || Session.get('username'), function () {
-      if (state.result) renderTrends(state.result, chartColors);
+      if (state.result) { renderTrends(state.result, chartColors); renderSegmentTrend(state.result, chartColors); }
     });
     var pickers = $('#fca-filters').querySelectorAll('.fca-choice');
     pickers.forEach(function (picker) {
