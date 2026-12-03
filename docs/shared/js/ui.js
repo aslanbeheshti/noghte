@@ -586,7 +586,9 @@
         ' style="--i:' + i + ';--c:' + C.toFixed(1) + 'px;stroke-dasharray:' + Math.max(0, len - gapL).toFixed(1) + ' ' + C.toFixed(1) + ';stroke-dashoffset:' + (-off).toFixed(1) + '"/>';
       off += len;
     });
-    s += '</svg><div class="ctr"><div><b' + (cfg.center.title ? ' title="' + esc(cfg.center.title) + '"' : '') + '>' + esc(cfg.center.value) + '</b><span>' + esc(cfg.center.label) + '</span></div></div></div>' +
+    s += '</svg><div class="ctr"><div><b' + (cfg.center.title ? ' title="' + esc(cfg.center.title) + '"' : '') + '>' + esc(cfg.center.value) + '</b>' +
+      (cfg.center.unit ? '<u>' + esc(cfg.center.unit) + '</u>' : '') +
+      '<span>' + esc(cfg.center.label) + '</span></div></div></div>' +
       '<ul class="dlegend">' + items.map(function (x, i) {
         return '<li data-i="' + i + '" style="--c:' + x.color + '"><i></i><span title="' + esc(x.label) + '">' + esc(x.label) + '</span><b' + (cfg.fmtFull ? ' title="' + esc(cfg.fmtFull(x.value)) + '"' : '') + '>' + esc(cfg.fmt(x.value)) + '</b><small>' + faInt(x.value / tot * 100) + '٪</small></li>';
       }).join('') + '</ul>';
