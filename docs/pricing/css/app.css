@@ -78,7 +78,7 @@ input.mk-in.bad{border-color:var(--danger)}
 /* =====================================================================
    dashboard
    ===================================================================== */
-.hero{position:relative;overflow:hidden;border-radius:var(--r);background:var(--grad-cta);color:var(--white);padding:26px 28px;margin-bottom:22px;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;box-shadow:0 18px 40px rgba(91,76,240,.25)}
+.hero{position:relative;overflow:hidden;border-radius:var(--r);background:var(--grad-cta);color:var(--white);padding:26px 28px;margin-bottom:22px;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;box-shadow:0 18px 40px rgba(118,64,224,.25)}
 .hero h1{color:var(--white);font-size:24px;margin:0}
 .hero p{margin:4px 0 0;color:var(--white);opacity:.92;font-size:13px;max-width:620px}
 .hero .hero-act{display:flex;gap:10px;flex-wrap:wrap}
@@ -418,10 +418,10 @@ table.sz-maps{min-width:0}
 #v-hifo:not(.home-mode) .hf-sub-home,#v-hifo.home-mode .hf-sub-tab{display:none}
 .hf-home{display:flex;flex-direction:column;gap:18px;min-width:0}
 .hf-home[hidden],.hf-card[hidden]{display:none}
-/* بنر: نیلی ← بنفش ← سبزآبی (متن سفید روی هر سه رنگ AA)؛ دایره‌ها و ستاره‌ها تزئینی (SVG درون‌خطی) */
+/* بنر: طیف برند K365 — عمیق (#271446) ← پایه (#7640E0) ← تیره (#4F21AB)؛ متن سفید روی همه AA */
 .hf-hero{position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;gap:16px;min-width:0;padding:18px 24px;border-radius:calc(var(--r) + 4px);color:#fff;
-  background:radial-gradient(90% 160% at 0% 100%,rgba(20,184,166,.5) 0%,rgba(20,184,166,0) 60%),linear-gradient(to left,#3632B8 0%,#5B4CF0 42%,#6D3FE0 68%,#0F766E 100%);
-  box-shadow:0 14px 32px -18px rgba(54,50,184,.6)}
+  background:radial-gradient(120% 180% at 100% 0%,rgba(158,119,236,.42) 0%,rgba(158,119,236,0) 62%),linear-gradient(to left,#271446 0%,#5E25D0 44%,#7640E0 72%,#4F21AB 100%);
+  box-shadow:0 14px 32px -18px rgba(39,20,70,.65)}
 .hf-hero-deco{position:absolute;z-index:-1;top:0;bottom:0;left:0;width:min(420px,55%);height:100%;pointer-events:none}
 .hf-hero-ic{flex:none;width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 22px -10px rgba(16,12,80,.55)}
 .hf-hero-ic .ti{font-size:25px}
@@ -438,8 +438,8 @@ html:not(.icons-ok) .hf-hero-ic{display:none}
 /* ردیف جریان: flex در RTL از راست به چپ؛ --gap جای پیکان بین دو گره */
 .hf-flow{--gap:52px;display:flex;justify-content:center;align-items:flex-start;gap:var(--gap);min-width:0}
 /* رنگ هر گره: --ac متن/مرز (AA روی سفید؛ متن سفید روی آن هم AA)، --ac-2 انتهای گرادیان (فقط تزئینی)، --ac-rgb سایه و درخشش، --ac-prev رنگ گره‌ی قبلی برای پیکان */
-.hf-card{--ac:#5B4CF0;--ac-2:#8B7CF6;--ac-tint:#EEEBFF;--ac-rgb:91,76,240;--ac-prev:var(--ac)}
-.hf-card[data-hfcard="prod"]{--ac:#6D28D9;--ac-2:#A78BFA;--ac-tint:#F1EAFE;--ac-rgb:109,40,217;--ac-prev:#5B4CF0}
+.hf-card{--ac:#7640E0;--ac-2:#9E77EC;--ac-tint:#F1EBFD;--ac-rgb:118,64,224;--ac-prev:var(--ac)}
+.hf-card[data-hfcard="prod"]{--ac:#6D28D9;--ac-2:#A78BFA;--ac-tint:#F1EAFE;--ac-rgb:109,40,217;--ac-prev:#7640E0}
 .hf-card[data-hfcard="saved"]{--ac:#0369A1;--ac-2:#38BDF8;--ac-tint:#E3F3FC;--ac-rgb:3,105,161;--ac-prev:#6D28D9}
 .hf-card[data-hfcard="fc"]{--ac:#BE185D;--ac-2:#F472B6;--ac-tint:#FDEAF3;--ac-rgb:190,24,93;--ac-prev:#BE185D}
 .hf-card[data-hfcard="bm"]{--ac:#B45309;--ac-2:#FBBF24;--ac-tint:#FFF3E2;--ac-rgb:217,119,6;--ac-prev:#BE185D}
@@ -706,7 +706,7 @@ html:not(.icons-ok) .hf-card-ic{display:none}
   background:linear-gradient(180deg, var(--sb-top) 0%, var(--sb-mid) 52%, var(--sb-bottom) 100%);
   color:var(--sb-ink);
   border-radius:0;
-  box-shadow:1px 0 0 var(--line),8px 0 30px rgba(91,76,240,.04);
+  box-shadow:1px 0 0 var(--line),8px 0 30px rgba(118,64,224,.04);
 }
 #side .brand b{color:var(--sb-ink)}
 #side .brand span{color:var(--sb-muted)}

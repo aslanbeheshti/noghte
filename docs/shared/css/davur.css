@@ -1,25 +1,31 @@
 /* =====================================================================
    Davur design system — مشترک هر دو ماژول (قیمت‌گذاری و شعبه) و صفحه‌ی مشترک کاربران.
-   توکن‌ها (رنگ اصلی #5B4CF0)، پایه، پوسته (منو/نوار بالا)، کارت، KPI، جدول، دکمه، فرم، چیپ،
+   توکن‌ها (رنگ اصلی #7640E0)، پایه، پوسته (منو/نوار بالا)، کارت، KPI، جدول، دکمه، فرم، چیپ،
    دیالوگ، اعلان، اسکلت و انیمیشن‌ها. قواعد خاص هر ماژول در css همان ماژول است.
    (از pricing/css/app.css منتقل شد؛ ترتیب قواعد حفظ شده است.)
    ===================================================================== */
 /* =====================================================================
-   NS Shemroon Pricing — Davur-style design system (primary purple #5B4CF0, light)
+   NS Shemroon Pricing — Davur-style design system (K365 purple #7640E0, light)
    همه‌ی رنگ‌ها فقط یک بار و اینجا (روی :root) تعریف می‌شوند.
    ===================================================================== */
 :root{
-  /* brand — Davur purple, everything derived from #5B4CF0 */
-  --primary:#5B4CF0;            /* white text on it: 5.6:1 (AA) */
-  --primary-2:#4A3BD9;          /* hover / pressed */
-  --primary-3:#8B7CF6;          /* gradient end — decorative only, never behind text */
-  --primary-hover:#4A3BD9;
-  --primary-ink:#5B4CF0;        /* purple text/links: exactly the primary (5.6:1 on white) */
-  --primary-tint:#EEEBFF;
-  --primary-tint-2:#F6F4FF;
-  --grad:linear-gradient(#5B4CF0,#5B4CF0);   /* solid #5B4CF0 behind white text (5.6:1, AA) */
-  --grad-deco:linear-gradient(135deg,#8B7CF6 0%,#5B4CF0 100%);      /* logo tile, icons, shapes */
-  --grad-cta:linear-gradient(to left,#5B4CF0 0%,#4A3BD9 100%); /* CTA/hero: both ends pass AA with white text (5.6 / 6.6:1) */
+  /* brand — K365 purple #7640E0؛ همه‌ی سطوح از همین یک رنگ مشتق می‌شوند
+     و طیف فقط به سمت تیره‌تر می‌رود (۶۰۰/۷۰۰/۸۰۰/۹۰۰). */
+  --primary:#7640E0;            /* پایه — متن سفید روی آن ۵٫۸۷:۱ (AA) */
+  --primary-2:#6533CC;          /* hover / pressed (تیره‌تر) */
+  --primary-3:#4F21AB;          /* gradient end / deep accent — تزئینی */
+  --primary-hover:#6533CC;
+  --primary-ink:#6A35D6;        /* متن و لینک روی سفید: ۶٫۷۹:۱ (AA) */
+  --primary-tint:#F1EBFD;
+  --primary-tint-2:#F8F5FE;
+  --grad:linear-gradient(#7640E0,#7640E0);   /* یکدست پشت متن سفید (۵٫۸۷:۱, AA) */
+  --grad-deco:linear-gradient(135deg,#8E5CEA 0%,#7640E0 52%,#5A28B8 100%); /* تایل لوگو، آیکن، شکل */
+  --grad-cta:linear-gradient(to left,#7640E0 0%,#5E25D0 100%); /* هر دو سر با متن سفید AA */
+  /* طیف تیره‌تر برند (برای گرادیان‌ها، سطوح تیره و حالت فشرده) */
+  --primary-600:#6533CC; --primary-700:#4F21AB; --primary-800:#3D1885; --primary-900:#271446;
+  /* رنگ‌های بنر برند: عمیق‌ترین بنفش و نزدیک‌به‌مشکی */
+  --brand-deep:#271446; --brand-night:#100919;
+  --brand-magenta:#DE145F;      /* مربع سرخابی لوگو — فقط لهجه، نه رنگ رابط */
   --blue:#4FC3F7;               /* secondary chart series only — never UI controls */
   /* surfaces & text */
   --bg:#F5F5FA; --surface:#FFFFFF; --surface-2:#F7F7FC; --surface-3:#EFEFF7;
@@ -37,15 +43,15 @@
   --pom:var(--danger); --pom-soft:var(--danger-tint);
   /* shape & type */
   --r:18px; --r-md:14px; --r-sm:11px; --r-pill:999px;
-  --shadow:0 1px 2px rgba(29,27,50,.04),0 8px 28px rgba(91,76,240,.06);
-  --shadow-hover:0 2px 4px rgba(29,27,50,.05),0 18px 40px rgba(91,76,240,.14);
+  --shadow:0 1px 2px rgba(29,27,50,.04),0 8px 28px rgba(118,64,224,.07);
+  --shadow-hover:0 2px 4px rgba(29,27,50,.05),0 18px 40px rgba(118,64,224,.16);
   --shadow-lg:0 24px 60px rgba(29,27,50,.18);
-  --ring:0 0 0 4px rgba(91,76,240,.22);
+  --ring:0 0 0 4px rgba(118,64,224,.24);
   --f:"Vazirmatn", Tahoma, "Segoe UI", sans-serif;
   --side-w:264px;
   --ease:cubic-bezier(.22,.8,.3,1);
   /* tokens used by component rules (no raw hex below :root) */
-  --white:#FFFFFF; --primary-tint-3:#E2DDFF;
+  --white:#FFFFFF; --primary-tint-3:#E4D9FB;
   --info:#0B6E99; --info-tint:#E3F6FD; --orange-tint:#FFF0E3; --orange-ink:#B45309;
   --danger-line:#F6CDD1; --danger-hover:#B42330;
   --sk-1:#EFEDF8; --sk-2:#F8F7FD; --log-ink:#E4E2F5;
@@ -53,7 +59,7 @@
   --stand:#D6D3EA; --stand-2:#E4E2F2; --screen-1:#FBFAFF; --screen-2:#F2F0FF; --blob:#E9E6FF; --blob-2:#F1EFFF; --steam:#B9B2F5;
   --print-ink:#111111; --print-2:#444444; --print-3:#666666; --print-line:#BBBBBB;
   /* chart palette (read by js/ui.js via getComputedStyle) */
-  --chart-1:#5B4CF0; --chart-2:#2BC155; --chart-3:#FF9B52; --chart-4:#4FC3F7; --chart-5:#F263A6; --chart-6:#8B7CF6; --chart-7:#FF4A55; --chart-8:#A3A1B8;
+  --chart-1:#7640E0; --chart-2:#2BC155; --chart-3:#FF9B52; --chart-4:#4FC3F7; --chart-5:#F263A6; --chart-6:#9E77EC; --chart-7:#FF4A55; --chart-8:#A3A1B8;
   box-sizing:border-box;
 }
 *,*::before,*::after{box-sizing:inherit}
@@ -78,12 +84,17 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
    ===================================================================== */
 .app{display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);min-height:100vh}
 main,aside{min-width:0}
-.side{background:var(--surface);color:var(--ink-2);padding:22px 16px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;overflow-y:auto;z-index:30;box-shadow:1px 0 0 var(--line),8px 0 30px rgba(91,76,240,.04)}
+.side{background:var(--surface);color:var(--ink-2);padding:22px 16px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;overflow-y:auto;z-index:30;box-shadow:1px 0 0 var(--line),8px 0 30px rgba(118,64,224,.04)}
 .brand{display:flex;align-items:center;gap:12px;padding:0 8px 22px}
-.brand .mark{width:46px;height:46px;border-radius:14px;background:transparent;color:var(--white);display:grid;place-items:center;font-weight:800;font-size:19px;flex:none}
+.brand .mark{
+  width:42px;height:42px;border-radius:13px;background:transparent;
+  display:grid;place-items:center;font-weight:800;font-size:19px;flex:none;
+  transition:transform .2s var(--ease);
+}
+.brand:hover .mark{transform:translateY(-1px)}
 .brand .mark .ti{font-size:24px}
 /* نشان برند: تصویر مستقل از فونت آیکن، بدون کاشی رنگی پشتش */
-.brand .mark>img{display:block;width:36px;height:36px;object-fit:contain}
+.brand .mark>img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}
 .brand .mark>.ifb{display:none!important}
 .brand .bt{min-width:0}
 .brand b{display:block;color:var(--ink);font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
@@ -146,7 +157,7 @@ html:not(.icons-ok) .tb-search input{padding-right:18px}
 .ibtn .cnt{position:absolute;top:4px;left:4px;min-width:19px;height:19px;padding:0 5px;border-radius:var(--r-pill);background:var(--primary);color:var(--white);font-size:10.5px;font-weight:700;display:grid;place-items:center;border:2px solid var(--white);line-height:1}
 .ibtn.tone-b .cnt{background:var(--primary)}
 .tb-user{display:flex;align-items:center;gap:10px;padding-inline-start:14px;margin-inline-start:4px;border-inline-start:1px solid var(--line)}
-.avatar{width:44px;height:44px;border-radius:50%;background:var(--grad-deco);color:var(--white);display:grid;place-items:center;font-weight:800;font-size:16px;flex:none;box-shadow:0 6px 16px rgba(91,76,240,.3)}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--grad-deco);color:var(--white);display:grid;place-items:center;font-weight:800;font-size:16px;flex:none;box-shadow:0 6px 16px rgba(118,64,224,.3)}
 .tb-user .who{min-width:0;font-size:12.5px;line-height:1.45}
 .tb-user .who b{display:block;color:var(--ink);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
 .tb-user .who span{color:var(--ink-3);font-size:11.5px}
@@ -187,8 +198,8 @@ input[type=file]::file-selector-button{font:inherit;border:0;background:var(--pr
 .btn .ti{font-size:18px;pointer-events:none}
 .btn:hover{border-color:var(--primary);color:var(--primary-ink)}
 .btn:active:not(:disabled){transform:translateY(1px)}
-.btn.primary,.btn.saff{background:var(--grad);border-color:transparent;color:var(--white);font-weight:700;box-shadow:0 8px 20px rgba(91,76,240,.28)}
-.btn.primary:hover,.btn.saff:hover{background:var(--primary-hover);color:var(--white);box-shadow:0 12px 26px rgba(91,76,240,.36)}
+.btn.primary,.btn.saff{background:var(--grad);border-color:transparent;color:var(--white);font-weight:700;box-shadow:0 8px 20px rgba(118,64,224,.28)}
+.btn.primary:hover,.btn.saff:hover{background:var(--primary-hover);color:var(--white);box-shadow:0 12px 26px rgba(118,64,224,.36)}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--ink-2)}
 .btn.ghost:hover{background:var(--primary-tint);color:var(--primary-ink);border-color:transparent}
 .btn.soft{background:var(--primary-tint);border-color:transparent;color:var(--primary-ink)}
@@ -218,7 +229,7 @@ input[type=file]::file-selector-button{font:inherit;border:0;background:var(--pr
 .kpi:nth-child(4n+2) .ic{background:var(--ok-tint);color:var(--ok)}
 .kpi:nth-child(4n+3) .ic{background:var(--orange-tint);color:var(--orange-ink)}
 .kpi:nth-child(4n+4) .ic{background:var(--info-tint);color:var(--info)}
-.kpi.accent .ic{background:var(--grad-deco);color:var(--white);box-shadow:0 10px 22px rgba(91,76,240,.3)}
+.kpi.accent .ic{background:var(--grad-deco);color:var(--white);box-shadow:0 10px 22px rgba(118,64,224,.3)}
 html:not(.icons-ok) .kpi .ic{display:none}
 .kpi .kt{min-width:0;flex:1;max-width:100%}
 .kpi .kl{font-size:12.5px;color:var(--ink-3);display:block;font-weight:500}
@@ -246,7 +257,7 @@ html:not(.icons-ok) .search input{padding-right:14px}
 .chips{margin-top:14px}
 .chipset button,.chips button{position:relative;overflow:hidden;border:0;background:var(--surface-2);border-radius:var(--r-pill);padding:4px 15px;font-size:12px;cursor:pointer;min-height:32px;color:var(--ink-2);font-weight:600;transition:background-color .2s,color .2s,box-shadow .2s}
 .chipset button:hover,.chips button:hover{background:var(--primary-tint);color:var(--primary-ink)}
-.chipset button[aria-pressed=true]{background:var(--grad);color:var(--white);box-shadow:0 6px 14px rgba(91,76,240,.25)}
+.chipset button[aria-pressed=true]{background:var(--grad);color:var(--white);box-shadow:0 6px 14px rgba(118,64,224,.25)}
 .filters{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
 .filters .grow{flex:1 1 200px}
 /* pill tabs (dashboard chart period) */
@@ -479,7 +490,7 @@ html:not(.icons-ok) .dlg .dlg-ic{display:none}
 .view > .page-head{position:relative;overflow:hidden;isolation:isolate;background:var(--surface);border-radius:var(--r);padding:22px 24px;box-shadow:var(--shadow);align-items:center}
 .view > .page-head::before{content:"";position:absolute;z-index:-1;left:-50px;top:-70px;width:200px;height:200px;border-radius:50%;background:var(--primary-tint-2)}
 .view > .page-head::after{content:"";position:absolute;z-index:-1;left:110px;bottom:-46px;width:90px;height:90px;border-radius:50%;background:var(--primary-tint)}
-.ph-ic{width:52px;height:52px;border-radius:16px;background:var(--grad-deco);color:var(--white);display:grid;place-items:center;flex:none;box-shadow:0 10px 22px rgba(91,76,240,.3)}
+.ph-ic{width:52px;height:52px;border-radius:16px;background:var(--grad-deco);color:var(--white);display:grid;place-items:center;flex:none;box-shadow:0 10px 22px rgba(118,64,224,.3)}
 .ph-ic .ti{font-size:25px}
 html:not(.icons-ok) .ph-ic{display:none}
 .page-head .ph-text{display:flex;gap:16px;align-items:flex-start}
@@ -509,7 +520,7 @@ html.motion .hbars .hb-t i{animation:bar-in .8s var(--ease) backwards;animation-
 .erp-chip.off{background:var(--orange-tint);color:var(--warn-ink)}
 .erp-chip.off i.dot{background:var(--warn-chart)}
 button.erp-chip,a.erp-chip{cursor:pointer}
-@keyframes pulse-p{0%{box-shadow:0 0 0 0 rgba(91,76,240,.45)}70%{box-shadow:0 0 0 7px rgba(91,76,240,0)}100%{box-shadow:0 0 0 0 rgba(91,76,240,0)}}
+@keyframes pulse-p{0%{box-shadow:0 0 0 0 rgba(118,64,224,.45)}70%{box-shadow:0 0 0 7px rgba(118,64,224,0)}100%{box-shadow:0 0 0 0 rgba(118,64,224,0)}}
 .conn.bad i{background:var(--danger)}
 .conn.checking i{background:var(--primary);animation:pulse-p 1.2s infinite}
 @keyframes fl-draw{from{stroke-dashoffset:var(--len)}}
@@ -581,7 +592,7 @@ button.erp-chip,a.erp-chip{cursor:pointer}
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
 /* نشان ماژول فعلی در نوار بالا (اپ واحد: قیمت‌گذاری / شعبه) */
-.mod-badge{ display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--primary, #5B4CF0); background: color-mix(in srgb, var(--primary, #5B4CF0) 12%, transparent); white-space: nowrap; }
+.mod-badge{ display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--primary, #7640E0); background: color-mix(in srgb, var(--primary, #7640E0) 12%, transparent); white-space: nowrap; }
 .mod-badge:empty{ display: none; }
 
 /* =====================================================================

@@ -3,14 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#5B4CF0">
-<title>پنل مرکزی | نگین سلامت شمرون</title>
+<meta name="theme-color" content="#7640E0">
+<link rel="icon" href="../shared/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../shared/img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../shared/img/apple-touch-icon.png">
+<link rel="manifest" href="../shared/img/site.webmanifest">
+<title>پایش حاشیه سود | K365</title>
 <link rel="stylesheet" href="../shared/vendor/vazirmatn.css">
 <link rel="stylesheet" href="../shared/vendor/tabler-icons.css">
-<link rel="stylesheet" href="../shared/css/davur.css?v=4">
+<link rel="stylesheet" href="../shared/css/davur.css?v=5">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/assistant.css">
-<link rel="stylesheet" href="css/foodcost-analysis.v30.css">
+<link rel="stylesheet" href="css/foodcost-analysis.v31.css">
 <script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='pricing')location.replace('/');</script>
 <!-- منوی فقط‌آیکن (ui.nav.compact.<username>، با کلید قدیمی سراسری به‌عنوان پیش‌فرض) پیش از اولین رسم اعمال شود تا پرش نداشته باشد -->
 <script>try{var c=localStorage.getItem('ui.nav.compact.'+(localStorage.getItem('username')||'_'));if(c==null)c=localStorage.getItem('ui.nav.compact');if(c==='1')document.documentElement.classList.add('nav-compact');}catch(e){}</script>
@@ -19,7 +23,7 @@
 <div class="app">
   <aside class="side" id="side" aria-label="منوی اصلی">
     <div class="brand">
-      <span class="mark" aria-hidden="true"><img src="../shared/img/k365-mark.png" alt="" width="34" height="34" decoding="async"><span class="ifb">ن</span></span>
+      <span class="mark" aria-hidden="true"><img src="../shared/img/favicon.svg" alt="" width="40" height="40" decoding="async"><span class="ifb">ن</span></span>
       <div class="bt"><b id="brand-name">نگین سلامت شمرون</b><span>پنل مرکزی</span></div>
       <button type="button" class="btn sm icon x-close" id="side-close" aria-label="بستن منو"><i class="ti ti-x" aria-hidden="true"></i><span class="ifb">×</span></button>
     </div>
@@ -30,7 +34,7 @@
         <button type="button" class="nav-label nav-gh" id="ng-dashboards-h" aria-expanded="true" aria-controls="ng-dashboards"><i class="ti ti-layout-dashboard nav-gi" aria-hidden="true"></i><span class="nl-t">داشبوردها</span><i class="ti ti-chevron-down nav-chev" aria-hidden="true"></i></button>
         <div class="nav-items" id="ng-dashboards" role="group" aria-labelledby="ng-dashboards-h">
           <button data-v="dashboard" data-roles="Admin,Finance,Warehouse,Viewer" hidden><i class="ti ti-layout-dashboard" aria-hidden="true"></i><span>داشبورد</span></button>
-          <button data-v="foodcost-analysis" data-roles="Admin,Finance" hidden><i class="ti ti-chart-dots-3" aria-hidden="true"></i><span>تحلیل تغییر فودکاست</span></button>
+          <button data-v="foodcost-analysis" data-roles="Admin,Finance" hidden><i class="ti ti-chart-dots-3" aria-hidden="true"></i><span>پایش حاشیه سود</span></button>
         </div>
       </div>
       <div class="nav-group" data-ng="prices">
@@ -1332,7 +1336,7 @@
     <section class="view fca" id="v-foodcost-analysis">
       <div class="page-head">
         <div class="ph-text"><span class="ph-ic" aria-hidden="true"><i class="ti ti-chart-dots-3"></i></span>
-          <div><h1>تحلیل تغییر فودکاست</h1><p class="sub">فروش و بهای تمام‌شده به تفکیک کانال بر پایهٔ مدل‌های HIFO</p></div>
+          <div><h1>پایش حاشیه سود و فودکاست شعب و برندها</h1><p class="sub">از فروش خالص تا مارجین PC1، سهم بها و شاخص‌های هر فروش بر پایهٔ مدل‌های HIFO</p></div>
         </div>
       </div>
       <div class="fca-status" id="fca-status" role="status"></div>
@@ -1941,14 +1945,14 @@
 <script src="../shared/js/session.js"></script>
 <script src="js/common.js"></script>
 <script src="js/jalali.js?v=6"></script>
-<script src="../shared/js/ui.js?v=9"></script>
+<script src="../shared/js/ui.js?v=10"></script>
 <script src="js/hifo.js"></script>
 <script src="js/erpstatus.js"></script>
 <script src="js/chsales.js"></script>
 <script src="js/chfc.js"></script>
 <script src="js/purchase-variance.js"></script>
 <script src="js/foodcost-date-range.v28.js"></script>
-<script src="js/foodcost-analysis.v30.js"></script>
+<script src="js/foodcost-analysis.v31.js"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>

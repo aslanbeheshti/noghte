@@ -27,7 +27,11 @@
 .monitor .neck{width:96px;height:58px;margin:0 auto;background:linear-gradient(var(--stand-2),var(--stand));clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
 .monitor .foot{width:220px;height:14px;margin:0 auto;border-radius:10px 10px 6px 6px;background:var(--stand);box-shadow:0 14px 26px rgba(67,52,201,.16)}
 .login{position:relative;width:100%;color:var(--ink)}
-.login .brand{padding:0;margin:0 0 18px;justify-content:center}
+.login .brand{padding:0;margin:0 0 16px;justify-content:center;flex-direction:column;gap:12px;text-align:center}
+/* لوگوی کامل K365 بالای نام مجموعه؛ عرض ثابت تا در همهٔ اندازه‌ها خوانا بماند */
+.login .brand .lg-logo{display:block;width:188px;max-width:64%;height:auto;margin:0 auto}
+.login .brand .bt b{font-size:15px;letter-spacing:-.1px}
+.login .brand .bt span{font-size:11px;margin-top:2px}
 .login h1{font-size:21px;text-align:center}
 .login .sub{margin-bottom:18px;text-align:center}
 .login .field{margin-bottom:14px}
