@@ -714,18 +714,19 @@
     return fa(Math.round(v));
   }
 
+  // واحد کل جدول یکسان است: هزار ریال. عددها با جداکنندهٔ هزار و بدون واحد در سلول.
   function brandCells(m) {
-    return '<td><bdi>' + esc(fa(Math.round(m.qty))) + '</bdi></td>' +
-      '<td class="is-money"><bdi>' + esc(millionNumber(m.net)) + '</bdi></td>' +
-      '<td class="is-money"><bdi>' + esc(millionNumber(m.food)) + '</bdi></td>' +
-      '<td class="is-money"><bdi>' + esc(millionNumber(m.pack)) + '</bdi></td>' +
-      '<td class="is-money is-total"><bdi>' + esc(millionNumber(m.total)) + '</bdi></td>' +
+    return '<td class="is-qty"><bdi>' + esc(fa(Math.round(m.qty))) + '</bdi></td>' +
+      '<td class="is-money"><bdi>' + esc(thousandNumber(m.net)) + '</bdi></td>' +
+      '<td class="is-money"><bdi>' + esc(thousandNumber(m.food)) + '</bdi></td>' +
+      '<td class="is-money"><bdi>' + esc(thousandNumber(m.pack)) + '</bdi></td>' +
+      '<td class="is-money is-total"><bdi>' + esc(thousandNumber(m.total)) + '</bdi></td>' +
       '<td class="is-unit"><bdi>' + esc(thousandNumber(m.aiv)) + '</bdi></td>' +
       '<td class="is-unit"><bdi>' + esc(thousandNumber(m.aicogs)) + '</bdi></td>' +
       '<td class="is-unit"><bdi>' + esc(thousandNumber(m.aipc1)) + '</bdi></td>' +
-      '<td class="is-margin"><bdi>' + esc(millionNumber(m.margin)) + '</bdi>' +
+      '<td class="is-margin"><bdi>' + esc(thousandNumber(m.margin)) + '</bdi>' +
         '<span class="fca-bt-gauge" aria-hidden="true"><i style="width:' + shareWidth(m.marginPct).toFixed(1) + '%"></i></span>' +
-        '<small class="fca-bt-pct">' + esc(pct(m.marginPct)) + ' از فروش</small></td>';
+        '<small class="fca-bt-pct">' + esc(pct(m.marginPct)) + '</small></td>';
   }
 
   /** تجمیع سطرهای یک برند به سطح محصول برای دریل‌داون. */
@@ -767,15 +768,15 @@
         '<th scope="colgroup" colspan="1">مارجین</th>' +
       '</tr>' +
       '<tr class="fca-bt-cols">' +
-        '<th scope="col">تعداد<span>فروش</span></th>' +
-        '<th scope="col">ریالی<span>میلیون ریال</span></th>' +
-        '<th scope="col">بهای غذا<span>میلیون ریال</span></th>' +
-        '<th scope="col">بسته‌بندی<span>میلیون ریال</span></th>' +
-        '<th scope="col">بهای کل<span>میلیون ریال</span></th>' +
-        '<th scope="col">AIV<span>هزار ریال</span></th>' +
-        '<th scope="col">AICOGS<span>هزار ریال</span></th>' +
-        '<th scope="col">AIPC1<span>هزار ریال</span></th>' +
-        '<th scope="col">PC1<span>مبلغ · درصد</span></th>' +
+        '<th scope="col">تعداد</th>' +
+        '<th scope="col">ریالی</th>' +
+        '<th scope="col">بهای غذا</th>' +
+        '<th scope="col">بسته‌بندی</th>' +
+        '<th scope="col">بهای کل</th>' +
+        '<th scope="col">AIV</th>' +
+        '<th scope="col">AICOGS</th>' +
+        '<th scope="col">AIPC1</th>' +
+        '<th scope="col">PC1</th>' +
       '</tr></thead>';
 
     var body = brands.map(function (brand, index) {
@@ -818,10 +819,11 @@
 
     host.innerHTML =
       '<div class="fca-bt-summary">' +
+        '<span class="fca-bt-chip is-unit"><i class="ti ti-ruler-measure" aria-hidden="true"></i><span>واحد</span><bdi>هزار ریال</bdi></span>' +
         '<span class="fca-bt-chip"><i class="ti ti-building-store" aria-hidden="true"></i><span>برند</span><bdi>' + esc(fa(brands.length)) + '</bdi></span>' +
-        '<span class="fca-bt-chip is-sales"><i class="ti ti-coins" aria-hidden="true"></i><span>فروش پوشش‌دار</span><bdi>' + esc(compactCash(all.net)) + '</bdi></span>' +
-        '<span class="fca-bt-chip is-cost"><i class="ti ti-receipt-2" aria-hidden="true"></i><span>بهای کل</span><bdi>' + esc(compactCash(all.total)) + '</bdi></span>' +
-        '<span class="fca-bt-chip is-margin"><i class="ti ti-chart-pie" aria-hidden="true"></i><span>مارجین</span><bdi>' + esc(compactCash(all.margin)) + '</bdi><em>' + esc(pct(all.marginPct)) + '</em></span>' +
+        '<span class="fca-bt-chip is-sales"><i class="ti ti-coins" aria-hidden="true"></i><span>فروش پوشش‌دار</span><bdi>' + esc(thousandNumber(all.net)) + '</bdi></span>' +
+        '<span class="fca-bt-chip is-cost"><i class="ti ti-receipt-2" aria-hidden="true"></i><span>بهای کل</span><bdi>' + esc(thousandNumber(all.total)) + '</bdi></span>' +
+        '<span class="fca-bt-chip is-margin"><i class="ti ti-chart-pie" aria-hidden="true"></i><span>مارجین</span><bdi>' + esc(thousandNumber(all.margin)) + '</bdi><em>' + esc(pct(all.marginPct)) + '</em></span>' +
         '<button type="button" class="fca-bt-expand" data-bt-expand="' + (openAll ? 'close' : 'open') + '">' +
           '<i class="ti ti-' + (openAll ? 'chevrons-up' : 'chevrons-down') + '" aria-hidden="true"></i>' +
           (openAll ? 'بستن همه' : 'باز کردن همه') + '</button>' +
