@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../shared/css/davur.css?v=2">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/assistant.css">
-<link rel="stylesheet" href="css/foodcost-analysis.v22.css">
+<link rel="stylesheet" href="css/foodcost-analysis.v23.css">
 <script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='pricing')location.replace('/');</script>
 <!-- منوی فقط‌آیکن (ui.nav.compact.<username>، با کلید قدیمی سراسری به‌عنوان پیش‌فرض) پیش از اولین رسم اعمال شود تا پرش نداشته باشد -->
 <script>try{var c=localStorage.getItem('ui.nav.compact.'+(localStorage.getItem('username')||'_'));if(c==null)c=localStorage.getItem('ui.nav.compact');if(c==='1')document.documentElement.classList.add('nav-compact');}catch(e){}</script>
@@ -1434,14 +1434,17 @@
           </article>
 
           <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aiv" data-size="third" data-title="AIV — میانگین فروش هر فروش">
+            <span class="fca-unit-badge" aria-hidden="true">هر فروش</span>
             <div class="fca-kpi-main"><div data-fca-metric data-metric="aiv"></div></div>
             <div class="fca-kpi-compare" data-compare="aiv" hidden></div>
           </article>
           <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aicogs" data-size="third" data-title="AICOGS — میانگین بهای هر فروش">
+            <span class="fca-unit-badge" aria-hidden="true">هر فروش</span>
             <div class="fca-kpi-main"><div data-fca-metric data-metric="aicogs"></div></div>
             <div class="fca-kpi-compare" data-compare="aicogs" hidden></div>
           </article>
           <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aipc1" data-size="third" data-title="AIPC1 — میانگین مارجین هر فروش">
+            <span class="fca-unit-badge" aria-hidden="true">هر فروش</span>
             <div class="fca-kpi-main"><div data-fca-metric data-metric="aipc1"></div></div>
             <div class="fca-kpi-compare" data-compare="aipc1" hidden></div>
           </article>
@@ -1471,7 +1474,16 @@
             <div class="fca-chart-body" id="fca-branch-mix"></div>
           </section>
           <section class="card fca-chart-card" data-fca-tile="brand-mix" data-size="third" data-title="ترکیب مارجین برند">
-            <h2><i class="ti ti-chart-donut" aria-hidden="true"></i>ترکیب مارجین برند</h2><div class="fca-chart-body" id="fca-brand-mix"></div>
+            <h2><i class="ti ti-chart-donut" aria-hidden="true"></i>ترکیب مارجین برند</h2>
+            <div class="fca-chart-body">
+              <div class="fca-bm-filters">
+                <label class="fca-bm-field"><span>شعبه</span><select id="fca-bm-branch" aria-label="فیلتر شعبهٔ ترکیب مارجین برند"></select></label>
+                <label class="fca-bm-field"><span>کانال</span><select id="fca-bm-channel" aria-label="فیلتر کانال ترکیب مارجین برند"></select></label>
+                <label class="fca-bm-field"><span>برند</span><select id="fca-bm-brand" aria-label="فیلتر برند ترکیب مارجین برند"></select></label>
+              </div>
+              <div id="fca-brand-mix"></div>
+              <div class="fca-bm-compare" id="fca-brand-pc1"></div>
+            </div>
           </section>
           <section class="card fca-chart-card" data-fca-tile="unit-trend" data-size="half" data-title="روند AIV، AICOGS و AIPC1">
             <h2><i class="ti ti-chart-line" aria-hidden="true"></i>روند روزانهٔ AIV، AICOGS و AIPC1</h2><div class="chart fca-chart-body" id="fca-unit-trend"></div><div></div>
@@ -1505,6 +1517,18 @@
             </div>
             <div id="fca-materials"></div>
           </div>
+          </section>
+          <section class="card fca-chart-card" data-fca-tile="brand-table" data-size="full" data-title="عملکرد برندها و محصولات">
+            <h2><i class="ti ti-building-store" aria-hidden="true"></i>عملکرد برندها و محصولات</h2>
+            <div class="fca-chart-body">
+              <div class="fca-bt-head">
+                <p class="fca-bt-hint">روی هر برند بزنید تا محصولاتش باز شود.</p>
+                <div class="fca-bt-legend" aria-hidden="true">
+                  <span><i class="is-sales"></i>فروش</span><span><i class="is-cost"></i>بها</span><span><i class="is-margin"></i>مارجین</span>
+                </div>
+              </div>
+              <div id="fca-brand-table"></div>
+            </div>
           </section>
           <section class="card fca-notes" data-fca-tile="notes" data-size="full" data-title="پوشش داده‌ها و روش محاسبه">
             <details><summary>پوشش داده‌ها و روش محاسبه</summary><div id="fca-notes"></div></details>
@@ -1897,7 +1921,7 @@
 <div class="toasts" id="toast" aria-live="polite"></div>
 <div id="print-area"></div>
 
-<script src="../demo-stub.v15.js"></script>
+<script src="../demo-stub.v16.js"></script>
 <script src="../shared/js/session.js"></script>
 <script src="js/common.js"></script>
 <script src="js/jalali.js?v=6"></script>
@@ -1908,7 +1932,7 @@
 <script src="js/chfc.js"></script>
 <script src="js/purchase-variance.js"></script>
 <script src="js/foodcost-date-range.v18.js"></script>
-<script src="js/foodcost-analysis.v22.js"></script>
+<script src="js/foodcost-analysis.v23.js"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>

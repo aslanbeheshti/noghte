@@ -109,6 +109,20 @@
       ] }
   ];
 
+  var BRAND_PRODUCTS = {
+    1: [
+      { pfaId: 1, title: 'چلوکباب کوبیده', w: 0.34 },
+      { pfaId: 2, title: 'جوجه‌کباب زعفرانی', w: 0.28 },
+      { pfaId: 3, title: 'پیتزا مخصوص', w: 0.22 },
+      { pfaId: 5, title: 'خورش قیمه', w: 0.16 }
+    ],
+    2: [
+      { pfaId: 2, title: 'برگر دوبل', w: 0.46 },
+      { pfaId: 4, title: 'سیب‌زمینی سرخ‌کرده', w: 0.31 },
+      { pfaId: 6, title: 'نوشیدنی گازدار', w: 0.23 }
+    ]
+  };
+
   function hashNum(str) {
     var h = 0;
     for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
@@ -241,6 +255,38 @@
         marginPct: cov > 0 ? Math.round(margin / cov * 1000) / 10 : null };
     });
 
+    // سطرهای برند×شعبه×کانال×محصول؛ مبنای جدول برند، دریل‌داون و فیلترهای کارت مارجین برند.
+    // هر برند نسبت بهای متفاوتی دارد تا درصد PC1 برندها واقعاً با هم مقایسه شود.
+    var costFactor = { 1: 0.97, 2: 1.07 };
+    var weightedFactor = brands.reduce(function (sum, b) {
+      return sum + (BRAND_W[b.id] * b.factor) * (costFactor[b.id] || 1);
+    }, 0) / (sumBrand || 1);
+    var brandFacts = [];
+    brands.forEach(function (b) {
+      var brandShare = (BRAND_W[b.id] * b.factor) / sumBrand;
+      var costScale = (costFactor[b.id] || 1) / (weightedFactor || 1);
+      var products = BRAND_PRODUCTS[b.id] || [];
+      branches.forEach(function (branch) {
+        var branchShare = BRANCH_W[branch.id] / sumB;
+        channels.forEach(function (channel) {
+          var channelShare = CHANNEL_W[channel.channelKey] / sumC;
+          products.forEach(function (product) {
+            var w = brandShare * branchShare * channelShare * product.w;
+            brandFacts.push({
+              brandId: b.id, brandTitle: b.title,
+              branchId: branch.id, branchTitle: branch.title,
+              channelKey: channel.channelKey, channelLabel: channel.channelLabel,
+              pfaId: product.pfaId, productTitle: product.title,
+              coveredNet: Math.round(curTotals.coveredNet * w),
+              coveredQuantity: Math.round(curTotals.coveredQuantity * w),
+              foodCost: Math.round(curTotals.foodCost * w * costScale),
+              packagingCost: Math.round(curTotals.packagingCost * w * costScale)
+            });
+          });
+        });
+      });
+    });
+
     var ingredients = BASE_INGREDIENTS.map(function (row) {
       return Object.assign({}, row, {
         normCost: Math.round(row.normCost * curMul),
@@ -280,6 +326,7 @@
       menuOptions: MENU_DEFS.map(function (m) { return { id: m.id, brandId: m.brandId, title: m.title, isActive: true }; }),
       branchSales: branchSales,
       brandMargins: brandMargins,
+      brandFacts: brandFacts,
       segmentTrend: segmentTrend,
       model: model, evalDate: evalDate
     };
