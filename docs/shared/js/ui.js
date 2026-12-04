@@ -368,10 +368,16 @@
     var t = host.querySelector('.ch-tip');
     if (!t) { t = d.createElement('div'); t.className = 'ch-tip'; t.setAttribute('aria-hidden', 'true'); /* نقطه‌ی فوکوس‌شده خودش aria-label دارد */ host.appendChild(t); }
     t.innerHTML = html;
-    var hw = host.clientWidth;
-    t.style.left = Math.max(70, Math.min(hw - 70, x)) + 'px';
-    t.style.top = y + 'px';
     t.classList.add('on');
+    // اندازهٔ واقعی تولتیپ را بعد از رندر می‌گیریم تا همیشه داخل کادر بماند.
+    var hw = host.clientWidth, hh = host.clientHeight || 260;
+    var tw = t.offsetWidth || 200, th = t.offsetHeight || 56;
+    // اگر بالای نقطه جا نیست، زیر نقطه می‌نشیند؛ و اگر آن‌جا هم نبود، داخل کادر می‌ماند.
+    var below = y - th - 12 < 4;
+    t.classList.toggle('is-below', below);
+    var half = Math.min(tw / 2, Math.max(0, hw / 2 - 6));
+    t.style.left = Math.max(half, Math.min(hw - half, x)) + 'px';
+    t.style.top = (below ? Math.max(4, Math.min(y + 16, hh - th - 6)) : y) + 'px';
   }
   function tipHide(host) { var t = host.querySelector('.ch-tip'); if (t) t.classList.remove('on'); }
 
