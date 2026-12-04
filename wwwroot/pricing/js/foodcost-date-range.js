@@ -260,6 +260,7 @@
       pop.innerHTML =
         '<div class="fca-rp-chips">' +
           '<button type="button" data-quick="today">امروز</button>' +
+          '<button type="button" data-quick="thisweek">هفتهٔ جاری</button>' +
           '<button type="button" data-quick="week">هفتهٔ گذشته</button>' +
           '<button type="button" data-quick="month">ماه جاری</button>' +
           '<button type="button" data-quick="lastmonth">ماه گذشته</button>' +
@@ -321,15 +322,22 @@
         if (kind === 'lastmonth') { m -= 1; if (m < 1) { m = 12; y -= 1; } }
         sel.year = y; sel.month = m; sel.week = 0; sel.day = 0;
       }
-      if (kind === 'week') {
-        var anchor = addDays(t, -1);
+      if (kind === 'week' || kind === 'thisweek') {
+        var anchor = kind === 'thisweek' ? t : addDays(t, -1);
         var start = weekStart(anchor), end = weekEnd(anchor);
+        var partial = kind === 'thisweek' && end > t;
+        if (partial) end = t;
         var p2 = J.jParts(end);
         sel.year = p2[0]; sel.month = p2[1]; sel.week = 0; sel.day = 0;
-        monthWeeks(sel.year, sel.month).forEach(function (wk) {
-          if (wk.start <= start && wk.end >= end) sel.week = wk.index;
-        });
-        if (!sel.week) { sel.custom = { from: start, to: end }; sel.customLevel = 'week'; }
+        if (partial) {
+          // هفتهٔ جاری تا امروز؛ بریدن هفته یعنی بازهٔ سفارشی با همان سطح هفتگی.
+          sel.custom = { from: start, to: end }; sel.customLevel = 'week';
+        } else {
+          monthWeeks(sel.year, sel.month).forEach(function (wk) {
+            if (wk.start <= start && wk.end >= end) sel.week = wk.index;
+          });
+          if (!sel.week) { sel.custom = { from: start, to: end }; sel.customLevel = 'week'; }
+        }
       }
       render();
     }

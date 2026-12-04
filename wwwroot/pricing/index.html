@@ -1491,9 +1491,12 @@
             <h2><i class="ti ti-trending-up" aria-hidden="true"></i>روند روزانهٔ فروش، بهای پوشش‌دار و مارجین</h2><div class="chart fca-chart-body" id="fca-finance-trend"></div><div></div>
           </section>
           <section class="card fca-chart-card" data-fca-tile="segment-trend" data-size="full" data-title="روند فروش تعدادی و ریالی شعب و برندها">
-            <h2><i class="ti ti-chart-area-line" aria-hidden="true"></i>روند فروش تعدادی و ریالی به تفکیک شعبه و برند</h2>
+            <h2><i class="ti ti-chart-area-line" aria-hidden="true"></i>روند فروش تعدادی و ریالی به تفکیک شعبه، برند و کانال</h2>
             <div class="fca-chart-body">
               <div class="fca-seg-controls">
+                <label class="fca-seg-filter"><span>کانال</span>
+                  <select id="fca-seg-channel" aria-label="فیلتر کانال نمودار فروش"></select>
+                </label>
                 <div class="fca-seg-tabs" role="group" aria-label="نوع شاخص">
                   <button type="button" class="fca-seg-tab is-on" data-seg-metric="netSales">ریالی</button>
                   <button type="button" class="fca-seg-tab" data-seg-metric="quantity">تعدادی</button>
@@ -1501,10 +1504,28 @@
                 <div class="fca-seg-tabs" role="group" aria-label="سطح تفکیک">
                   <button type="button" class="fca-seg-tab is-on" data-seg-scope="branch">شعبه</button>
                   <button type="button" class="fca-seg-tab" data-seg-scope="brand">برند</button>
+                  <button type="button" class="fca-seg-tab" data-seg-scope="channel">کانال</button>
                 </div>
               </div>
               <div class="chart fca-seg-chart" id="fca-segment-trend"></div>
               <ul class="fca-legend" id="fca-segment-legend"></ul>
+            </div>
+          </section>
+          <section class="card fca-chart-card" data-fca-tile="cost-trend" data-size="full" data-title="روند بهای بسته‌بندی، غذا، کل و مارجین">
+            <h2><i class="ti ti-chart-line" aria-hidden="true"></i>روند بهای بسته‌بندی، بهای غذا، بهای کل و مارجین</h2>
+            <div class="fca-chart-body">
+              <div class="fca-seg-controls">
+                <label class="fca-seg-filter"><span>فیلتر</span>
+                  <select id="fca-cost-segment" aria-label="انتخاب برند، شعبه یا کانال برای نمودار بهای‌ها"></select>
+                </label>
+                <div class="fca-seg-tabs" role="group" aria-label="سطح تفکیک نمودار بهای‌ها">
+                  <button type="button" class="fca-seg-tab is-on" data-cost-scope="brand">برند</button>
+                  <button type="button" class="fca-seg-tab" data-cost-scope="branch">شعبه</button>
+                  <button type="button" class="fca-seg-tab" data-cost-scope="channel">کانال</button>
+                </div>
+              </div>
+              <div class="chart fca-seg-chart" id="fca-cost-trend"></div>
+              <ul class="fca-legend" id="fca-cost-legend"></ul>
             </div>
           </section>
           <section class="card fca-chart-card" id="fca-ingredients" data-fca-tile="ingredients" data-size="full" data-title="سهم مواد">
@@ -1521,7 +1542,7 @@
             <h2><i class="ti ti-building-store" aria-hidden="true"></i>عملکرد برندها و محصولات</h2>
             <div class="fca-chart-body">
               <div class="fca-bt-head">
-                <p class="fca-bt-hint">روی هر برند بزنید تا محصولاتش باز شود. همهٔ مبالغ و شاخص‌های هر فروش در این جدول به <bdi>هزار ریال</bdi> است.</p>
+                <p class="fca-bt-hint">روی هر برند بزنید تا محصولاتش باز شود. همهٔ مبالغ و شاخص‌های هر فروش با واحد یکسان <bdi>۱۰٬۰۰۰ ریال</bdi> نمایش داده می‌شوند.</p>
               </div>
               <div id="fca-brand-table"></div>
             </div>

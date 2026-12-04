@@ -19,15 +19,24 @@
     return d.toISOString().slice(0, 10);
   }
   function dayCount(from, to) { return (Date.parse(to) - Date.parse(from)) / 86400000 + 1; }
-  function cashValue(value) { return state.currency === 'تومان' ? value / 10 : value; }
-  function cash(value) { return value == null ? '—' : fa(cashValue(value)) + ' ' + state.currency; }
-  function compactCash(value) { return value == null ? '—' : UI.shortNum(cashValue(value)) + ' ' + state.currency; }
-  /** فروش را همیشه با میلیون نشان می‌دهد: «۱٬۳۰۰ میلیون ریال» به‌جای «۱٫۳ میلیارد ریال». */
-  function millionCash(value) {
-    if (value == null) return '—';
-    var v = cashValue(value);
-    return fa(Math.round(v / 1e5) / 10) + ' میلیون ' + state.currency;
+  /* ---------- واحد یکسان کل صفحه ----------
+     همهٔ مبالغ صفحه با یک واحد نمایش داده می‌شوند: ۱۰٬۰۰۰ ریال.
+     عدد خام تقسیم می‌شود و واحد فقط یک‌بار در سربرگ و عنوان‌ها می‌آید. */
+  var UNIT_RIAL = 10000, UNIT_TOMAN = 1000;
+  function unitDivisor() { return state.currency === 'تومان' ? UNIT_TOMAN : UNIT_RIAL; }
+  function unitLabel() { return state.currency === 'تومان' ? '۱٬۰۰۰ تومان' : '۱۰٬۰۰۰ ریال'; }
+  /** عدد با جداکنندهٔ هزار؛ مبلغ‌های بزرگ بدون اعشار، عددهای کوچک (مثل هر فروش) با یک اعشار. */
+  function num(value, digits) {
+    if (value == null || !isFinite(value)) return '—';
+    var d = digits == null ? (Math.abs(value) >= 100 ? 0 : 1) : digits;
+    var p = Math.pow(10, d);
+    return fa(Math.round(value * p) / p);
   }
+  function cashValue(value) { return value == null ? null : value / unitDivisor(); }
+  function cash(value) { return value == null ? '—' : num(cashValue(value)); }
+  function compactCash(value) { return cash(value); }
+  /** با واحد یکسان، نمایش فروش هم همان عدد واحد است. */
+  function millionCash(value) { return cash(value); }
   function cashChange(value) { return value > 0 ? '+' + compactCash(value) : compactCash(value); }
   function signedCash(n) { return n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + compactCash(Math.abs(n)); }
   function signedCount(n) { return n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + fa(Math.abs(n)); }
@@ -194,12 +203,13 @@
     var hasCompare = !!(b && (b.netSales != null || b.quantity != null));
 
     /** سه خط مستقل: درصد با بهای کامل / مقدار بدون بهای معتبر / مقدار پوشش‌دار. */
-    function coverageLines(share, coveredText, uncoveredText) {
+    function coverageLines(share, coveredText, uncoveredText, warn) {
       if (share == null) return '';
       return '<span class="fca-cov">' +
         '<span class="fca-cov-bar" role="img" aria-label="پوشش بهای ' + esc(pct(share)) + '"><i style="width:' + Math.max(0, Math.min(100, share)).toFixed(1) + '%"></i></span>' +
         '<span class="fca-cov-text"><bdi>' + esc(pct(share)) + '</bdi> با بهای کامل</span>' +
-        '<span class="fca-cov-text"><bdi>' + uncoveredText + '</bdi> بدون بهای معتبر</span>' +
+        '<span class="fca-cov-text">' + (warn ? '<i class="ti ti-alert-triangle fca-cov-warn" aria-label="هشدار: فروش بدون بهای معتبر" title="بخشی از فروش بهای معتبر ندارد"></i>' : '') +
+          '<bdi>' + uncoveredText + '</bdi> بدون بهای معتبر</span>' +
         '<span class="fca-cov-text"><bdi>' + coveredText + '</bdi> پوشش‌دار</span>' +
         '</span>';
     }
@@ -208,7 +218,8 @@
       quantity: {
         icon: 'shopping-cart', title: 'تعداد فروش', value: c.quantity, format: fa,
         sub: covQty > 0 && c.quantity
-          ? coverageLines(covQty / c.quantity * 100, esc(fa(covQty)), esc(fa(Math.max(0, Number(c.quantity) - covQty))))
+          ? coverageLines(covQty / c.quantity * 100, esc(fa(covQty)), esc(fa(Math.max(0, Number(c.quantity) - covQty))),
+            Number(c.quantity) - covQty > 0)
           : ''
       },
       'food-cost': { icon: 'meat', title: 'بهای غذا', value: c.foodCost, format: compactCash },
@@ -219,7 +230,7 @@
       },
       sales: {
         icon: 'coins', title: 'کل فروش', value: c.netSales, format: millionCash,
-        sub: coverageLines(coverage, esc(millionCash(covNet)), esc(millionCash(uncovered)))
+        sub: coverageLines(coverage, esc(millionCash(covNet)), esc(millionCash(uncovered)), uncovered > 0)
       },
       pc1: {
         icon: 'chart-bar', title: 'مارجین PC1', value: c.margin, format: compactCash,
@@ -419,10 +430,7 @@
   /** مقدار وسط دونات را به «عدد» و «واحد» می‌شکند تا در حلقهٔ دونات جا شود. */
   function centerParts(value, metric) {
     if (metric === 'quantity') return { value: faInt(value), unit: 'عدد' };
-    var text = UI.shortNum(cashValue(value)), cut = text.lastIndexOf(' ');
-    return cut < 0
-      ? { value: text, unit: state.currency }
-      : { value: text.slice(0, cut), unit: text.slice(cut + 1) + ' ' + state.currency };
+    return { value: num(cashValue(value), 0), unit: unitLabel() };
   }
 
   // فقط دوناتی که کاربر تغییرش داده انیمیشن می‌گیرد؛ بقیه بی‌حرکت بازرسم می‌شوند.
@@ -562,34 +570,79 @@
     });
   }
 
-  /* نمودار سرتاسری: روند فروش ریالی یا تعدادی، به تفکیک شعبه یا برند. */
-  var segmentState = { metric: 'netSales', scope: 'branch' };
+  /* نمودارهای سرتاسری: فروش (ریالی/تعدادی) و بهای‌ها، هر دو با تفکیک شعبه/برند/کانال. */
+  var segmentState = { metric: 'netSales', scope: 'branch', channel: '' };
+  var costState = { scope: 'brand', key: '' };
 
-  function renderSegmentTrend(r, palette) {
+  var SCOPE_LABEL = { branch: 'شعبه', brand: 'برند', channel: 'کانال' };
+
+  /** ردیف‌های یک سطح را به «کلید → روز → جمع» تبدیل می‌کند (چون هر سطر به کانال شکسته شده). */
+  function segmentAggregate(rows) {
+    var map = new Map();
+    rows.forEach(function (row) {
+      if (!map.has(row.key)) map.set(row.key, { key: row.key, label: row.label, totals: { netSales: 0, quantity: 0, foodCost: 0, packagingCost: 0 }, days: new Map() });
+      var item = map.get(row.key);
+      var net = Number(row.netSales) || 0, qty = Number(row.quantity) || 0;
+      var food = Number(row.foodCost) || 0, pack = Number(row.packagingCost) || 0;
+      item.totals.netSales += net; item.totals.quantity += qty;
+      item.totals.foodCost += food; item.totals.packagingCost += pack;
+      if (!item.days.has(row.date)) item.days.set(row.date, { netSales: 0, quantity: 0, foodCost: 0, packagingCost: 0 });
+      var day = item.days.get(row.date);
+      day.netSales += net; day.quantity += qty; day.foodCost += food; day.packagingCost += pack;
+    });
+    return Array.from(map.values()).sort(function (a, b) { return b.totals.netSales - a.totals.netSales; });
+  }
+
+  function fillChannelFilter(select, rows, current, allLabel) {
+    if (!select) return '';
+    var seen = new Map();
+    rows.forEach(function (row) {
+      if (row.channelKey && !seen.has(row.channelKey)) seen.set(row.channelKey, row.channelLabel || row.channelKey);
+    });
+    var html = '<option value="">' + esc(allLabel) + '</option>';
+    Array.from(seen.entries()).forEach(function (entry) {
+      html += '<option value="' + esc(entry[0]) + '">' + esc(entry[1]) + '</option>';
+    });
+    select.innerHTML = html;
+    select.value = seen.has(current) ? current : '';
+    return select.value;
+  }
+
+  function renderSegmentTrend(r) {
     var host = $('#fca-segment-trend');
     if (!host) return;
-    var rows = (r.segmentTrend || []).filter(function (row) { return row.scope === segmentState.scope; });
-    var days = Array.from({ length: dayCount(r.current.from, r.current.to) }, function (_, i) { return shift(r.current.from, i); });
-    var byKey = new Map();
-    rows.forEach(function (row) {
-      if (!byKey.has(row.key)) byKey.set(row.key, { label: row.label, days: new Map() });
-      byKey.get(row.key).days.set(row.date, row[segmentState.metric]);
+    var rows = r.segmentTrend || [];
+    segmentState.channel = fillChannelFilter($('#fca-seg-channel'), rows, segmentState.channel, 'همه کانال‌ها');
+    var channelField = $('#fca-seg-channel');
+    if (channelField) {
+      // در سطح «کانال» خودِ نمودار کانال‌ها را نشان می‌دهد؛ فیلتر کانال معنا ندارد.
+      var byChannel = segmentState.scope === 'channel';
+      channelField.disabled = byChannel;
+      channelField.closest('.fca-seg-filter').hidden = byChannel;
+    }
+
+    var scoped = rows.filter(function (row) {
+      return row.scope === segmentState.scope && (!segmentState.channel || row.channelKey === segmentState.channel);
     });
-    var series = Array.from(byKey.values()).map(function (item, i) {
+    var groups = segmentAggregate(scoped);
+    var days = Array.from({ length: dayCount(r.current.from, r.current.to) }, function (_, i) { return shift(r.current.from, i); });
+    var metric = segmentState.metric;
+    var money = metric === 'netSales';
+    var series = groups.map(function (item, i) {
       return {
         name: item.label,
-        color: palette[i % palette.length],
-        values: days.map(function (day) { return item.days.has(day) ? cashValue(item.days.get(day)) : null; })
+        color: chartColors[i % chartColors.length],
+        values: days.map(function (day) {
+          var d = item.days.get(day);
+          return d ? cashValue(d[metric]) : null;
+        })
       };
     });
-    var money = segmentState.metric === 'netSales';
-    var unit = money ? state.currency : 'عدد';
     var fmt = money
-      ? function (n) { return n == null ? '—' : fa(n) + ' ' + state.currency; }
+      ? function (n) { return n == null ? '—' : num(n); }
       : function (n) { return n == null ? '—' : fa(n) + ' عدد'; };
-    var title = (money ? 'روند فروش ریالی' : 'روند فروش تعدادی') +
-      (segmentState.scope === 'branch' ? ' به تفکیک شعبه' : ' به تفکیک برند');
-    trendChart(host, days, series, fmt, title, unit);
+    var title = (money ? 'روند فروش ریالی' : 'روند فروش تعدادی') + ' به تفکیک ' + SCOPE_LABEL[segmentState.scope];
+    trendChart(host, days, series, fmt, title);
 
     var legend = $('#fca-segment-legend');
     if (legend) {
@@ -599,38 +652,123 @@
     }
   }
 
-  function initSegmentControls() {
-    var host = $('[data-fca-tile="segment-trend"]');
+  var COST_COLORS = { packaging: '#4FC3F7', food: '#FF9B52', total: '#8B7CF6', margin: '#2BC155' };
+
+  function renderCostTrend(r) {
+    var host = $('#fca-cost-trend');
     if (!host) return;
-    host.addEventListener('click', function (event) {
-      var button = event.target.closest('.fca-seg-tab');
-      if (!button) return;
-      var metric = button.dataset.segMetric, scope = button.dataset.segScope;
-      if (metric) segmentState.metric = metric;
-      if (scope) segmentState.scope = scope;
-      // فقط کلیدهای همان گروه عوض می‌شوند؛ گروه دیگر دست‌نخورده می‌ماند.
-      host.querySelectorAll('.fca-seg-tab').forEach(function (tab) {
-        if (metric && tab.hasAttribute('data-seg-metric')) tab.classList.toggle('is-on', tab.dataset.segMetric === metric);
-        if (scope && tab.hasAttribute('data-seg-scope')) tab.classList.toggle('is-on', tab.dataset.segScope === scope);
-        tab.setAttribute('aria-pressed', String(tab.classList.contains('is-on')));
+    var rows = (r.segmentTrend || []).filter(function (row) { return row.scope === costState.scope; });
+
+    // فهرست بخش‌ها برای فیلتر، از همان سطح انتخاب‌شده
+    var select = $('#fca-cost-segment');
+    if (select) {
+      var labels = new Map();
+      rows.forEach(function (row) { if (!labels.has(row.key)) labels.set(row.key, row.label); });
+      select.innerHTML = '<option value="">همه</option>' + Array.from(labels.entries()).map(function (entry) {
+        return '<option value="' + esc(entry[0]) + '">' + esc(entry[1]) + '</option>';
+      }).join('');
+      select.value = labels.has(costState.key) ? costState.key : '';
+      costState.key = select.value;
+    }
+
+    var filtered = rows.filter(function (row) { return !costState.key || row.key === costState.key; });
+    var days = Array.from({ length: dayCount(r.current.from, r.current.to) }, function (_, i) { return shift(r.current.from, i); });
+    var totals = new Map();
+    filtered.forEach(function (row) {
+      if (!totals.has(row.date)) totals.set(row.date, { food: 0, pack: 0, net: 0 });
+      var d = totals.get(row.date);
+      d.food += Number(row.foodCost) || 0;
+      d.pack += Number(row.packagingCost) || 0;
+      d.net += Number(row.netSales) || 0;
+    });
+    function pick(key) {
+      return days.map(function (day) {
+        var d = totals.get(day);
+        if (!d) return null;
+        var total = d.food + d.pack;
+        var value = key === 'food' ? d.food : key === 'pack' ? d.pack : key === 'total' ? total : d.net - total;
+        return cashValue(value);
       });
-      if (state.result) renderSegmentTrend(state.result, chartColors);
+    }
+    var series = [
+      { name: 'بهای بسته‌بندی', color: COST_COLORS.packaging, values: pick('pack') },
+      { name: 'بهای غذا', color: COST_COLORS.food, values: pick('food') },
+      { name: 'بهای کل', color: COST_COLORS.total, values: pick('total') },
+      { name: 'مارجین PC1', color: COST_COLORS.margin, values: pick('margin') }
+    ];
+    var title = 'روند بهای بسته‌بندی، غذا، کل و مارجین به تفکیک ' + SCOPE_LABEL[costState.scope] +
+      (costState.key ? ' · ' + (select ? select.options[select.selectedIndex].textContent : '') : '');
+    trendChart(host, days, series, function (n) { return n == null ? '—' : num(n); }, title);
+
+    var legend = $('#fca-cost-legend');
+    if (legend) {
+      legend.innerHTML = series.map(function (line) {
+        return '<li><i aria-hidden="true" style="--swatch:' + esc(line.color) + '"></i>' + esc(line.name) + '</li>';
+      }).join('');
+    }
+  }
+
+  function setSegTab(host, attr, value) {
+    host.querySelectorAll('.fca-seg-tab').forEach(function (tab) {
+      if (!tab.hasAttribute(attr)) return;
+      var on = tab.getAttribute(attr) === value;
+      tab.classList.toggle('is-on', on);
+      tab.setAttribute('aria-pressed', String(on));
     });
   }
 
-  function trendChart(host, labels, series, format, title, unit) {
+  function initSegmentControls() {
+    var salesHost = $('[data-fca-tile="segment-trend"]');
+    if (salesHost) {
+      salesHost.addEventListener('click', function (event) {
+        var button = event.target.closest('.fca-seg-tab');
+        if (!button) return;
+        if (button.dataset.segMetric) { segmentState.metric = button.dataset.segMetric; setSegTab(salesHost, 'data-seg-metric', segmentState.metric); }
+        if (button.dataset.segScope) { segmentState.scope = button.dataset.segScope; setSegTab(salesHost, 'data-seg-scope', segmentState.scope); }
+        if (state.result) renderSegmentTrend(state.result);
+      });
+      var channel = $('#fca-seg-channel');
+      if (channel) channel.addEventListener('change', function () {
+        segmentState.channel = channel.value;
+        if (state.result) renderSegmentTrend(state.result);
+      });
+    }
+
+    var costHost = $('[data-fca-tile="cost-trend"]');
+    if (costHost) {
+      costHost.addEventListener('click', function (event) {
+        var button = event.target.closest('.fca-seg-tab');
+        if (!button || !button.dataset.costScope) return;
+        costState.scope = button.dataset.costScope;
+        costState.key = '';
+        setSegTab(costHost, 'data-cost-scope', costState.scope);
+        if (state.result) renderCostTrend(state.result);
+      });
+      var select = $('#fca-cost-segment');
+      if (select) select.addEventListener('change', function () {
+        costState.key = select.value;
+        if (state.result) renderCostTrend(state.result);
+      });
+    }
+  }
+
+  function trendChart(host, labels, series, format, title) {
     var legend = host.nextElementSibling;
     var chartSeries = series.filter(function (line) { return line.values.some(function (value) { return value != null; }); });
     if (!chartSeries.length) { delete host._chart; legend.innerHTML = ''; empty(host, 'دادهٔ پوشش‌دار برای نمایش روند در دسترس نیست.'); return; }
     function label(i) {
       return chartSeries.map(function (line) { return line.name + ' ' + format(line.values[i]); }).join('، ');
     }
-    UI.areaChart(host, { labels: labels, series: chartSeries, height: 218, unit: unit, yLeft: true, xLtr: true,
+    UI.areaChart(host, { labels: labels, series: chartSeries, height: 218, yLeft: true, xLtr: true,
+      fmtY: function (v) { return num(v, 0); },
       ariaLabel: title, fmtX: function (i) { return date(labels[i]).split('/').slice(1).join('/'); },
       ariaPoint: function (i) { return date(labels[i]) + '، ' + label(i); },
-      tip: function (i) { return '<b>' + esc(date(labels[i])) + '</b>' + chartSeries.map(function (line) {
-        return '<div>' + esc(line.name) + ' <bdi>' + esc(format(line.values[i])) + '</bdi></div>';
-      }).join(''); } });
+      tip: function (i) {
+        return '<b>' + esc(date(labels[i])) + '</b>' + chartSeries.map(function (line) {
+          return '<span class="tip-row"><i style="background:' + esc(line.color) + '"></i>' +
+            '<span>' + esc(line.name) + '</span><bdi>' + esc(format(line.values[i])) + '</bdi></span>';
+        }).join('');
+      } });
     legend.innerHTML = '<ul class="fca-legend">' + chartSeries.map(function (line) {
       return '<li><i aria-hidden="true" style="--swatch:' + esc(line.color) + '"></i>' + esc(line.name) + '</li>';
     }).join('') + '</ul>';
@@ -652,7 +790,7 @@
     var finance = [ ['فروش خالص پوشش‌دار', 'sales'], ['بهای غذا و بسته‌بندی', 'cost'], ['مارجین PC1', 'margin'] ].map(function (pair) {
       return { name: pair[0], color: TREND_COLORS[pair[1]], values: days.map(function (day) { return dayMap.has(day) ? cashValue(dayMap.get(day)[pair[1]]) : null; }) };
     });
-    trendChart($('#fca-finance-trend'), days, finance, function (n) { return n == null ? '—' : fa(n) + ' ' + state.currency; }, 'روند فروش، بهای پوشش‌دار و مارجین', state.currency);
+    trendChart($('#fca-finance-trend'), days, finance, function (n) { return n == null ? '—' : num(n); }, 'روند فروش، بهای پوشش‌دار و مارجین');
 
     // روند شاخص‌های واحد: AIV = فروش پوشش‌دار ÷ تعداد پوشش‌دار، AICOGS = بها ÷ تعداد، AIPC1 = مارجین ÷ تعداد
     function perSale(key) {
@@ -667,8 +805,8 @@
       { name: 'AICOGS', color: TREND_COLORS.cost, values: perSale('cost') },
       { name: 'AIPC1', color: TREND_COLORS.margin, values: perSale('margin') }
     ];
-    trendChart($('#fca-unit-trend'), days, units, function (n) { return n == null ? '—' : fa(n) + ' ' + state.currency; },
-      'روند روزانهٔ AIV، AICOGS و AIPC1', state.currency);
+    trendChart($('#fca-unit-trend'), days, units, function (n) { return n == null ? '—' : num(n); },
+      'روند روزانهٔ AIV، AICOGS و AIPC1');
   }
 
   function dishList(material) {
@@ -702,19 +840,10 @@
   }
 
   // واحد یک‌بار در سرستون اعلام می‌شود؛ داخل سلول‌ها فقط عدد می‌آید.
-  function millionNumber(value) {
-    if (value == null) return '—';
-    var v = cashValue(value) / 1e6;
-    return fa(Math.round(v * 10) / 10);
-  }
+  // واحد جدول همان واحد کل صفحه است؛ سلول‌ها فقط عدد دارند.
+  function millionNumber(value) { return num(cashValue(value), 0); }
+  function thousandNumber(value) { return num(cashValue(value), 0); }
 
-  function thousandNumber(value) {
-    if (value == null) return '—';
-    var v = cashValue(value) / 1e3;
-    return fa(Math.round(v));
-  }
-
-  // واحد کل جدول یکسان است: هزار ریال. عددها با جداکنندهٔ هزار و بدون واحد در سلول.
   function brandCells(m) {
     return '<td class="is-qty"><bdi>' + esc(fa(Math.round(m.qty))) + '</bdi></td>' +
       '<td class="is-money"><bdi>' + esc(thousandNumber(m.net)) + '</bdi></td>' +
@@ -819,7 +948,7 @@
 
     host.innerHTML =
       '<div class="fca-bt-summary">' +
-        '<span class="fca-bt-chip is-unit"><i class="ti ti-ruler-measure" aria-hidden="true"></i><span>واحد</span><bdi>هزار ریال</bdi></span>' +
+        '<span class="fca-bt-chip is-unit"><i class="ti ti-ruler-measure" aria-hidden="true"></i><span>واحد</span><bdi>' + esc(unitLabel()) + '</bdi></span>' +
         '<span class="fca-bt-chip"><i class="ti ti-building-store" aria-hidden="true"></i><span>برند</span><bdi>' + esc(fa(brands.length)) + '</bdi></span>' +
         '<span class="fca-bt-chip is-sales"><i class="ti ti-coins" aria-hidden="true"></i><span>فروش پوشش‌دار</span><bdi>' + esc(thousandNumber(all.net)) + '</bdi></span>' +
         '<span class="fca-bt-chip is-cost"><i class="ti ti-receipt-2" aria-hidden="true"></i><span>بهای کل</span><bdi>' + esc(thousandNumber(all.total)) + '</bdi></span>' +
@@ -918,7 +1047,7 @@
         '<span class="fca-mt-chip is-up"><i class="ti ti-arrow-up-right" aria-hidden="true"></i>اثر نرم <bdi>' + esc(pp(sumNorm)) + '</bdi></span>' +
         '<span class="fca-mt-chip is-up"><i class="ti ti-arrow-up-right" aria-hidden="true"></i>اثر نرخ <bdi>' + esc(pp(sumRate)) + '</bdi></span>' +
         '<span class="fca-mt-chip is-total"><i class="ti ti-sigma" aria-hidden="true"></i>اثر کل <bdi>' + esc(pp(sumNorm + sumRate)) + '</bdi></span>' +
-        '<span class="fca-mt-chip"><i class="ti ti-cash" aria-hidden="true"></i>معادل ریالی <bdi title="' + esc(cash(sumCost)) + '">' + esc(compactCash(sumCost)) + '</bdi></span>' +
+        '<span class="fca-mt-chip"><i class="ti ti-cash" aria-hidden="true"></i>معادل مبلغی <bdi title="' + esc(cash(sumCost)) + '">' + esc(compactCash(sumCost)) + '</bdi></span>' +
       '</div>' +
       '<div class="fca-material-wrap"><table class="fca-material-table"><thead><tr>' +
         '<th scope="col">ماده و غذاهای تحت تأثیر</th>' +
@@ -926,7 +1055,7 @@
         '<th scope="col">اثر نرخ</th>' +
         '<th scope="col">اثر کل</th>' +
         '<th scope="col">سهم از تغییر</th>' +
-        '<th scope="col">معادل ریالی</th>' +
+        '<th scope="col">معادل مبلغی</th>' +
       '</tr></thead><tbody>' +
       visible.map(function (m) {
         var share = sumAbsCost > 0 ? Math.abs(totalCost(m)) / sumAbsCost * 100 : 0;
@@ -975,7 +1104,7 @@
 
   function render(r) {
     $('#fca-results').hidden = false;
-    renderKpis(r); renderMargin(r); renderBridge(r); renderMix(r, 'all'); renderSegmentTrend(r, chartColors);
+    renderKpis(r); renderMargin(r); renderBridge(r); renderMix(r, 'all'); renderSegmentTrend(r); renderCostTrend(r);
     renderTrends(r, chartColors);
     renderMaterials(); renderBrandTable(r); renderNotes(r);
   }
@@ -1088,7 +1217,8 @@
       }
       filterToggle.setAttribute('aria-expanded', 'false');
       var modelLabel = r.model === 2 ? 'مدل ۲ · ارزیابی ' + date(r.evalDate) : 'مدل ۱';
-      status.textContent = modelLabel + ' · گزارش ' + date(r.current.from) + ' تا ' + date(r.current.to) + ' · مبنا ' + date(r.base.from) + ' تا ' + date(r.base.to);
+      status.textContent = modelLabel + ' · گزارش ' + date(r.current.from) + ' تا ' + date(r.current.to) +
+        ' · مبنا ' + date(r.base.from) + ' تا ' + date(r.base.to) + ' · واحد ' + unitLabel();
       render(r);
     } catch (error) {
       state.result = null;

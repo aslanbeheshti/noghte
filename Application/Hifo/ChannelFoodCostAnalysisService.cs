@@ -32,9 +32,9 @@ public sealed record ChannelFoodCostDishEffect(int PfaId, string Title, string C
 
 public sealed record ChannelFoodCostChannelOption(string ChannelKey, string ChannelLabel);
 
-/// <summary>روند روزانهٔ فروش به تفکیک شعبه و برند (برای نمودار سرتاسری).</summary>
+/// <summary>روند روزانهٔ فروش و بهای هر بخش (شعبه/برند/کانال) برای نمودارهای سرتاسری.</summary>
 public sealed record ChannelFoodCostSegmentTrend(string Date, string Scope, string Key, string Label,
-    decimal Quantity, decimal NetSales);
+    string ChannelKey, decimal Quantity, decimal NetSales, decimal FoodCost, decimal PackagingCost);
 
 /// <summary>مارجین PC1 هر برند در دورهٔ گزارش (برای نمودار ترکیب مارجین برند).</summary>
 public sealed record ChannelFoodCostBrandMargin(int? BrandId, string Title, decimal Margin, decimal CoveredNet, decimal? MarginPct);
@@ -113,29 +113,42 @@ public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChann
             currentReport.BrandOptions, currentReport.MenuOptions, currentReport.Model, currentReport.EvalDate, branchSales, brandMargins, segmentTrend, brandFacts), null);
     }
 
-    /// <summary>روند روزانهٔ تعداد و مبلغ فروش، هم به تفکیک شعبه و هم به تفکیک برند.</summary>
+    /// <summary>روند روزانهٔ فروش و بهای هر بخش؛ سه سطح شعبه/برند/کانال، شکسته‌شده به کانال
+    /// تا نمودار بتواند با فیلتر کانال هم جمع بزند.</summary>
     private static List<ChannelFoodCostSegmentTrend> SegmentTrend(ChannelFoodCostResult report, List<ChannelFoodCostFact> facts)
     {
         var branchTitles = report.BranchOptions.ToDictionary(b => b.Id, b => b.Title);
         var brandTitles = report.BrandOptions.ToDictionary(b => b.Id, b => b.Title);
+        var channelLabels = report.ChannelOptions.ToDictionary(c => c.ChannelKey, c => c.ChannelLabel);
         var rows = new List<ChannelFoodCostSegmentTrend>();
 
-        foreach (var scope in new[] { "branch", "brand" })
+        foreach (var scope in new[] { "branch", "brand", "channel" })
         {
-            var grouped = scope == "branch"
-                ? facts.GroupBy(f => (Key: f.BranchId?.ToString(CultureInfo.InvariantCulture) ?? "none", f.Date))
-                : facts.GroupBy(f => (Key: f.BrandId?.ToString(CultureInfo.InvariantCulture) ?? "none", f.Date));
+            var grouped = facts.GroupBy(f => (
+                Key: scope switch
+                {
+                    "branch" => f.BranchId?.ToString(CultureInfo.InvariantCulture) ?? "none",
+                    "brand" => f.BrandId?.ToString(CultureInfo.InvariantCulture) ?? "none",
+                    _ => f.ChannelKey
+                },
+                f.Date,
+                Channel: f.ChannelKey));
 
-            foreach (var group in grouped.OrderBy(g => g.Key.Date).ThenBy(g => g.Key.Key, StringComparer.Ordinal))
+            foreach (var group in grouped.OrderBy(g => g.Key.Date).ThenBy(g => g.Key.Key, StringComparer.Ordinal)
+                         .ThenBy(g => g.Key.Channel, StringComparer.Ordinal))
             {
-                var label = scope == "branch"
-                    ? group.Key.Key == "none" ? "بدون شعبه"
-                        : int.TryParse(group.Key.Key, out var bid) && branchTitles.TryGetValue(bid, out var bt) ? bt : "#" + group.Key.Key
-                    : group.Key.Key == "none" ? "بدون برند"
-                        : int.TryParse(group.Key.Key, out var gid) && brandTitles.TryGetValue(gid, out var gt) ? gt : "#" + group.Key.Key;
+                var label = scope switch
+                {
+                    "branch" => group.Key.Key == "none" ? "بدون شعبه"
+                        : int.TryParse(group.Key.Key, out var bid) && branchTitles.TryGetValue(bid, out var bt) ? bt : "#" + group.Key.Key,
+                    "brand" => group.Key.Key == "none" ? "بدون برند"
+                        : int.TryParse(group.Key.Key, out var gid) && brandTitles.TryGetValue(gid, out var gt) ? gt : "#" + group.Key.Key,
+                    _ => channelLabels.TryGetValue(group.Key.Key, out var ct) ? ct : group.Key.Key
+                };
                 rows.Add(new ChannelFoodCostSegmentTrend(
                     group.Key.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), scope, group.Key.Key, label,
-                    group.Sum(f => f.Quantity), group.Sum(f => f.NetSales)));
+                    group.Key.Channel, group.Sum(f => f.Quantity), group.Sum(f => f.NetSales),
+                    group.Sum(f => f.Quantity * f.UnitFood), group.Sum(f => f.Quantity * f.UnitPackaging)));
             }
         }
         return rows;
