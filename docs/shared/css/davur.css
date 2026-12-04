@@ -31,8 +31,8 @@
   --bg:#F5F5FA; --surface:#FFFFFF; --surface-2:#F7F7FC; --surface-3:#EFEFF7;
   --line:#ECECF4; --line-2:#DEDDEC;
   /* فلش دراپ‌داون‌ها: یک شِورون نازک به‌جای فلش پیش‌فرض مرورگر (روشن/خاموش) */
-  --select-arrow:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236C6985' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
-  --select-arrow-muted:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A5A2B8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --select-arrow:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236C6985' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --select-arrow-muted:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23A5A2B8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
   --ink:#1D1B32; --ink-2:#55536B; --ink-3:#6C6985;
   /* semantic (status + charts) */
   --ok:#15803D; --ok-tint:#E6F7EC; --ok-chart:#2BC155;
@@ -122,9 +122,9 @@ nav{display:flex;flex-direction:column;gap:2px;position:relative}
 nav button{position:relative;z-index:1;display:flex;width:100%;text-align:right;background:none;border:0;color:var(--ink-2);padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:500;gap:12px;align-items:center;min-height:44px;transition:color .2s,background-color .2s;overflow:hidden}
 nav button .ti{font-size:21px;color:var(--ink-3);transition:color .2s,transform .25s var(--ease)}
 nav button:hover{color:var(--primary-ink);background:var(--primary-tint-2)}
-nav button:hover .ti{color:var(--primary);transform:translateX(-2px)}
+nav button:hover .ti{color:var(--ink);transform:translateX(-2px)}
 nav button.on{color:var(--primary-ink);font-weight:700;background:transparent}
-nav button.on .ti{color:var(--primary)}
+nav button.on .ti{color:var(--ink)}
 /* animated active indicator (موقعیت با js/ui.js) */
 .nav-ind{position:absolute;right:0;left:0;top:0;height:44px;border-radius:12px;background:var(--primary-tint);z-index:0;pointer-events:none;opacity:0;transition:transform .38s var(--ease),height .38s var(--ease),opacity .2s}
 .nav-ind::before{content:"";position:absolute;right:-16px;top:8px;bottom:8px;width:4px;border-radius:4px 0 0 4px;background:var(--grad-deco)}
@@ -160,7 +160,7 @@ html:not(.ind-ok) nav button.on{background:var(--primary-tint)}
 html:not(.icons-ok) .tb-search input{padding-right:18px}
 .tb-list{position:absolute;top:calc(100% + 6px);right:0;left:0;margin:0;padding:6px;list-style:none;background:var(--white);border-radius:var(--r-md);box-shadow:var(--shadow-lg);z-index:30;max-height:340px;overflow:auto}
 .tb-list li{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:10px;cursor:pointer;font-size:13px}
-.tb-list li .ti{color:var(--primary)}
+.tb-list li .ti{color:var(--ink-2)}
 .tb-list li small{margin-right:auto;color:var(--ink-3);font-size:11px}
 .tb-list li[aria-selected=true],.tb-list li:hover{background:var(--primary-tint)}
 .tb-list li.none{cursor:default;color:var(--ink-3)}
@@ -187,7 +187,7 @@ h1{font-size:24px;font-weight:800;margin:0 0 4px;letter-spacing:-.4px;line-heigh
 .sub{color:var(--ink-2);margin:0;max-width:860px;font-size:13px}
 .page-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 h2{font-size:16px;margin:0 0 14px;font-weight:800;display:flex;align-items:center;gap:10px}
-h2 .ti{color:var(--primary);font-size:18px;width:34px;height:34px;border-radius:50%;background:var(--primary-tint);display:grid;place-items:center}
+h2 .ti{color:var(--ink-2);font-size:18px;width:34px;height:34px;border-radius:50%;background:var(--surface-3);display:grid;place-items:center}
 /* =====================================================================
    building blocks
    ===================================================================== */
@@ -203,17 +203,20 @@ input,select,textarea{border:1px solid var(--line-2);background:var(--white);bor
 input:hover,select:hover,textarea:hover{border-color:var(--line-hover)}
 input:disabled,select:disabled{background:var(--surface-2);color:var(--ink-3)}
 /* دراپ‌داون: فلش پیش‌فرض مرورگر (که به لبهٔ کادر می‌چسبد) حذف و یک شِورون با فاصلهٔ درست جای آن می‌نشیند */
+/* فلش دراپ‌داون: تصویر در خود SVG اندازه دارد (۱۴px) و همهٔ مقادیر در یک shorthand آمده‌اند؛
+   Safari روی <select> نه background-size را می‌پذیرد و نه longhandهای background را، و
+   نتیجه‌اش کاشی‌شدن فلش روی کل کادر است. این شکل در همهٔ مرورگرها یکسان رندر می‌شود. */
 select{
   appearance:none;-webkit-appearance:none;-moz-appearance:none;
-  padding-inline-end:34px;cursor:pointer;
-  background-image:var(--select-arrow);
-  background-repeat:no-repeat;
-  background-position:left 12px center;
-  background-size:14px 14px;
+  cursor:pointer;
+  padding-inline-end:34px;
+  background:var(--select-arrow) no-repeat left 12px center;
+  background-color:var(--white);
 }
-html[dir=rtl] select{padding-left:34px;background-position:left 12px center}
-html[dir=ltr] select{background-position:right 12px center}
-select:disabled{background-image:var(--select-arrow-muted);cursor:not-allowed}
+html[dir=rtl] select{padding-left:34px}
+html[dir=ltr] select{background:var(--select-arrow) no-repeat right 12px center;background-color:var(--white)}
+select:disabled{background:var(--select-arrow-muted) no-repeat left 12px center;background-color:var(--surface-2);cursor:not-allowed}
+html[dir=ltr] select:disabled{background-position:right 12px center}
 select::-ms-expand{display:none}
 input::placeholder,textarea::placeholder{color:var(--placeholder)}
 textarea{min-height:70px;resize:vertical}
@@ -253,12 +256,12 @@ input[type=file]::file-selector-button{font:inherit;border:0;background:var(--pr
 /* KPI tiles — circular tinted icon, big number, muted label, trend */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px;margin-bottom:22px}
 .kpi{position:relative;background:var(--surface);border-radius:var(--r);padding:20px 20px;box-shadow:var(--shadow);display:flex;gap:16px;align-items:center;min-width:0;transition:box-shadow .3s var(--ease),transform .3s var(--ease)}
-.kpi .ic{width:58px;height:58px;border-radius:50%;background:var(--primary-tint);color:var(--primary);display:grid;place-items:center;flex:none;position:relative}
+.kpi .ic{width:58px;height:58px;border-radius:50%;background:var(--surface-3);color:var(--ink-2);display:grid;place-items:center;flex:none;position:relative}
 .kpi .ic .ti{font-size:26px}
-.kpi:nth-child(4n+2) .ic{background:var(--ok-tint);color:var(--ok)}
-.kpi:nth-child(4n+3) .ic{background:var(--orange-tint);color:var(--orange-ink)}
-.kpi:nth-child(4n+4) .ic{background:var(--info-tint);color:var(--info)}
-.kpi.accent .ic{background:var(--grad-deco);color:var(--white);box-shadow:0 10px 22px rgba(118,64,224,.3)}
+.kpi:nth-child(4n+2) .ic{background:var(--surface-3);color:var(--ink-2)}
+.kpi:nth-child(4n+3) .ic{background:var(--surface-3);color:var(--ink-2)}
+.kpi:nth-child(4n+4) .ic{background:var(--surface-3);color:var(--ink-2)}
+.kpi.accent .ic{background:var(--ink);color:var(--white);box-shadow:0 10px 22px rgba(29,27,50,.18)}
 html:not(.icons-ok) .kpi .ic{display:none}
 .kpi .kt{min-width:0;flex:1;max-width:100%}
 .kpi .kl{font-size:12.5px;color:var(--ink-3);display:block;font-weight:500}
@@ -354,7 +357,7 @@ tbody.rows-anim tr:nth-child(n+6){animation-delay:.15s}
 /* empty state */
 td.empty,.empty{padding:44px 16px;text-align:center;color:var(--ink-2);white-space:normal}
 .empty-st{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:460px;margin:0 auto}
-.empty-st .ei{width:60px;height:60px;border-radius:50%;background:var(--primary-tint);color:var(--primary);display:grid;place-items:center;margin-bottom:6px;animation:floaty 4s ease-in-out infinite}
+.empty-st .ei{width:60px;height:60px;border-radius:50%;background:var(--surface-3);color:var(--ink-3);display:grid;place-items:center;margin-bottom:6px;animation:floaty 4s ease-in-out infinite}
 .empty-st .ei .ti{font-size:28px}
 html:not(.icons-ok) .empty-st .ei{display:none}
 .empty-st b{color:var(--ink);font-size:14px}
@@ -632,10 +635,10 @@ button.erp-chip,a.erp-chip{cursor:pointer}
 nav a.nb{position:relative;z-index:1;display:flex;width:100%;text-align:right;color:var(--ink-2);padding:10px 14px;border-radius:12px;font-weight:500;gap:12px;align-items:center;min-height:44px;text-decoration:none;transition:color .2s,background-color .2s}
 nav a.nb .ti{font-size:21px;color:var(--ink-3);transition:color .2s,transform .25s var(--ease)}
 nav a.nb:hover{color:var(--primary-ink);background:var(--primary-tint-2)}
-nav a.nb:hover .ti{color:var(--primary);transform:translateX(-2px)}
+nav a.nb:hover .ti{color:var(--ink);transform:translateX(-2px)}
 nav a.nb.on{color:var(--primary-ink);font-weight:700;background:var(--primary-tint)}
 nav a.nb.on::before{content:"";position:absolute;right:-16px;top:8px;bottom:8px;width:4px;border-radius:4px 0 0 4px;background:var(--grad-deco)}
-nav a.nb.on .ti{color:var(--primary)}
+nav a.nb.on .ti{color:var(--ink)}
 nav a.nb[hidden]{display:none}
 .topbar .erp-chip .ti{font-size:16px}
 

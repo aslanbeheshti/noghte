@@ -90,7 +90,7 @@ input[type=radio]{accent-color:var(--primary);width:17px;height:17px;min-height:
 /* ---------- داشبورد شعبه: کارت فرایندها ---------- */
 .cards-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:22px}
 .process-card{position:relative;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:22px 20px;cursor:pointer;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit;transition:transform .3s var(--ease),box-shadow .3s var(--ease);animation:fade-up .55s var(--ease) backwards;animation-delay:calc(var(--i,0) * 60ms + 80ms)}
-.process-card .icon{width:52px;height:52px;border-radius:16px;background:var(--primary-tint);color:var(--primary);display:grid;place-items:center;margin-bottom:6px}
+.process-card .icon{width:52px;height:52px;border-radius:16px;background:var(--surface-3);color:var(--ink-2);display:grid;place-items:center;margin-bottom:6px}
 .process-card .icon .ti{font-size:25px}
 .process-card .icon svg{width:24px;height:24px}
 .process-card h3{margin:0;font-size:15px;font-weight:800;color:var(--ink)}

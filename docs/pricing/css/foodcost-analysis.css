@@ -370,14 +370,14 @@
 }
 .fca-metric-label .ti{
   display:grid;place-items:center;width:24px;height:24px;flex:none;
-  border-radius:8px;background:var(--fca-accent-soft);
-  color:var(--fca-accent-ink);font-size:14px;
+  border-radius:8px;background:rgba(29,27,50,.06);
+  color:var(--fca-ink-2);font-size:14px;
 }
 .fca [data-fca-tile=pc1] .fca-metric-label .ti{background:rgba(255,255,255,.18);color:#fff}
-.fca [data-fca-tile=coverage] .fca-metric-label .ti{background:rgba(180,105,14,.13);color:var(--fca-amber)}
-.fca [data-fca-tile=cost] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
-.fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
-.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:#E8F6FE;color:#12739A}
+.fca [data-fca-tile=coverage] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=cost] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=sales] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
 
 [data-fca-metric]>strong{
   display:block;
@@ -402,8 +402,8 @@
 }
 .fca-chart-card>h2 .ti{
   display:grid;place-items:center;width:27px;height:27px;flex:none;
-  border-radius:9px;background:var(--fca-accent-soft);
-  color:var(--fca-accent-ink);font-size:15px;
+  border-radius:9px;background:rgba(29,27,50,.06);
+  color:var(--fca-ink-2);font-size:15px;
 }
 .fca-chart-card>h2::after{
   content:"";flex:1;height:1px;margin-inline-start:6px;
