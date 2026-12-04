@@ -733,7 +733,7 @@
 }
 .fca-seg-filter select:focus{outline:none;border-color:var(--fca-accent);box-shadow:0 0 0 3px var(--fca-accent-soft)}
 .fca-seg-chart{min-height:220px}
-#fca-segment-legend{margin-top:8px;padding:0}
+#fca-segment-legend{margin-top:10px;padding:0}
 
 /* ---------- نمودار ستونی مشترک (پل و مارجین) ----------
    هر دو کارت از همین هندسه استفاده می‌کنند: ارتفاع رسم یکسان، خط پایه در پایین،
@@ -782,12 +782,22 @@
   font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
 }
 .fca-colchart li.is-loss .fca-colamount{color:var(--danger)}
+/* ردیف راهنما: قرص‌های مستقل که در هر عرضی می‌شکنند و هرگز از کادر بیرون نمی‌زنند */
 .fca-legend{
-  display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0 16px 14px;
-  list-style:none;font-size:11px;color:var(--fca-ink-3);
+  display:flex;flex-wrap:wrap;align-items:center;
+  gap:6px 8px;margin:0;padding:2px 16px 14px;
+  list-style:none;font-size:10.5px;color:var(--fca-ink-3);
+  width:100%;min-width:0;box-sizing:border-box;
 }
-.fca-legend li{display:flex;align-items:center;gap:6px}
-.fca-legend i{width:9px;height:9px;border-radius:3px;background:var(--swatch)}
+.fca-legend li{
+  display:inline-flex;align-items:center;gap:6px;
+  flex:0 1 auto;min-width:0;max-width:100%;
+  padding:3px 9px;border-radius:8px;
+  background:var(--fca-surface-2);line-height:1.5;
+}
+/* نام سری کامل دیده شود؛ در کارت باریک به خط بعد می‌شکند، نه سه‌نقطه. */
+.fca-legend li>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.fca-legend i{width:8px;height:8px;border-radius:2px;background:var(--swatch);flex:none}
 
 /* ---------- پل تغییر فودکاست ---------- */
 .fca-bridge-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}

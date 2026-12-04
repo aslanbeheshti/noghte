@@ -634,11 +634,7 @@
     trendChart(host, days, series, fmt, title);
 
     var legend = $('#fca-segment-legend');
-    if (legend) {
-      legend.innerHTML = series.map(function (line) {
-        return '<li><i aria-hidden="true" style="--swatch:' + esc(line.color) + '"></i>' + esc(line.name) + '</li>';
-      }).join('');
-    }
+    if (legend) legend.innerHTML = legendMarkup(series);
   }
 
   function renderCostTrend(r) {
@@ -663,11 +659,7 @@
     trendChart(host, days, series, function (n) { return n == null ? '—' : num(n); }, title);
 
     var legend = $('#fca-cost-legend');
-    if (legend) {
-      legend.innerHTML = series.map(function (line) {
-        return '<li><i aria-hidden="true" style="--swatch:' + esc(line.color) + '"></i>' + esc(line.name) + '</li>';
-      }).join('');
-    }
+    if (legend) legend.innerHTML = legendMarkup(series);
   }
 
   function setSegTab(host, attr, value) {
@@ -703,6 +695,14 @@
     }
   }
 
+  /** ردیف راهنمای نمودار: هر سری یک قرص با نام کامل و رنگ خودش. */
+  function legendMarkup(lines) {
+    return '<ul class="fca-legend">' + lines.map(function (line) {
+      return '<li><i aria-hidden="true" style="--swatch:' + esc(line.color) + '"></i>' +
+        '<span>' + esc(line.name) + '</span></li>';
+    }).join('') + '</ul>';
+  }
+
   function trendChart(host, labels, series, format, title) {
     var legend = host.nextElementSibling;
     var chartSeries = series.filter(function (line) { return line.values.some(function (value) { return value != null; }); });
@@ -720,9 +720,7 @@
             '<span>' + esc(line.name) + '</span><bdi>' + esc(format(line.values[i])) + '</bdi></span>';
         }).join('');
       } });
-    legend.innerHTML = '<ul class="fca-legend">' + chartSeries.map(function (line) {
-      return '<li><i aria-hidden="true" style="--swatch:' + esc(line.color) + '"></i>' + esc(line.name) + '</li>';
-    }).join('') + '</ul>';
+    legend.innerHTML = legendMarkup(chartSeries);
   }
 
   function renderTrends(r, palette) {

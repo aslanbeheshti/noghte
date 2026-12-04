@@ -517,12 +517,18 @@ button.erp-chip,a.erp-chip{cursor:pointer}
 @keyframes node-pop{from{opacity:0;transform:translate(-50%,-50%) scale(.85)}}
 .ch-tip .tip-sub{color:var(--log-ink);font-size:11.5px}
 /* ردیف‌های تولتیپ: متن‌ها زیر هم، عددها در ستون بعد از یک نقطه شروع می‌شوند */
-.ch-tip{white-space:normal;min-width:172px}
-.ch-tip b{display:block;margin-bottom:4px}
-.ch-tip .tip-row{display:grid;grid-template-columns:8px minmax(0,1fr) 78px;align-items:baseline;gap:8px;line-height:1.85}
-.ch-tip .tip-row>i{width:8px;height:8px;border-radius:50%;align-self:center}
-.ch-tip .tip-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#D9D6EE}
-.ch-tip .tip-row>bdi{text-align:start;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ch-tip{
+  white-space:normal;min-width:190px;max-width:min(290px,calc(100% - 16px));
+  padding:9px 12px;
+}
+/* اگر بالای نقطه جا نبود، تولتیپ زیر نقطه می‌نشیند */
+.ch-tip.is-below{transform:translate(-50%,0)}
+.ch-tip b{display:block;margin-bottom:5px;font-size:12.5px}
+/* متن‌ها زیر هم، عددها در ستون بعد از یک نقطه شروع می‌شوند */
+.ch-tip .tip-row{display:grid;grid-template-columns:8px minmax(0,1fr) 66px;align-items:start;gap:8px;line-height:1.75;padding:1px 0}
+.ch-tip .tip-row>i{width:8px;height:8px;border-radius:50%;align-self:center;margin-top:2px}
+.ch-tip .tip-row>span{min-width:0;white-space:normal;overflow-wrap:anywhere;color:#D9D6EE;font-size:11.5px;line-height:1.7}
+.ch-tip .tip-row>bdi{text-align:start;font-weight:800;font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.7}
 /* =====================================================================
    responsive
    ===================================================================== */
