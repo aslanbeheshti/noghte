@@ -168,6 +168,34 @@
     updateMenuOptions();
   }
 
+  function shareWidth(value) {
+    return value == null || !isFinite(value) ? 0 : Math.max(0, Math.min(100, value));
+  }
+
+  /** کارت AIV: نوار ترکیب AIV از بهای هر فروش و مارجین هر فروش. */
+  function unitSplit(aiv, aicogs, aipc1) {
+    if (!(aiv > 0) || aicogs == null || aipc1 == null) return '';
+    var costShare = aicogs / aiv * 100, marginShare = aipc1 / aiv * 100;
+    return '<span class="fca-unit-split">' +
+      '<span class="fca-unit-track" role="img" aria-label="ترکیب AIV از بهای هر فروش ' + esc(pct(costShare)) + ' و مارجین هر فروش ' + esc(pct(marginShare)) + '">' +
+        '<i class="is-cost" style="width:' + shareWidth(costShare).toFixed(1) + '%"></i>' +
+        '<i class="is-margin" style="width:' + shareWidth(marginShare).toFixed(1) + '%"></i>' +
+      '</span>' +
+      '<span class="fca-unit-legend">' +
+        '<span class="is-cost"><i aria-hidden="true"></i>بهای هر فروش <bdi>' + esc(compactCash(aicogs)) + '</bdi></span>' +
+        '<span class="is-margin"><i aria-hidden="true"></i>مارجین هر فروش <bdi>' + esc(compactCash(aipc1)) + '</bdi></span>' +
+      '</span></span>';
+  }
+
+  /** کارت AICOGS/AIPC1: سهم این جزء از AIV با یک سنجهٔ کوچک. */
+  function unitShare(aiv, part, tone) {
+    if (!(aiv > 0) || part == null) return '';
+    var share = part / aiv * 100;
+    return '<span class="fca-unit-share ' + (tone === 'margin' ? 'is-margin' : 'is-cost') + '">' +
+      '<span class="fca-unit-meter" aria-hidden="true"><i style="width:' + shareWidth(share).toFixed(1) + '%"></i></span>' +
+      '<span class="fca-unit-share-text"><bdi>' + esc(pct(share)) + '</bdi> از AIV هر فروش</span></span>';
+  }
+
   function renderKpis(r) {
     var c = r.current, b = r.base;
     var totalCost = cost(c), baseTotalCost = cost(b);
@@ -221,9 +249,9 @@
         icon: 'chart-bar', title: 'مارجین PC1', value: c.margin, format: compactCash,
         sub: pc1Pct == null ? '' : '<bdi>' + esc(pct(pc1Pct)) + '</bdi> از فروش پوشش‌دار'
       },
-      aiv: { icon: 'receipt-2', title: 'AIV', value: aiv, format: compactCash, sub: 'میانگین فروش هر فروش (پوشش‌دار)' },
-      aicogs: { icon: 'receipt-tax', title: 'AICOGS', value: aicogs, format: compactCash, sub: 'میانگین بهای هر فروش (پوشش‌دار)' },
-      aipc1: { icon: 'receipt-refund', title: 'AIPC1', value: aipc1, format: compactCash, sub: 'میانگین مارجین هر فروش (پوشش‌دار)' }
+      aiv: { icon: 'receipt-2', title: 'AIV', value: aiv, format: compactCash, sub: unitSplit(aiv, aicogs, aipc1) },
+      aicogs: { icon: 'receipt-tax', title: 'AICOGS', value: aicogs, format: compactCash, sub: unitShare(aiv, aicogs, 'cost') },
+      aipc1: { icon: 'receipt-refund', title: 'AIPC1', value: aipc1, format: compactCash, sub: unitShare(aiv, aipc1, 'margin') }
     };
 
     Array.prototype.forEach.call($('#fca-layout').querySelectorAll('[data-metric]'), function (slot) {
@@ -395,6 +423,14 @@
     var low = Math.min.apply(null, levels), range = Math.max.apply(null, levels) - low;
     function height(value) { return ((value - low) / range * 100).toFixed(6) + '%'; }
     function share(amount) { return current.coveredNet > 0 ? amount / current.coveredNet * 100 : null; }
+
+    // دادهٔ بیشتر: سهم هر پله از فروش پوشش‌دار و مقایسهٔ مارجین با دورهٔ مبنا.
+    var marginPct = share(current.margin);
+    var baseCovered = Number(base.coveredNet) || 0;
+    var baseMarginPct = baseCovered > 0 && base.margin != null ? base.margin / baseCovered * 100 : null;
+    var marginDelta = marginPct != null && baseMarginPct != null ? marginPct - baseMarginPct : null;
+    var costTotal = current.foodCost + current.packagingCost;
+
     host.innerHTML = '<ol class="fca-waterfall" aria-label="مراحل محاسبهٔ مارجین PC1 بازهٔ گزارش" style="--zero:' + height(0) + '">' +
       stages.map(function (stage) {
         var tone = stage.amount < 0 ? ' fca-wf-loss' : stage.change && stage.amount > 0 ? ' fca-wf-credit' : '';
@@ -403,7 +439,15 @@
           height(Math.min(stage.start, stage.end)) + ';--end:' + height(Math.max(stage.start, stage.end)) + ';--next:' + height(stage.end) +
           '"><i></i>' + (part == null ? '' : '<em class="fca-wf-pct">' + esc(pct(Math.abs(part))) + '</em>') +
           '</div><span>' + stage.label + '</span><bdi title="' + esc(cash(stage.amount)) + '">' + esc(compactCash(stage.amount)) + '</bdi></li>';
-      }).join('') + '</ol>';
+      }).join('') + '</ol>' +
+      '<div class="fca-wf-foot">' +
+        '<span class="fca-wf-chip is-sales"><i aria-hidden="true"></i><span>فروش پوشش‌دار</span><bdi title="' + esc(cash(current.coveredNet)) + '">' + esc(compactCash(current.coveredNet)) + '</bdi></span>' +
+        '<span class="fca-wf-chip is-cost"><i aria-hidden="true"></i><span>بهای کل</span><bdi title="' + esc(cash(costTotal)) + '">' + esc(compactCash(costTotal)) + '</bdi><em>' + esc(pct(share(costTotal))) + '</em></span>' +
+        '<span class="fca-wf-chip is-margin"><i aria-hidden="true"></i><span>مارجین PC1</span><bdi title="' + esc(cash(current.margin)) + '">' + esc(compactCash(current.margin)) + '</bdi><em>' + esc(pct(marginPct)) + '</em></span>' +
+        (marginDelta == null ? '' : '<span class="fca-wf-compare ' + toneClass(marginDelta, true) + '">' +
+          (marginDelta > 0 ? '▲ ' : marginDelta < 0 ? '▼ ' : '') + esc(fa(Math.abs(Math.round(marginDelta * 100) / 100)) + '٪') +
+          '<small>نسبت به مبنا</small></span>') +
+      '</div>';
   }
 
   /** دونات‌ها: ترکیب فروش کانال‌ها، ترکیب فروش شعب و ترکیب مارجین برند. */
@@ -448,16 +492,90 @@
       (r.branchSales || []).map(function (row) { return { label: row.title, netSales: row.netSales, quantity: row.quantity }; }),
       mixState.branch, 'فروش شعب', 'برای این بازه فروش شعبه‌ای ثبت نشده است.', animateTarget === 'branch');
 
-    var brandItems = (r.brandMargins || []).filter(function (row) { return row.margin > 0; }).map(function (row, i) {
+    renderBrandMix(r, animateTarget === 'brand');
+  }
+
+  /* ---------- ترکیب مارجین برند: فیلتر محلی + مقایسهٔ درصد PC1 ---------- */
+  var brandMixState = { branch: '', channel: '', brand: '' };
+
+  function brandFactsOf(r) {
+    return (r.brandFacts || []).filter(function (f) {
+      return (!brandMixState.branch || String(f.branchId) === brandMixState.branch)
+        && (!brandMixState.channel || f.channelKey === brandMixState.channel)
+        && (!brandMixState.brand || String(f.brandId) === brandMixState.brand);
+    });
+  }
+
+  function brandKeyOf(f) { return f.brandId == null ? 'none' : String(f.brandId); }
+
+  function aggregateBrands(facts) {
+    var map = new Map();
+    facts.forEach(function (f) {
+      var key = brandKeyOf(f);
+      if (!map.has(key)) map.set(key, { key: key, title: f.brandTitle || 'بدون برند', net: 0, qty: 0, food: 0, pack: 0 });
+      var row = map.get(key);
+      row.net += Number(f.coveredNet) || 0;
+      row.qty += Number(f.coveredQuantity) || 0;
+      row.food += Number(f.foodCost) || 0;
+      row.pack += Number(f.packagingCost) || 0;
+    });
+    return Array.from(map.values()).map(function (row) {
+      row.total = row.food + row.pack;
+      row.margin = row.net - row.total;
+      row.marginPct = row.net > 0 ? row.margin / row.net * 100 : null;
+      return row;
+    }).sort(function (a, b) { return b.margin - a.margin; });
+  }
+
+  function fillBrandSelect(id, facts, keyOf, labelOf, allLabel, current) {
+    var select = $(id);
+    if (!select) return;
+    var seen = new Set(), options = [];
+    facts.forEach(function (f) {
+      var value = keyOf(f);
+      if (value == null || seen.has(String(value))) return;
+      seen.add(String(value));
+      options.push({ value: String(value), label: labelOf(f) });
+    });
+    select.innerHTML = '<option value="">' + esc(allLabel) + '</option>' + options.map(function (o) {
+      return '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>';
+    }).join('');
+    select.value = current;
+    if (select.value !== current) select.value = '';
+    return select.value;
+  }
+
+  function renderBrandMix(r, animate) {
+    var facts = r.brandFacts || [];
+    brandMixState.branch = fillBrandSelect('#fca-bm-branch', facts, function (f) { return f.branchId; }, function (f) { return f.branchTitle || 'بدون شعبه'; }, 'همه شعب', brandMixState.branch);
+    brandMixState.channel = fillBrandSelect('#fca-bm-channel', facts, function (f) { return f.channelKey; }, function (f) { return f.channelLabel; }, 'همه کانال‌ها', brandMixState.channel);
+    brandMixState.brand = fillBrandSelect('#fca-bm-brand', facts, function (f) { return f.brandId; }, function (f) { return f.brandTitle || 'بدون برند'; }, 'همه برندها', brandMixState.brand);
+
+    var rows = aggregateBrands(brandFactsOf(r));
+    var items = rows.filter(function (row) { return row.margin > 0; }).map(function (row, i) {
       return { label: row.title, value: row.margin, color: chartColors[i % chartColors.length] };
     });
-    if (brandItems.length) {
+    if (items.length) {
+      var total = items.reduce(function (sum, row) { return sum + row.value; }, 0);
       UI.donut($('#fca-brand-mix'), {
-        items: brandItems,
-        center: Object.assign(centerParts(brandItems.reduce(function (sum, row) { return sum + row.value; }, 0), 'netSales'), { label: 'مارجین برندها' }),
+        items: items,
+        center: Object.assign(centerParts(total, 'netSales'), { label: 'مارجین برندها' }),
         fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم برندها از مارجین PC1'
-      }, animateTarget !== 'brand');
-    } else empty($('#fca-brand-mix'), 'برای این بازه مارجین برندی ثبت نشده است.');
+      }, !animate);
+    } else empty($('#fca-brand-mix'), 'با این فیلترها مارجین برندی ثبت نشده است.');
+
+    // مقایسهٔ درصد PC1 برندها: هر برند چه سهمی از فروش پوشش‌دارش مارجین نگه می‌دارد.
+    var host = $('#fca-brand-pc1');
+    if (!host) return;
+    var ranked = rows.filter(function (row) { return row.marginPct != null; })
+      .sort(function (a, b) { return b.marginPct - a.marginPct; });
+    if (!ranked.length) { host.innerHTML = ''; return; }
+    host.innerHTML = '<p class="fca-bm-compare-title">درصد PC1 هر برند</p><ul class="fca-bm-compare-list">' +
+      ranked.map(function (row, i) {
+        return '<li><span class="fca-bm-name"><i style="--c:' + esc(chartColors[i % chartColors.length]) + '"></i>' + esc(row.title) + '</span>' +
+          '<span class="fca-bm-bar"><i style="width:' + shareWidth(row.marginPct).toFixed(1) + '%"></i></span>' +
+          '<bdi>' + esc(pct(row.marginPct)) + '</bdi></li>';
+      }).join('') + '</ul>';
   }
 
   function initMixControls() {
@@ -473,6 +591,14 @@
         tab.setAttribute('aria-pressed', String(tab === button));
       });
       if (state.result) renderMix(state.result, target);
+    });
+    ['branch', 'channel', 'brand'].forEach(function (key) {
+      var select = $('#fca-bm-' + key);
+      if (!select) return;
+      select.addEventListener('change', function () {
+        brandMixState[key] = select.value;
+        if (state.result) renderBrandMix(state.result, true);
+      });
     });
   }
 
@@ -603,6 +729,110 @@
       '</div><span class="fca-mt-hint">' + esc(label) + '</span></td>';
   }
 
+  /* ---------- جدول عملکرد برندها و محصولات ---------- */
+  var brandTableOpen = new Set();
+
+  function unitMetrics(net, qty, food, pack) {
+    var total = food + pack, margin = net - total;
+    return {
+      net: net, qty: qty, food: food, pack: pack, total: total, margin: margin,
+      aiv: qty > 0 ? net / qty : null,
+      aicogs: qty > 0 ? total / qty : null,
+      aipc1: qty > 0 ? margin / qty : null,
+      marginPct: net > 0 ? margin / net * 100 : null
+    };
+  }
+
+  function brandTableCells(m) {
+    return '<td><bdi>' + esc(fa(Math.round(m.qty))) + '</bdi></td>' +
+      '<td><bdi title="' + esc(cash(m.net)) + '">' + esc(millionCash(m.net)) + '</bdi></td>' +
+      '<td><bdi>' + esc(compactCash(m.aiv)) + '</bdi></td>' +
+      '<td><bdi title="' + esc(cash(m.food)) + '">' + esc(compactCash(m.food)) + '</bdi></td>' +
+      '<td><bdi title="' + esc(cash(m.pack)) + '">' + esc(compactCash(m.pack)) + '</bdi></td>' +
+      '<td><bdi title="' + esc(cash(m.total)) + '">' + esc(compactCash(m.total)) + '</bdi></td>' +
+      '<td><bdi>' + esc(compactCash(m.aicogs)) + '</bdi></td>' +
+      '<td class="fca-bt-margin"><bdi title="' + esc(cash(m.margin)) + '">' + esc(compactCash(m.margin)) + '</bdi>' +
+        '<span class="fca-bt-sub">' + esc(pct(m.marginPct)) + ' از فروش</span></td>' +
+      '<td><bdi>' + esc(compactCash(m.aipc1)) + '</bdi></td>';
+  }
+
+  /** تجمیع سطرهای یک برند به سطح محصول برای دریل‌داون. */
+  function productRows(facts) {
+    var map = new Map();
+    facts.forEach(function (f) {
+      var key = String(f.pfaId);
+      if (!map.has(key)) map.set(key, { key: key, title: f.productTitle || '#' + f.pfaId, net: 0, qty: 0, food: 0, pack: 0, channels: new Set() });
+      var row = map.get(key);
+      row.net += Number(f.coveredNet) || 0;
+      row.qty += Number(f.coveredQuantity) || 0;
+      row.food += Number(f.foodCost) || 0;
+      row.pack += Number(f.packagingCost) || 0;
+      if (f.channelLabel) row.channels.add(f.channelLabel);
+    });
+    return Array.from(map.values()).sort(function (a, b) { return b.net - a.net; });
+  }
+
+  function renderBrandTable(r) {
+    var host = $('#fca-brand-table');
+    if (!host) return;
+    var facts = r.brandFacts || [];
+    if (!facts.length) { empty(host, 'برای این بازه دادهٔ برندی روی فروش پوشش‌دار ثبت نشده است.'); return; }
+    var brands = aggregateBrands(facts);
+    var all = unitMetrics(
+      brands.reduce(function (sum, b) { return sum + b.net; }, 0),
+      brands.reduce(function (sum, b) { return sum + b.qty; }, 0),
+      brands.reduce(function (sum, b) { return sum + b.food; }, 0),
+      brands.reduce(function (sum, b) { return sum + b.pack; }, 0));
+
+    var head = '<tr><th scope="col">برند</th><th scope="col">تعداد فروش پوشش‌دار</th><th scope="col">فروش پوشش‌دار</th>' +
+      '<th scope="col">AIV</th><th scope="col">بهای غذا</th><th scope="col">بهای بسته‌بندی</th><th scope="col">بهای کل</th>' +
+      '<th scope="col">AICOGS</th><th scope="col">کل مارجین</th><th scope="col">AIPC1</th></tr>';
+
+    var body = brands.map(function (brand) {
+      var m = unitMetrics(brand.net, brand.qty, brand.food, brand.pack);
+      var products = productRows(facts.filter(function (f) { return brandKeyOf(f) === brand.key; }));
+      var open = brandTableOpen.has(brand.key);
+      var detail = open ? '<tr class="fca-bt-detail"><td colspan="10">' +
+        '<table class="fca-bt-products"><thead><tr><th scope="col">محصول</th><th scope="col">تعداد فروش پوشش‌دار</th>' +
+        '<th scope="col">فروش پوشش‌دار</th><th scope="col">AIV</th><th scope="col">بهای غذا</th><th scope="col">بهای بسته‌بندی</th>' +
+        '<th scope="col">بهای کل</th><th scope="col">AICOGS</th><th scope="col">کل مارجین</th><th scope="col">AIPC1</th></tr></thead><tbody>' +
+        products.map(function (product) {
+          var pm = unitMetrics(product.net, product.qty, product.food, product.pack);
+          return '<tr><td class="fca-bt-name"><span>' + esc(product.title) + '</span>' +
+            '<span class="fca-bt-channels">' + Array.from(product.channels).map(function (c) { return esc(c); }).join(' · ') + '</span></td>' +
+            brandTableCells(pm) + '</tr>';
+        }).join('') + '</tbody></table></td></tr>' : '';
+      return '<tr class="fca-bt-brand' + (open ? ' is-open' : '') + '" data-brand-key="' + esc(brand.key) + '" tabindex="0" role="button" aria-expanded="' + open + '">' +
+        '<td class="fca-bt-name"><i class="ti ti-chevron-down" aria-hidden="true"></i><span>' + esc(brand.title) + '</span>' +
+          '<span class="fca-bt-count">' + esc(fa(products.length)) + ' محصول</span></td>' +
+        brandTableCells(m) + '</tr>' + detail;
+    }).join('');
+
+    host.innerHTML = '<div class="fca-bt-wrap"><table class="fca-bt-table"><thead>' + head + '</thead><tbody>' + body +
+      '</tbody><tfoot><tr><th scope="row">جمع برندها</th>' + brandTableCells(all) + '</tr></tfoot></table></div>';
+  }
+
+  function initBrandTable() {
+    var host = $('#fca-brand-table');
+    if (!host) return;
+    function toggle(row) {
+      var key = row.dataset.brandKey;
+      if (brandTableOpen.has(key)) brandTableOpen.delete(key); else brandTableOpen.add(key);
+      if (state.result) renderBrandTable(state.result);
+    }
+    host.addEventListener('click', function (event) {
+      var row = event.target.closest('tr.fca-bt-brand');
+      if (row) toggle(row);
+    });
+    host.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      var row = event.target.closest('tr.fca-bt-brand');
+      if (!row) return;
+      event.preventDefault();
+      toggle(row);
+    });
+  }
+
   function renderMaterials() {
     var host = $('#fca-materials'), result = state.result;
     if (!result || !result.effects.attributionAvailable) {
@@ -713,7 +943,7 @@
     $('#fca-results').hidden = false;
     renderKpis(r); renderMargin(r); renderBridge(r); renderMix(r, 'all'); renderSegmentTrend(r, chartColors);
     renderTrends(r, chartColors);
-    renderMaterials(); renderNotes(r);
+    renderMaterials(); renderBrandTable(r); renderNotes(r);
   }
 
   async function calculateModel2(filters, periods, status) {
@@ -911,6 +1141,7 @@
     }
     initSegmentControls();
     initMixControls();
+    initBrandTable();
     var pickers = $('#fca-filters').querySelectorAll('.fca-choice');
     pickers.forEach(function (picker) {
       picker.addEventListener('change', function (event) {

@@ -39,6 +39,12 @@ public sealed record ChannelFoodCostSegmentTrend(string Date, string Scope, stri
 /// <summary>مارجین PC1 هر برند در دورهٔ گزارش (برای نمودار ترکیب مارجین برند).</summary>
 public sealed record ChannelFoodCostBrandMargin(int? BrandId, string Title, decimal Margin, decimal CoveredNet, decimal? MarginPct);
 
+/// <summary>سطر برند در سطح برند×شعبه×کانال×محصول با مبنای فروش پوشش‌دار؛
+/// جدول عملکرد برندها، دریل‌داون محصولات و فیلترهای کارت مارجین برند از همین ساخته می‌شوند.</summary>
+public sealed record ChannelFoodCostBrandFact(int? BrandId, string BrandTitle, int? BranchId, string BranchTitle,
+    string ChannelKey, string ChannelLabel, int PfaId, string ProductTitle,
+    decimal CoveredNet, decimal CoveredQuantity, decimal FoodCost, decimal PackagingCost);
+
 /// <summary>فروش هر شعبه در دورهٔ گزارش (برای نمودار ترکیب فروش شعب).</summary>
 public sealed record ChannelFoodCostBranchSales(int? BranchId, string Title, decimal NetSales, decimal CoveredNet,
     decimal Quantity, decimal? CoveragePct);
@@ -50,7 +56,8 @@ public sealed record ChannelFoodCostAnalysis(ChannelFoodCostPeriod Base, Channel
     IReadOnlyList<ChannelFoodCostBrandOption> BrandOptions, IReadOnlyList<ChannelFoodCostMenuOption> MenuOptions,
     int Model, string? EvalDate, IReadOnlyList<ChannelFoodCostBranchSales> BranchSales,
     IReadOnlyList<ChannelFoodCostBrandMargin> BrandMargins,
-    IReadOnlyList<ChannelFoodCostSegmentTrend> SegmentTrend);
+    IReadOnlyList<ChannelFoodCostSegmentTrend> SegmentTrend,
+    IReadOnlyList<ChannelFoodCostBrandFact> BrandFacts);
 
 public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChannelSalesService channels)
 {
@@ -101,8 +108,9 @@ public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChann
         var branchSales = BranchSales(currentReport, currentFacts);
         var brandMargins = BrandMargins(currentReport, currentFacts);
         var segmentTrend = SegmentTrend(currentReport, currentFacts);
+        var brandFacts = BrandFacts(currentReport, currentFacts);
         return (new ChannelFoodCostAnalysis(baseline, current, branches, options, trend, effects, ingredients, warnings,
-            currentReport.BrandOptions, currentReport.MenuOptions, currentReport.Model, currentReport.EvalDate, branchSales, brandMargins, segmentTrend), null);
+            currentReport.BrandOptions, currentReport.MenuOptions, currentReport.Model, currentReport.EvalDate, branchSales, brandMargins, segmentTrend, brandFacts), null);
     }
 
     /// <summary>روند روزانهٔ تعداد و مبلغ فروش، هم به تفکیک شعبه و هم به تفکیک برند.</summary>
@@ -131,6 +139,30 @@ public sealed class ChannelFoodCostAnalysisService(AppDbContext db, ISepidzChann
             }
         }
         return rows;
+    }
+
+    /// <summary>سطرهای برند/شعبه/کانال/محصول روی فروش پوشش‌دار؛ مبنای جدول برند و دریل‌داون محصول.</summary>
+    private static List<ChannelFoodCostBrandFact> BrandFacts(ChannelFoodCostResult report, List<ChannelFoodCostFact> facts)
+    {
+        var brands = report.BrandOptions.ToDictionary(b => b.Id, b => b.Title);
+        var branches = report.BranchOptions.ToDictionary(b => b.Id, b => b.Title);
+        return facts.Where(f => f.Covered)
+            .GroupBy(f => (f.BrandId, f.BranchId, f.ChannelKey, f.PfaId))
+            .Select(g =>
+            {
+                var first = g.First();
+                return new ChannelFoodCostBrandFact(
+                    g.Key.BrandId,
+                    g.Key.BrandId is int brandId && brands.TryGetValue(brandId, out var brandTitle) ? brandTitle : "بدون برند",
+                    g.Key.BranchId,
+                    g.Key.BranchId is int branchId && branches.TryGetValue(branchId, out var branchTitle) ? branchTitle : "بدون شعبه",
+                    g.Key.ChannelKey, first.ChannelLabel, g.Key.PfaId, first.Title,
+                    g.Sum(f => f.NetSales), g.Sum(f => f.Quantity),
+                    g.Sum(f => f.Quantity * f.UnitFood), g.Sum(f => f.Quantity * f.UnitPackaging));
+            })
+            .OrderBy(r => r.BrandTitle, StringComparer.Ordinal)
+            .ThenBy(r => r.ProductTitle, StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <summary>مارجین PC1 هر برند؛ مارجین = فروش پوشش‌دار − بهای غذا − بهای بسته‌بندی.</summary>

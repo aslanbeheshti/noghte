@@ -507,16 +507,55 @@
 .fca-half-delta.fca-good{color:var(--ok)}
 .fca-half-delta.fca-bad{color:var(--danger)}
 
-/* ---------- شاخص‌های واحد ---------- */
-.fca [data-fca-tile=aiv]{--fca-metric-accent:var(--chart-2)}
-.fca [data-fca-tile=aicogs]{--fca-metric-accent:var(--warn-chart)}
-.fca [data-fca-tile=aipc1]{--fca-metric-accent:var(--primary)}
+/* ---------- شاخص‌های واحد: AIV / AICOGS / AIPC1 ---------- */
+.fca [data-fca-tile=aiv]{--fca-metric-accent:var(--chart-2);--unit-line:#CDEBD8;--unit-glow:rgba(43,193,85,.22);--unit-tint:#F1FBF5;--unit-ink:var(--ok)}
+.fca [data-fca-tile=aicogs]{--fca-metric-accent:var(--warn-chart);--unit-line:#FBD9B5;--unit-glow:rgba(255,155,82,.24);--unit-tint:#FFF7EF;--unit-ink:var(--warn-ink)}
+.fca [data-fca-tile=aipc1]{--fca-metric-accent:var(--primary);--unit-line:#DCD8F8;--unit-glow:rgba(91,76,240,.20);--unit-tint:#F6F4FF;--unit-ink:var(--primary-ink)}
+.fca-unit-kpi{
+  position:relative;overflow:hidden;padding:15px 16px 14px;
+  border-color:var(--unit-line);
+  background:linear-gradient(160deg,var(--unit-tint),var(--surface) 62%);
+}
+.fca-unit-kpi::before{
+  content:"";position:absolute;inset-inline-end:-46px;top:-52px;width:150px;height:150px;border-radius:50%;
+  background:radial-gradient(circle,var(--unit-glow),transparent 68%);pointer-events:none;
+}
+.fca-unit-badge{
+  position:absolute;inset-inline-end:16px;top:14px;z-index:2;
+  padding:2px 9px;border-radius:99px;
+  border:1px solid var(--unit-line);background:#fff;
+  font-size:9.5px;font-weight:800;letter-spacing:.3px;color:var(--unit-ink);
+}
+.fca-unit-kpi .fca-kpi-main{position:relative;z-index:1}
+.fca-unit-kpi [data-fca-metric] .fca-metric-label{margin-bottom:8px}
 .fca [data-fca-tile=aiv] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
 .fca [data-fca-tile=aicogs] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
 .fca [data-fca-tile=aipc1] .fca-metric-label .ti{background:var(--primary-tint);color:var(--primary-ink)}
 .fca [data-fca-tile=aiv] [data-fca-metric]>strong,
 .fca [data-fca-tile=aicogs] [data-fca-metric]>strong,
-.fca [data-fca-tile=aipc1] [data-fca-metric]>strong{font-size:clamp(16px,1.2vw,21px)}
+.fca [data-fca-tile=aipc1] [data-fca-metric]>strong{
+  font-size:clamp(19px,1.55vw,26px);letter-spacing:-.6px;line-height:1.25;
+}
+.fca-unit-kpi [data-fca-metric]>small{margin-top:9px;font-size:10.5px}
+/* ترکیب AIV: بهای هر فروش + مارجین هر فروش */
+.fca-unit-split{display:flex;flex-direction:column;gap:7px}
+.fca-unit-track{display:flex;height:7px;border-radius:99px;overflow:hidden;background:var(--fca-line)}
+.fca-unit-track i{display:block;height:100%}
+.fca-unit-track .is-cost{background:var(--warn-chart)}
+.fca-unit-track .is-margin{background:var(--primary)}
+.fca-unit-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:10px;line-height:1.6}
+.fca-unit-legend span{display:inline-flex;align-items:center;gap:5px;color:var(--fca-ink-3)}
+.fca-unit-legend i{width:7px;height:7px;border-radius:2px;flex:none}
+.fca-unit-legend .is-cost i{background:var(--warn-chart)}
+.fca-unit-legend .is-margin i{background:var(--primary)}
+.fca-unit-legend bdi{font-weight:800;color:var(--fca-ink);font-variant-numeric:tabular-nums}
+/* سهم هر جزء از AIV */
+.fca-unit-share{display:flex;flex-direction:column;gap:6px}
+.fca-unit-meter{display:block;height:6px;border-radius:99px;background:var(--fca-line);overflow:hidden}
+.fca-unit-meter i{display:block;height:100%;border-radius:99px;background:var(--warn-chart)}
+.fca-unit-share.is-margin .fca-unit-meter i{background:linear-gradient(90deg,var(--primary),var(--primary-2))}
+.fca-unit-share-text{font-size:10px;color:var(--fca-ink-3)}
+.fca-unit-share-text bdi{font-weight:800;color:var(--fca-ink);font-variant-numeric:tabular-nums}
 
 .fca-good{color:var(--ok)}
 .fca-bad{color:var(--danger)}
@@ -577,7 +616,7 @@
 .fca-waterfall li:first-child{--wf-bar:var(--primary-3)}
 .fca-waterfall li.fca-wf-loss{--wf-bar:var(--warn-chart)}
 .fca-waterfall li.fca-wf-credit{--wf-bar:var(--ok-chart)}
-.fca-wf-plot{position:relative;height:clamp(86px,7.4vw,108px);margin:18px 0 9px}
+.fca-wf-plot{position:relative;height:clamp(148px,11.5vw,196px);margin:20px 0 10px}
 .fca-wf-plot::before{
   content:"";position:absolute;inset-inline:0;bottom:var(--zero);
   border-top:1px solid var(--fca-line-2);
@@ -609,6 +648,34 @@
   color:var(--fca-ink);font-weight:800;font-size:11.5px;overflow-wrap:anywhere;
 }
 .fca-waterfall li.fca-wf-loss>bdi{color:var(--danger)}
+/* پاورقی نمودار مارجین: داده‌های کلیدی و مقایسه با مبنا */
+.fca-wf-foot{
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  margin-top:16px;padding-top:12px;border-top:1px solid var(--fca-line);
+}
+.fca-wf-chip{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:6px 11px;border-radius:10px;background:var(--fca-surface-2);
+  font-size:11px;color:var(--fca-ink-3);
+}
+.fca-wf-chip i{width:8px;height:8px;border-radius:3px;background:var(--chip);flex:none}
+.fca-wf-chip bdi{font-weight:800;color:var(--fca-ink);font-variant-numeric:tabular-nums}
+.fca-wf-chip em{
+  font-style:normal;font-weight:800;color:var(--chip);
+  background:color-mix(in srgb,var(--chip) 12%,#fff);
+  padding:1px 6px;border-radius:6px;font-variant-numeric:tabular-nums;
+}
+.fca-wf-chip.is-sales{--chip:var(--chart-2)}
+.fca-wf-chip.is-cost{--chip:var(--warn-chart)}
+.fca-wf-chip.is-margin{--chip:var(--primary)}
+.fca-wf-compare{
+  margin-inline-start:auto;display:inline-flex;align-items:baseline;gap:6px;
+  font-weight:800;font-size:12px;font-variant-numeric:tabular-nums;
+}
+.fca-wf-compare small{font-weight:600;font-size:10px;color:var(--fca-ink-3)}
+.fca-wf-compare.fca-good{color:var(--ok)}
+.fca-wf-compare.fca-bad{color:var(--danger)}
+
 .fca-legend{
   display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0 16px 14px;
   list-style:none;font-size:11px;color:var(--fca-ink-3);
@@ -626,16 +693,12 @@
   height:clamp(150px,11vw,182px);
 }
 /* خط مبنا: سطح فودکاست بازهٔ مبنا در تمام عرض نمودار */
-.fca-bridge-plot::before{
-  content:"";position:absolute;inset-inline:0;bottom:var(--base,-1px);
-  border-top:1px dashed color-mix(in srgb,var(--primary) 46%,transparent);
-  pointer-events:none;
-}
 .fca-bridge-plot li{position:relative;min-width:0}
+/* بدون خط‌چین: فقط خط اتصال نازک و یکدست بین پله‌ها */
 .fca-bridge-plot li.has-prev::before,
 .fca-bridge-plot li.has-next::after{
   content:"";position:absolute;z-index:0;
-  border-top:1.5px dashed color-mix(in srgb,var(--fca-ink-3) 42%,transparent);
+  border-top:1.5px solid color-mix(in srgb,var(--fca-ink-3) 26%,transparent);
 }
 .fca-bridge-plot li.has-prev::before{inset-inline-start:0;width:22%;bottom:var(--prev)}
 .fca-bridge-plot li.has-next::after{
@@ -865,6 +928,81 @@
 .fca-mix-card>h2::after{display:none}
 .fca-mix-tabs{display:inline-flex;flex:none;gap:3px;margin-inline-start:auto;padding:2px;border-radius:9px;background:var(--fca-surface-2);border:1px solid var(--fca-line)}
 .fca-mix-tabs .fca-seg-tab{padding:2px 10px;min-height:22px;font-size:10.5px;border-radius:7px}
+
+/* ---------- فیلترهای محلی ترکیب مارجین برند ---------- */
+.fca-chart-card[data-fca-tile=brand-mix] .fca-chart-body{justify-content:flex-start}
+.fca-bm-filters{display:flex;gap:6px;margin-bottom:10px}
+.fca-bm-field{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px}
+.fca-bm-field>span{font-size:9.5px;font-weight:700;color:var(--fca-ink-3)}
+.fca-bm-field select{
+  width:100%;height:30px;padding-inline:7px 20px;border-radius:8px;
+  border:1px solid var(--fca-line-2);background-color:var(--surface);
+  color:var(--fca-ink);font-size:10.5px;font-weight:600;cursor:pointer;
+  appearance:none;-webkit-appearance:none;-moz-appearance:none;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 24 24' fill='none' stroke='%236C6985' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:left 7px center;background-size:9px;
+}
+.fca-bm-field select:focus{outline:none;border-color:var(--fca-accent);box-shadow:0 0 0 3px var(--fca-accent-soft)}
+.fca-bm-compare{margin-top:12px;padding-top:10px;border-top:1px solid var(--fca-line)}
+.fca-bm-compare-title{margin:0 0 7px;font-size:10px;font-weight:800;color:var(--fca-ink-3)}
+.fca-bm-compare-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.fca-bm-compare-list li{display:grid;grid-template-columns:minmax(0,1fr) 58px auto;align-items:center;gap:8px;font-size:10.5px}
+.fca-bm-name{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--fca-ink-2)}
+.fca-bm-name i{width:7px;height:7px;border-radius:2px;background:var(--c);flex:none}
+.fca-bm-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fca-bm-bar{display:block;height:6px;border-radius:99px;background:var(--fca-line);overflow:hidden}
+.fca-bm-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--primary-2))}
+.fca-bm-compare-list bdi{font-weight:800;font-size:10.5px;color:var(--fca-ink);font-variant-numeric:tabular-nums}
+
+/* ---------- جدول عملکرد برندها و محصولات ---------- */
+.fca-bt-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.fca-bt-hint{margin:0;font-size:11px;color:var(--fca-ink-3)}
+.fca-bt-legend{display:flex;gap:14px;font-size:10.5px;color:var(--fca-ink-3)}
+.fca-bt-legend span{display:inline-flex;align-items:center;gap:5px}
+.fca-bt-legend i{width:8px;height:8px;border-radius:2px}
+.fca-bt-legend .is-sales{background:var(--chart-2)}
+.fca-bt-legend .is-cost{background:var(--warn-chart)}
+.fca-bt-legend .is-margin{background:var(--primary)}
+.fca-bt-wrap{overflow:auto;max-height:540px;border:1px solid var(--fca-line);border-radius:12px;background:#fff}
+.fca-bt-table,.fca-bt-products{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+.fca-bt-table{min-width:1040px}
+.fca-bt-table thead th{
+  position:sticky;top:0;z-index:2;
+  padding:10px 9px;text-align:start;white-space:nowrap;
+  background:var(--fca-surface-2);color:var(--fca-ink-3);
+  font-size:10px;font-weight:800;letter-spacing:.1px;
+  border-bottom:1px solid var(--fca-line);
+}
+.fca-bt-table tbody td{padding:11px 9px;border-bottom:1px solid var(--fca-line);vertical-align:middle;color:var(--fca-ink-2)}
+.fca-bt-table tbody td bdi,.fca-bt-products td bdi{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fca-bt-table tbody tr:last-child td{border-bottom:0}
+.fca-bt-brand{cursor:pointer;transition:background .12s}
+.fca-bt-brand:hover,.fca-bt-brand:focus-visible{background:var(--fca-surface-2);outline:none}
+.fca-bt-brand.is-open{background:var(--fca-accent-soft)}
+.fca-bt-brand.is-open .fca-bt-name>i{transform:rotate(180deg)}
+.fca-bt-name{display:flex;align-items:center;gap:8px;min-width:0;font-weight:700;color:var(--fca-ink)}
+.fca-bt-name>i{flex:none;font-size:14px;color:var(--fca-ink-3);transition:transform .16s}
+.fca-bt-name>span{min-width:0;overflow-wrap:anywhere}
+.fca-bt-count{margin-inline-start:auto;flex:none;padding:1px 7px;border-radius:99px;background:#fff;border:1px solid var(--fca-line);font-size:9.5px;font-weight:700;color:var(--fca-ink-3)}
+.fca-bt-channels{display:block;font-size:9.5px;font-weight:500;color:var(--fca-ink-3);margin-top:2px}
+.fca-bt-sub{display:block;margin-top:2px;font-size:9.5px;font-weight:600;color:var(--fca-ink-3)}
+.fca-bt-margin bdi{font-weight:800;color:var(--fca-ink)}
+.fca-bt-detail>td{padding:0!important;background:var(--fca-surface-2);border-bottom:1px solid var(--fca-line)}
+.fca-bt-products{background:#fff;border-radius:0}
+.fca-bt-products thead th{
+  padding:8px 9px;text-align:start;white-space:nowrap;
+  background:#F8F7FD;color:var(--fca-ink-3);font-size:9.5px;font-weight:800;
+  border-bottom:1px solid var(--fca-line);
+}
+.fca-bt-products tbody td{padding:9px 9px;border-bottom:1px solid var(--fca-line);color:var(--fca-ink-2)}
+.fca-bt-products tbody tr:last-child td{border-bottom:0}
+.fca-bt-table tfoot th,.fca-bt-table tfoot td{
+  position:sticky;bottom:0;z-index:1;
+  padding:11px 9px;text-align:start;
+  border-top:1px solid var(--fca-line);background:var(--fca-surface-2);
+  font-size:11.5px;font-weight:800;color:var(--fca-ink);
+}
+.fca-bt-table tfoot th{white-space:nowrap}
 
 /* ---------- واکنش‌گرا ---------- */
 @container fca-dashboard (max-width:990px){
