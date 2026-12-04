@@ -6,9 +6,9 @@
   var state = { initialized: false, busy: false, pending: null, currency: 'ریال', result: null, page: 0, catalogBrands: [], catalogMenus: [] };
   var pageSize = 20;
   var normFormat = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 6 });
-  var chartColors = ['#5B4CF0', '#2BC155', '#FF9B52', '#4FC3F7', '#F263A6', '#8B7CF6', '#FF4A55', '#A3A1B8'];
+  var chartColors = ['#7640E0', '#2BC155', '#FF9B52', '#4FC3F7', '#F263A6', '#9E77EC', '#FF4A55', '#A3A1B8'];
   // رنگ ثابت نمودارهای روند: فروش سبز، بها نارنجی، مارجین بنفش.
-  var TREND_COLORS = { sales: '#2BC155', cost: '#FF9B52', margin: '#5B4CF0' };
+  var TREND_COLORS = { sales: '#2BC155', cost: '#FF9B52', margin: '#7640E0' };
   var reducedMotion = w.matchMedia('(prefers-reduced-motion: reduce)');
   var previousNumbers = new Map();
 
@@ -580,7 +580,7 @@
   var COST_METRIC = {
     packaging: { label: 'بهای بسته‌بندی', color: '#4FC3F7' },
     food: { label: 'بهای غذا', color: '#FF9B52' },
-    total: { label: 'بهای کل', color: '#8B7CF6' },
+    total: { label: 'بهای کل', color: '#9E77EC' },
     margin: { label: 'مارجین PC1', color: '#2BC155' }
   };
 

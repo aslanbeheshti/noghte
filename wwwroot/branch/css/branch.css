@@ -1,7 +1,7 @@
 /* =====================================================================
    ماژول شعبه — لایه‌ی Davur روی صفحه‌های شعبه. بعد از /shared/css/davur.css لود می‌شود.
    کلاس‌های قدیمی که JS صفحه‌ها هنوز در HTML می‌سازند (btn-primary، panel، error-box، badge، ...)
-   اینجا با توکن‌های Davur (#5B4CF0) تعریف می‌شوند؛ رنگ خام جدید ممنوع — فقط var(--...).
+   اینجا با توکن‌های Davur (#7640E0) تعریف می‌شوند؛ رنگ خام جدید ممنوع — فقط var(--...).
    ===================================================================== */
 :root{
   /* نام‌های قدیمی متغیرها (style.css سابق) → توکن‌های Davur؛ استایل درون‌خطی صفحه‌ها هنوز از این‌ها استفاده می‌کند */
@@ -25,7 +25,7 @@
 .panel-accent{box-shadow:inset -4px 0 0 var(--primary),var(--shadow)}
 .steps{position:relative}
 .steps .panel{position:relative}
-.step-num{width:30px;height:30px;border-radius:50%;background:var(--grad-deco);color:var(--white);font-size:13px;font-weight:800;display:inline-grid;place-items:center;flex:none;box-shadow:0 6px 14px rgba(91,76,240,.28)}
+.step-num{width:30px;height:30px;border-radius:50%;background:var(--grad-deco);color:var(--white);font-size:13px;font-weight:800;display:inline-grid;place-items:center;flex:none;box-shadow:0 6px 14px rgba(118,64,224,.28)}
 
 /* فرم‌ها: برچسب بالای فیلد مثل قبل، با ظاهر Davur */
 .view label{display:block;text-align:right;font-size:12px;color:var(--ink-2);font-weight:600;margin:14px 0 6px}
@@ -43,8 +43,8 @@ input[type=radio]{accent-color:var(--primary);width:17px;height:17px;min-height:
 
 /* ---------- دکمه‌های قدیمی → دکمه‌های Davur ---------- */
 .btn-primary,.btn-secondary,.btn-ghost,.btn-mini,.btn-mini-primary{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;transition:background-color .2s,border-color .2s,color .2s,box-shadow .25s,transform .2s;isolation:isolate}
-.btn-primary{background:var(--grad);border:1px solid transparent;color:var(--white);font-weight:700;border-radius:12px;padding:8px 20px;min-height:44px;box-shadow:0 8px 20px rgba(91,76,240,.28)}
-.btn-primary:hover{background:var(--primary-hover);box-shadow:0 12px 26px rgba(91,76,240,.36)}
+.btn-primary{background:var(--grad);border:1px solid transparent;color:var(--white);font-weight:700;border-radius:12px;padding:8px 20px;min-height:44px;box-shadow:0 8px 20px rgba(118,64,224,.28)}
+.btn-primary:hover{background:var(--primary-hover);box-shadow:0 12px 26px rgba(118,64,224,.36)}
 .btn-secondary{background:var(--white);border:1px solid var(--line-2);color:var(--ink);border-radius:12px;padding:8px 18px;min-height:42px}
 .btn-secondary:hover{border-color:var(--primary);color:var(--primary-ink)}
 .btn-ghost{background:transparent;border:1px solid transparent;color:var(--ink-2);border-radius:12px;padding:8px 14px;min-height:42px}
@@ -85,7 +85,7 @@ input[type=radio]{accent-color:var(--primary);width:17px;height:17px;min-height:
 .tab-bar{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--surface);border-radius:var(--r-pill);margin-bottom:22px;box-shadow:var(--shadow);max-width:100%}
 .tab-btn{position:relative;overflow:hidden;border:0;background:transparent;border-radius:var(--r-pill);padding:6px 18px;font:inherit;font-size:13px;font-weight:700;color:var(--ink-2);cursor:pointer;min-height:36px;transition:background-color .25s,color .25s,box-shadow .25s}
 .tab-btn:hover{color:var(--primary-ink);background:var(--primary-tint-2)}
-.tab-btn.active{background:var(--grad);color:var(--white);box-shadow:0 6px 14px rgba(91,76,240,.25)}
+.tab-btn.active{background:var(--grad);color:var(--white);box-shadow:0 6px 14px rgba(118,64,224,.25)}
 
 /* ---------- داشبورد شعبه: کارت فرایندها ---------- */
 .cards-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:22px}

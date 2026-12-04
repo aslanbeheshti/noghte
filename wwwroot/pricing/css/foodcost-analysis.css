@@ -1,6 +1,6 @@
 /* =====================================================================
    داشبورد «تحلیل تغییر فودکاست» — استایل‌ها
-   هم‌راستا با سیستم طراحی davur (بنفش #5B4CF0، سطح سفید، شعاع ۱۸px).
+   هم‌راستا با سیستم طراحی davur (بنفش #7640E0، سطح سفید، شعاع ۱۸px).
    همهٔ رنگ‌ها از توکن‌های مشترک می‌آیند؛ اینجا فقط چند نام محلی اضافه می‌شود.
    قرارداد با foodcost-analysis.js: کلاس‌های fca-* و شناسه‌های #fca-* حفظ می‌شوند.
    ===================================================================== */
@@ -24,8 +24,8 @@
   --fca-amber-line:#F6DFBC;
   --fca-radius:16px;
   --fca-radius-sm:11px;
-  --fca-shadow:0 1px 2px rgba(29,27,50,.05), 0 10px 30px -18px rgba(91,76,240,.28);
-  --fca-shadow-hover:0 2px 4px rgba(29,27,50,.06), 0 16px 38px -20px rgba(91,76,240,.40);
+  --fca-shadow:0 1px 2px rgba(29,27,50,.05), 0 10px 30px -18px rgba(118,64,224,.28);
+  --fca-shadow-hover:0 2px 4px rgba(29,27,50,.06), 0 16px 38px -20px rgba(118,64,224,.40);
 
   container:fca-dashboard / inline-size;
   color:var(--fca-ink);
@@ -38,7 +38,7 @@
 /* پس‌زمینهٔ صفحه: هالهٔ ملایم بنفش، هم‌خانوادهٔ بقیهٔ پنل */
 .app:has(#v-foodcost-analysis.on) .content{
   background:
-    radial-gradient(1100px 460px at 88% -12%, rgba(91,76,240,.075), transparent 62%),
+    radial-gradient(1100px 460px at 88% -12%, rgba(118,64,224,.075), transparent 62%),
     radial-gradient(900px 420px at 4% 8%, rgba(139,124,246,.055), transparent 60%),
     var(--bg);
 }
@@ -53,7 +53,7 @@
   width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
   background:linear-gradient(140deg,var(--primary-3),var(--primary));
   color:#fff;font-size:20px;
-  box-shadow:0 8px 20px -10px rgba(91,76,240,.75);
+  box-shadow:0 8px 20px -10px rgba(118,64,224,.75);
 }
 
 /* ---------- نوار فیلتر ---------- */
@@ -240,10 +240,10 @@
   font-weight:700;letter-spacing:.1px;
   background:linear-gradient(180deg,var(--primary),var(--primary-2));
   border-color:transparent;color:#fff;
-  box-shadow:0 8px 18px -10px rgba(91,76,240,.85);
+  box-shadow:0 8px 18px -10px rgba(118,64,224,.85);
   transition:transform .14s, box-shadow .16s, filter .16s;
 }
-.fca .btn.primary:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 12px 24px -12px rgba(91,76,240,.95)}
+.fca .btn.primary:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 12px 24px -12px rgba(118,64,224,.95)}
 .fca .btn.primary:active:not(:disabled){transform:translateY(1px)}
 .fca .btn.primary:disabled{opacity:.55;box-shadow:none;cursor:not-allowed}
 .fca .btn.ghost,.fca .btn.soft{height:34px;border-radius:9px;font-size:12px}
@@ -312,7 +312,7 @@
 .fca-jdp .g button.today{box-shadow:inset 0 0 0 1.5px var(--primary);font-weight:800;color:var(--primary-ink)}
 .fca-jdp .g button.sel{
   background:linear-gradient(160deg,var(--primary),var(--primary-2));color:#fff;
-  box-shadow:0 6px 14px -8px rgba(91,76,240,.9);
+  box-shadow:0 6px 14px -8px rgba(118,64,224,.9);
 }
 .fca-jdp .g button.sel:hover{background:linear-gradient(160deg,var(--primary),var(--primary-2));color:#fff}
 .fca-jdp .ft{
@@ -386,7 +386,7 @@
   --fca-metric-accent:#D8D4FF;
   background:linear-gradient(155deg,var(--primary),var(--primary-2));
   border-color:transparent;
-  box-shadow:0 14px 32px -18px rgba(91,76,240,.95);
+  box-shadow:0 14px 32px -18px rgba(118,64,224,.95);
 }
 .fca [data-fca-tile=pc1] [data-fca-metric] :is(span,strong,small,i,bdi){color:#fff}
 /* تگ مقایسه روی همهٔ کارت‌ها یکدست است؛ فقط متن کارت PC1 سفید می‌ماند. */
@@ -403,7 +403,7 @@
   flex:0 0 auto;
   margin:9px -14px -12px;padding:8px 14px 10px;
   border-top:1px solid var(--fca-line);
-  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
+  background:linear-gradient(180deg,rgba(118,64,224,.045),rgba(118,64,224,.02));
 }
 .fca [data-fca-tile=pc1] .fca-kpi-compare{
   border-top-color:rgba(255,255,255,.30);
@@ -426,7 +426,7 @@
 .fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
 .fca [data-fca-tile=quantity] .fca-metric-label .ti{background:#E8F6FE;color:#12739A}
 .fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:#FDECF4;color:#B0246B}
-.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#5B4CF0}
+.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#7640E0}
 .fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 [data-fca-metric]>strong{
@@ -503,7 +503,7 @@
 .fca .fca-kpi-split .fca-kpi-compare{
   margin:0;padding:7px 11px 9px;
   border-top:1px solid var(--fca-line);
-  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
+  background:linear-gradient(180deg,rgba(118,64,224,.045),rgba(118,64,224,.02));
 }
 .fca-split-cmp{display:flex;flex-wrap:wrap;gap:5px 10px;min-width:0}
 .fca-half-delta{
@@ -538,7 +538,7 @@
   flex:0 0 auto;
   margin:9px -14px -12px;padding:8px 14px 10px;
   border-top:1px solid var(--fca-line);
-  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
+  background:linear-gradient(180deg,rgba(118,64,224,.045),rgba(118,64,224,.02));
 }
 .fca [data-fca-tile=pc1] .fca-kpi-compare{
   border-top-color:rgba(255,255,255,.30);
@@ -561,7 +561,7 @@
 .fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
 .fca [data-fca-tile=quantity] .fca-metric-label .ti{background:#E8F6FE;color:#12739A}
 .fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:#FDECF4;color:#B0246B}
-.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#5B4CF0}
+.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#7640E0}
 .fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 [data-fca-metric]>strong{
@@ -636,7 +636,7 @@
 .fca .fca-kpi-split .fca-kpi-compare{
   margin:0;padding:7px 11px 9px;
   border-top:1px solid var(--fca-line);
-  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
+  background:linear-gradient(180deg,rgba(118,64,224,.045),rgba(118,64,224,.02));
 }
 .fca-split-cmp{display:flex;flex-wrap:wrap;gap:5px 10px;min-width:0}
 .fca-half-delta{
