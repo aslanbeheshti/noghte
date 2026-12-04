@@ -333,11 +333,11 @@
 /* چیدمان پیش‌فرض: پنج جایگاه شش‌ستونه؛ بهای غذا و بسته‌بندی روی هم و هرکدام نصف ارتفاع. */
 @container fca-dashboard (min-width:991px){
   .fca-reference-grid{grid-template-rows:auto auto}
-  .fca-reference-grid>[data-fca-tile=quantity]{grid-area:1 / 1 / 3 / 7}
-  .fca-reference-grid>[data-fca-tile=food-cost]{grid-area:1 / 7 / 2 / 13;align-self:stretch}
-  .fca-reference-grid>[data-fca-tile=packaging-cost]{grid-area:2 / 7 / 3 / 13;align-self:stretch}
-  .fca-reference-grid>[data-fca-tile=cost]{grid-area:1 / 13 / 3 / 19}
-  .fca-reference-grid>[data-fca-tile=sales]{grid-area:1 / 19 / 3 / 25}
+  .fca-reference-grid>[data-fca-tile=sales]{grid-area:1 / 1 / 3 / 7}
+  .fca-reference-grid>[data-fca-tile=quantity]{grid-area:1 / 7 / 3 / 13}
+  .fca-reference-grid>[data-fca-tile=food-cost]{grid-area:1 / 13 / 2 / 19;align-self:stretch}
+  .fca-reference-grid>[data-fca-tile=packaging-cost]{grid-area:2 / 13 / 3 / 19;align-self:stretch}
+  .fca-reference-grid>[data-fca-tile=cost]{grid-area:1 / 19 / 3 / 25}
   .fca-reference-grid>[data-fca-tile=pc1]{grid-area:1 / 25 / 3 / 31}
 }
 .fca-kpi-half-card{min-height:0}
