@@ -261,6 +261,16 @@
     var weightedFactor = brands.reduce(function (sum, b) {
       return sum + (BRAND_W[b.id] * b.factor) * (costFactor[b.id] || 1);
     }, 0) / (sumBrand || 1);
+    // تفکیک کوچک نسبت بهای بین شعبه/کانال تا مقایسهٔ درصد PC1 معنا پیدا کند.
+    function placeFactor(branch, channel) {
+      return 1 + ((hashNum('p' + branch.id + '-' + channel.channelKey) % 9) - 4) / 100;
+    }
+    var placeMean = branches.reduce(function (sum, branch) {
+      return sum + BRANCH_W[branch.id] / sumB * channels.reduce(function (cs, channel) {
+        return cs + CHANNEL_W[channel.channelKey] / sumC * placeFactor(branch, channel);
+      }, 0);
+    }, 0) || 1;
+
     var brandFacts = [];
     brands.forEach(function (b) {
       var brandShare = (BRAND_W[b.id] * b.factor) / sumBrand;
@@ -270,6 +280,7 @@
         var branchShare = BRANCH_W[branch.id] / sumB;
         channels.forEach(function (channel) {
           var channelShare = CHANNEL_W[channel.channelKey] / sumC;
+          var placeScale = placeFactor(branch, channel) / placeMean;
           products.forEach(function (product) {
             var w = brandShare * branchShare * channelShare * product.w;
             brandFacts.push({
@@ -279,8 +290,8 @@
               pfaId: product.pfaId, productTitle: product.title,
               coveredNet: Math.round(curTotals.coveredNet * w),
               coveredQuantity: Math.round(curTotals.coveredQuantity * w),
-              foodCost: Math.round(curTotals.foodCost * w * costScale),
-              packagingCost: Math.round(curTotals.packagingCost * w * costScale)
+              foodCost: Math.round(curTotals.foodCost * w * costScale * placeScale),
+              packagingCost: Math.round(curTotals.packagingCost * w * costScale * placeScale)
             });
           });
         });
