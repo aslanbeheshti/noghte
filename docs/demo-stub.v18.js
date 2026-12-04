@@ -4,10 +4,15 @@
 (function (w) {
   'use strict';
   var MOD = w.location.pathname.indexOf('/branch/') >= 0 ? 'branch' : 'pricing';
+  // صفحهٔ لاگین باید قابل دیدن بماند؛ اگر توکن از قبل هست، ورود خودش ریدایرکت می‌کند.
+  var PATH = w.location.pathname;
+  var IS_LOGIN = /(^|\/)index\.html$/.test(PATH) || /\/$/.test(PATH) && PATH.indexOf('/pricing/') < 0 && PATH.indexOf('/branch/') < 0;
 
   try {
-    localStorage.setItem('token', 'demo-token');
-    localStorage.setItem('module', MOD);
+    // در صفحهٔ لاگین توکن پاک می‌شود تا فرم ورود همیشه دیده شود؛ ورود بعد از آن آزاد است.
+    if (IS_LOGIN) { localStorage.removeItem('token'); localStorage.removeItem('module'); }
+    else localStorage.setItem('token', 'demo-token');
+    if (!IS_LOGIN) localStorage.setItem('module', MOD);
     localStorage.setItem('modules', JSON.stringify(['pricing', 'branch']));
     localStorage.setItem('username', 'demo');
     localStorage.setItem('displayName', 'کاربر نمونه');
