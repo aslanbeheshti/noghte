@@ -507,55 +507,149 @@
 .fca-half-delta.fca-good{color:var(--ok)}
 .fca-half-delta.fca-bad{color:var(--danger)}
 
-/* ---------- شاخص‌های واحد: AIV / AICOGS / AIPC1 ---------- */
-.fca [data-fca-tile=aiv]{--fca-metric-accent:var(--chart-2);--unit-line:#CDEBD8;--unit-glow:rgba(43,193,85,.22);--unit-tint:#F1FBF5;--unit-ink:var(--ok)}
-.fca [data-fca-tile=aicogs]{--fca-metric-accent:var(--warn-chart);--unit-line:#FBD9B5;--unit-glow:rgba(255,155,82,.24);--unit-tint:#FFF7EF;--unit-ink:var(--warn-ink)}
-.fca [data-fca-tile=aipc1]{--fca-metric-accent:var(--primary);--unit-line:#DCD8F8;--unit-glow:rgba(91,76,240,.20);--unit-tint:#F6F4FF;--unit-ink:var(--primary-ink)}
-.fca-unit-kpi{
-  position:relative;overflow:hidden;padding:15px 16px 14px;
-  border-color:var(--unit-line);
-  background:linear-gradient(160deg,var(--unit-tint),var(--surface) 62%);
-}
-.fca-unit-kpi::before{
-  content:"";position:absolute;inset-inline-end:-46px;top:-52px;width:150px;height:150px;border-radius:50%;
-  background:radial-gradient(circle,var(--unit-glow),transparent 68%);pointer-events:none;
-}
-.fca-unit-badge{
-  position:absolute;inset-inline-end:16px;top:14px;z-index:2;
-  padding:2px 9px;border-radius:99px;
-  border:1px solid var(--unit-line);background:#fff;
-  font-size:9.5px;font-weight:800;letter-spacing:.3px;color:var(--unit-ink);
-}
-.fca-unit-kpi .fca-kpi-main{position:relative;z-index:1}
-.fca-unit-kpi [data-fca-metric] .fca-metric-label{margin-bottom:8px}
+/* ---------- شاخص‌های واحد ---------- */
+.fca [data-fca-tile=aiv]{--fca-metric-accent:var(--chart-2)}
+.fca [data-fca-tile=aicogs]{--fca-metric-accent:var(--warn-chart)}
+.fca [data-fca-tile=aipc1]{--fca-metric-accent:var(--primary)}
 .fca [data-fca-tile=aiv] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
 .fca [data-fca-tile=aicogs] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
 .fca [data-fca-tile=aipc1] .fca-metric-label .ti{background:var(--primary-tint);color:var(--primary-ink)}
 .fca [data-fca-tile=aiv] [data-fca-metric]>strong,
 .fca [data-fca-tile=aicogs] [data-fca-metric]>strong,
-.fca [data-fca-tile=aipc1] [data-fca-metric]>strong{
-  font-size:clamp(19px,1.55vw,26px);letter-spacing:-.6px;line-height:1.25;
+.fca [data-fca-tile=aipc1] [data-fca-metric]>strong{font-size:clamp(16px,1.2vw,21px)}
+
+.fca-good{color:var(--ok)}
+.fca [data-fca-tile=pc1] .fca-cmp-delta.fca-bad{color:var(--danger)}
+
+/* بدنهٔ کارت: مقدار اصلی */
+.fca-kpi-main{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:0;min-width:0}
+/* نوار مقایسه با مبنا: یکپارچه با کارت — پس‌زمینهٔ ملایم تا لبه‌های کارت کشیده می‌شود
+   و خط جداکننده از لبه تا لبه است، نه یک هالهٔ شناور جدا از قاب. */
+.fca-kpi-compare{
+  flex:0 0 auto;
+  margin:9px -14px -12px;padding:8px 14px 10px;
+  border-top:1px solid var(--fca-line);
+  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
 }
-.fca-unit-kpi [data-fca-metric]>small{margin-top:9px;font-size:10.5px}
-/* ترکیب AIV: بهای هر فروش + مارجین هر فروش */
-.fca-unit-split{display:flex;flex-direction:column;gap:7px}
-.fca-unit-track{display:flex;height:7px;border-radius:99px;overflow:hidden;background:var(--fca-line)}
-.fca-unit-track i{display:block;height:100%}
-.fca-unit-track .is-cost{background:var(--warn-chart)}
-.fca-unit-track .is-margin{background:var(--primary)}
-.fca-unit-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:10px;line-height:1.6}
-.fca-unit-legend span{display:inline-flex;align-items:center;gap:5px;color:var(--fca-ink-3)}
-.fca-unit-legend i{width:7px;height:7px;border-radius:2px;flex:none}
-.fca-unit-legend .is-cost i{background:var(--warn-chart)}
-.fca-unit-legend .is-margin i{background:var(--primary)}
-.fca-unit-legend bdi{font-weight:800;color:var(--fca-ink);font-variant-numeric:tabular-nums}
-/* سهم هر جزء از AIV */
-.fca-unit-share{display:flex;flex-direction:column;gap:6px}
-.fca-unit-meter{display:block;height:6px;border-radius:99px;background:var(--fca-line);overflow:hidden}
-.fca-unit-meter i{display:block;height:100%;border-radius:99px;background:var(--warn-chart)}
-.fca-unit-share.is-margin .fca-unit-meter i{background:linear-gradient(90deg,var(--primary),var(--primary-2))}
-.fca-unit-share-text{font-size:10px;color:var(--fca-ink-3)}
-.fca-unit-share-text bdi{font-weight:800;color:var(--fca-ink);font-variant-numeric:tabular-nums}
+.fca [data-fca-tile=pc1] .fca-kpi-compare{
+  border-top-color:rgba(255,255,255,.30);
+  background:rgba(255,255,255,.10);
+}
+.fca-kpi-compare[hidden]{display:none}
+
+[data-fca-metric]{display:flex;flex-direction:column;justify-content:center;flex:1 1 auto;min-width:0}
+[data-fca-metric] .fca-metric-label{
+  display:flex;align-items:center;gap:7px;
+  margin-bottom:6px;color:var(--fca-ink-3);font-size:11.5px;font-weight:700;min-width:0;
+}
+.fca-metric-label .ti{
+  display:grid;place-items:center;width:24px;height:24px;flex:none;
+  border-radius:8px;background:var(--fca-accent-soft);
+  color:var(--fca-accent-ink);font-size:14px;
+}
+.fca [data-fca-tile=pc1] .fca-metric-label .ti{background:rgba(255,255,255,.18);color:#fff}
+.fca [data-fca-tile=cost] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
+.fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
+.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:#E8F6FE;color:#12739A}
+.fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:#FDECF4;color:#B0246B}
+.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#5B4CF0}
+.fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+[data-fca-metric]>strong{
+  display:block;
+  font-size:clamp(17px,1.35vw,23px);line-height:1.3;font-weight:800;
+  letter-spacing:-.4px;overflow-wrap:anywhere;
+}
+[data-fca-metric]>small{
+  display:block;margin-top:5px;color:var(--fca-ink-3);font-size:11px;line-height:1.65;overflow-wrap:anywhere;
+}
+.fca [data-fca-tile=pc1] [data-fca-metric]>small{color:rgba(255,255,255,.84)}
+
+/* نوار پوشش بهای فروش (کارت کل فروش) */
+.fca-cov{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+.fca-cov-bar{
+  display:block;height:6px;border-radius:999px;background:var(--surface-3);
+  overflow:hidden;direction:ltr;
+}
+.fca-cov-bar>i{
+  display:block;height:100%;border-radius:999px;
+  background:linear-gradient(90deg,var(--chart-2),#7BDD9B);
+}
+.fca-cov-text{display:block;font-size:10.5px;line-height:1.55;color:var(--fca-ink-3);overflow-wrap:anywhere}
+.fca-cov-text bdi{font-weight:800;color:var(--fca-ink-2)}
+.fca-sales-cov{display:block;margin-top:4px;font-size:10.5px;color:var(--fca-ink-3)}
+.fca-sales-cov bdi{font-weight:800;color:var(--fca-ink-2)}
+
+/* مقایسه با مبنا (داخل کارت) */
+.fca-cmp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.fca-kpi-compare{overflow-wrap:anywhere}
+.fca-cmp-delta{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:2px 8px;border-radius:999px;
+  background:var(--fca-surface-2);
+  font-size:11.5px;font-weight:800;
+  font-variant-numeric:tabular-nums;
+}
+.fca-cmp-delta em{font-style:normal;font-size:10.5px;font-weight:700;opacity:.9}
+.fca-cmp-delta.fca-good{background:var(--ok-tint);color:var(--ok)}
+.fca-cmp-delta.fca-bad{background:var(--danger-tint);color:var(--danger)}
+.fca-cmp-note{font-size:10.5px;color:var(--fca-ink-3);white-space:nowrap}
+.fca-cmp-note bdi{font-weight:800}
+.fca-cmp-note .fca-good{color:var(--ok)}
+.fca-cmp-note .fca-bad{color:var(--danger)}
+
+/* ---------- کارت‌های نصف‌ارتفاع (بهای غذا / بسته‌بندی) ---------- */
+/* ---------- کارت دوتایی بهای غذا و بسته‌بندی ---------- */
+.fca .fca-kpi-split{
+  padding:0;overflow:hidden;
+  display:flex;flex-direction:column;min-height:0;
+}
+.fca .fca-kpi-split::after{display:none}
+.fca .fca-split-pair{
+  flex:1 1 auto;display:flex;flex-direction:column;gap:8px;
+  padding:10px 11px 11px;min-height:0;
+}
+.fca .fca-kpi-half{
+  flex:1 1 0;min-height:50px;
+  display:flex;flex-direction:column;justify-content:center;gap:2px;
+  padding:6px 10px;
+  border:1px solid var(--fca-line);border-radius:11px;background:var(--surface);
+  min-width:0;
+}
+.fca .fca-kpi-half [data-fca-metric]{
+  display:flex;flex-direction:row;align-items:center;justify-content:space-between;
+  gap:8px;width:100%;flex:0 0 auto;
+}
+.fca .fca-kpi-half .fca-metric-label{margin:0;font-size:10.5px;gap:5px;flex:1 1 auto}
+.fca .fca-kpi-half .fca-metric-label .ti{width:18px;height:18px;font-size:11px;border-radius:6px}
+.fca .fca-kpi-half [data-fca-metric]>strong{font-size:13.5px;letter-spacing:-.2px;white-space:nowrap;flex:none}
+.fca .fca-kpi-half small{display:none}
+.fca .fca-kpi-split .fca-kpi-compare{
+  margin:0;padding:7px 11px 9px;
+  border-top:1px solid var(--fca-line);
+  background:linear-gradient(180deg,rgba(91,76,240,.045),rgba(91,76,240,.02));
+}
+.fca-split-cmp{display:flex;flex-wrap:wrap;gap:5px 10px;min-width:0}
+.fca-half-delta{
+  display:flex;align-items:center;gap:5px;min-width:0;
+  font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;
+  padding-inline-start:23px;
+}
+.fca-half-delta em{font-style:normal;font-weight:700;opacity:.85}
+.fca-half-delta[hidden]{display:none}
+.fca-half-delta.fca-good{color:var(--ok)}
+.fca-half-delta.fca-bad{color:var(--danger)}
+
+/* ---------- شاخص‌های واحد ---------- */
+.fca [data-fca-tile=aiv]{--fca-metric-accent:var(--chart-2)}
+.fca [data-fca-tile=aicogs]{--fca-metric-accent:var(--warn-chart)}
+.fca [data-fca-tile=aipc1]{--fca-metric-accent:var(--primary)}
+.fca [data-fca-tile=aiv] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
+.fca [data-fca-tile=aicogs] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
+.fca [data-fca-tile=aipc1] .fca-metric-label .ti{background:var(--primary-tint);color:var(--primary-ink)}
+.fca [data-fca-tile=aiv] [data-fca-metric]>strong,
+.fca [data-fca-tile=aicogs] [data-fca-metric]>strong,
+.fca [data-fca-tile=aipc1] [data-fca-metric]>strong{font-size:clamp(16px,1.2vw,21px)}
 
 .fca-good{color:var(--ok)}
 .fca-bad{color:var(--danger)}
@@ -616,7 +710,7 @@
 .fca-waterfall li:first-child{--wf-bar:var(--primary-3)}
 .fca-waterfall li.fca-wf-loss{--wf-bar:var(--warn-chart)}
 .fca-waterfall li.fca-wf-credit{--wf-bar:var(--ok-chart)}
-.fca-wf-plot{position:relative;height:clamp(148px,11.5vw,196px);margin:20px 0 10px}
+.fca-wf-plot{position:relative;height:clamp(86px,7.4vw,108px);margin:18px 0 9px}
 .fca-wf-plot::before{
   content:"";position:absolute;inset-inline:0;bottom:var(--zero);
   border-top:1px solid var(--fca-line-2);
@@ -648,34 +742,6 @@
   color:var(--fca-ink);font-weight:800;font-size:11.5px;overflow-wrap:anywhere;
 }
 .fca-waterfall li.fca-wf-loss>bdi{color:var(--danger)}
-/* پاورقی نمودار مارجین: داده‌های کلیدی و مقایسه با مبنا */
-.fca-wf-foot{
-  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
-  margin-top:16px;padding-top:12px;border-top:1px solid var(--fca-line);
-}
-.fca-wf-chip{
-  display:inline-flex;align-items:center;gap:7px;
-  padding:6px 11px;border-radius:10px;background:var(--fca-surface-2);
-  font-size:11px;color:var(--fca-ink-3);
-}
-.fca-wf-chip i{width:8px;height:8px;border-radius:3px;background:var(--chip);flex:none}
-.fca-wf-chip bdi{font-weight:800;color:var(--fca-ink);font-variant-numeric:tabular-nums}
-.fca-wf-chip em{
-  font-style:normal;font-weight:800;color:var(--chip);
-  background:color-mix(in srgb,var(--chip) 12%,#fff);
-  padding:1px 6px;border-radius:6px;font-variant-numeric:tabular-nums;
-}
-.fca-wf-chip.is-sales{--chip:var(--chart-2)}
-.fca-wf-chip.is-cost{--chip:var(--warn-chart)}
-.fca-wf-chip.is-margin{--chip:var(--primary)}
-.fca-wf-compare{
-  margin-inline-start:auto;display:inline-flex;align-items:baseline;gap:6px;
-  font-weight:800;font-size:12px;font-variant-numeric:tabular-nums;
-}
-.fca-wf-compare small{font-weight:600;font-size:10px;color:var(--fca-ink-3)}
-.fca-wf-compare.fca-good{color:var(--ok)}
-.fca-wf-compare.fca-bad{color:var(--danger)}
-
 .fca-legend{
   display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0 16px 14px;
   list-style:none;font-size:11px;color:var(--fca-ink-3);
@@ -692,20 +758,7 @@
   list-style:none;margin:0 0 24px;padding:0;
   height:clamp(150px,11vw,182px);
 }
-/* خط مبنا: سطح فودکاست بازهٔ مبنا در تمام عرض نمودار */
 .fca-bridge-plot li{position:relative;min-width:0}
-/* بدون خط‌چین: فقط خط اتصال نازک و یکدست بین پله‌ها */
-.fca-bridge-plot li.has-prev::before,
-.fca-bridge-plot li.has-next::after{
-  content:"";position:absolute;z-index:0;
-  border-top:1.5px solid color-mix(in srgb,var(--fca-ink-3) 26%,transparent);
-}
-.fca-bridge-plot li.has-prev::before{inset-inline-start:0;width:22%;bottom:var(--prev)}
-.fca-bridge-plot li.has-next::after{
-  inset-inline-end:calc(-1 * var(--fca-bridge-gap,14px));
-  width:calc(22% + var(--fca-bridge-gap,14px));
-  bottom:var(--next);
-}
 .fca-bridge-bar{
   position:absolute;inset-inline:22%;bottom:var(--start);height:calc(var(--end) - var(--start));
   min-height:4px;z-index:1;display:block;
@@ -929,27 +982,16 @@
 .fca-mix-tabs{display:inline-flex;flex:none;gap:3px;margin-inline-start:auto;padding:2px;border-radius:9px;background:var(--fca-surface-2);border:1px solid var(--fca-line)}
 .fca-mix-tabs .fca-seg-tab{padding:2px 10px;min-height:22px;font-size:10.5px;border-radius:7px}
 
-/* ---------- فیلترهای محلی ترکیب مارجین برند ---------- */
+/* ---------- ترکیب مارجین: سه سطح برند/شعبه/کانال ---------- */
 .fca-chart-card[data-fca-tile=brand-mix] .fca-chart-body{justify-content:flex-start}
-.fca-bm-filters{display:flex;gap:6px;margin-bottom:10px}
-.fca-bm-field{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px}
-.fca-bm-field>span{font-size:9.5px;font-weight:700;color:var(--fca-ink-3)}
-.fca-bm-field select{
-  width:100%;height:30px;padding-inline:7px 20px;border-radius:8px;
-  border:1px solid var(--fca-line-2);background-color:var(--surface);
-  color:var(--fca-ink);font-size:10.5px;font-weight:600;cursor:pointer;
-  appearance:none;-webkit-appearance:none;-moz-appearance:none;
-  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 24 24' fill='none' stroke='%236C6985' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:left 7px center;background-size:9px;
-}
-.fca-bm-field select:focus{outline:none;border-color:var(--fca-accent);box-shadow:0 0 0 3px var(--fca-accent-soft)}
+.fca-chart-card[data-fca-tile=brand-mix] .fca-mix-tabs{padding:2px;border-radius:9px}
+.fca-chart-card[data-fca-tile=brand-mix] .fca-mix-tabs .fca-seg-tab{padding:2px 8px;min-height:22px;font-size:10px}
 .fca-bm-compare{margin-top:12px;padding-top:10px;border-top:1px solid var(--fca-line)}
 .fca-bm-compare-title{margin:0 0 7px;font-size:10px;font-weight:800;color:var(--fca-ink-3)}
 .fca-bm-compare-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .fca-bm-compare-list li{display:grid;grid-template-columns:minmax(0,1fr) 58px auto;align-items:center;gap:8px;font-size:10.5px}
-.fca-bm-name{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--fca-ink-2)}
+.fca-bm-name{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--fca-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fca-bm-name i{width:7px;height:7px;border-radius:2px;background:var(--c);flex:none}
-.fca-bm-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fca-bm-bar{display:block;height:6px;border-radius:99px;background:var(--fca-line);overflow:hidden}
 .fca-bm-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--primary-2))}
 .fca-bm-compare-list bdi{font-weight:800;font-size:10.5px;color:var(--fca-ink);font-variant-numeric:tabular-nums}
@@ -957,53 +999,123 @@
 /* ---------- جدول عملکرد برندها و محصولات ---------- */
 .fca-bt-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .fca-bt-hint{margin:0;font-size:11px;color:var(--fca-ink-3)}
-.fca-bt-legend{display:flex;gap:14px;font-size:10.5px;color:var(--fca-ink-3)}
-.fca-bt-legend span{display:inline-flex;align-items:center;gap:5px}
-.fca-bt-legend i{width:8px;height:8px;border-radius:2px}
-.fca-bt-legend .is-sales{background:var(--chart-2)}
-.fca-bt-legend .is-cost{background:var(--warn-chart)}
-.fca-bt-legend .is-margin{background:var(--primary)}
-.fca-bt-wrap{overflow:auto;max-height:540px;border:1px solid var(--fca-line);border-radius:12px;background:#fff}
-.fca-bt-table,.fca-bt-products{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
-.fca-bt-table{min-width:1040px}
+.fca-bt-hint bdi{font-weight:800;color:var(--fca-ink-2)}
+.fca-bt-wrap{border:1px solid var(--fca-line);border-radius:12px;background:#fff;overflow:hidden;min-width:0}
+/* بدون اسکرول افقی: عرض ثابت، ستون‌ها فشرده و واحد فقط در سرستون */
+.fca-bt-table{table-layout:fixed;width:100%;min-width:0;border-collapse:separate;border-spacing:0;font-size:11px}
+.fca-bt-table col.c-name{width:22%}
 .fca-bt-table thead th{
-  position:sticky;top:0;z-index:2;
-  padding:10px 9px;text-align:start;white-space:nowrap;
+  padding:7px 5px;text-align:center;
   background:var(--fca-surface-2);color:var(--fca-ink-3);
-  font-size:10px;font-weight:800;letter-spacing:.1px;
+  font-size:9.5px;font-weight:800;line-height:1.25;whitespace:normal;
   border-bottom:1px solid var(--fca-line);
 }
-.fca-bt-table tbody td{padding:11px 9px;border-bottom:1px solid var(--fca-line);vertical-align:middle;color:var(--fca-ink-2)}
-.fca-bt-table tbody td bdi,.fca-bt-products td bdi{font-variant-numeric:tabular-nums;white-space:nowrap}
-.fca-bt-table tbody tr:last-child td{border-bottom:0}
+.fca-bt-table thead th span{display:block;font-size:8.5px;font-weight:600;opacity:.85;margin-top:1px}
+.fca-bt-table thead th.fca-bt-c-name,
+.fca-bt-table tbody th.fca-bt-c-name{text-align:start;padding-inline-start:12px}
+.fca-bt-table tbody td,
+.fca-bt-table tbody th{
+  padding:8px 5px;border-bottom:1px solid var(--fca-line);
+  text-align:center;vertical-align:middle;color:var(--fca-ink-2);
+}
+.fca-bt-table tbody td bdi{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fca-bt-table tbody tr:last-child td,.fca-bt-table tbody tr:last-child th{border-bottom:0}
 .fca-bt-brand{cursor:pointer;transition:background .12s}
 .fca-bt-brand:hover,.fca-bt-brand:focus-visible{background:var(--fca-surface-2);outline:none}
 .fca-bt-brand.is-open{background:var(--fca-accent-soft)}
-.fca-bt-brand.is-open .fca-bt-name>i{transform:rotate(180deg)}
-.fca-bt-name{display:flex;align-items:center;gap:8px;min-width:0;font-weight:700;color:var(--fca-ink)}
-.fca-bt-name>i{flex:none;font-size:14px;color:var(--fca-ink-3);transition:transform .16s}
-.fca-bt-name>span{min-width:0;overflow-wrap:anywhere}
-.fca-bt-count{margin-inline-start:auto;flex:none;padding:1px 7px;border-radius:99px;background:#fff;border:1px solid var(--fca-line);font-size:9.5px;font-weight:700;color:var(--fca-ink-3)}
-.fca-bt-channels{display:block;font-size:9.5px;font-weight:500;color:var(--fca-ink-3);margin-top:2px}
-.fca-bt-sub{display:block;margin-top:2px;font-size:9.5px;font-weight:600;color:var(--fca-ink-3)}
+.fca-bt-brand.is-open .fca-bt-c-name>i{transform:rotate(180deg)}
+.fca-bt-table th.fca-bt-c-name{font-weight:700;color:var(--fca-ink)}
+.fca-bt-c-name>i{flex:none;font-size:12px;color:var(--fca-ink-3);transition:transform .16s;margin-inline-end:4px;vertical-align:-1px}
+.fca-bt-c-name>span{overflow-wrap:anywhere}
+.fca-bt-c-name>small{display:block;font-size:9px;font-weight:600;color:var(--fca-ink-3);margin-top:1px;line-height:1.5}
+/* سطرهای محصول: هم‌ستون با برند، فقط تورفتگی و پس‌زمینهٔ ملایم، بدون تکرار هدر */
+.fca-bt-product th.fca-bt-c-name{padding-inline-start:26px;font-weight:600;color:var(--fca-ink-2);background:#FCFCFF}
+.fca-bt-product td{background:#FCFCFF}
 .fca-bt-margin bdi{font-weight:800;color:var(--fca-ink)}
-.fca-bt-detail>td{padding:0!important;background:var(--fca-surface-2);border-bottom:1px solid var(--fca-line)}
-.fca-bt-products{background:#fff;border-radius:0}
-.fca-bt-products thead th{
-  padding:8px 9px;text-align:start;white-space:nowrap;
-  background:#F8F7FD;color:var(--fca-ink-3);font-size:9.5px;font-weight:800;
-  border-bottom:1px solid var(--fca-line);
-}
-.fca-bt-products tbody td{padding:9px 9px;border-bottom:1px solid var(--fca-line);color:var(--fca-ink-2)}
-.fca-bt-products tbody tr:last-child td{border-bottom:0}
+.fca-bt-sub{display:block;font-size:9px;font-weight:600;color:var(--fca-ink-3);margin-top:1px}
 .fca-bt-table tfoot th,.fca-bt-table tfoot td{
-  position:sticky;bottom:0;z-index:1;
-  padding:11px 9px;text-align:start;
+  padding:7px 5px;text-align:center;
   border-top:1px solid var(--fca-line);background:var(--fca-surface-2);
-  font-size:11.5px;font-weight:800;color:var(--fca-ink);
+  font-size:10.5px;font-weight:800;color:var(--fca-ink);
 }
-.fca-bt-table tfoot th{white-space:nowrap}
+.fca-bt-table tfoot th.fca-bt-c-name{text-align:start;padding-inline-start:12px}
 
+/* ---------- واکنش‌گرا ---------- */
+@container fca-dashboard (max-width:990px){
+  .fca-layout{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .fca-layout>[data-size=small],.fca-layout>[data-size=third]{grid-column:span 2}
+  .fca-layout>[data-size=half]{grid-column:span 3}
+  .fca-choice .fca-choice-list{min-width:100%;width:min(100%,280px)}
+  .fca-loading{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container fca-dashboard (max-width:900px){
+  .fca-filter-fields{flex-wrap:wrap}
+  .fca-filter-fields>.field{flex:1 1 44%}
+}
+@container fca-dashboard (max-width:690px){
+  .fca-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fca-layout>[data-size=small]{grid-column:span 1}
+  .fca-layout>[data-size=third],.fca-layout>[data-size=half]{grid-column:1/-1}
+  .fca-layout>[data-size=full]{grid-column:1/-1}
+}
+@container fca-dashboard (max-width:520px){
+  .fca-filters{padding:12px 12px 11px}
+  .fca-filter-fields>.field{flex:1 1 100%}
+  .fca-rp{width:min(352px,calc(100vw - 16px))}
+  .fca-filter-toggle{
+    display:flex;align-items:center;justify-content:space-between;width:100%;
+    min-height:42px;padding:0 2px;border:0;background:transparent;
+    color:var(--fca-ink);text-align:start;font-size:13px;font-weight:800;cursor:pointer;
+  }
+  .fca-filter-toggle::after{
+    content:"";width:7px;height:7px;
+    border-inline-end:1.6px solid;border-bottom:1.6px solid;
+    transform:rotate(45deg);transition:transform .15s;
+  }
+  .fca-filter-toggle[aria-expanded=true]::after{transform:rotate(225deg)}
+  .fca-filter-toggle[aria-expanded=false]+.fca-filter-fields{display:none}
+  .fca-layout{grid-template-columns:minmax(0,1fr)}
+  .fca-kpi{padding:11px 12px;min-height:96px}
+  .fca-loading{grid-template-columns:1fr}
+}
+@media(max-width:520px){.fca{padding:2px 0 22px}}
+
+/* ---------- حرکت ---------- */
+@keyframes fca-rise{from{opacity:0;transform:translateY(6px)}}
+@keyframes fca-slide-in{from{opacity:0;transform:translateY(-5px)}}
+@keyframes fca-bar-x{from{transform:scaleX(0);opacity:.35}}
+@keyframes fca-bar-y{from{transform:scaleY(0);opacity:.35}}
+@keyframes fca-shimmer{from{transform:translateX(-130%)}to{transform:translateX(140%)}}
+@keyframes fca-spin{to{transform:rotate(1turn)}}
+@keyframes fca-loading{to{background-position:-220% 0}}
+
+@media(prefers-reduced-motion:no-preference){
+  .fca-layout>[data-fca-tile]{animation:fca-rise .34s cubic-bezier(.22,.72,.3,1) both}
+  .fca-layout>[data-fca-tile]:nth-child(2){animation-delay:.02s}
+  .fca-layout>[data-fca-tile]:nth-child(3){animation-delay:.04s}
+  .fca-layout>[data-fca-tile]:nth-child(4){animation-delay:.06s}
+  .fca-layout>[data-fca-tile]:nth-child(5){animation-delay:.08s}
+  .fca-change,.fca-choice[open] .fca-choice-list,.fca-material-table details[open] .fca-dishes,
+  .fca-notes details[open] #fca-notes{animation:fca-slide-in .18s ease-out}
+  .fca-track i{animation:fca-bar-x .5s cubic-bezier(.22,.72,.3,1)}
+  .fca-wf-plot i,.fca-column-bar{animation:fca-bar-y .55s cubic-bezier(.22,.72,.3,1)}
+  .fca-loading>div{animation:fca-loading 1.4s linear infinite}
+  .fca-waterfall li:nth-child(2) i{animation-delay:.05s}
+  .fca-waterfall li:nth-child(3) i{animation-delay:.1s}
+  .fca-waterfall li:nth-child(4) i{animation-delay:.15s}
+  .fca .btn.primary:not([data-loading]):is(:hover,:focus-visible)::after{
+    content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    background:linear-gradient(105deg,transparent 35%,#fff6 50%,transparent 65%);
+    animation:fca-shimmer .7s ease-out both;
+  }
+  #fca-run[data-loading]::after{
+    content:"";width:13px;height:13px;margin-inline-start:6px;
+    border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;
+    animation:fca-spin .7s linear infinite;
+  }
+}
+.fca .btn.primary{position:relative;overflow:hidden}
+#fca-run[data-loading] .ti{display:none}
 /* ---------- واکنش‌گرا ---------- */
 @container fca-dashboard (max-width:990px){
   .fca-layout{grid-template-columns:repeat(6,minmax(0,1fr))}

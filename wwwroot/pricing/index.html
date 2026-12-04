@@ -1435,17 +1435,14 @@
           </article>
 
           <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aiv" data-size="third" data-title="AIV — میانگین فروش هر فروش">
-            <span class="fca-unit-badge" aria-hidden="true">هر فروش</span>
             <div class="fca-kpi-main"><div data-fca-metric data-metric="aiv"></div></div>
             <div class="fca-kpi-compare" data-compare="aiv" hidden></div>
           </article>
           <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aicogs" data-size="third" data-title="AICOGS — میانگین بهای هر فروش">
-            <span class="fca-unit-badge" aria-hidden="true">هر فروش</span>
             <div class="fca-kpi-main"><div data-fca-metric data-metric="aicogs"></div></div>
             <div class="fca-kpi-compare" data-compare="aicogs" hidden></div>
           </article>
           <article class="card fca-kpi fca-unit-kpi" data-fca-tile="aipc1" data-size="third" data-title="AIPC1 — میانگین مارجین هر فروش">
-            <span class="fca-unit-badge" aria-hidden="true">هر فروش</span>
             <div class="fca-kpi-main"><div data-fca-metric data-metric="aipc1"></div></div>
             <div class="fca-kpi-compare" data-compare="aipc1" hidden></div>
           </article>
@@ -1474,14 +1471,15 @@
             </h2>
             <div class="fca-chart-body" id="fca-branch-mix"></div>
           </section>
-          <section class="card fca-chart-card" data-fca-tile="brand-mix" data-size="third" data-title="ترکیب مارجین برند">
-            <h2><i class="ti ti-chart-donut" aria-hidden="true"></i>ترکیب مارجین برند</h2>
+          <section class="card fca-chart-card fca-mix-card" data-fca-tile="brand-mix" data-size="third" data-title="ترکیب مارجین">
+            <h2><i class="ti ti-chart-donut" aria-hidden="true"></i>ترکیب مارجین
+              <span class="fca-mix-tabs" role="group" aria-label="سطح ترکیب مارجین">
+                <button type="button" class="fca-seg-tab is-on" data-bm-scope="brand">برند</button>
+                <button type="button" class="fca-seg-tab" data-bm-scope="branch">شعبه</button>
+                <button type="button" class="fca-seg-tab" data-bm-scope="channel">کانال</button>
+              </span>
+            </h2>
             <div class="fca-chart-body">
-              <div class="fca-bm-filters">
-                <label class="fca-bm-field"><span>شعبه</span><select id="fca-bm-branch" aria-label="فیلتر شعبهٔ ترکیب مارجین برند"></select></label>
-                <label class="fca-bm-field"><span>کانال</span><select id="fca-bm-channel" aria-label="فیلتر کانال ترکیب مارجین برند"></select></label>
-                <label class="fca-bm-field"><span>برند</span><select id="fca-bm-brand" aria-label="فیلتر برند ترکیب مارجین برند"></select></label>
-              </div>
               <div id="fca-brand-mix"></div>
               <div class="fca-bm-compare" id="fca-brand-pc1"></div>
             </div>
@@ -1523,10 +1521,7 @@
             <h2><i class="ti ti-building-store" aria-hidden="true"></i>عملکرد برندها و محصولات</h2>
             <div class="fca-chart-body">
               <div class="fca-bt-head">
-                <p class="fca-bt-hint">روی هر برند بزنید تا محصولاتش باز شود.</p>
-                <div class="fca-bt-legend" aria-hidden="true">
-                  <span><i class="is-sales"></i>فروش</span><span><i class="is-cost"></i>بها</span><span><i class="is-margin"></i>مارجین</span>
-                </div>
+                <p class="fca-bt-hint">روی هر برند بزنید تا محصولاتش باز شود. مبالغ به <bdi>میلیون ریال</bdi> و شاخص‌های هر فروش به <bdi>هزار ریال</bdi> است.</p>
               </div>
               <div id="fca-brand-table"></div>
             </div>
