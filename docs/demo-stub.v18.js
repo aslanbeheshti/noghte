@@ -225,21 +225,24 @@
 
     var trend = trendRows(baseFrom, baseTo, BASE_SPEC, baseMul).concat(trendRows(from, to, CUR_SPEC, curMul));
 
+    // روند روزانه به سه سطح شعبه/برند/کانال، شکسته‌شده به کانال تا فیلتر کانال کار کند.
     var segDays = dayList(from, to, 400), segShape = dailyShape(segDays.length), segmentTrend = [];
-    branches.forEach(function (b) {
-      var bs = BRANCH_W[b.id] / sumB;
+    function pushSegment(scope, key, label, share) {
       segDays.forEach(function (d, i) {
-        var m = totals(curMul * bs * segShape[i], CUR_SPEC);
-        segmentTrend.push({ date: d, scope: 'branch', key: String(b.id), label: b.title, quantity: m.quantity, netSales: m.netSales });
+        channels.forEach(function (channel) {
+          var m = totals(curMul * share * (CHANNEL_W[channel.channelKey] / sumC) * segShape[i], CUR_SPEC);
+          segmentTrend.push({
+            date: d, scope: scope, key: key, label: label,
+            channelKey: channel.channelKey, channelLabel: channel.channelLabel,
+            quantity: m.quantity, netSales: m.netSales,
+            foodCost: m.foodCost, packagingCost: m.packagingCost
+          });
+        });
       });
-    });
-    brands.forEach(function (b) {
-      var bs = (BRAND_W[b.id] * b.factor) / sumBrand;
-      segDays.forEach(function (d, i) {
-        var m = totals(curMul * bs * segShape[i], CUR_SPEC);
-        segmentTrend.push({ date: d, scope: 'brand', key: String(b.id), label: b.title, quantity: m.quantity, netSales: m.netSales });
-      });
-    });
+    }
+    branches.forEach(function (b) { pushSegment('branch', String(b.id), b.title, BRANCH_W[b.id] / sumB); });
+    brands.forEach(function (b) { pushSegment('brand', String(b.id), b.title, (BRAND_W[b.id] * b.factor) / sumBrand); });
+    channels.forEach(function (c) { pushSegment('channel', c.channelKey, c.channelLabel, CHANNEL_W[c.channelKey] / sumC); });
 
     var branchSales = branches.map(function (b) {
       var m = totals(curMul * (BRANCH_W[b.id] / sumB), CUR_SPEC);

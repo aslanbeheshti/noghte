@@ -407,7 +407,11 @@
     }
     s += '</g><g class="ax">';
     // تیک‌های محور مبلغ: جای تنگ (padR) → شکل فشرده با واحد پول («۲٫۵B ریال»)
-    for (g = 0; g <= 4; g++) s += '<text x="' + (cfg.yLeft ? padL - 8 : W - padR + 8) + '" y="' + (padT + ih * g / 4 + 4) + '" text-anchor="' + (cfg.yLeft ? 'end' : 'start') + '">' + esc(cfg.unit ? compactNum(max * (4 - g) / 4, cfg.unit) : shortNum(max * (4 - g) / 4)) + '</text>';
+    for (g = 0; g <= 4; g++) {
+      var yv = max * (4 - g) / 4;
+      var yt = cfg.fmtY ? cfg.fmtY(yv) : cfg.unit ? compactNum(yv, cfg.unit) : shortNum(yv);
+      s += '<text x="' + (cfg.yLeft ? padL - 8 : W - padR + 8) + '" y="' + (padT + ih * g / 4 + 4) + '" text-anchor="' + (cfg.yLeft ? 'end' : 'start') + '">' + esc(yt) + '</text>';
+    }
     var every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
     for (var i = 0; i < n; i++) if (i % every === 0 || i === n - 1) s += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(cfg.fmtX(i)) + '</text>';
     s += '</g><line class="guide" x1="0" x2="0" y1="' + padT + '" y2="' + (padT + ih) + '"/>';
@@ -420,14 +424,19 @@
       });
       s += '<path class="ln' + (k ? ' l2' : '') + (anim ? ' draw' : '') + '" d="' + gapPath(pts) + '" stroke="' + se.color + '"/>';
     });
-    // نقطه‌های قابل فوکوس (یکی برای هر روز، روی سری اول)
-    var se0 = cfg.series[0];
+    // نقطه‌های قابل فوکوس: برای هر روز، روی همهٔ سری‌ها (نه فقط خط اول)
     s += '<g class="pts">';
     for (i = 0; i < n; i++) {
-      var v0 = se0.values[i], hasV = v0 != null || cfg.zeroNull; v0 = v0 || 0;
+      var dots = '';
+      cfg.series.forEach(function (se, k) {
+        var raw = se.values[i], has = raw != null || cfg.zeroNull;
+        var base = n > 20 || !has ? 0 : 4;
+        dots += '<circle class="dot' + (k ? ' dk' + k : '') + '" data-k="' + k + '" data-r="' + base + '" cx="' + X(i) +
+          '" cy="' + Y(raw == null ? 0 : raw) + '" r="' + base + '" stroke="' + se.color + '"/>';
+      });
       s += '<g class="pt" tabindex="0" data-i="' + i + '" role="img" aria-label="' + esc(cfg.ariaPoint ? cfg.ariaPoint(i) : '') + '">' +
         '<rect class="hit" x="' + (X(i) - Math.max(6, iw / Math.max(1, n - 1) / 2)) + '" y="' + padT + '" width="' + Math.max(12, iw / Math.max(1, n - 1)) + '" height="' + ih + '"/>' +
-        '<circle class="dot" cx="' + X(i) + '" cy="' + Y(v0) + '" r="' + (n > 20 || !hasV ? 0 : 4) + '" stroke="' + se0.color + '"/></g>';
+        dots + '</g>';
     }
     s += '</g></svg>';
     host.innerHTML = s;
@@ -436,14 +445,18 @@
     var guide = svg.querySelector('.guide');
     function act(i) {
       Array.prototype.forEach.call(svg.querySelectorAll('.pt'), function (p) { p.classList.toggle('act', +p.dataset.i === i); });
-      var dot = svg.querySelector('.pt[data-i="' + i + '"] circle.dot');
-      dot.setAttribute('r', 6);
+      Array.prototype.forEach.call(svg.querySelectorAll('.pt[data-i="' + i + '"] circle.dot'), function (dot) {
+        if (+dot.dataset.r > 0) dot.setAttribute('r', 6.5);
+      });
       guide.setAttribute('x1', X(i)); guide.setAttribute('x2', X(i)); guide.classList.add('on');
       var sc = host.clientWidth / W;
       tipShow(host, X(i) * sc, Y(Math.max.apply(null, cfg.series.map(function (q) { return q.values[i] || 0; }))) * sc, cfg.tip(i));
     }
     function deact() {
-      Array.prototype.forEach.call(svg.querySelectorAll('.pt'), function (p) { p.classList.remove('act'); var j = +p.dataset.i; p.querySelector('circle.dot').setAttribute('r', n > 20 || (se0.values[j] == null && !cfg.zeroNull) ? 0 : 4); });
+      Array.prototype.forEach.call(svg.querySelectorAll('.pt'), function (p) {
+        p.classList.remove('act');
+        Array.prototype.forEach.call(p.querySelectorAll('circle.dot'), function (dot) { dot.setAttribute('r', dot.dataset.r); });
+      });
       guide.classList.remove('on'); tipHide(host);
     }
     svg.addEventListener('pointerover', function (e) { var p = e.target.closest('.pt'); if (p) act(+p.dataset.i); });
