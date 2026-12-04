@@ -716,15 +716,16 @@
 
   function brandCells(m) {
     return '<td><bdi>' + esc(fa(Math.round(m.qty))) + '</bdi></td>' +
-      '<td><bdi>' + esc(millionNumber(m.net)) + '</bdi></td>' +
-      '<td><bdi>' + esc(thousandNumber(m.aiv)) + '</bdi></td>' +
-      '<td><bdi>' + esc(millionNumber(m.food)) + '</bdi></td>' +
-      '<td><bdi>' + esc(millionNumber(m.pack)) + '</bdi></td>' +
-      '<td><bdi>' + esc(millionNumber(m.total)) + '</bdi></td>' +
-      '<td><bdi>' + esc(thousandNumber(m.aicogs)) + '</bdi></td>' +
-      '<td class="fca-bt-margin"><bdi>' + esc(millionNumber(m.margin)) + '</bdi>' +
-        '<span class="fca-bt-sub">' + esc(pct(m.marginPct)) + '</span></td>' +
-      '<td><bdi>' + esc(thousandNumber(m.aipc1)) + '</bdi></td>';
+      '<td class="is-money"><bdi>' + esc(millionNumber(m.net)) + '</bdi></td>' +
+      '<td class="is-money"><bdi>' + esc(millionNumber(m.food)) + '</bdi></td>' +
+      '<td class="is-money"><bdi>' + esc(millionNumber(m.pack)) + '</bdi></td>' +
+      '<td class="is-money is-total"><bdi>' + esc(millionNumber(m.total)) + '</bdi></td>' +
+      '<td class="is-unit"><bdi>' + esc(thousandNumber(m.aiv)) + '</bdi></td>' +
+      '<td class="is-unit"><bdi>' + esc(thousandNumber(m.aicogs)) + '</bdi></td>' +
+      '<td class="is-unit"><bdi>' + esc(thousandNumber(m.aipc1)) + '</bdi></td>' +
+      '<td class="is-margin"><bdi>' + esc(millionNumber(m.margin)) + '</bdi>' +
+        '<span class="fca-bt-gauge" aria-hidden="true"><i style="width:' + shareWidth(m.marginPct).toFixed(1) + '%"></i></span>' +
+        '<small class="fca-bt-pct">' + esc(pct(m.marginPct)) + ' از فروش</small></td>';
   }
 
   /** تجمیع سطرهای یک برند به سطح محصول برای دریل‌داون. */
@@ -755,41 +756,67 @@
       brands.reduce(function (sum, b) { return sum + b.qty; }, 0),
       brands.reduce(function (sum, b) { return sum + b.food; }, 0),
       brands.reduce(function (sum, b) { return sum + b.pack; }, 0));
+    var totalNet = brands.reduce(function (sum, b) { return sum + Math.max(0, b.net); }, 0) || 1;
 
-    var head = '<tr>' +
-      '<th scope="col" class="fca-bt-c-name">برند / محصول</th>' +
-      '<th scope="col">تعداد<span>فروش</span></th>' +
-      '<th scope="col">فروش<span>میلیون ریال</span></th>' +
-      '<th scope="col">AIV<span>هزار ریال</span></th>' +
-      '<th scope="col">بهای غذا<span>میلیون ریال</span></th>' +
-      '<th scope="col">بسته‌بندی<span>میلیون ریال</span></th>' +
-      '<th scope="col">بهای کل<span>میلیون ریال</span></th>' +
-      '<th scope="col">AICOGS<span>هزار ریال</span></th>' +
-      '<th scope="col">مارجین<span>میلیون ریال</span></th>' +
-      '<th scope="col">AIPC1<span>هزار ریال</span></th>' +
-      '</tr>';
+    var head = '<thead>' +
+      '<tr class="fca-bt-groups">' +
+        '<th scope="col" class="fca-bt-c-name" rowspan="2">برند و محصول</th>' +
+        '<th scope="colgroup" colspan="2">فروش</th>' +
+        '<th scope="colgroup" colspan="3">بهای تمام‌شده</th>' +
+        '<th scope="colgroup" colspan="3">شاخص هر فروش</th>' +
+        '<th scope="colgroup" colspan="1">مارجین</th>' +
+      '</tr>' +
+      '<tr class="fca-bt-cols">' +
+        '<th scope="col">تعداد<span>فروش</span></th>' +
+        '<th scope="col">ریالی<span>میلیون ریال</span></th>' +
+        '<th scope="col">بهای غذا<span>میلیون ریال</span></th>' +
+        '<th scope="col">بسته‌بندی<span>میلیون ریال</span></th>' +
+        '<th scope="col">بهای کل<span>میلیون ریال</span></th>' +
+        '<th scope="col">AIV<span>هزار ریال</span></th>' +
+        '<th scope="col">AICOGS<span>هزار ریال</span></th>' +
+        '<th scope="col">AIPC1<span>هزار ریال</span></th>' +
+        '<th scope="col">PC1<span>مبلغ · درصد</span></th>' +
+      '</tr></thead>';
 
-    var body = brands.map(function (brand) {
+    var body = brands.map(function (brand, index) {
       var key = brand.key.replace(/^b/, '');
       var m = unitMetrics(brand.net, brand.qty, brand.food, brand.pack);
       var products = productRows(facts, key);
       var open = brandTableOpen.has(key);
-      var brandRow = '<tr class="fca-bt-brand' + (open ? ' is-open' : '') + '" data-brand-key="' + esc(key) + '" tabindex="0" role="button" aria-expanded="' + open + '">' +
-        '<th scope="row" class="fca-bt-c-name"><i class="ti ti-chevron-down" aria-hidden="true"></i><span>' + esc(brand.title) + '</span>' +
-          '<small>' + esc(fa(products.length)) + ' محصول</small></th>' +
-        brandCells(m) + '</tr>';
+      var share = Math.max(0, brand.net) / totalNet * 100;
+      var color = chartColors[index % chartColors.length];
+
+      var brandRow = '<tr class="fca-bt-brand' + (open ? ' is-open' : '') + '" data-brand-key="' + esc(key) +
+        '" tabindex="0" role="button" aria-expanded="' + open + '" style="--c:' + esc(color) + '">' +
+        '<th scope="row" class="fca-bt-c-name">' +
+          '<span class="fca-bt-swatch" aria-hidden="true"></span>' +
+          '<span class="fca-bt-label"><span class="fca-bt-title">' + esc(brand.title) + '</span>' +
+            '<span class="fca-bt-meta">' + esc(fa(products.length)) + ' محصول · ' +
+              esc(pct(share)) + ' از فروش شعب و برندها</span></span>' +
+          '<i class="ti ti-chevron-down fca-bt-caret" aria-hidden="true"></i>' +
+        '</th>' + brandCells(m) + '</tr>';
+
       if (!open) return brandRow;
       return brandRow + products.map(function (product) {
         var pm = unitMetrics(product.net, product.qty, product.food, product.pack);
-        return '<tr class="fca-bt-product">' +
-          '<th scope="row" class="fca-bt-c-name"><span>' + esc(product.title) + '</span>' +
-            '<small>' + Array.from(product.channels).map(function (c) { return esc(c); }).join(' · ') + '</small></th>' +
+        return '<tr class="fca-bt-product" style="--c:' + esc(color) + '">' +
+          '<th scope="row" class="fca-bt-c-name"><span class="fca-bt-rail" aria-hidden="true"></span>' +
+            '<span class="fca-bt-label"><span class="fca-bt-title">' + esc(product.title) + '</span>' +
+            '<span class="fca-bt-chips">' + Array.from(product.channels).map(function (c) {
+              return '<span>' + esc(c) + '</span>';
+            }).join('') + '</span></span></th>' +
           brandCells(pm) + '</tr>';
       }).join('');
     }).join('');
 
-    host.innerHTML = '<div class="fca-bt-wrap"><table class="fca-bt-table"><thead>' + head + '</thead><tbody>' + body +
-      '</tbody><tfoot><tr><th scope="row" class="fca-bt-c-name">جمع برندها</th>' + brandCells(all) + '</tr></tfoot></table></div>';
+    var cols = '<colgroup><col class="fca-bt-col-name"><col class="fca-bt-col-qty"><col class="fca-bt-col-net">' +
+      '<col class="fca-bt-col-cost"><col class="fca-bt-col-cost"><col class="fca-bt-col-total">' +
+      '<col class="fca-bt-col-unit"><col class="fca-bt-col-unit"><col class="fca-bt-col-unit"><col class="fca-bt-col-margin"></colgroup>';
+
+    host.innerHTML = '<div class="fca-bt-wrap"><table class="fca-bt-table">' + cols + head +
+      '<tbody>' + body + '</tbody>' +
+      '<tfoot><tr><th scope="row" class="fca-bt-c-name">جمع برندها</th>' + brandCells(all) + '</tr></tfoot>' +
+      '</table></div>';
   }
 
   function initBrandTable() {

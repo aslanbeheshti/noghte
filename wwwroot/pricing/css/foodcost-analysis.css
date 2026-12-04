@@ -87,9 +87,10 @@
   flex:1 1 0;min-width:0;min-height:0;gap:5px;
   justify-content:flex-end;
 }
-.fca-filter-fields>.fca-fperiod{flex:1.45 1 0}
-.fca-filter-fields>.fca-model-field{flex:.75 1 0}
-.fca-filter-fields>.fca-eval-field{flex:.85 1 0}
+/* همهٔ فیلترها هم‌عرض: دورهٔ گزارش، مبنا و بقیه یک اندازه. */
+.fca-filter-fields>.fca-fperiod,
+.fca-filter-fields>.fca-model-field,
+.fca-filter-fields>.fca-eval-field{flex:1 1 0}
 .fca-fperiod .fca-fgroup{display:block;height:42px}
 .fca-fperiod .fca-fgroup[hidden]{display:none}
 .fca-fgroup-title{display:none}
@@ -1000,45 +1001,92 @@
 .fca-bt-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .fca-bt-hint{margin:0;font-size:11px;color:var(--fca-ink-3)}
 .fca-bt-hint bdi{font-weight:800;color:var(--fca-ink-2)}
-.fca-bt-wrap{border:1px solid var(--fca-line);border-radius:12px;background:#fff;overflow:hidden;min-width:0}
-/* بدون اسکرول افقی: عرض ثابت، ستون‌ها فشرده و واحد فقط در سرستون */
-.fca-bt-table{table-layout:fixed;width:100%;min-width:0;border-collapse:separate;border-spacing:0;font-size:11px}
-.fca-bt-table col.c-name{width:22%}
+.fca-bt-wrap{border:1px solid var(--fca-line);border-radius:14px;background:#fff;overflow:hidden;min-width:0}
+.fca-bt-table{table-layout:fixed;width:100%;min-width:0;border-collapse:separate;border-spacing:0;font-size:11.5px}
+/* مجموع دقیقاً ۱۰۰٪ تا هیچ اسکرول افقی یا سرریزی نباشد */
+.fca-bt-table .fca-bt-col-name{width:24%}
+.fca-bt-table .fca-bt-col-qty{width:7%}
+.fca-bt-table .fca-bt-col-net{width:10%}
+.fca-bt-table .fca-bt-col-cost{width:8.5%}
+.fca-bt-table .fca-bt-col-total{width:10%}
+.fca-bt-table .fca-bt-col-unit{width:7.5%}
+.fca-bt-table .fca-bt-col-margin{width:9.5%}
+
+/* سرستون گروه‌بندی‌شده: گروه بالا، ستون و واحد پایین */
 .fca-bt-table thead th{
-  padding:7px 5px;text-align:center;
-  background:var(--fca-surface-2);color:var(--fca-ink-3);
-  font-size:9.5px;font-weight:800;line-height:1.25;whitespace:normal;
-  border-bottom:1px solid var(--fca-line);
+  background:var(--fca-surface-2);border-bottom:1px solid var(--fca-line);
+  color:var(--fca-ink-3);text-align:center;white-space:nowrap;
 }
-.fca-bt-table thead th span{display:block;font-size:8.5px;font-weight:600;opacity:.85;margin-top:1px}
-.fca-bt-table thead th.fca-bt-c-name,
-.fca-bt-table tbody th.fca-bt-c-name{text-align:start;padding-inline-start:12px}
-.fca-bt-table tbody td,
-.fca-bt-table tbody th{
-  padding:8px 5px;border-bottom:1px solid var(--fca-line);
-  text-align:center;vertical-align:middle;color:var(--fca-ink-2);
+.fca-bt-table thead .fca-bt-groups th{
+  padding:8px 5px 5px;font-size:9.5px;font-weight:800;letter-spacing:.2px;
+  color:var(--fca-ink-2);border-bottom:1px solid color-mix(in srgb,var(--fca-line) 70%,transparent);
 }
-.fca-bt-table tbody td bdi{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fca-bt-table thead .fca-bt-cols th{padding:5px 5px 8px;font-size:9px;font-weight:700;line-height:1.25}
+.fca-bt-table thead .fca-bt-cols th span{display:block;font-size:8px;font-weight:600;opacity:.8;margin-top:1px}
+
+/* ستون نام: برند درشت، محصول تورفته با ریل رنگی */
+.fca-bt-table th.fca-bt-c-name{text-align:start;padding-inline-start:14px;vertical-align:middle}
+.fca-bt-c-name .fca-bt-label{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
+.fca-bt-c-name .fca-bt-title{overflow-wrap:anywhere;line-height:1.55}
+.fca-bt-c-name .fca-bt-meta{font-size:9px;font-weight:600;color:var(--fca-ink-3);letter-spacing:0}
+.fca-bt-swatch{width:9px;height:9px;border-radius:3px;background:var(--c);flex:none}
+.fca-bt-caret{flex:none;font-size:14px;color:var(--fca-ink-3);transition:transform .18s}
+.fca-bt-c-name{display:flex;align-items:center;gap:9px}
+
+/* سطر برند: لبهٔ رنگی سمت شروع، سطح متمایز و تایپ درشت‌تر */
+.fca-bt-brand{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 7%,#fff),#fff 55%);cursor:pointer;transition:background .12s}
+.fca-bt-brand>th.fca-bt-c-name{border-inline-start:3px solid var(--c)}
+.fca-bt-brand:hover,.fca-bt-brand:focus-visible{background:color-mix(in srgb,var(--c) 12%,#fff);outline:none}
+.fca-bt-brand.is-open{background:color-mix(in srgb,var(--c) 11%,#fff)}
+.fca-bt-brand.is-open .fca-bt-caret{transform:rotate(180deg)}
+.fca-bt-brand th,.fca-bt-brand td{padding-block:13px;border-bottom:1px solid var(--fca-line)}
+.fca-bt-brand+.fca-bt-product th.fca-bt-c-name{border-inline-start:3px solid color-mix(in srgb,var(--c) 26%,#fff)}
+.fca-bt-brand .fca-bt-title{font-size:12.5px;font-weight:800;color:var(--fca-ink)}
+
+/* سطر محصول: همان ستون‌ها، ریل رنگی به‌جای هدر تکراری */
+.fca-bt-product{background:#FCFCFF}
+.fca-bt-product th,.fca-bt-product td{padding-block:10px;border-bottom:1px solid var(--fca-line)}
+.fca-bt-product th.fca-bt-c-name{padding-inline-start:20px}
+.fca-bt-product+.fca-bt-product{background:#FBFBFE}
+.fca-bt-rail{width:2px;height:17px;border-radius:2px;background:color-mix(in srgb,var(--c) 55%,#fff);flex:none;margin-inline-end:1px}
+.fca-bt-product .fca-bt-title{font-size:11.5px;font-weight:600;color:var(--fca-ink-2)}
+.fca-bt-chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}
+.fca-bt-chips span{
+  padding:0 6px;border-radius:99px;background:var(--fca-surface-2);
+  font-size:8.5px;font-weight:600;color:var(--fca-ink-3);line-height:1.7;
+}
+
+/* سلول‌های عددی */
+.fca-bt-table tbody td{text-align:center;vertical-align:middle;color:var(--fca-ink-2);border-bottom:1px solid var(--fca-line)}
 .fca-bt-table tbody tr:last-child td,.fca-bt-table tbody tr:last-child th{border-bottom:0}
-.fca-bt-brand{cursor:pointer;transition:background .12s}
-.fca-bt-brand:hover,.fca-bt-brand:focus-visible{background:var(--fca-surface-2);outline:none}
-.fca-bt-brand.is-open{background:var(--fca-accent-soft)}
-.fca-bt-brand.is-open .fca-bt-c-name>i{transform:rotate(180deg)}
-.fca-bt-table th.fca-bt-c-name{font-weight:700;color:var(--fca-ink)}
-.fca-bt-c-name>i{flex:none;font-size:12px;color:var(--fca-ink-3);transition:transform .16s;margin-inline-end:4px;vertical-align:-1px}
-.fca-bt-c-name>span{overflow-wrap:anywhere}
-.fca-bt-c-name>small{display:block;font-size:9px;font-weight:600;color:var(--fca-ink-3);margin-top:1px;line-height:1.5}
-/* سطرهای محصول: هم‌ستون با برند، فقط تورفتگی و پس‌زمینهٔ ملایم، بدون تکرار هدر */
-.fca-bt-product th.fca-bt-c-name{padding-inline-start:26px;font-weight:600;color:var(--fca-ink-2);background:#FCFCFF}
-.fca-bt-product td{background:#FCFCFF}
-.fca-bt-margin bdi{font-weight:800;color:var(--fca-ink)}
-.fca-bt-sub{display:block;font-size:9px;font-weight:600;color:var(--fca-ink-3);margin-top:1px}
+.fca-bt-table tbody td bdi{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fca-bt-brand td bdi{color:var(--fca-ink);font-weight:700}
+.fca-bt-table td.is-total bdi{font-weight:800}
+.fca-bt-table td.is-unit bdi{color:var(--fca-ink-3);font-weight:600}
+.fca-bt-brand td.is-unit bdi{color:var(--fca-ink-2)}
+.fca-bt-table td.is-money{font-variant-numeric:tabular-nums}
+
+/* سلول مارجین: مبلغ + سنجهٔ درصد */
+.fca-bt-table td.is-margin{text-align:center}
+.fca-bt-table td.is-margin>bdi{font-weight:800;color:var(--fca-ink)}
+.fca-bt-gauge{display:block;height:4px;margin:4px auto 2px;width:64px;border-radius:99px;background:var(--fca-line);overflow:hidden}
+.fca-bt-gauge i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--primary-2))}
+.fca-bt-pct{display:block;font-size:8.5px;font-weight:600;color:var(--fca-ink-3);line-height:1.5}
+
+/* ستون مارجین: ستون کلیدی، پس‌زمینهٔ ملایم بنفش تا چشم سریع پیدایش کند */
+.fca-bt-table thead .fca-bt-cols th:last-child,
+.fca-bt-table thead .fca-bt-groups th:last-child{background:color-mix(in srgb,var(--primary) 7%,var(--fca-surface-2))}
+.fca-bt-table tbody td.is-margin{background:color-mix(in srgb,var(--primary) 4%,#fff)}
+.fca-bt-brand td.is-margin{background:color-mix(in srgb,var(--primary) 8%,#fff)}
+.fca-bt-table tfoot td:last-child{background:color-mix(in srgb,var(--primary) 8%,var(--fca-surface-2))}
+
+/* جمع پایین جدول */
 .fca-bt-table tfoot th,.fca-bt-table tfoot td{
-  padding:7px 5px;text-align:center;
-  border-top:1px solid var(--fca-line);background:var(--fca-surface-2);
-  font-size:10.5px;font-weight:800;color:var(--fca-ink);
+  padding:10px 5px;text-align:center;border-top:2px solid var(--fca-line);
+  background:var(--fca-surface-2);color:var(--fca-ink);
+  font-size:11px;font-weight:800;position:sticky;bottom:0;z-index:1;
 }
-.fca-bt-table tfoot th.fca-bt-c-name{text-align:start;padding-inline-start:12px}
+.fca-bt-table tfoot th.fca-bt-c-name{text-align:start;padding-inline-start:14px}
 
 /* ---------- واکنش‌گرا ---------- */
 @container fca-dashboard (max-width:990px){
