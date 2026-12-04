@@ -222,7 +222,7 @@ html.motion .flow.go .fl-node{animation:node-pop .45s var(--ease) backwards;anim
 .fl-t{min-width:0;line-height:1.45}
 .fl-t b{display:block;font-size:13px}
 .fl-t span{display:block;font-size:11px;color:var(--ink-3)}
-.fl-node .ti{font-size:18px;color:var(--primary)}
+.fl-node .ti{font-size:18px;color:var(--ink-2)}
 .fl-node.locked button{opacity:.55;background:var(--surface-2)}
 .fl-node.locked .fl-num{background:var(--ink-4)}
 .flow-legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin-top:14px}
@@ -435,7 +435,7 @@ html:not(.icons-ok) .hf-hero-ic{display:none}
 .hf-sec:not(:has(.hf-card:not([hidden]))){display:none}
 .hf-sec-h{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:14px;font-weight:800;color:var(--ink-2)}
 .hf-sec-h::after{content:"";flex:1;height:1px;background:linear-gradient(to left,var(--line-2),transparent)}
-.hf-sec-h .ti{font-size:18px;color:var(--primary)}
+.hf-sec-h .ti{font-size:18px;color:var(--ink-2)}
 /* ردیف جریان: flex در RTL از راست به چپ؛ --gap جای پیکان بین دو گره */
 .hf-flow{--gap:52px;display:flex;justify-content:center;align-items:flex-start;gap:var(--gap);min-width:0}
 /* رنگ هر گره: --ac متن/مرز (AA روی سفید؛ متن سفید روی آن هم AA)، --ac-2 انتهای گرادیان (فقط تزئینی)، --ac-rgb سایه و درخشش، --ac-prev رنگ گره‌ی قبلی برای پیکان */
@@ -606,7 +606,7 @@ html:not(.icons-ok) .hf-card-ic{display:none}
 .m2-delta.dn{color:var(--ok)}
 .m2-norun{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--warn-tint);color:var(--warn-ink);border-radius:12px;padding:10px 14px;margin:8px 0}
 .m2-drawer .fc-det-t tr.fc-tot>td{background:var(--m2-tint);border-top-color:var(--m2)}
-.m2-drawer .fc-h .ti{color:var(--m2)}
+.m2-drawer .fc-h .ti{color:var(--ink-2)}
 /* «کالاهای بی‌هزینه» (تنظیمات) */
 .zc-list{display:flex;flex-wrap:wrap;gap:8px}
 .zc-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 6px 3px 10px;border-radius:var(--r-pill);background:var(--surface-3);color:var(--ink-2);font-size:12px;line-height:1.6}
@@ -729,7 +729,7 @@ html:not(.icons-ok) .hf-card-ic{display:none}
 #nav button[data-v]:hover{color:var(--sb-ink);background:var(--sb-hover)}
 #nav button[data-v]:hover .ti{color:var(--sb-ink)}
 #nav button[data-v].on,#nav button[data-v].on:hover{color:var(--sb-ink);font-weight:700;background:transparent}
-#nav button[data-v].on .ti{color:var(--sb-accent)}
+#nav button[data-v].on .ti{color:var(--sb-ink)}
 html:not(.ind-ok) #nav button[data-v].on{background:var(--sb-active)}
 #nav .nav-ind{background:var(--sb-active)}
 #nav .nav-ind::before{background:var(--sb-accent);right:-16px;width:4px}

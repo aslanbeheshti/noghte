@@ -420,15 +420,15 @@
 }
 .fca-metric-label .ti{
   display:grid;place-items:center;width:24px;height:24px;flex:none;
-  border-radius:8px;background:var(--fca-accent-soft);
-  color:var(--fca-accent-ink);font-size:14px;
+  border-radius:8px;background:rgba(29,27,50,.06);
+  color:var(--fca-ink-2);font-size:14px;
 }
 .fca [data-fca-tile=pc1] .fca-metric-label .ti{background:rgba(255,255,255,.18);color:#fff}
-.fca [data-fca-tile=cost] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
-.fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
-.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
-.fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:#FDECF4;color:#B0246B}
-.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#7640E0}
+.fca [data-fca-tile=cost] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=sales] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
 .fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 [data-fca-metric]>strong{
@@ -522,9 +522,9 @@
 .fca [data-fca-tile=aiv]{--fca-metric-accent:var(--chart-2)}
 .fca [data-fca-tile=aicogs]{--fca-metric-accent:var(--warn-chart)}
 .fca [data-fca-tile=aipc1]{--fca-metric-accent:var(--primary)}
-.fca [data-fca-tile=aiv] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
-.fca [data-fca-tile=aicogs] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
-.fca [data-fca-tile=aipc1] .fca-metric-label .ti{background:var(--primary-tint);color:var(--primary-ink)}
+.fca [data-fca-tile=aiv] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=aicogs] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=aipc1] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
 .fca [data-fca-tile=aiv] [data-fca-metric]>strong,
 .fca [data-fca-tile=aicogs] [data-fca-metric]>strong,
 .fca [data-fca-tile=aipc1] [data-fca-metric]>strong{font-size:clamp(16px,1.2vw,21px)}
@@ -555,15 +555,15 @@
 }
 .fca-metric-label .ti{
   display:grid;place-items:center;width:24px;height:24px;flex:none;
-  border-radius:8px;background:var(--fca-accent-soft);
-  color:var(--fca-accent-ink);font-size:14px;
+  border-radius:8px;background:rgba(29,27,50,.06);
+  color:var(--fca-ink-2);font-size:14px;
 }
 .fca [data-fca-tile=pc1] .fca-metric-label .ti{background:rgba(255,255,255,.18);color:#fff}
-.fca [data-fca-tile=cost] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
-.fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
-.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
-.fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:#FDECF4;color:#B0246B}
-.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#7640E0}
+.fca [data-fca-tile=cost] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=sales] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
 .fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 [data-fca-metric]>strong{
@@ -655,8 +655,8 @@
 .fca [data-fca-tile=aiv]{--fca-metric-accent:var(--chart-2)}
 .fca [data-fca-tile=aicogs]{--fca-metric-accent:var(--warn-chart)}
 .fca [data-fca-tile=aipc1]{--fca-metric-accent:var(--primary)}
-.fca [data-fca-tile=aiv] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
-.fca [data-fca-tile=aicogs] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
+.fca [data-fca-tile=aiv] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
+.fca [data-fca-tile=aicogs] .fca-metric-label .ti{background:rgba(29,27,50,.06);color:var(--fca-ink-2)}
 .fca [data-fca-tile=aipc1] .fca-metric-label .ti{background:var(--primary-tint);color:var(--primary-ink)}
 .fca [data-fca-tile=aiv] [data-fca-metric]>strong,
 .fca [data-fca-tile=aicogs] [data-fca-metric]>strong,
@@ -690,8 +690,8 @@
 }
 .fca-chart-card>h2 .ti{
   display:grid;place-items:center;width:27px;height:27px;flex:none;
-  border-radius:9px;background:var(--fca-accent-soft);
-  color:var(--fca-accent-ink);font-size:15px;
+  border-radius:9px;background:rgba(29,27,50,.06);
+  color:var(--fca-ink-2);font-size:15px;
 }
 .fca-chart-card>h2::after{
   content:"";flex:1;height:1px;margin-inline-start:6px;
@@ -730,8 +730,8 @@
   border:1px solid var(--fca-line-2);background-color:var(--surface);
   color:var(--fca-ink);font:inherit;font-size:11px;font-weight:600;cursor:pointer;
   appearance:none;-webkit-appearance:none;-moz-appearance:none;
-  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%236C6985' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:left 8px center;background-size:10px;
+  background:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%236C6985' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat left 8px center;
+  background-color:var(--surface);
 }
 .fca-seg-filter select:focus{outline:none;border-color:var(--fca-accent);box-shadow:0 0 0 3px var(--fca-accent-soft)}
 .fca-seg-chart{min-height:220px}
