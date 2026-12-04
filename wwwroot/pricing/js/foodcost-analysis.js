@@ -623,7 +623,9 @@
         color: chartColors[i % chartColors.length],
         values: days.map(function (day) {
           var d = item.days.get(day);
-          return d ? cashValue(d[metric]) : null;
+          if (!d) return null;
+          // فقط مبالغ ریالی به واحد صفحه تبدیل می‌شوند؛ تعداد همیشه عدد خام می‌ماند.
+          return money ? cashValue(d[metric]) : d[metric];
         })
       };
     });

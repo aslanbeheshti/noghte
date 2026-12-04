@@ -138,11 +138,12 @@
 .fca-rp-grid label>span{font-size:10.5px;font-weight:800;color:var(--ink-3)}
 .fca-rp-grid select{
   height:38px;min-height:38px;padding:4px 10px;border-radius:10px;
-  border:1px solid var(--line-2);background:var(--white);color:var(--ink);
+  border:1px solid var(--line-2);background-color:var(--white);color:var(--ink);
   font:inherit;font-size:12px;font-weight:600;
 }
+.fca-rp-grid select{padding-inline-end:32px}
 .fca-rp-grid select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-tint);outline:none}
-.fca-rp-grid select:disabled{background:var(--surface-2);color:var(--ink-3)}
+.fca-rp-grid select:disabled{background-color:var(--surface-2);color:var(--ink-3)}
 .fca-rp-grid select option:disabled{color:var(--ink-3)}
 .fca-rp-preview{
   display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;
@@ -166,15 +167,16 @@
 .fca-filter-fields .fca-choice summary{
   box-sizing:border-box;width:100%;height:42px;min-height:42px;
   border:1px solid var(--fca-line-2);border-radius:var(--fca-radius-sm);
-  background:var(--surface);color:var(--fca-ink);font-size:12.5px;font-weight:600;
+  background-color:var(--surface);color:var(--fca-ink);font-size:12.5px;font-weight:600;
   padding:6px 11px;transition:border-color .15s, box-shadow .15s, background .15s;
 }
 /* مدل محاسبه یک انتخاب تک‌گزینه است؛ جعبه و فلشش همان جعبهٔ بقیهٔ فیلترهاست. */
 .fca-filter-fields .fca-model-field .fca-choice{width:100%}
+.fca-filter-fields select{padding-inline-end:32px}
 .fca-filter-fields input.jdate{font-variant-numeric:tabular-nums}
 .fca-filter-fields input.jdate:hover,
 .fca-filter-fields select:hover,
-.fca-filter-fields .fca-choice summary:hover{border-color:#C9C5EA;background:#FDFDFF}
+.fca-filter-fields .fca-choice summary:hover{border-color:#C9C5EA;background-color:#FDFDFF}
 .fca-filter-fields input.jdate:focus,
 .fca-filter-fields select:focus,
 .fca-filter-fields .fca-choice[open] summary{
@@ -933,7 +935,7 @@
   background:var(--surface);padding-inline:34px 12px;font-size:12.5px;
 }
 .fca-material-tools .search input:focus{border-color:var(--fca-accent);box-shadow:0 0 0 3px var(--fca-accent-soft);outline:none}
-.fca-material-tools select{height:38px;border-radius:10px;border:1px solid var(--fca-line-2);font-size:12px;padding-inline:10px}
+.fca-material-tools select{height:38px;border-radius:10px;border:1px solid var(--fca-line-2);font-size:12px;padding-inline:10px 32px}
 .fca-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
 
 /* ---------- یادداشت و خالی ---------- */

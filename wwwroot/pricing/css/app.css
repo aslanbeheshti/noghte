@@ -6,6 +6,7 @@
 /* «حواله‌های انتقال»: ستون اقدام (صدور / اقلام) در یک خط */
 .transfers td.tr-act{white-space:nowrap}
 .users td input,.users td select{min-height:34px;padding:3px 9px}
+.users td select{padding-inline-end:30px}
 .users{min-width:560px}
 .lines td input{width:110px;min-height:34px;padding:3px 9px}
 .lines td input.prod{width:260px}
@@ -992,7 +993,7 @@ table.cj-prev input[type=checkbox]{width:18px;height:18px}
 .cf-f{display:flex;flex-direction:column;gap:3px;min-width:0}
 .cf-f>label,.cf-lbl{font-size:11px;line-height:1.4;color:var(--ink-3);font-weight:600}
 .cf-bar input,.cf-bar select{min-height:34px;padding:4px 10px;font-size:12.5px;border-radius:10px}
-.cf-bar select{width:132px;max-width:100%}
+.cf-bar select{width:132px;max-width:100%;padding-inline-end:30px}
 .cf-bar #cf-channel{width:158px}
 .cf-bar .jdate{width:102px;text-align:center;font-variant-numeric:tabular-nums}
 .cf-dr{display:flex;align-items:center;gap:6px}
