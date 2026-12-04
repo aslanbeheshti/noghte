@@ -1403,7 +1403,6 @@
                 <div class="hf-ms-list fca-choice-list" role="group" aria-labelledby="fca-menu-label"></div>
               </details>
             </div>
-          </div>
         </div>
       </form>
       <button type="button" class="btn ghost fca-model2-run" id="fca-model2-run" hidden>محاسبه مدل ۲</button>
@@ -1454,25 +1453,23 @@
           <section class="card fca-chart-card fca-bridge-card" data-fca-tile="bridge" data-size="half" data-title="پل تغییر فودکاست">
             <h2><i class="ti ti-arrows-split-2" aria-hidden="true"></i>پل تغییر فودکاست</h2><div class="fca-chart-body" id="fca-bridge"></div>
           </section>
-          <section class="card fca-chart-card" data-fca-tile="mix" data-size="third" data-title="ترکیب فروش کانال‌ها">
-            <h2><i class="ti ti-chart-pie" aria-hidden="true"></i>ترکیب فروش کانال‌ها</h2>
-            <div class="fca-chart-body">
-              <div class="fca-mix-tabs" role="group" aria-label="شاخص ترکیب فروش کانال‌ها">
+          <section class="card fca-chart-card fca-mix-card" data-fca-tile="mix" data-size="third" data-title="ترکیب فروش کانال‌ها">
+            <h2><i class="ti ti-chart-pie" aria-hidden="true"></i>ترکیب فروش کانال‌ها
+              <span class="fca-mix-tabs" role="group" aria-label="شاخص ترکیب فروش کانال‌ها">
                 <button type="button" class="fca-seg-tab is-on" data-mix-target="channel" data-mix-metric="netSales">ریالی</button>
                 <button type="button" class="fca-seg-tab" data-mix-target="channel" data-mix-metric="quantity">تعدادی</button>
-              </div>
-              <div id="fca-mix"></div>
-            </div>
+              </span>
+            </h2>
+            <div class="fca-chart-body" id="fca-mix"></div>
           </section>
-          <section class="card fca-chart-card" data-fca-tile="branch-mix" data-size="third" data-title="ترکیب فروش شعب">
-            <h2><i class="ti ti-building-store" aria-hidden="true"></i>ترکیب فروش شعب</h2>
-            <div class="fca-chart-body">
-              <div class="fca-mix-tabs" role="group" aria-label="شاخص ترکیب فروش شعب">
+          <section class="card fca-chart-card fca-mix-card" data-fca-tile="branch-mix" data-size="third" data-title="ترکیب فروش شعب">
+            <h2><i class="ti ti-building-store" aria-hidden="true"></i>ترکیب فروش شعب
+              <span class="fca-mix-tabs" role="group" aria-label="شاخص ترکیب فروش شعب">
                 <button type="button" class="fca-seg-tab is-on" data-mix-target="branch" data-mix-metric="netSales">ریالی</button>
                 <button type="button" class="fca-seg-tab" data-mix-target="branch" data-mix-metric="quantity">تعدادی</button>
-              </div>
-              <div id="fca-branch-mix"></div>
-            </div>
+              </span>
+            </h2>
+            <div class="fca-chart-body" id="fca-branch-mix"></div>
           </section>
           <section class="card fca-chart-card" data-fca-tile="brand-mix" data-size="third" data-title="ترکیب مارجین برند">
             <h2><i class="ti ti-chart-donut" aria-hidden="true"></i>ترکیب مارجین برند</h2><div class="fca-chart-body" id="fca-brand-mix"></div>
