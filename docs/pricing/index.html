@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../shared/css/davur.css?v=2">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/assistant.css">
-<link rel="stylesheet" href="css/foodcost-analysis.v21.css">
+<link rel="stylesheet" href="css/foodcost-analysis.v22.css">
 <script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='pricing')location.replace('/');</script>
 <!-- منوی فقط‌آیکن (ui.nav.compact.<username>، با کلید قدیمی سراسری به‌عنوان پیش‌فرض) پیش از اولین رسم اعمال شود تا پرش نداشته باشد -->
 <script>try{var c=localStorage.getItem('ui.nav.compact.'+(localStorage.getItem('username')||'_'));if(c==null)c=localStorage.getItem('ui.nav.compact');if(c==='1')document.documentElement.classList.add('nav-compact');}catch(e){}</script>
@@ -1501,7 +1501,7 @@
           <div class="fca-chart-body">
             <div class="fca-material-tools">
               <div class="search"><i class="ti ti-search" aria-hidden="true"></i><input id="fca-material-search" type="search" aria-label="جست‌وجوی نام یا کد ماده" placeholder="نام یا کد ماده"></div>
-              <div class="field"><label for="fca-material-sort">ترتیب نمایش</label><select id="fca-material-sort"><option value="norm-up">بیشترین اثر افزایشی نرم</option><option value="norm-down">بیشترین اثر کاهشی نرم</option><option value="rate-up">بیشترین اثر افزایشی نرخ</option></select></div>
+              <div class="field"><label for="fca-material-sort">ترتیب نمایش</label><select id="fca-material-sort"><option value="total-up">بیشترین اثر کل</option><option value="norm-up">بیشترین اثر نرم</option><option value="rate-up">بیشترین اثر نرخ</option><option value="total-down">بیشترین کاهش</option><option value="cost">بیشترین معادل ریالی</option><option value="name">نام ماده</option></select></div>
             </div>
             <div id="fca-materials"></div>
           </div>
@@ -1908,7 +1908,7 @@
 <script src="js/chfc.js"></script>
 <script src="js/purchase-variance.js"></script>
 <script src="js/foodcost-date-range.v18.js"></script>
-<script src="js/foodcost-analysis.v20.js"></script>
+<script src="js/foodcost-analysis.v22.js"></script>
 <script src="js/app.js"></script>
 <script src="js/assistant.js"></script>
 </body>
