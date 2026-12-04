@@ -788,23 +788,24 @@
 
       var brandRow = '<tr class="fca-bt-brand' + (open ? ' is-open' : '') + '" data-brand-key="' + esc(key) +
         '" tabindex="0" role="button" aria-expanded="' + open + '" style="--c:' + esc(color) + '">' +
-        '<th scope="row" class="fca-bt-c-name">' +
+        '<th scope="row" class="fca-bt-c-name"><span class="fca-bt-cell">' +
           '<span class="fca-bt-swatch" aria-hidden="true"></span>' +
           '<span class="fca-bt-label"><span class="fca-bt-title">' + esc(brand.title) + '</span>' +
             '<span class="fca-bt-meta">' + esc(fa(products.length)) + ' محصول · ' +
-              esc(pct(share)) + ' از فروش شعب و برندها</span></span>' +
+              esc(pct(share)) + ' از فروش</span></span>' +
           '<i class="ti ti-chevron-down fca-bt-caret" aria-hidden="true"></i>' +
-        '</th>' + brandCells(m) + '</tr>';
+        '</span></th>' + brandCells(m) + '</tr>';
 
       if (!open) return brandRow;
       return brandRow + products.map(function (product) {
         var pm = unitMetrics(product.net, product.qty, product.food, product.pack);
         return '<tr class="fca-bt-product" style="--c:' + esc(color) + '">' +
-          '<th scope="row" class="fca-bt-c-name"><span class="fca-bt-rail" aria-hidden="true"></span>' +
+          '<th scope="row" class="fca-bt-c-name"><span class="fca-bt-cell">' +
+            '<span class="fca-bt-rail" aria-hidden="true"></span>' +
             '<span class="fca-bt-label"><span class="fca-bt-title">' + esc(product.title) + '</span>' +
             '<span class="fca-bt-chips">' + Array.from(product.channels).map(function (c) {
               return '<span>' + esc(c) + '</span>';
-            }).join('') + '</span></span></th>' +
+            }).join('') + '</span></span></span></th>' +
           brandCells(pm) + '</tr>';
       }).join('');
     }).join('');
@@ -813,7 +814,19 @@
       '<col class="fca-bt-col-cost"><col class="fca-bt-col-cost"><col class="fca-bt-col-total">' +
       '<col class="fca-bt-col-unit"><col class="fca-bt-col-unit"><col class="fca-bt-col-unit"><col class="fca-bt-col-margin"></colgroup>';
 
-    host.innerHTML = '<div class="fca-bt-wrap"><table class="fca-bt-table">' + cols + head +
+    var openAll = brands.length > 0 && brands.every(function (brand) { return brandTableOpen.has(brand.key.replace(/^b/, '')); });
+
+    host.innerHTML =
+      '<div class="fca-bt-summary">' +
+        '<span class="fca-bt-chip"><i class="ti ti-building-store" aria-hidden="true"></i><span>برند</span><bdi>' + esc(fa(brands.length)) + '</bdi></span>' +
+        '<span class="fca-bt-chip is-sales"><i class="ti ti-coins" aria-hidden="true"></i><span>فروش پوشش‌دار</span><bdi>' + esc(compactCash(all.net)) + '</bdi></span>' +
+        '<span class="fca-bt-chip is-cost"><i class="ti ti-receipt-2" aria-hidden="true"></i><span>بهای کل</span><bdi>' + esc(compactCash(all.total)) + '</bdi></span>' +
+        '<span class="fca-bt-chip is-margin"><i class="ti ti-chart-pie" aria-hidden="true"></i><span>مارجین</span><bdi>' + esc(compactCash(all.margin)) + '</bdi><em>' + esc(pct(all.marginPct)) + '</em></span>' +
+        '<button type="button" class="fca-bt-expand" data-bt-expand="' + (openAll ? 'close' : 'open') + '">' +
+          '<i class="ti ti-' + (openAll ? 'chevrons-up' : 'chevrons-down') + '" aria-hidden="true"></i>' +
+          (openAll ? 'بستن همه' : 'باز کردن همه') + '</button>' +
+      '</div>' +
+      '<div class="fca-bt-wrap"><table class="fca-bt-table">' + cols + head +
       '<tbody>' + body + '</tbody>' +
       '<tfoot><tr><th scope="row" class="fca-bt-c-name">جمع برندها</th>' + brandCells(all) + '</tr></tfoot>' +
       '</table></div>';
@@ -828,6 +841,18 @@
       if (state.result) renderBrandTable(state.result);
     }
     host.addEventListener('click', function (event) {
+      var expand = event.target.closest('[data-bt-expand]');
+      if (expand) {
+        var open = expand.dataset.btExpand === 'open';
+        brandTableOpen.clear();
+        if (open && state.result) {
+          (state.result.brandFacts ? aggregateBy(state.result.brandFacts, 'brand') : []).forEach(function (brand) {
+            brandTableOpen.add(brand.key.replace(/^b/, ''));
+          });
+        }
+        if (state.result) renderBrandTable(state.result);
+        return;
+      }
       var row = event.target.closest('tr.fca-bt-brand');
       if (row) toggle(row);
     });
