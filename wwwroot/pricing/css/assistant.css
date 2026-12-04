@@ -3,7 +3,7 @@
 :root{
   --as-orange:#FF8A3D; --as-visor:#1D1B32; --as-eye:#38E1F5; --as-head-line:#D9D6EC;
   /* پس‌زمینه‌ی دکمه: همان نیلی → بنفش هدر (.topbar در davur.css: --tb-deep / --tb-mid / --tb-bright) */
-  --as-fab-bg:linear-gradient(115deg,#23257E 0%,#3632B8 48%,#5B4FE9 100%);
+  --as-fab-bg:linear-gradient(115deg,#271446 0%,#5E25D0 48%,#7640E0 100%);
 }
 
 /* ---------- دکمه‌ی شناور (ماسکوت) ---------- */

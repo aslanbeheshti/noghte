@@ -424,7 +424,7 @@
 .fca [data-fca-tile=pc1] .fca-metric-label .ti{background:rgba(255,255,255,.18);color:#fff}
 .fca [data-fca-tile=cost] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
 .fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
-.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:#E8F6FE;color:#12739A}
+.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
 .fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:#FDECF4;color:#B0246B}
 .fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#7640E0}
 .fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -559,7 +559,7 @@
 .fca [data-fca-tile=pc1] .fca-metric-label .ti{background:rgba(255,255,255,.18);color:#fff}
 .fca [data-fca-tile=cost] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
 .fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
-.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:#E8F6FE;color:#12739A}
+.fca [data-fca-tile=quantity] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
 .fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:#FDECF4;color:#B0246B}
 .fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#7640E0}
 .fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
