@@ -51,7 +51,7 @@
   --shadow-lg:0 24px 60px rgba(29,27,50,.18);
   --ring:0 0 0 4px rgba(118,64,224,.24);
   --f:"Vazirmatn", Tahoma, "Segoe UI", sans-serif;
-  --side-w:264px;
+  --side-w:272px;
   --ease:cubic-bezier(.22,.8,.3,1);
   /* tokens used by component rules (no raw hex below :root) */
   --white:#FFFFFF; --primary-tint-3:#E4D9FB;
@@ -119,8 +119,8 @@ main,aside{min-width:0}
 nav{display:flex;flex-direction:column;gap:2px;position:relative}
 .nav-label{font-size:11px;color:var(--ink-3);padding:14px 14px 4px;font-weight:700;letter-spacing:.2px}
 .nav-group:not(:has(button:not([hidden]))){display:none}
-nav button{position:relative;z-index:1;display:flex;width:100%;text-align:right;background:none;border:0;color:var(--ink-2);padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:500;gap:12px;align-items:center;min-height:44px;transition:color .2s,background-color .2s;overflow:hidden}
-nav button .ti{font-size:21px;color:var(--ink-3);transition:color .2s,transform .25s var(--ease)}
+nav button{position:relative;z-index:1;display:flex;width:100%;text-align:right;background:none;border:0;color:var(--ink-2);padding:10px 12px;border-radius:12px;cursor:pointer;font-weight:500;gap:10px;align-items:center;min-height:44px;transition:color .2s,background-color .2s;overflow:hidden;white-space:nowrap}
+nav button .ti{font-size:20px;color:var(--ink-3);transition:color .2s,transform .25s var(--ease)}
 nav button:hover{color:var(--primary-ink);background:var(--primary-tint-2)}
 nav button:hover .ti{color:var(--ink);transform:translateX(-2px)}
 nav button.on{color:var(--primary-ink);font-weight:700;background:transparent}
@@ -632,14 +632,16 @@ button.erp-chip,a.erp-chip{cursor:pointer}
    فقط انتخابگرهای تازه — روی SPA قیمت‌گذاری (که a.nb ندارد) اثری ندارد.
    ===================================================================== */
 #nav .nav-group:has(> a.nb:not([hidden])){display:block}
-nav a.nb{position:relative;z-index:1;display:flex;width:100%;text-align:right;color:var(--ink-2);padding:10px 14px;border-radius:12px;font-weight:500;gap:12px;align-items:center;min-height:44px;text-decoration:none;transition:color .2s,background-color .2s}
-nav a.nb .ti{font-size:21px;color:var(--ink-3);transition:color .2s,transform .25s var(--ease)}
+nav a.nb{position:relative;z-index:1;display:flex;width:100%;text-align:right;color:var(--ink-2);padding:10px 12px;border-radius:12px;font-weight:500;font-size:12.5px;gap:10px;align-items:center;min-height:44px;text-decoration:none;transition:color .2s,background-color .2s;white-space:nowrap}
+nav a.nb .ti{font-size:20px;color:var(--ink-3);transition:color .2s,transform .25s var(--ease)}
 nav a.nb:hover{color:var(--primary-ink);background:var(--primary-tint-2)}
 nav a.nb:hover .ti{color:var(--ink);transform:translateX(-2px)}
 nav a.nb.on{color:var(--primary-ink);font-weight:700;background:var(--primary-tint)}
 nav a.nb.on::before{content:"";position:absolute;right:-16px;top:8px;bottom:8px;width:4px;border-radius:4px 0 0 4px;background:var(--grad-deco)}
 nav a.nb.on .ti{color:var(--ink)}
 nav a.nb[hidden]{display:none}
+/* برچسب‌های منو همیشه یک‌خطی: فونت با اندازه‌گیری واقعی وزیرمتن طوری تنظیم شده که بلندترین عنوان هم جا شود */
+nav button > span,nav a.nb > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topbar .erp-chip .ti{font-size:16px}
 
 /* ===== هدر بالای صفحه با طیف برند K365: عمیق (#271446) → پایه (#7640E0) → تیره (#4F21AB)، متن سفید ===== */
