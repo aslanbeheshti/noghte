@@ -6,6 +6,15 @@
 (function (w, d) {
   'use strict';
   var S = w.Session;
+  // ریشهٔ سایت را از محل همین فایل حساب می‌کنیم تا مسیر لوگو هم روی دامنه و هم
+  // روی میزبانی زیرمسیر (مثل پیش‌نمایش گیت‌هاب) درست باشد.
+  var ROOT = (function () {
+    var sc = d.currentScript;
+    if (!sc) { var all = d.getElementsByTagName('script'); sc = all[all.length - 1]; }
+    var src = (sc && sc.src) || '';
+    var at = src.indexOf('shared/js/shell.js');
+    return at >= 0 ? src.slice(0, at) : '/';
+  })();
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ic(n) { return '<i class="ti ti-' + n + '" aria-hidden="true"></i>'; }
 
@@ -106,7 +115,7 @@
     var side = d.getElementById('side'); if (!side) return;
     side.setAttribute('aria-label', 'منوی اصلی');
     side.innerHTML =
-      '<div class="brand"><span class="mark" aria-hidden="true">' + ic('chef-hat') + '<span class="ifb">ن</span></span>' +
+      '<div class="brand"><span class="mark" aria-hidden="true">' + '<img class="logo-full" src="' + ROOT + 'shared/img/k365-logo.svg" alt="" width="104" height="42" decoding="async"><img class="logo-mark" src="' + ROOT + 'shared/img/k365-mark.svg" alt="" width="40" height="40" decoding="async">' + '<span class="ifb">ن</span></span>' +
       '<div class="bt"><b>نگین سلامت شمرون</b><span>' + esc(SUB[module] || '') + '</span></div>' +
       '<button type="button" class="btn sm icon x-close" id="side-close" aria-label="بستن منو">' + ic('x') + '<span class="ifb">×</span></button></div>' +
       '<nav id="nav" aria-label="صفحه‌های ' + esc(S.TITLES[module] || '') + '">' + navHtml(module, active) + '</nav>' +

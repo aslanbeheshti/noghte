@@ -52,7 +52,7 @@
   --ease:cubic-bezier(.22,.8,.3,1);
   /* tokens used by component rules (no raw hex below :root) */
   --white:#FFFFFF; --primary-tint-3:#E4D9FB;
-  --info:#0B6E99; --info-tint:#E3F6FD; --orange-tint:#FFF0E3; --orange-ink:#B45309;
+  --info:#5E25D0; --info-tint:#F1EBFD; --orange-tint:#FFF0E3; --orange-ink:#B45309;
   --danger-line:#F6CDD1; --danger-hover:#B42330;
   --sk-1:#EFEDF8; --sk-2:#F8F7FD; --log-ink:#E4E2F5;
   --line-hover:#C9C6E0; --line-3:#C3C1D6; --ink-4:#A3A1B8; --placeholder:#8F8CA6;
@@ -86,15 +86,20 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
 main,aside{min-width:0}
 .side{background:var(--surface);color:var(--ink-2);padding:22px 16px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;overflow-y:auto;z-index:30;box-shadow:1px 0 0 var(--line),8px 0 30px rgba(118,64,224,.04)}
 .brand{display:flex;align-items:center;gap:12px;padding:0 8px 22px}
+/* نشان برند: لوگوی کامل بدون هیچ پس‌زمینه یا کاشی رنگی */
 .brand .mark{
-  width:42px;height:42px;border-radius:13px;background:transparent;
-  display:grid;place-items:center;font-weight:800;font-size:19px;flex:none;
+  width:auto;height:42px;border-radius:0;background:none;
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:19px;flex:none;min-width:0;
   transition:transform .2s var(--ease);
 }
 .brand:hover .mark{transform:translateY(-1px)}
 .brand .mark .ti{font-size:24px}
 /* نشان برند: تصویر مستقل از فونت آیکن، بدون کاشی رنگی پشتش */
-.brand .mark>img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}
+.brand .mark>img{display:block;object-fit:contain;border-radius:0}
+/* لوگوی کامل در حالت باز؛ نشان تنها در منوی جمع‌شده */
+.brand .mark .logo-full{width:104px;height:42px}
+.brand .mark .logo-mark{display:none;width:40px;height:40px}
 .brand .mark>.ifb{display:none!important}
 .brand .bt{min-width:0}
 .brand b{display:block;color:var(--ink);font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
@@ -610,24 +615,24 @@ nav a.nb.on .ti{color:var(--primary)}
 nav a.nb[hidden]{display:none}
 .topbar .erp-chip .ti{font-size:16px}
 
-/* ===== هدر بالای صفحه با پالت «Think Forward»: نیلی عمیق → بنفش، تأکید نارنجی، متن سفید، ستاره‌های ریز (هر دو ماژول) ===== */
+/* ===== هدر بالای صفحه با طیف برند K365: عمیق (#271446) → پایه (#7640E0) → تیره (#4F21AB)، متن سفید ===== */
 .topbar{
-  --tb-deep:#23257E; --tb-mid:#3632B8; --tb-bright:#5B4FE9; --tb-orange:#FF7A1A; --tb-orange-2:#FF9A3D;
+  --tb-deep:#271446; --tb-mid:#5E25D0; --tb-bright:#7640E0; --tb-accent:#9E77EC;
   background:
-    radial-gradient(120% 160% at 85% -40%, rgba(124,108,255,.55) 0%, rgba(124,108,255,0) 55%),
-    radial-gradient(70% 140% at 8% 120%, rgba(255,122,26,.18) 0%, rgba(255,122,26,0) 60%),
+    radial-gradient(120% 160% at 85% -40%, rgba(158,119,236,.55) 0%, rgba(158,119,236,0) 55%),
+    radial-gradient(70% 140% at 8% 120%, rgba(118,64,224,.35) 0%, rgba(118,64,224,0) 60%),
     linear-gradient(115deg, var(--tb-deep) 0%, var(--tb-mid) 48%, var(--tb-bright) 100%);
   backdrop-filter:none;
-  box-shadow:0 8px 24px -12px rgba(35,37,126,.55);
+  box-shadow:0 8px 24px -12px rgba(39,20,70,.6);
   color:#fff;
   isolation:isolate;
 }
 .topbar::before{
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.55;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M7 0 8.2 5.8 14 7 8.2 8.2 7 14 5.8 8.2 0 7 5.8 5.8Z' fill='%23B9B4FF'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M7 0 8.2 5.8 14 7 8.2 8.2 7 14 5.8 8.2 0 7 5.8 5.8Z' fill='%23D9CBFA'/%3E%3C/svg%3E"),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 14 14'%3E%3Cpath d='M7 0 8.2 5.8 14 7 8.2 8.2 7 14 5.8 8.2 0 7 5.8 5.8Z' fill='%23ffffff'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 14 14'%3E%3Cpath d='M7 0 8.2 5.8 14 7 8.2 8.2 7 14 5.8 8.2 0 7 5.8 5.8Z' fill='%23B9B4FF'/%3E%3C/svg%3E");
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 14 14'%3E%3Cpath d='M7 0 8.2 5.8 14 7 8.2 8.2 7 14 5.8 8.2 0 7 5.8 5.8Z' fill='%23D9CBFA'/%3E%3C/svg%3E");
   background-repeat:no-repeat;
   background-position:22% 22%, 44% 70%, 63% 28%;
 }

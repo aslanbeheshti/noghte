@@ -440,11 +440,11 @@ html:not(.icons-ok) .hf-hero-ic{display:none}
 /* رنگ هر گره: --ac متن/مرز (AA روی سفید؛ متن سفید روی آن هم AA)، --ac-2 انتهای گرادیان (فقط تزئینی)، --ac-rgb سایه و درخشش، --ac-prev رنگ گره‌ی قبلی برای پیکان */
 .hf-card{--ac:#7640E0;--ac-2:#9E77EC;--ac-tint:#F1EBFD;--ac-rgb:118,64,224;--ac-prev:var(--ac)}
 .hf-card[data-hfcard="prod"]{--ac:#6D28D9;--ac-2:#A78BFA;--ac-tint:#F1EAFE;--ac-rgb:109,40,217;--ac-prev:#7640E0}
-.hf-card[data-hfcard="saved"]{--ac:#0369A1;--ac-2:#38BDF8;--ac-tint:#E3F3FC;--ac-rgb:3,105,161;--ac-prev:#6D28D9}
+.hf-card[data-hfcard="saved"]{--ac:#5E25D0;--ac-2:#9E77EC;--ac-tint:#F1EBFD;--ac-rgb:94,37,208;--ac-prev:#7640E0}
 .hf-card[data-hfcard="fc"]{--ac:#BE185D;--ac-2:#F472B6;--ac-tint:#FDEAF3;--ac-rgb:190,24,93;--ac-prev:#BE185D}
 .hf-card[data-hfcard="bm"]{--ac:#B45309;--ac-2:#FBBF24;--ac-tint:#FFF3E2;--ac-rgb:217,119,6;--ac-prev:#BE185D}
-.hf-card[data-hfcard="m2"]{--ac:var(--m2);--ac-2:#2DD4BF;--ac-tint:var(--m2-tint);--ac-rgb:15,118,110;--ac-prev:#B45309}
-.hf-card[data-hfcard="cf"]{--ac:#1D4ED8;--ac-2:#60A5FA;--ac-tint:#E8EFFE;--ac-rgb:29,78,216;--ac-prev:var(--m2)}
+.hf-card[data-hfcard="m2"]{--ac:var(--m2);--ac-2:#C4B0F7;--ac-tint:var(--m2-tint);--ac-rgb:79,33,171;--ac-prev:#B45309}
+.hf-card[data-hfcard="cf"]{--ac:#7640E0;--ac-2:#B79BF4;--ac-tint:#F1EBFD;--ac-rgb:118,64,224;--ac-prev:var(--m2)}
 /* دکمه = جعبه‌ی جای گره (بدون حرکت، تا پیکانش ثابت بماند)؛ ظاهر و حرکت روی .hf-node */
 .hf-card{position:relative;overflow:visible;flex:0 1 168px;min-width:0;padding:0;margin:0;border:0;background:none;font:inherit;color:var(--ink);text-align:center;cursor:pointer;border-radius:28px}
 .hf-card:focus-visible{outline:3px solid var(--ac);outline-offset:4px}
@@ -590,7 +590,7 @@ html:not(.icons-ok) .hf-card-ic{display:none}
 @media (max-width:640px){.bm-rtable tr.bm-l3>td:first-child{padding-inline-start:20px}.bm-rtable tr.bm-l2>td:first-child{padding-inline-start:12px}}
 
 /* ---------- فودکاست ٪ — مدل دوم (فیروزه‌ای، جدا از بنفش مدل اول) ---------- */
-:root{--m2:#0F766E;--m2-ink:#115E59;--m2-tint:#E6F6F4;--m2-tint-2:#CCEDE8}
+:root{--m2:#4F21AB;--m2-ink:#3D1885;--m2-tint:#F1EBFD;--m2-tint-2:#E4D9FB}
 #hf-tabs .m2-tabbtn{color:var(--m2-ink)}
 #hf-tabs .m2-tabbtn[aria-selected=true]{background:var(--m2);color:#fff}
 .m2 .btn.primary{background:var(--m2);border-color:var(--m2)}
@@ -641,7 +641,10 @@ html:not(.icons-ok) .hf-card-ic{display:none}
   html.nav-compact .side{padding-left:12px;padding-right:16px}
   html.nav-compact .brand{padding:0 0 18px;justify-content:center}
   html.nav-compact .brand .bt{display:none}
-  html.nav-compact .brand .mark{width:42px;height:42px}
+  html.nav-compact .brand .mark{width:40px;height:40px}
+  /* منوی جمع‌شده: فقط نشان برند، بدون لوگوی کامل */
+  html.nav-compact .brand .mark .logo-full{display:none}
+  html.nav-compact .brand .mark .logo-mark{display:block}
   html.nav-compact #nav .nav-gh{display:none}
   html.nav-compact #nav .nav-items[hidden]{display:flex}
   html.nav-compact #nav .nav-group + .nav-group{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
@@ -977,7 +980,7 @@ table.cj-prev input[type=checkbox]{width:18px;height:18px}
 .cs-ch{display:inline-block;padding:1px 8px;margin:0 0 2px 4px;border-radius:999px;background:var(--primary-tint);font-size:12px}
 @media (max-width:600px){.cs-map td .chk{display:flex!important;margin:2px 0!important}}
 /* ===== فودکاست به تفکیک کانال (#hf-p-cf): نوار فیلتر فشرده، نوار خلاصه، کارت کانال‌ها، نمودار مقایسه، جدول غذا ===== */
-.cf{--cf-lo:var(--ok);--cf-mid:#D97706;--cf-hi:var(--danger);--cf-na:var(--ink-4);--cf-pack:#60A5FA;--cf-food:#1D4ED8}
+.cf{--cf-lo:var(--ok);--cf-mid:#D97706;--cf-hi:var(--danger);--cf-na:var(--ink-4);--cf-pack:#B79BF4;--cf-food:#7640E0}
 .cf .lo{--tc:var(--cf-lo);--tt:var(--ok-tint);--ti:var(--ok)}
 .cf .mid{--tc:var(--cf-mid);--tt:var(--warn-tint);--ti:var(--warn-ink)}
 .cf .hi{--tc:var(--cf-hi);--tt:var(--danger-tint);--ti:var(--danger)}
