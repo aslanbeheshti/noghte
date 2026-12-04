@@ -368,9 +368,13 @@
   background:var(--fca-metric-accent,var(--fca-accent));
   opacity:.85;
 }
+/* نوار سمت راست کارت‌ها به تفکیک خانواده: فروش سبز، بها نارنجی، مارجین بنفش.
+   کارت‌های واحدی (AIV/AICOGS/AIPC1) رنگ خودشان را در بخش «شاخص‌های واحد» دارند. */
+.fca [data-fca-tile=sales],
+.fca [data-fca-tile=quantity]{--fca-metric-accent:var(--chart-2)}
+.fca [data-fca-tile=food-cost],
+.fca [data-fca-tile=packaging-cost],
 .fca [data-fca-tile=cost]{--fca-metric-accent:var(--warn-chart)}
-.fca [data-fca-tile=quantity]{--fca-metric-accent:var(--chart-4)}
-.fca [data-fca-tile=sales]{--fca-metric-accent:var(--chart-2)}
 .fca [data-fca-tile=pc1]{
   --fca-metric-accent:#D8D4FF;
   background:linear-gradient(155deg,var(--primary),var(--primary-2));
@@ -414,9 +418,7 @@
 .fca [data-fca-tile=cost] .fca-metric-label .ti{background:var(--warn-tint);color:var(--warn-ink)}
 .fca [data-fca-tile=sales] .fca-metric-label .ti{background:var(--ok-tint);color:var(--ok)}
 .fca [data-fca-tile=quantity] .fca-metric-label .ti{background:#E8F6FE;color:#12739A}
-.fca [data-fca-tile=food-cost]{--fca-metric-accent:var(--chart-5)}
 .fca [data-fca-tile=food-cost] .fca-metric-label .ti{background:#FDECF4;color:#B0246B}
-.fca [data-fca-tile=packaging-cost]{--fca-metric-accent:var(--chart-6)}
 .fca [data-fca-tile=packaging-cost] .fca-metric-label .ti{background:#F0EEFF;color:#5B4CF0}
 .fca-metric-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -614,6 +616,77 @@
 .fca-legend li{display:flex;align-items:center;gap:6px}
 .fca-legend i{width:9px;height:9px;border-radius:3px;background:var(--swatch)}
 
+/* ---------- پل تغییر فودکاست ---------- */
+.fca-bridge{display:flex;flex-direction:column;gap:16px;width:100%}
+.fca-bridge-plot{
+  position:relative;display:grid;
+  grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));
+  gap:var(--fca-bridge-gap,14px);
+  list-style:none;margin:0 0 24px;padding:0;
+  height:clamp(150px,11vw,182px);
+}
+/* خط مبنا: سطح فودکاست بازهٔ مبنا در تمام عرض نمودار */
+.fca-bridge-plot::before{
+  content:"";position:absolute;inset-inline:0;bottom:var(--base,-1px);
+  border-top:1px dashed color-mix(in srgb,var(--primary) 46%,transparent);
+  pointer-events:none;
+}
+.fca-bridge-plot li{position:relative;min-width:0}
+.fca-bridge-plot li.has-prev::before,
+.fca-bridge-plot li.has-next::after{
+  content:"";position:absolute;z-index:0;
+  border-top:1.5px dashed color-mix(in srgb,var(--fca-ink-3) 42%,transparent);
+}
+.fca-bridge-plot li.has-prev::before{inset-inline-start:0;width:22%;bottom:var(--prev)}
+.fca-bridge-plot li.has-next::after{
+  inset-inline-end:calc(-1 * var(--fca-bridge-gap,14px));
+  width:calc(22% + var(--fca-bridge-gap,14px));
+  bottom:var(--next);
+}
+.fca-bridge-bar{
+  position:absolute;inset-inline:22%;bottom:var(--start);height:calc(var(--end) - var(--start));
+  min-height:4px;z-index:1;display:block;
+}
+.fca-bridge-bar i{
+  display:block;width:100%;height:100%;
+  border-radius:7px 7px 3px 3px;
+  background:linear-gradient(180deg,var(--bridge-tone,var(--primary)),color-mix(in srgb,var(--bridge-tone,var(--primary)) 68%,#fff));
+  box-shadow:0 8px 18px -12px var(--bridge-tone,var(--primary));
+}
+.fca-bridge-plot li.is-total{--bridge-tone:var(--primary)}
+.fca-bridge-plot li.is-loss{--bridge-tone:var(--warn-chart)}
+.fca-bridge-plot li.is-credit{--bridge-tone:var(--ok-chart)}
+.fca-bridge-value{
+  position:absolute;inset-inline:0;bottom:calc(var(--end) + 7px);z-index:2;
+  text-align:center;font-style:normal;
+  font-size:11px;font-weight:800;color:var(--fca-ink);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.fca-bridge-plot li.is-loss .fca-bridge-value{color:var(--danger)}
+.fca-bridge-plot li.is-credit .fca-bridge-value{color:var(--ok)}
+.fca-bridge-name{
+  position:absolute;inset-inline:0;top:calc(100% + 8px);z-index:2;
+  text-align:center;font-size:10.5px;font-weight:600;color:var(--fca-ink-3);
+  line-height:1.55;overflow-wrap:anywhere;
+}
+.fca-bridge-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.fca-bridge-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 10px;border-radius:999px;
+  background:var(--fca-surface-2);color:var(--fca-ink);
+  font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums;
+}
+.fca-bridge-badge.fca-bad{background:var(--danger-tint);color:var(--danger)}
+.fca-bridge-badge.fca-good{background:var(--ok-tint);color:var(--ok)}
+.fca-bridge-caption{font-size:11px;color:var(--fca-ink-3)}
+.fca-bridge-caption bdi{font-weight:800;color:var(--fca-ink)}
+.fca-bridge-legend{
+  display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:0;padding:0;
+  margin-inline-start:auto;font-size:10.5px;color:var(--fca-ink-3);
+}
+.fca-bridge-legend li{display:flex;align-items:center;gap:6px}
+.fca-bridge-legend i{width:9px;height:9px;border-radius:3px;background:var(--c)}
+
 /* ---------- جدول‌ها ---------- */
 .fca-channel-table,.fca-material-table{
   width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;
@@ -644,7 +717,7 @@
   overflow:auto;max-height:560px;
   border:1px solid var(--fca-line);border-radius:12px;background:#fff;
 }
-.fca-material-table{min-width:640px}
+.fca-material-table{min-width:860px}
 .fca-material-table td,.fca-material-table th{padding:11px 9px;vertical-align:top}
 .fca-material-table tbody td{border-bottom:1px solid var(--fca-line)}
 .fca-material-table tbody tr:last-child td{border-bottom:0}
@@ -673,6 +746,52 @@
   padding-inline-start:16px;margin:9px 0 3px;
   color:var(--fca-ink-2);font-size:11.5px;line-height:2;
 }
+/* خلاصهٔ بالای جدول مواد */
+.fca-material-summary{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.fca-mt-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 11px;border-radius:10px;
+  border:1px solid var(--fca-line);background:var(--fca-surface-2);
+  font-size:11px;font-weight:600;color:var(--fca-ink-3);
+}
+.fca-mt-chip .ti{font-size:13px;color:var(--fca-ink-3)}
+.fca-mt-chip bdi{font-weight:800;color:var(--fca-ink);font-variant-numeric:tabular-nums}
+.fca-mt-chip.is-up{border-color:#FBD9B5;background:var(--warn-tint)}
+.fca-mt-chip.is-up .ti,.fca-mt-chip.is-up bdi{color:var(--warn-ink)}
+.fca-mt-chip.is-total{border-color:#DCD8F8;background:var(--primary-tint)}
+.fca-mt-chip.is-total .ti,.fca-mt-chip.is-total bdi{color:var(--primary-ink)}
+
+/* ستون‌های اثر: برچسب درصدی + میلهٔ نسبی */
+.fca-material-table .fca-mt-cell{vertical-align:middle}
+.fca-mt-effect{display:flex;align-items:center;gap:8px;min-width:112px}
+.fca-mt-bar{display:block;flex:1 1 auto;height:5px;border-radius:99px;background:var(--fca-line);overflow:hidden}
+.fca-mt-bar i{display:block;width:var(--w,0%);height:100%;border-radius:99px;background:var(--warn-chart)}
+.fca-mt-bar.is-down i{background:var(--ok-chart)}
+.fca-mt-hint{display:block;margin-top:3px;font-size:10px;color:var(--fca-ink-3);white-space:nowrap}
+.fca-mt-total{display:inline-block;padding:2px 8px;border-radius:7px;font-weight:800;font-size:12px;background:var(--fca-surface-2);font-variant-numeric:tabular-nums}
+.fca-mt-total.fca-up{background:var(--danger-tint);color:var(--danger)}
+.fca-mt-total.fca-down{background:var(--ok-tint);color:var(--ok)}
+.fca-mt-share{display:flex;align-items:center;gap:7px;min-width:96px}
+.fca-mt-share>span{display:block;flex:1 1 auto;height:6px;border-radius:99px;background:var(--fca-line);overflow:hidden}
+.fca-mt-share>span i{display:block;width:var(--w,0%);height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--primary-2))}
+.fca-mt-share bdi{font-size:11px;font-weight:700;color:var(--fca-ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fca-mt-cost{font-weight:800;font-size:12px;color:var(--fca-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fca-mt-name{max-width:290px}
+.fca-mt-code{font-size:10.5px;font-weight:600;color:var(--fca-ink-3)}
+.fca-mt-tag{
+  display:inline-block;margin-inline-start:5px;padding:1px 7px;border-radius:99px;
+  background:var(--primary-tint);color:var(--primary-ink);
+  font-size:9.5px;font-weight:700;vertical-align:1px;
+}
+.fca-mt-tag.is-plain{background:var(--fca-surface-2);color:var(--fca-ink-3)}
+.fca-material-table tfoot th,.fca-material-table tfoot td{
+  position:sticky;bottom:0;z-index:1;
+  padding:10px 9px;text-align:start;
+  border-top:1px solid var(--fca-line);
+  background:var(--fca-surface-2);
+  font-size:11.5px;font-weight:800;color:var(--fca-ink);
+}
+.fca-material-table tfoot bdi{font-variant-numeric:tabular-nums}
 .fca-material-tools{
   display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;
   gap:10px;margin-bottom:12px;

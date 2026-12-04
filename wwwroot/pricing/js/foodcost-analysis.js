@@ -318,37 +318,64 @@
         'در اقلام قابل مقایسه، سهم افزایشی نرم ثبت نشد.') + '</p>';
   }
 
-  /** پل تغییر: همان شکل میله‌ای آبشار، با ستون‌های پویا. */
+  /** پل تغییر: آبشار با خطوط اتصال، خط مبنا و خلاصهٔ تغییر. */
   function renderBridge(r) {
     var host = $('#fca-bridge'), e = r.effects;
     if (r.base.foodCostPct == null || r.current.foodCostPct == null) {
       empty(host, 'برای مقایسه، هر دو بازه به فروش و بهای پوشش‌دار نیاز دارند.');
       return;
     }
-    var stages = [{ label: 'فودکاست مبنا', start: 0, end: r.base.foodCostPct, text: pct(r.base.foodCostPct), total: true }];
-    var at = r.base.foodCostPct;
+    var basePct = Number(r.base.foodCostPct), currentPct = Number(r.current.foodCostPct);
+    // درصدهای پل حداکثر دو رقم اعشار؛ ارقام طولانی خواندن نمودار را سخت می‌کند.
+    function round2(v) { return Math.round(Number(v) * 100) / 100; }
+    var stages = [{ label: 'فودکاست مبنا', start: 0, end: basePct, text: pct(basePct), total: true }];
+    var at = basePct;
     var changes = e.attributionAvailable
       ? [['اثر نرم', e.normPct], ['اثر نرخ', e.ratePct], ['سایر', e.otherPct]]
       : [['تغییر کل', e.deltaPct]];
     changes.forEach(function (entry) {
       if (entry[1] == null) return;
-      stages.push({ label: entry[0], start: at, end: at + entry[1], amount: entry[1], text: pp(entry[1]) });
+      stages.push({ label: entry[0], start: at, end: at + entry[1], amount: entry[1], text: pp(round2(entry[1])) });
       at += entry[1];
     });
-    stages.push({ label: 'فودکاست گزارش', start: 0, end: r.current.foodCostPct, text: pct(r.current.foodCostPct), total: true });
+    stages.push({ label: 'فودکاست گزارش', start: 0, end: currentPct, text: pct(currentPct), total: true });
 
-    var levels = stages.flatMap(function (stage) { return [0, stage.start, stage.end]; });
-    var low = Math.min.apply(null, levels), range = Math.max.apply(null, levels) - low || 1;
-    function height(value) { return ((value - low) / range * 100).toFixed(6) + '%'; }
+    var levels = stages.flatMap(function (stage) { return [stage.start, stage.end]; });
+    var low = Math.min.apply(null, levels), high = Math.max.apply(null, levels);
+    var padding = (high - low) * .18 || 1;
+    low -= padding; high += padding;
+    var range = high - low || 1;
+    function place(value) { return ((value - low) / range * 100).toFixed(4) + '%'; }
 
-    host.innerHTML = '<ol class="fca-waterfall" aria-label="پل تغییر فودکاست از بازه مبنا تا گزارش" style="--zero:' + height(0) +
-      ';grid-template-columns:repeat(' + stages.length + ',minmax(0,1fr))">' +
-      stages.map(function (stage) {
-        var tone = stage.total ? '' : stage.amount < 0 ? 'fca-wf-credit' : 'fca-wf-loss';
-        return '<li class="' + tone + '"><div class="fca-wf-plot" aria-hidden="true" style="--start:' +
-          height(Math.min(stage.start, stage.end)) + ';--end:' + height(Math.max(stage.start, stage.end)) + ';--next:' + height(stage.end) +
-          '"><i></i><em class="fca-wf-pct">' + esc(stage.text) + '</em></div><span>' + esc(stage.label) + '</span></li>';
-      }).join('') + '</ol>';
+    var delta = currentPct - basePct;
+    var badge = (delta > 0.0001 ? '▲ ' : delta < -0.0001 ? '▼ ' : '') + pp(round2(delta));
+    var badgeTone = delta > 0.0001 ? 'fca-bad' : delta < -0.0001 ? 'fca-good' : '';
+
+    host.innerHTML = '<div class="fca-bridge">' +
+      '<ol class="fca-bridge-plot" aria-label="پل تغییر فودکاست از بازهٔ مبنا تا گزارش" style="--cols:' + stages.length +
+        ';--base:' + place(basePct) + '">' +
+        stages.map(function (stage, index) {
+          var top = Math.max(stage.start, stage.end), bottom = Math.min(stage.start, stage.end);
+          var tone = stage.total ? 'is-total' : stage.amount < 0 ? 'is-credit' : 'is-loss';
+          var arrow = stage.total ? '' : stage.amount < 0 ? '▼ ' : stage.amount > 0 ? '▲ ' : '';
+          var classes = [tone, index > 0 ? 'has-prev' : '', index < stages.length - 1 ? 'has-next' : ''].filter(Boolean).join(' ');
+          var prev = index > 0 ? stages[index - 1].end : stage.end;
+          return '<li class="' + classes + '" style="--start:' + place(bottom) + ';--end:' + place(top) +
+            ';--next:' + place(stage.end) + ';--prev:' + place(prev) + '">' +
+            '<span class="fca-bridge-bar" aria-hidden="true"><i></i></span>' +
+            '<em class="fca-bridge-value">' + esc(arrow + stage.text) + '</em>' +
+            '<span class="fca-bridge-name">' + esc(stage.label) + '</span></li>';
+        }).join('') +
+      '</ol>' +
+      '<div class="fca-bridge-foot">' +
+        '<span class="fca-bridge-badge ' + badgeTone + '">' + esc(badge) + '</span>' +
+        '<span class="fca-bridge-caption">فودکاست از <bdi>' + esc(pct(basePct)) + '</bdi> به <bdi>' + esc(pct(currentPct)) + '</bdi></span>' +
+        '<ul class="fca-bridge-legend">' +
+          '<li style="--c:var(--primary)"><i></i>مبنا و گزارش</li>' +
+          '<li style="--c:var(--warn-chart)"><i></i>افزایش بها</li>' +
+          '<li style="--c:var(--ok-chart)"><i></i>کاهش بها</li>' +
+        '</ul>' +
+      '</div></div>';
   }
 
   function renderMargin(r) {
@@ -394,7 +421,8 @@
       : { value: text.slice(0, cut), unit: text.slice(cut + 1) + ' ' + state.currency };
   }
 
-  function mixDonut(host, rows, metric, labelText, emptyText) {
+  // فقط دوناتی که کاربر تغییرش داده انیمیشن می‌گیرد؛ بقیه بی‌حرکت بازرسم می‌شوند.
+  function mixDonut(host, rows, metric, labelText, emptyText, animate) {
     var items = rows.filter(function (row) { return (metric === 'quantity' ? row.quantity : row.netSales) > 0; })
       .map(function (row, i) {
         return { label: row.label, value: metric === 'quantity' ? row.quantity : row.netSales, color: chartColors[i % chartColors.length] };
@@ -408,17 +436,17 @@
       fmt: money ? compactCash : function (v) { return faInt(v) + ' عدد'; },
       fmtFull: money ? cash : function (v) { return faInt(v) + ' عدد'; },
       ariaLabel: money ? 'سهم ' + labelText + ' از فروش خالص' : 'سهم ' + labelText + ' از تعداد فروش'
-    });
+    }, !animate);
   }
 
-  function renderMix(r) {
+  function renderMix(r, animateTarget) {
     mixDonut($('#fca-mix'),
       (r.current.channels || []).map(function (c) { return { label: c.channelLabel, netSales: c.netSales, quantity: c.quantity }; }),
-      mixState.channel, 'فروش کانال‌ها', 'فروشی برای این بازه در کانال‌ها ثبت نشده است.');
+      mixState.channel, 'فروش کانال‌ها', 'فروشی برای این بازه در کانال‌ها ثبت نشده است.', animateTarget === 'channel');
 
     mixDonut($('#fca-branch-mix'),
       (r.branchSales || []).map(function (row) { return { label: row.title, netSales: row.netSales, quantity: row.quantity }; }),
-      mixState.branch, 'فروش شعب', 'برای این بازه فروش شعبه‌ای ثبت نشده است.');
+      mixState.branch, 'فروش شعب', 'برای این بازه فروش شعبه‌ای ثبت نشده است.', animateTarget === 'branch');
 
     var brandItems = (r.brandMargins || []).filter(function (row) { return row.margin > 0; }).map(function (row, i) {
       return { label: row.title, value: row.margin, color: chartColors[i % chartColors.length] };
@@ -428,7 +456,7 @@
         items: brandItems,
         center: Object.assign(centerParts(brandItems.reduce(function (sum, row) { return sum + row.value; }, 0), 'netSales'), { label: 'مارجین برندها' }),
         fmt: compactCash, fmtFull: cash, ariaLabel: 'سهم برندها از مارجین PC1'
-      });
+      }, animateTarget !== 'brand');
     } else empty($('#fca-brand-mix'), 'برای این بازه مارجین برندی ثبت نشده است.');
   }
 
@@ -444,7 +472,7 @@
         tab.classList.toggle('is-on', tab === button);
         tab.setAttribute('aria-pressed', String(tab === button));
       });
-      if (state.result) renderMix(state.result);
+      if (state.result) renderMix(state.result, target);
     });
   }
 
@@ -494,9 +522,11 @@
       var metric = button.dataset.segMetric, scope = button.dataset.segScope;
       if (metric) segmentState.metric = metric;
       if (scope) segmentState.scope = scope;
+      // فقط کلیدهای همان گروه عوض می‌شوند؛ گروه دیگر دست‌نخورده می‌ماند.
       host.querySelectorAll('.fca-seg-tab').forEach(function (tab) {
-        if (metric) tab.classList.toggle('is-on', tab.dataset.segMetric === metric);
-        if (scope) tab.classList.toggle('is-on', tab.dataset.segScope === scope);
+        if (metric && tab.hasAttribute('data-seg-metric')) tab.classList.toggle('is-on', tab.dataset.segMetric === metric);
+        if (scope && tab.hasAttribute('data-seg-scope')) tab.classList.toggle('is-on', tab.dataset.segScope === scope);
+        tab.setAttribute('aria-pressed', String(tab.classList.contains('is-on')));
       });
       if (state.result) renderSegmentTrend(state.result, chartColors);
     });
@@ -564,6 +594,15 @@
     }).join('') + '</ul>';
   }
 
+  /** یک ستون اثر: برچسب درصدی به‌همراه میلهٔ نسبی نسبت به بزرگ‌ترین اثر جدول. */
+  function effectCell(value, scale, label) {
+    var width = scale > 0 ? Math.min(100, Math.abs(value || 0) / scale * 100) : 0;
+    return '<td class="fca-mt-cell"><div class="fca-mt-effect">' +
+      '<bdi class="fca-cell-delta ' + signClass(value) + '">' + esc(pp(value)) + '</bdi>' +
+      '<span class="fca-mt-bar ' + (value < 0 ? 'is-down' : 'is-up') + '" style="--w:' + width.toFixed(1) + '%" aria-hidden="true"><i></i></span>' +
+      '</div><span class="fca-mt-hint">' + esc(label) + '</span></td>';
+  }
+
   function renderMaterials() {
     var host = $('#fca-materials'), result = state.result;
     if (!result || !result.effects.attributionAvailable) {
@@ -571,21 +610,88 @@
         : 'پس از ذخیرهٔ اجراهای بهای تمام‌شده با جزئیات مواد در هر دو بازه، سهم مواد قابل نمایش است.');
       return;
     }
-    var search = J.toEn($('#fca-material-search').value).trim().replace(/\u200c/g, ' ');
+    var search = J.toEn($('#fca-material-search').value).trim().replace(/‌/g, ' ');
     var sort = $('#fca-material-sort').value;
-    var rows = (result.ingredients || []).filter(function (m) { return (m.normPct || m.ratePct || m.normCost || m.rateCost) && (!search ||
-      (m.title || '').replace(/\u200c/g, ' ').includes(search) || String(m.code || '').includes(search)); });
-    rows.sort(function (a, b) { return (sort === 'norm-down' ? a.normPct - b.normPct : sort === 'rate-up' ? b.ratePct - a.ratePct : b.normPct - a.normPct)
-      || String(a.title).localeCompare(String(b.title), 'fa'); });
-    if (!rows.length) { empty(host, search ? 'ماده‌ای با این نام یا کد پیدا نشد.' : 'در مواد قابل مقایسه تغییری در نرم یا نرخ ثبت نشد.'); return; }
+    var all = (result.ingredients || []).filter(function (m) { return m.normPct || m.ratePct || m.normCost || m.rateCost; });
+    var rows = all.filter(function (m) { return !search ||
+      (m.title || '').replace(/‌/g, ' ').includes(search) || String(m.code || '').includes(search); });
+
+    function totalPct(m) { return (Number(m.normPct) || 0) + (Number(m.ratePct) || 0); }
+    function totalCost(m) { return (Number(m.normCost) || 0) + (Number(m.rateCost) || 0); }
+    rows.sort(function (a, b) {
+      switch (sort) {
+        case 'norm-up': return (Number(b.normPct) || 0) - (Number(a.normPct) || 0);
+        case 'rate-up': return (Number(b.ratePct) || 0) - (Number(a.ratePct) || 0);
+        case 'total-down': return totalPct(a) - totalPct(b);
+        case 'cost': return totalCost(b) - totalCost(a);
+        case 'name': return String(a.title).localeCompare(String(b.title), 'fa');
+        default: return totalPct(b) - totalPct(a);
+      }
+    });
+    if (!rows.length) {
+      empty(host, search ? 'ماده‌ای با این نام یا کد پیدا نشد.' : 'در مواد قابل مقایسه تغییری در نرم یا نرخ ثبت نشد.');
+      return;
+    }
+
+    var sumNorm = 0, sumRate = 0, sumCost = 0, sumAbsCost = 0;
+    all.forEach(function (m) {
+      sumNorm += Number(m.normPct) || 0;
+      sumRate += Number(m.ratePct) || 0;
+      sumCost += totalCost(m);
+      sumAbsCost += Math.abs(totalCost(m));
+    });
+    var scale = Math.max.apply(null, all.map(function (m) {
+      return Math.max(Math.abs(Number(m.normPct) || 0), Math.abs(Number(m.ratePct) || 0));
+    }).concat([0]));
+
     var pageCount = Math.ceil(rows.length / pageSize);
     state.page = Math.min(state.page, pageCount - 1);
     var visible = rows.slice(state.page * pageSize, (state.page + 1) * pageSize);
-    host.innerHTML = '<div class="fca-material-wrap"><table class="fca-material-table"><thead><tr><th scope="col">ماده و غذاهای تحت تأثیر</th><th scope="col">اثر نرمی</th><th scope="col">اثر نرخ</th><th scope="col">معادل ریالی اثر نرمی</th></tr></thead><tbody>' + visible.map(function (m) {
-      return '<tr><td><details><summary>' + esc(m.title) + (m.code ? ' <bdi class="muted">' + esc(m.code) + '</bdi>' : '') +
-        (m.packaging ? ' <span class="muted">بسته‌بندی</span>' : '') + '</summary>' + dishList(m) + '</details></td><td><bdi class="fca-cell-delta ' + signClass(m.normPct) + '">' + esc(pp(m.normPct)) +
-        '</bdi></td><td><bdi class="fca-cell-delta ' + signClass(m.ratePct) + '">' + esc(pp(m.ratePct)) + '</bdi></td><td><bdi title="' + esc(cash(m.normCost)) + '">' + esc(compactCash(m.normCost)) + '</bdi></td></tr>';
-    }).join('') + '</tbody></table></div>' + (pageCount > 1 ? '<div class="fca-pager"><button type="button" class="btn ghost sm" data-fca-page="-1"' + (state.page ? '' : ' disabled') + '>قبلی</button><span>صفحهٔ ' + fa(state.page + 1) + ' از ' + fa(pageCount) + '</span><button type="button" class="btn ghost sm" data-fca-page="1"' + (state.page + 1 < pageCount ? '' : ' disabled') + '>بعدی</button></div>' : '');
+
+    host.innerHTML =
+      '<div class="fca-material-summary">' +
+        '<span class="fca-mt-chip"><i class="ti ti-meat" aria-hidden="true"></i>' + esc(fa(rows.length)) + ' ماده</span>' +
+        '<span class="fca-mt-chip is-up"><i class="ti ti-arrow-up-right" aria-hidden="true"></i>اثر نرم <bdi>' + esc(pp(sumNorm)) + '</bdi></span>' +
+        '<span class="fca-mt-chip is-up"><i class="ti ti-arrow-up-right" aria-hidden="true"></i>اثر نرخ <bdi>' + esc(pp(sumRate)) + '</bdi></span>' +
+        '<span class="fca-mt-chip is-total"><i class="ti ti-sigma" aria-hidden="true"></i>اثر کل <bdi>' + esc(pp(sumNorm + sumRate)) + '</bdi></span>' +
+        '<span class="fca-mt-chip"><i class="ti ti-cash" aria-hidden="true"></i>معادل ریالی <bdi title="' + esc(cash(sumCost)) + '">' + esc(compactCash(sumCost)) + '</bdi></span>' +
+      '</div>' +
+      '<div class="fca-material-wrap"><table class="fca-material-table"><thead><tr>' +
+        '<th scope="col">ماده و غذاهای تحت تأثیر</th>' +
+        '<th scope="col">اثر نرمی</th>' +
+        '<th scope="col">اثر نرخ</th>' +
+        '<th scope="col">اثر کل</th>' +
+        '<th scope="col">سهم از تغییر</th>' +
+        '<th scope="col">معادل ریالی</th>' +
+      '</tr></thead><tbody>' +
+      visible.map(function (m) {
+        var share = sumAbsCost > 0 ? Math.abs(totalCost(m)) / sumAbsCost * 100 : 0;
+        var dishCount = (m.dishes || []).length;
+        return '<tr>' +
+          '<td class="fca-mt-name"><details><summary>' + esc(m.title) +
+            (m.code ? '<bdi class="fca-mt-code">' + esc(m.code) + '</bdi>' : '') +
+            (m.packaging ? '<span class="fca-mt-tag">بسته‌بندی</span>' : '') +
+            (dishCount ? '<span class="fca-mt-tag is-plain">' + esc(fa(dishCount)) + ' غذا</span>' : '') +
+            '</summary>' + dishList(m) + '</details></td>' +
+          effectCell(Number(m.normPct) || 0, scale, 'تغییر مقدار در دستور') +
+          effectCell(Number(m.ratePct) || 0, scale, 'تغییر نرخ ماده') +
+          '<td class="fca-mt-cell"><bdi class="fca-mt-total ' + signClass(totalPct(m)) + '">' + esc(pp(totalPct(m))) + '</bdi>' +
+            '<span class="fca-mt-hint">نرم + نرخ</span></td>' +
+          '<td class="fca-mt-cell"><div class="fca-mt-share"><span style="--w:' + share.toFixed(1) + '%"><i></i></span><bdi>' + esc(fa(Math.round(share))) + '٪</bdi></div></td>' +
+          '<td class="fca-mt-cell"><bdi class="fca-mt-cost" title="' + esc(cash(totalCost(m))) + '">' + esc(compactCash(totalCost(m))) + '</bdi>' +
+            '<span class="fca-mt-hint">نرم ' + esc(fa(Math.round(Math.abs(Number(m.normCost) || 0) / (Math.abs(totalCost(m)) || 1) * 100))) +
+            '٪ · نرخ ' + esc(fa(Math.round(Math.abs(Number(m.rateCost) || 0) / (Math.abs(totalCost(m)) || 1) * 100))) + '٪</span></td>' +
+          '</tr>';
+      }).join('') +
+      '</tbody><tfoot><tr>' +
+        '<th scope="row">جمع ' + esc(fa(rows.length)) + ' ماده</th>' +
+        '<td><bdi class="fca-cell-delta ' + signClass(sumNorm) + '">' + esc(pp(sumNorm)) + '</bdi></td>' +
+        '<td><bdi class="fca-cell-delta ' + signClass(sumRate) + '">' + esc(pp(sumRate)) + '</bdi></td>' +
+        '<td><bdi class="fca-mt-total ' + signClass(sumNorm + sumRate) + '">' + esc(pp(sumNorm + sumRate)) + '</bdi></td>' +
+        '<td><bdi>' + esc(fa(100)) + '٪</bdi></td>' +
+        '<td><bdi class="fca-mt-cost" title="' + esc(cash(sumCost)) + '">' + esc(compactCash(sumCost)) + '</bdi></td>' +
+      '</tr></tfoot></table></div>' +
+      (pageCount > 1 ? '<div class="fca-pager"><button type="button" class="btn ghost sm" data-fca-page="-1"' + (state.page ? '' : ' disabled') + '>قبلی</button><span>صفحهٔ ' + fa(state.page + 1) + ' از ' + fa(pageCount) + '</span><button type="button" class="btn ghost sm" data-fca-page="1"' + (state.page + 1 < pageCount ? '' : ' disabled') + '>بعدی</button></div>' : '');
   }
 
   function renderNotes(r) {
@@ -605,7 +711,7 @@
 
   function render(r) {
     $('#fca-results').hidden = false;
-    renderKpis(r); renderMargin(r); renderBridge(r); renderMix(r); renderSegmentTrend(r, chartColors);
+    renderKpis(r); renderMargin(r); renderBridge(r); renderMix(r, 'all'); renderSegmentTrend(r, chartColors);
     renderTrends(r, chartColors);
     renderMaterials(); renderNotes(r);
   }
