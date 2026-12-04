@@ -1494,9 +1494,6 @@
             <h2><i class="ti ti-chart-area-line" aria-hidden="true"></i>روند فروش تعدادی و ریالی به تفکیک شعبه، برند و کانال</h2>
             <div class="fca-chart-body">
               <div class="fca-seg-controls">
-                <label class="fca-seg-filter"><span>کانال</span>
-                  <select id="fca-seg-channel" aria-label="فیلتر کانال نمودار فروش"></select>
-                </label>
                 <div class="fca-seg-tabs" role="group" aria-label="نوع شاخص">
                   <button type="button" class="fca-seg-tab is-on" data-seg-metric="netSales">ریالی</button>
                   <button type="button" class="fca-seg-tab" data-seg-metric="quantity">تعدادی</button>
@@ -1515,10 +1512,13 @@
             <h2><i class="ti ti-chart-line" aria-hidden="true"></i>روند بهای بسته‌بندی، بهای غذا، بهای کل و مارجین</h2>
             <div class="fca-chart-body">
               <div class="fca-seg-controls">
-                <label class="fca-seg-filter"><span>فیلتر</span>
-                  <select id="fca-cost-segment" aria-label="انتخاب برند، شعبه یا کانال برای نمودار بهای‌ها"></select>
-                </label>
-                <div class="fca-seg-tabs" role="group" aria-label="سطح تفکیک نمودار بهای‌ها">
+                <div class="fca-seg-tabs" role="group" aria-label="شاخص بهای‌ها">
+                  <button type="button" class="fca-seg-tab is-on" data-cost-metric="packaging">بسته‌بندی</button>
+                  <button type="button" class="fca-seg-tab" data-cost-metric="food">بهای غذا</button>
+                  <button type="button" class="fca-seg-tab" data-cost-metric="total">بهای کل</button>
+                  <button type="button" class="fca-seg-tab" data-cost-metric="margin">مارجین</button>
+                </div>
+                <div class="fca-seg-tabs" role="group" aria-label="سطح تفکیک بهای‌ها">
                   <button type="button" class="fca-seg-tab is-on" data-cost-scope="brand">برند</button>
                   <button type="button" class="fca-seg-tab" data-cost-scope="branch">شعبه</button>
                   <button type="button" class="fca-seg-tab" data-cost-scope="channel">کانال</button>
