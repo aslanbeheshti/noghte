@@ -85,10 +85,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
 .app{display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);min-height:100vh}
 main,aside{min-width:0}
 .side{background:var(--surface);color:var(--ink-2);padding:22px 16px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;overflow-y:auto;z-index:30;box-shadow:1px 0 0 var(--line),8px 0 30px rgba(118,64,224,.04)}
-.brand{display:flex;align-items:center;gap:12px;padding:0 8px 22px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 6px 20px;min-width:0}
 /* نشان برند: لوگوی کامل بدون هیچ پس‌زمینه یا کاشی رنگی */
 .brand .mark{
-  width:auto;height:42px;border-radius:0;background:none;
+  width:auto;height:36px;border-radius:0;background:none;
   display:flex;align-items:center;justify-content:center;
   font-weight:800;font-size:19px;flex:none;min-width:0;
   transition:transform .2s var(--ease);
@@ -98,12 +98,20 @@ main,aside{min-width:0}
 /* نشان برند: تصویر مستقل از فونت آیکن، بدون کاشی رنگی پشتش */
 .brand .mark>img{display:block;object-fit:contain;border-radius:0}
 /* لوگوی کامل در حالت باز؛ نشان تنها در منوی جمع‌شده */
-.brand .mark .logo-full{width:104px;height:42px}
-.brand .mark .logo-mark{display:none;width:40px;height:40px}
+.brand .mark .logo-full{width:94px;height:36px}
+.brand .mark .logo-mark{display:none;width:38px;height:38px}
 .brand .mark>.ifb{display:none!important}
-.brand .bt{min-width:0}
-.brand b{display:block;color:var(--ink);font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
-.brand span{display:block;font-size:11.5px;color:var(--ink-3)}
+/* نام مجموعه بدون سه‌نقطه: در صورت نیاز به خط دوم می‌شکند، نه اینکه بریده شود */
+.brand .bt{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:1px}
+.brand b{
+  display:block;color:var(--ink);font-size:12.5px;font-weight:800;
+  line-height:1.45;letter-spacing:-.1px;
+  white-space:normal;overflow-wrap:anywhere;
+}
+.brand span{
+  display:block;font-size:10.5px;line-height:1.4;color:var(--ink-3);
+  white-space:normal;overflow-wrap:anywhere;
+}
 .side .x-close{display:none}
 nav{display:flex;flex-direction:column;gap:2px;position:relative}
 .nav-label{font-size:11px;color:var(--ink-3);padding:14px 14px 4px;font-weight:700;letter-spacing:.2px}
