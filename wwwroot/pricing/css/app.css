@@ -213,18 +213,20 @@ html.motion .flow.go .fl-edge{stroke-dasharray:var(--len) var(--len);animation:f
 html.motion .flow.go .fl-edge.alt{animation:fl-alt .5s ease backwards;animation-delay:calc(var(--i,0) * 160ms + 300ms)}
 html.motion .flow.go .fl-head,html.motion .flow.go .fl-lbl,html.motion .flow.go .fl-lbl-bg{animation:fade .3s ease backwards;animation-delay:calc(var(--i,0) * 160ms + 650ms)}
 .flow .fl-node{position:absolute;transform:translate(-50%,-50%);width:var(--w,190px)}
-.flow .fl-node button{all:unset;box-sizing:border-box;width:100%;display:flex;gap:10px;align-items:center;background:var(--surface);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);cursor:pointer;transition:transform .25s var(--ease),box-shadow .25s var(--ease);border:2px solid transparent}
-.flow .fl-node button:hover{transform:translateY(-3px);box-shadow:var(--shadow-hover)}
-.flow .fl-node button:focus-visible{border-color:var(--primary)}
-.flow .fl-node button.act{border-color:var(--primary)}
+.flow .fl-node button{all:unset;box-sizing:border-box;width:100%;display:flex;gap:9px;align-items:center;background:var(--surface);border-radius:14px;padding:11px 12px;cursor:pointer;border:1px solid var(--line);
+  box-shadow:inset 0 3px 0 var(--primary),0 1px 2px rgba(29,27,50,.04),0 12px 26px -22px rgba(29,27,50,.5);
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease),border-color .25s}
+.flow .fl-node button:hover{transform:translateY(-3px);border-color:rgba(118,64,224,.28);box-shadow:inset 0 3px 0 var(--primary),0 2px 4px rgba(29,27,50,.05),0 18px 30px -18px rgba(118,64,224,.45)}
+.flow .fl-node button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.flow .fl-node button.act{border-color:rgba(118,64,224,.45);box-shadow:inset 0 3px 0 var(--primary),0 0 0 3px var(--primary-tint)}
 html.motion .flow.go .fl-node{animation:node-pop .45s var(--ease) backwards;animation-delay:calc(var(--i,0) * 160ms)}
-.fl-num{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--grad-deco);color:var(--white);font-weight:800;font-size:15px}
+.fl-num{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--primary-tint);color:var(--primary-ink);border:1px solid rgba(118,64,224,.22);font-weight:800;font-size:13px}
 .fl-t{min-width:0;line-height:1.45}
-.fl-t b{display:block;font-size:13px}
-.fl-t span{display:block;font-size:11px;color:var(--ink-3)}
-.fl-node .ti{font-size:18px;color:var(--ink-2)}
-.fl-node.locked button{opacity:.55;background:var(--surface-2)}
-.fl-node.locked .fl-num{background:var(--ink-4)}
+.fl-t b{display:block;font-size:12.5px;font-weight:800;line-height:1.5}
+.fl-t span{display:block;margin-top:2px;font-size:10.5px;line-height:1.65;color:var(--ink-3)}
+.fl-node .ti{font-size:17px;color:var(--ink-3);flex:none}
+.fl-node.locked button{opacity:.6;background:var(--surface-2);box-shadow:inset 0 3px 0 var(--line-2),0 1px 2px rgba(29,27,50,.04)}
+.fl-node.locked .fl-num{background:var(--surface-3);color:var(--ink-3);border-color:var(--line-2)}
 .flow-legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin-top:14px}
 .flow-legend span{display:inline-flex;align-items:center;gap:6px}
 .flow-legend i.l{display:inline-block;width:26px;height:0;border-top:2.5px solid var(--primary)}
@@ -449,13 +451,13 @@ html:not(.icons-ok) .hf-hero-ic{display:none}
 .hf-card[data-hfcard="m2"]{--ac:var(--m2);--ac-2:#C4B0F7;--ac-tint:var(--m2-tint);--ac-rgb:79,33,171;--ac-prev:#B45309}
 .hf-card[data-hfcard="cf"]{--ac:#7640E0;--ac-2:#B79BF4;--ac-tint:#F1EBFD;--ac-rgb:118,64,224;--ac-prev:var(--m2)}
 /* دکمه = جعبه‌ی جای گره (بدون حرکت، تا پیکانش ثابت بماند)؛ ظاهر و حرکت روی .hf-node */
-.hf-card{position:relative;overflow:visible;display:flex;flex:1 1 0px;min-width:130px;max-width:214px;padding:0;margin:0;
+.hf-card{position:relative;overflow:visible;display:flex;flex:1 1 0px;min-width:148px;max-width:226px;padding:0;margin:0;
   border:0;background:none;font:inherit;color:var(--ink);text-align:start;cursor:pointer;border-radius:16px}
 .hf-card:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
 /* کارت: سفید، هم‌ارتفاع، با نوار باریک رنگی مرحله در لبه‌ی بالا */
 .hf-node{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:9px;width:100%;height:100%;box-sizing:border-box;
-  min-height:150px;padding:17px 16px 15px;border-radius:16px;
-  background:var(--surface);border:1px solid var(--line);
+  min-height:158px;padding:16px 16px 16px;border-radius:16px;
+  background:linear-gradient(180deg,rgba(var(--ac-rgb),.05) 0%,var(--surface) 46%);border:1px solid var(--line);
   box-shadow:inset 0 3px 0 var(--ac),0 1px 2px rgba(29,27,50,.04),0 14px 30px -26px rgba(29,27,50,.55);
   transition:transform .3s var(--ease),box-shadow .3s var(--ease),border-color .25s}
 .hf-card:hover .hf-node,.hf-card:focus-visible .hf-node{
@@ -471,10 +473,9 @@ html:not(.icons-ok) .hf-hero-ic{display:none}
 .hf-card-ic .ti{font-size:22px;line-height:1}
 html:not(.icons-ok) .hf-card-ic{display:none}
 .hf-card:hover .hf-card-ic,.hf-card:focus-visible .hf-card-ic{background:var(--ac-tint);border-color:rgba(var(--ac-rgb),.3)}
-.hf-node-t{display:block;min-width:0}
+.hf-node-t{display:block;min-width:0;flex:0 0 auto}
 .hf-node-t b{display:block;font-size:13.5px;font-weight:800;line-height:1.55;color:var(--ink);letter-spacing:-.1px}
-.hf-card-d{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px;
-  font-size:11.5px;line-height:1.75;color:var(--ink-3)}
+.hf-card-d{display:block;margin-top:5px;font-size:11.5px;line-height:1.7;color:var(--ink-3);overflow:visible}
 /* پیکان از گره‌ی پیدای قبلی به این گره (فقط اگر گره‌ی پیدای قبلی هست؛ کارت پنهان پیکانش را هم می‌برد): خط‌چین گرادیانی + سر پیکان رو به چپ */
 .hf-card:not([hidden]) ~ .hf-card:not([hidden])::before{content:"";position:absolute;top:37px;left:calc(100% + 9px);width:calc(var(--gap) - 20px);height:2px;border-radius:2px;pointer-events:none;
   background:linear-gradient(to left,var(--ac-prev),var(--ac));
@@ -497,10 +498,9 @@ html:not(.icons-ok) .hf-card-ic{display:none}
 /* عرض متوسط: توضیح زیر عنوان جا نمی‌شود؛ پنهانِ دیداری (در نام دکمه می‌ماند) و با hover/فوکوس به‌صورت حباب زیر گره */
 @media (max-width:1360px){.hf-flow{--gap:34px}}
 @media (min-width:641px) and (max-width:1199px){
-  .hf-flow{--gap:34px}
-  .hf-card-d{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
-  .hf-card:hover .hf-card-d,.hf-card:focus-visible .hf-card-d{z-index:5;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:210px;height:auto;padding:8px 11px;clip:auto;clip-path:none;white-space:normal;
-    display:block;-webkit-line-clamp:unset;font-size:11.5px;color:#fff;background:var(--ink);border-radius:11px;box-shadow:var(--shadow-lg);text-align:center}
+  .hf-flow{--gap:30px}
+  .hf-card{min-width:132px}
+  .hf-card-d{font-size:11px}
 }
 /* گوشی: گره‌ها زیر هم (قرص افقی)، پیکان رو به پایین */
 @media (max-width:640px){

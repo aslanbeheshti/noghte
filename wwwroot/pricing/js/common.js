@@ -71,7 +71,7 @@
   function $(s) { return document.querySelector(s); }
   function $$(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
   function fa(n) { return (n == null || isNaN(n)) ? '—' : Math.round(n).toLocaleString('fa-IR'); }
-  function fa2(n) { return (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('fa-IR', { maximumFractionDigits: 3 }); }
+  function fa2(n) { return (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('fa-IR', { maximumFractionDigits: 2 }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function toast(msg, err) {
     if (w.UI && w.UI.toast) return w.UI.toast(msg, err); // اعلان درون‌برنامه‌ای (/shared/js/ui.js)

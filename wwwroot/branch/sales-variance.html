@@ -24,7 +24,7 @@
   .sv-sec[hidden]{display:none}
   .sv-sec-h{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:14px;font-weight:800;color:var(--ink-2)}
   .sv-sec-h::after{content:"";flex:1;height:1px;background:linear-gradient(to left,var(--line-2),transparent)}
-  .sv-sec-h .ti{font-size:18px;color:var(--primary)}
+  .sv-sec-h .ti{display:grid;place-items:center;width:27px;height:27px;flex:none;border-radius:9px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);font-size:15px}
   .sv-lock-note{display:flex;align-items:center;gap:8px;margin:-4px 0 14px;padding:8px 12px;border-radius:var(--r-sm);background:var(--warn-tint);color:var(--warn-ink);font-size:12.5px;line-height:1.8}
   .sv-lock-note[hidden]{display:none}
   /* ردیف جریان: flex در RTL از راست به چپ؛ --gap جای پیکان بین دو گره */
@@ -41,22 +41,25 @@
   .sv-card[data-svcard="admin-all"]{--ac:#334155;--ac-2:#94A3B8;--ac-tint:#EEF1F5;--ac-rgb:51,65,85;--ac-prev:#334155}
   .sv-card[data-svcard="admin-variance"]{--ac:#9D174D;--ac-2:#F472B6;--ac-tint:#FCE8F1;--ac-rgb:157,23,77;--ac-prev:#334155}
   /* پیوند = جعبه‌ی جای گره (بدون حرکت، تا پیکانش ثابت بماند)؛ ظاهر و حرکت روی .sv-node */
-  .sv-card{position:relative;overflow:visible;display:block;flex:0 1 168px;min-width:0;padding:0;margin:0;border:0;background:none;font:inherit;color:var(--ink);text-align:center;cursor:pointer;border-radius:28px;text-decoration:none}
+  .sv-card{position:relative;overflow:visible;display:flex;flex:1 1 0px;min-width:148px;max-width:226px;padding:0;margin:0;border:0;background:none;font:inherit;color:var(--ink);text-align:start;cursor:pointer;border-radius:16px;text-decoration:none}
   .sv-card[hidden]{display:none}
-  .sv-card:focus-visible{outline:3px solid var(--ac);outline-offset:4px}
-  .sv-node{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;min-height:142px;padding:18px 12px 14px;border-radius:28px;
-    background:linear-gradient(180deg,var(--ac-tint) 0%,var(--surface) 70%);border:1px solid rgba(var(--ac-rgb),.2);box-shadow:0 10px 24px -14px rgba(var(--ac-rgb),.45);
-    transition:transform .35s var(--ease),box-shadow .35s var(--ease),border-color .25s}
-  .sv-card:hover .sv-node,.sv-card:focus-visible .sv-node{border-color:rgba(var(--ac-rgb),.45);box-shadow:0 0 0 4px rgba(var(--ac-rgb),.12),0 18px 36px -12px rgba(var(--ac-rgb),.55)}
-  .sv-card-n{position:absolute;top:10px;left:10px;min-width:22px;height:22px;padding:0 5px;border-radius:var(--r-pill);display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;background:var(--ac)}
-  .sv-card-ic{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff;background:linear-gradient(135deg,var(--ac-2) 0%,var(--ac) 100%);
-    box-shadow:0 0 0 5px var(--surface),0 10px 20px -6px rgba(var(--ac-rgb),.6);transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
-  .sv-card-ic .ti{font-size:25px}
+  .sv-card:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+  .sv-node{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:9px;width:100%;height:100%;box-sizing:border-box;
+    min-height:158px;padding:16px 16px 16px;border-radius:16px;
+    background:linear-gradient(180deg,rgba(var(--ac-rgb),.05) 0%,var(--surface) 46%);border:1px solid var(--line);
+    box-shadow:inset 0 3px 0 var(--ac),0 1px 2px rgba(29,27,50,.04),0 14px 30px -26px rgba(29,27,50,.55);
+    transition:transform .3s var(--ease),box-shadow .3s var(--ease),border-color .25s}
+  .sv-card:hover .sv-node,.sv-card:focus-visible .sv-node{border-color:rgba(var(--ac-rgb),.32);box-shadow:inset 0 3px 0 var(--ac),0 2px 4px rgba(29,27,50,.05),0 20px 34px -22px rgba(var(--ac-rgb),.5)}
+  .sv-card-n{position:absolute;top:13px;left:13px;min-width:21px;height:21px;padding:0 6px;border-radius:var(--r-pill);display:grid;place-items:center;font-size:10.5px;font-weight:800;line-height:1;color:var(--ac);background:var(--ac-tint);border:1px solid rgba(var(--ac-rgb),.22)}
+  .sv-card-ic{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;
+    background:var(--surface-2);border:1px solid var(--line);color:var(--ink);
+    transition:background-color .25s,border-color .25s,transform .3s var(--ease)}
+  .sv-card-ic .ti{font-size:22px;line-height:1}
   html:not(.icons-ok) .sv-card-ic{display:none}
-  .sv-card:hover .sv-card-ic,.sv-card:focus-visible .sv-card-ic{box-shadow:0 0 0 5px var(--surface),0 0 0 9px rgba(var(--ac-rgb),.14),0 14px 26px -6px rgba(var(--ac-rgb),.7)}
-  .sv-node-t{display:block;min-width:0}
-  .sv-node-t b{display:block;font-size:13.5px;font-weight:800;line-height:1.6;color:var(--ink)}
-  .sv-card-d{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:3px;font-size:11px;line-height:1.7;color:var(--ink-3)}
+  .sv-card:hover .sv-card-ic,.sv-card:focus-visible .sv-card-ic{background:var(--ac-tint);border-color:rgba(var(--ac-rgb),.3)}
+  .sv-node-t{display:block;min-width:0;flex:0 0 auto}
+  .sv-node-t b{display:block;font-size:13.5px;font-weight:800;line-height:1.55;color:var(--ink);letter-spacing:-.1px}
+  .sv-card-d{display:block;margin-top:5px;font-size:11.5px;line-height:1.7;color:var(--ink-3);overflow:visible}
   /* قفل (کاربر شعبه بدون «دسترسی انحراف مصرف»): خاکستری، بدون پیوند، نشان قفل */
   .sv-lock{display:none;position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;place-items:center;background:var(--surface-3);color:var(--ink-2);font-size:13px}
   .sv-card.is-locked{cursor:not-allowed}
@@ -82,8 +85,9 @@
   @keyframes sv-dash-y{to{-webkit-mask-position:0 12px;mask-position:0 12px}}
   /* عرض متوسط: پنج گره در یک ردیف جا نمی‌شود؛ توضیح پنهانِ دیداری (در نام پیوند می‌ماند) */
   @media (min-width:641px) and (max-width:1199px){
-    .sv-flow{--gap:40px}
-    .sv-card-d{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+    .sv-flow{--gap:30px}
+    .sv-card{min-width:132px}
+    .sv-card-d{font-size:11px}
   }
   /* گوشی: گره‌ها زیر هم (قرص افقی)، پیکان رو به پایین */
   @media (max-width:640px){
@@ -91,12 +95,12 @@
     .sv-sec{padding:14px 14px 16px}
     .sv-flow{--gap:30px;flex-direction:column;align-items:stretch}
     .sv-card{flex:none;width:100%;text-align:start;border-radius:24px}
-    .sv-node{flex-direction:row;align-items:center;gap:14px;min-height:0;padding:10px 40px 10px 40px;border-radius:24px;background:linear-gradient(to left,var(--ac-tint) 0%,var(--surface) 75%)}
+    .sv-node{flex-direction:row;align-items:center;gap:12px;min-height:0;padding:12px 14px 12px 44px;border-radius:14px;background:var(--surface);box-shadow:inset 0 3px 0 var(--ac),0 1px 2px rgba(29,27,50,.04)}
     .sv-card-n{top:50%;left:12px;transform:translateY(-50%)}
     .sv-lock{top:50%;right:12px;transform:translateY(-50%)}
     .sv-card:not(.is-locked) .sv-node{padding-right:14px}
-    .sv-card-ic{width:42px;height:42px;box-shadow:0 0 0 4px var(--surface),0 8px 16px -6px rgba(var(--ac-rgb),.6)}
-    .sv-card-ic .ti{font-size:21px}
+    .sv-card-ic{width:38px;height:38px;border-radius:11px}
+    .sv-card-ic .ti{font-size:20px}
     .sv-node-t{flex:1;min-width:0}
     .sv-card-d{margin-top:1px}
     .sv-card:not([hidden]) ~ .sv-card:not([hidden])::before{top:auto;right:auto;bottom:calc(100% + 8px);left:calc(50% - 1.5px);width:3px;height:calc(var(--gap) - 18px);
