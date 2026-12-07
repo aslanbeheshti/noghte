@@ -405,6 +405,68 @@
     });
   }
 
+
+  /* ---------- تحلیل تغییر فودکاست: دو بازه از گزارش کانال با شکست اثر مقدار/بهای واحد ---------- */
+  function foodCostChangePayload(params) {
+    var one = function (k) { return params.get(k) || ''; };
+    var branch = one('branchId'), brand = one('brandId'), menu = one('menuId'), channel = one('channel');
+    var scale = 1;
+    if (branch && BRANCH_W[branch] != null) scale *= BRANCH_W[branch];
+    if (brand && BRAND_W[brand] != null) scale *= BRAND_W[brand];
+    if (menu && MENU_W[menu] != null) scale *= MENU_W[menu];
+    if (channel && CHANNEL_W[channel] != null) scale *= CHANNEL_W[channel];
+
+    var labels = { 1: 'اسنپ‌فود', 2: 'سالن', 3: 'سایت آنلاین' };
+    var brands = [1, 2].filter(function (id) { return !brand || String(id) === brand; });
+    var rows = [];
+    brands.forEach(function (bid) {
+      (BRAND_PRODUCTS[bid] || []).forEach(function (pr, i) {
+        var chKey = Object.keys(CHANNEL_W)[(i + bid) % 3];
+        if (channel && chKey !== channel) return;
+        if (menu && MENU_DEFS.filter(function (m) { return String(m.id) === menu; })[0].brandId !== bid) return;
+        var h = hashNum(bid + ':' + pr.pfaId);
+        var qb = Math.round(180 * pr.w * (0.8 + h % 90 / 100));
+        var qc = Math.round(qb * (1 + ((h % 37) - 12) / 100));
+        var ub = 24000 + (h % 7) * 3100;
+        var uc = Math.round(ub * (1 + ((h % 53) - 8) / 100));
+        var volumeEffect = (qc - qb) * ub, rateEffect = qc * (uc - ub);
+        var delta = volumeEffect + rateEffect;
+        rows.push({ title: pr.title, code: String(1000 + bid * 20 + pr.pfaId), channelLabel: labels[chKey],
+          unit: 'عدد', quantityBase: qb, quantityCurrent: qc, unitCostBase: ub, unitCostCurrent: uc,
+          volumeEffect: Math.round(volumeEffect * scale), rateEffect: Math.round(rateEffect * scale),
+          delta: Math.round(delta * scale) });
+      });
+    });
+
+    var costBase = 0, costCurrent = 0, volume = 0, rate = 0;
+    rows.forEach(function (r) { costBase += r.quantityBase * r.unitCostBase; costCurrent += r.quantityCurrent * r.unitCostCurrent; volume += r.volumeEffect; rate += r.rateEffect; });
+    costBase = Math.round(costBase * scale); costCurrent = Math.round(costCurrent * scale);
+    volume = Math.round(volume); rate = Math.round(rate);
+    var change = costCurrent - costBase;
+    rows.forEach(function (r) { r.share = change ? Math.round(r.delta / change * 10000) / 100 : null; });
+
+    var netCur = Math.round(CUR_SPEC.coveredNet * scale), netBase = Math.round(BASE_SPEC.coveredNet * scale);
+    var pctCur = netCur ? Math.round(costCurrent / netCur * 10000) / 100 : null;
+    var pctBase = netBase ? Math.round(costBase / netBase * 10000) / 100 : null;
+    var pctChange = (pctCur == null || pctBase == null) ? null : Math.round((pctCur - pctBase) * 100) / 100;
+    var costEffect = netCur ? Math.round(change / netCur * 10000) / 100 : null;
+
+    return {
+      branchOptions: BRANCHES.map(function (b) { return { key: String(b.id), title: b.title }; }),
+      brandOptions: [1, 2].map(function (id) { return { id: id, title: BRAND_TITLE[id] }; }),
+      menuOptions: MENU_DEFS,
+      channelOptions: Object.keys(CHANNEL_LABEL).map(function (k) { return { key: k, title: CHANNEL_LABEL[k] }; }),
+      totals: {
+        costBase: costBase, costCurrent: costCurrent, change: change,
+        changePct: costBase ? Math.round(change / costBase * 10000) / 100 : null,
+        foodCostPctBase: pctBase, foodCostPctCurrent: pctCur, foodCostPctChange: pctChange,
+        amountBridge: { volume: volume, rate: rate, mix: 0, mixRate: 0, interaction: 0 },
+        pctBridge: { costEffect: costEffect, priceEffect: (pctChange == null || costEffect == null) ? null : Math.round((pctChange - costEffect) * 100) / 100 }
+      },
+      rows: rows, newRows: 0, removedRows: 0, excludedRows: 0, warnings: []
+    };
+  }
+
   var orig = w.fetch ? w.fetch.bind(w) : null;
 
   w.fetch = function (input, init) {
@@ -423,6 +485,9 @@
       { facilityId: 43, facilityName: 'شمرون مرکزی', usernames: ['admin', 'markaz'] },
       { facilityId: 49, facilityName: 'شعبهٔ ونک', usernames: ['vanak'] }
     ]);
+    if (u.indexOf('/api/hifo/food-cost-change') >= 0) {
+      return fake(foodCostChangePayload(new URLSearchParams(url.split('?')[1] || '')));
+    }
     if (u.indexOf('/api/dashboard/channel-food-cost-analysis') >= 0) {
       var qs = url.split('?')[1] || '';
       return fake(analysisPayload(new URLSearchParams(qs)));

@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="../shared/vendor/vazirmatn.css">
 <link rel="stylesheet" href="../shared/vendor/tabler-icons.css">
 <link rel="stylesheet" href="../shared/css/davur.css?v=10">
-<link rel="stylesheet" href="css/app.css?v=4">
+<link rel="stylesheet" href="css/app.css?v=5">
 <link rel="stylesheet" href="css/assistant.css">
 <link rel="stylesheet" href="css/foodcost-analysis.v36.css">
 <script>if(!localStorage.getItem('token')||localStorage.getItem('module')!=='pricing')location.replace('/');</script>
@@ -334,6 +334,7 @@
             <button type="button" role="tab" data-hftab="bm" aria-selected="false" aria-controls="hf-p-bm" id="hf-t-bm">برند و منو</button>
             <button type="button" role="tab" data-hftab="m2" aria-selected="false" aria-controls="hf-p-m2" id="hf-t-m2" class="m2-tabbtn">فودکاست ٪ — مدل دوم</button>
             <button type="button" role="tab" data-hftab="cf" aria-selected="false" aria-controls="hf-p-cf" id="hf-t-cf">فودکاست به تفکیک کانال</button>
+            <button type="button" role="tab" data-hftab="fcc" aria-selected="false" aria-controls="hf-p-fcc" id="hf-t-fcc">تحلیل تغییر فودکاست</button>
           </div>
           <div class="muted" id="hf-src" role="status"></div>
         </div>
@@ -387,6 +388,7 @@
             <button type="button" class="hf-card" data-hfcard="bm"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۵</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-building-store"></i></span><span class="hf-node-t"><b>برند و منو</b><span class="hf-card-d">تعریف برند و منو، تخصیص غذاها و فودکاست ٪ هر منو و برند</span></span></span></button>
             <button type="button" class="hf-card m2-card" data-hfcard="m2"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۶</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-chart-donut"></i></span><span class="hf-node-t"><b>فودکاست ٪ — مدل دوم</b><span class="hf-card-d">فودکاست ٪ با BOM روز فروش و قیمت HIFO یک روز ارزیابی</span></span></span></button>
             <button type="button" class="hf-card" data-hfcard="cf"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۷</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-arrows-split"></i></span><span class="hf-node-t"><b>فودکاست به تفکیک کانال</b><span class="hf-card-d">فودکاست ٪ هر کانال فروش با مدل اول یا دوم</span></span></span></button>
+            <button type="button" class="hf-card" data-hfcard="fcc"><span class="hf-node"><span class="hf-card-n" aria-hidden="true">۸</span><span class="hf-card-ic" aria-hidden="true"><i class="ti ti-chart-histogram"></i></span><span class="hf-node-t"><b>تحلیل تغییر فودکاست</b><span class="hf-card-d">پل تغییر هزینهٔ مواد و فودکاست ٪ بین دو دوره: اثر مقدار، بهای واحد و ترکیب</span></span></span></button>
           </div>
         </section>
       </nav>
@@ -719,6 +721,69 @@
             </table></div>
           </details>
         </div>
+      </div>
+    </section>
+
+        <!-- تحلیل تغییر فودکاست: دو بازه از همان گزارش کانال، شکسته به اثر مقدار، بهای واحد، ترکیب و متقابل. منطق در js/fc-change.v1.js -->
+        <div id="hf-p-fcc" class="fcc" role="tabpanel" aria-labelledby="hf-t-fcc" hidden>
+          <div class="cf-bar fcc-bar" role="group" aria-label="فیلترهای تحلیل تغییر">
+            <div class="cf-f">
+              <span class="cf-lbl" aria-hidden="true">دوره</span>
+              <select id="fcc-cur" aria-label="دورهٔ مقایسه"></select>
+            </div>
+            <div class="cf-f">
+              <span class="cf-lbl" aria-hidden="true">مقایسه با</span>
+              <select id="fcc-base" aria-label="دورهٔ مبنا"></select>
+            </div>
+            <div class="cf-f">
+              <span class="cf-lbl" aria-hidden="true">شعبه</span>
+              <select id="fcc-branch" aria-label="شعبه"><option value="">همه‌ی شعب</option></select>
+            </div>
+            <div class="cf-f">
+              <span class="cf-lbl" aria-hidden="true">کانال</span>
+              <select id="fcc-channel" aria-label="کانال"><option value="">همه‌ی کانال‌ها</option></select>
+            </div>
+            <div class="cf-f">
+              <span class="cf-lbl" aria-hidden="true">برند</span>
+              <select id="fcc-brand" aria-label="برند"><option value="">همه‌ی برندها</option></select>
+            </div>
+            <div class="cf-f">
+              <span class="cf-lbl" aria-hidden="true">منو</span>
+              <select id="fcc-menu" aria-label="منو"><option value="">همه‌ی منوها</option></select>
+            </div>
+            <button type="button" class="btn primary sm" id="fcc-go"><i class="ti ti-filter" aria-hidden="true"></i>نمایش</button>
+          </div>
+          <div class="status" id="fcc-status" role="status"></div>
+          <div class="kpis" id="fcc-kpis"></div>
+          <div id="fcc-empty"></div>
+          <div id="fcc-body" hidden>
+            <div class="card fcc-bridge">
+              <div class="card-head"><h2><i class="ti ti-chart-bar-popular" aria-hidden="true"></i>پل تغییر هزینهٔ مواد</h2></div>
+              <div class="chart" id="fcc-chart"></div>
+              <div class="ch-legend" id="fcc-legend"></div>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <h2><i class="ti ti-table" aria-hidden="true"></i>اثر هر غذا و کانال</h2>
+                <input id="fcc-q" type="search" class="fcc-q" placeholder="جستجوی نام یا کد غذا" aria-label="جستجوی غذا">
+              </div>
+              <div class="tbl-wrap">
+                <table class="fcc-tbl">
+                  <thead><tr>
+                    <th scope="col">غذا</th><th scope="col">کانال</th>
+                    <th scope="col">مقدار دوره</th><th scope="col">مقدار مبنا</th>
+                    <th scope="col">بهای واحد دوره</th><th scope="col">بهای واحد مبنا</th>
+                    <th scope="col">اثر مقدار</th><th scope="col">اثر بهای واحد</th>
+                    <th scope="col">تغییر هزینه</th><th scope="col">سهم</th>
+                  </tr></thead>
+                  <tbody id="fcc-tbody"></tbody>
+                </table>
+              </div>
+              <p class="hint" id="fcc-hint"></p>
+            </div>
+          </div>
+        </div>
+
       </div>
     </section>
 
@@ -1941,12 +2006,13 @@
 <div class="toasts" id="toast" aria-live="polite"></div>
 <div id="print-area"></div>
 
-<script src="../demo-stub.v18.js"></script>
+<script src="../demo-stub.v19.js"></script>
 <script src="../shared/js/session.js"></script>
 <script src="js/common.js?v=2"></script>
 <script src="js/jalali.js?v=6"></script>
 <script src="../shared/js/ui.js?v=10"></script>
-<script src="js/hifo.js"></script>
+<script src="js/hifo.v2.js"></script>
+<script src="js/fc-change.v1.js"></script>
 <script src="js/erpstatus.js"></script>
 <script src="js/chsales.js"></script>
 <script src="js/chfc.js"></script>
