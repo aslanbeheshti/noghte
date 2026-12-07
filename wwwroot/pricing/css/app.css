@@ -1221,3 +1221,20 @@ th.cf-sorted{color:var(--primary-ink)}
 .pcv-doc-title{overflow-wrap:anywhere}
 @media(max-width:850px){.pcv-panels{grid-template-columns:1fr}}
 @media(max-width:590px){.pcv-summary,.pcv-pair{grid-template-columns:1fr}}
+
+/* ---------- تب «تحلیل تغییر فودکست» (#hf-p-fcc) ---------- */
+.fcc .fcc-bar{margin-bottom:10px}
+.fcc #fcc-kpis{margin:4px 0 12px}
+.fcc .fcc-bridge{margin-bottom:12px}
+.fcc-q{min-height:34px;padding:4px 10px;font-size:12.5px;border-radius:10px;
+  border:1px solid var(--line-2);background:var(--surface);min-width:220px}
+.fcc-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.fcc-tbl th{text-align:right;font-size:11px;color:var(--ink-3);font-weight:600;
+  padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.fcc-tbl td{padding:7px 8px;border-bottom:1px solid var(--surface-3);font-variant-numeric:tabular-nums}
+.fcc-tbl tbody tr:hover{background:var(--surface-2)}
+.fcc-tbl .is-up{color:var(--danger)}
+.fcc-tbl .is-down{color:var(--ok)}
+.fcc-meter{display:inline-block;height:5px;width:64px;border-radius:3px;
+  background:var(--surface-3);overflow:hidden;vertical-align:middle;margin-inline-end:6px}
+.fcc-meter > i{display:block;height:100%;border-radius:3px}
