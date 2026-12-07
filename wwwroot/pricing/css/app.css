@@ -450,6 +450,7 @@ html:not(.icons-ok) .hf-hero-ic{display:none}
 .hf-card[data-hfcard="bm"]{--ac:#B45309;--ac-2:#FBBF24;--ac-tint:#FFF3E2;--ac-rgb:217,119,6;--ac-prev:#BE185D}
 .hf-card[data-hfcard="m2"]{--ac:var(--m2);--ac-2:#C4B0F7;--ac-tint:var(--m2-tint);--ac-rgb:79,33,171;--ac-prev:#B45309}
 .hf-card[data-hfcard="cf"]{--ac:#7640E0;--ac-2:#B79BF4;--ac-tint:#F1EBFD;--ac-rgb:118,64,224;--ac-prev:var(--m2)}
+.hf-card[data-hfcard="fcc"]{--ac:#0F766E;--ac-2:#5EEAD4;--ac-tint:#ECFDF5;--ac-rgb:15,118,110;--ac-prev:#7640E0}
 /* دکمه = جعبه‌ی جای گره (بدون حرکت، تا پیکانش ثابت بماند)؛ ظاهر و حرکت روی .hf-node */
 .hf-card{position:relative;overflow:visible;display:flex;flex:1 1 0px;min-width:148px;max-width:226px;padding:0;margin:0;
   border:0;background:none;font:inherit;color:var(--ink);text-align:start;cursor:pointer;border-radius:16px}
@@ -488,7 +489,7 @@ html:not(.icons-ok) .hf-card-ic{display:none}
   .hf-home .hf-hero,.hf-home .hf-sec,.hf-home .hf-card{animation:fade-up .55s var(--ease) backwards;animation-delay:calc(var(--i,0) * 60ms)}
   .hf-home .hf-sec + .hf-sec{--i:4}
   .hf-card[data-hfcard="raw"]{--i:1}.hf-card[data-hfcard="prod"]{--i:2}.hf-card[data-hfcard="saved"]{--i:3}
-  .hf-card[data-hfcard="fc"]{--i:5}.hf-card[data-hfcard="bm"]{--i:6}.hf-card[data-hfcard="m2"]{--i:7}.hf-card[data-hfcard="cf"]{--i:8}
+  .hf-card[data-hfcard="fc"]{--i:5}.hf-card[data-hfcard="bm"]{--i:6}.hf-card[data-hfcard="m2"]{--i:7}.hf-card[data-hfcard="cf"]{--i:8}.hf-card[data-hfcard="fcc"]{--i:9}
   /* جریان خط‌چین پیکان‌ها رو به جهت جریان */
   .hf-home .hf-card:not([hidden]) ~ .hf-card:not([hidden])::before{animation:hf-dash-x .9s linear infinite}
 }

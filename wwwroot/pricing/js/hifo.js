@@ -1,4 +1,4 @@
-/* ماژول «محاسبات بهای تمام‌شده» (پیش‌تر «بهای تمام‌شده HIFO»؛ #v-hifo) — فقط از api/hifo. صفحه‌ی اول کارت بخش‌هاست (#hf-home)، و هفت تب:
+/* ماژول «محاسبات بهای تمام‌شده» (پیش‌تر «بهای تمام‌شده HIFO»؛ #v-hifo) — فقط از api/hifo. صفحه‌ی اول کارت بخش‌هاست (#hf-home)، و هشت تب:
    قیمت مواد اولیه، بهای تمام‌شده محصولات، اجراهای ذخیره‌شده، فودکاست ٪ (سپیدز)، برند و منو، فودکاست ٪ — مدل دوم، فودکاست به تفکیک کانال.
    Admin/Finance: محاسبه، ذخیره و اکسل؛ Viewer: فقط اجراهای ذخیره‌شده. app.js با show('hifo', tab) → HifoView.open({..., tab}) صدا می‌زند (#hifo یا #hifo/<tab>). */
 (function (w) {
@@ -165,7 +165,7 @@
     // فودکاست به تفکیک کانال (js/chfc.js)
     if (tab === 'cf' && w.ChannelFoodCostView) { applyRole(); w.ChannelFoodCostView.open({ role: H.role, currency: H.currency, today: H.today }); }
     else if (w.ChannelFoodCostView) w.ChannelFoodCostView.leave();
-    // تحلیل تغییر فودکست (js/fc-change.js)
+    // تحلیل تغییر فودکاست (js/fc-change.js)
     if (tab === 'fcc' && w.FoodCostChangeView) w.FoodCostChangeView.open({ role: H.role, currency: H.currency, today: H.today });
     else if (w.FoodCostChangeView) w.FoodCostChangeView.leave();
   }
